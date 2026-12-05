@@ -118,7 +118,7 @@ echo "novodominio.com" > CNAME
 npm run build
 ```
 
-3. Deploy a pasta `dist/`
+3. Faça push na `main` (o workflow publica `dist/`) e atualize o domínio em **Settings → Pages → Custom domain**
 
 ---
 

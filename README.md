@@ -5,7 +5,7 @@
 ## 🌐 Site Oficial da xCor.Eng
 **Slogan**: Be Better Than Yesterday
 
-Site institucional minimalista e profissional desenvolvido com Node.js puro.
+Site institucional minimalista em HTML/CSS estático, publicado no **GitHub Pages** em https://xcoreng.com.
 
 ---
 
@@ -21,7 +21,7 @@ npm install
 # ou
 npm run generate-ssl
 
-# Iniciar servidor de desenvolvimento
+# Iniciar servidor local de desenvolvimento (somente dev)
 npm start
 
 # Acessar
@@ -31,15 +31,15 @@ http://localhost:3000   # HTTP (redireciona para HTTPS)
 
 ### Build e Produção
 ```bash
-# Gerar build otimizado
+# Gerar build otimizado em dist/
 npm run build
-
-# Executar versão de produção
-cd dist && node server.js
 ```
 
-### ⚠️ HTTPS Obrigatório
-**HTTP puro não é mais permitido.** O servidor requer certificados SSL para iniciar.
+Produção é publicada automaticamente: todo push na branch `main` roda o build e publica `dist/` no GitHub Pages (ver [Deploy](#-deploy)).
+
+### ⚠️ Servidor HTTPS local = apenas desenvolvimento
+O `server.js` existe só para testar o site localmente em `https://localhost:3443`. Ele **não** faz parte do build nem da produção.
+HTTP puro não é permitido localmente: o servidor requer certificados SSL para iniciar.
 - Ver [HTTPS-SETUP.md](HTTPS-SETUP.md) para detalhes completos
 
 ---
@@ -62,7 +62,8 @@ site/
 ├── index.html                  # Página principal
 ├── style.css                   # Estilos CSS
 ├── CNAME                       # Domínio customizado (xcoreng.com)
-├── server.js                   # Servidor Node.js HTTPS
+├── .github/workflows/pages.yml  # Build + deploy no GitHub Pages
+├── server.js                   # Servidor HTTPS local (somente dev)
 ├── build.js                    # Script de build
 ├── generate-ssl.js             # Gerador de certificados (Node)
 ├── generate-ssl.ps1            # Gerador de certificados (PowerShell)
@@ -72,9 +73,8 @@ site/
     ├── img/
     ├── index.html             # HTML otimizado
     ├── style.css              # CSS minificado
-    ├── server.js              # Servidor
     ├── CNAME                  # Domínio customizado
-    ├── package.json           # Config simplificado
+    ├── .nojekyll              # Desativa Jekyll no GitHub Pages
     └── build-info.json        # Metadados do build
 ```
 
@@ -83,9 +83,9 @@ site/
 ## 🛠️ Tecnologias
 
 - **Frontend**: HTML5, CSS3
-- **Backend**: Node.js (HTTP nativo)
+- **Dev local**: Node.js (servidor HTTPS nativo, somente desenvolvimento)
 - **Build**: Script Node.js customizado
-- **Deploy**: Arquivos estáticos + Node server
+- **Deploy**: GitHub Pages via GitHub Actions
 
 ### Zero Dependencies ✨
 Este projeto não usa frameworks ou bibliotecas externas, apenas Node.js nativo.
@@ -96,7 +96,7 @@ Este projeto não usa frameworks ou bibliotecas externas, apenas Node.js nativo.
 
 | Comando | Descrição |
 |---------|-----------|
-| `npm start` | Inicia servidor de desenvolvimento |
+| `npm start` | Inicia servidor HTTPS local (somente dev) |
 | `npm run dev` | Alias para npm start |
 | `npm run build` | Gera pasta dist/ otimizada |
 | `npm run clean` | Remove pasta dist/ |
@@ -132,9 +132,11 @@ O comando `npm run build` executa:
 2. ✅ Minifica CSS (remove espaços e comentários)
 3. ✅ Otimiza HTML (remove espaços extras)
 4. ✅ Copia imagens
-5. ✅ Copia servidor Node.js
-6. ✅ Gera `package.json` simplificado
+5. ✅ Copia `CNAME` (domínio customizado)
+6. ✅ Cria `.nojekyll`
 7. ✅ Cria `build-info.json` com metadados
+
+O `server.js` não é copiado para `dist/`: o site de produção é 100% estático.
 
 ### Arquivos Otimizados
 - **CSS**: Minificado (~70% menor)
@@ -146,46 +148,19 @@ O comando `npm run build` executa:
 
 ## 🚀 Deploy
 
-### Opção 1: Node.js Direto
-```bash
-# No servidor
-cd dist
-node server.js
-```
+O site é publicado no **GitHub Pages** pelo workflow [`.github/workflows/pages.yml`](.github/workflows/pages.yml):
 
-### Opção 2: Com PM2
-```bash
-npm install -g pm2
-cd dist
-pm2 start server.js --name "xcoreng-site"
-pm2 save
-```
+1. Dispara em todo push na branch `main` (ou manualmente em **Actions → Deploy to GitHub Pages → Run workflow**).
+2. Roda `node build.js` (Node 24).
+3. Confere que `dist/index.html` e `dist/CNAME` existem.
+4. Publica `dist/` no GitHub Pages com o domínio `xcoreng.com`.
 
-### Opção 3: Docker
-```dockerfile
-FROM node:20-alpine
-WORKDIR /app
-COPY dist/ .
-EXPOSE 3000
-CMD ["node", "server.js"]
-```
+### Configuração única no GitHub
+1. Em **Settings → Pages → Build and deployment**, escolha **Source: GitHub Actions**.
+2. Em **Custom domain**, digite `xcoreng.com`, salve e, depois que o DNS propagar, marque **Enforce HTTPS**. Com deploy via Actions, o GitHub usa o domínio desta tela; o arquivo `CNAME` em `dist/` fica como registro do domínio esperado e é checado pelo workflow.
+3. DNS do domínio (ver [CNAME-SETUP.md](CNAME-SETUP.md)): registros `A` do apex para `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153` e `CNAME` de `www` para `xcoreng.github.io`.
 
-### Opção 4: Com Nginx (Proxy Reverso)
-```nginx
-server {
-    listen 80;
-    server_name xcoreng.com;
-
-    location / {
-        proxy_pass http://localhost:3000;
-        proxy_http_version 1.1;
-        proxy_set_header Upgrade $http_upgrade;
-        proxy_set_header Connection 'upgrade';
-        proxy_set_header Host $host;
-        proxy_cache_bypass $http_upgrade;
-    }
-}
-```
+O certificado HTTPS de produção é emitido pelo próprio GitHub Pages. Os certificados de `.cert/` servem apenas para o servidor local.
 
 ---
 
@@ -204,15 +179,11 @@ server {
 
 ## 🔧 Configuração
 
-### Porta do Servidor
-Por padrão usa porta 3000. Para alterar, edite `server.js`:
+### Portas do Servidor Local (dev)
+O servidor local usa `3443` (HTTPS) e `3000` (redireciona para HTTPS). Para alterar, edite `server.js`:
 ```javascript
-const PORT = 3000; // Altere aqui
-```
-
-### Variáveis de Ambiente (Opcional)
-```bash
-PORT=8080 node server.js
+const HTTP_PORT = 3000;
+const HTTPS_PORT = 3443;
 ```
 
 ---
@@ -251,7 +222,8 @@ MIT License - veja LICENSE para mais detalhes.
 ## 🎯 Roadmap
 
 - [x] Design minimalista
-- [x] Servidor Node.js
+- [x] Servidor Node.js (dev)
+- [x] Deploy automático no GitHub Pages
 - [x] Sistema de build
 - [x] Documentação completa
 - [ ] Formulário de contato
