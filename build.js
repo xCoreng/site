@@ -66,34 +66,18 @@ if (fs.existsSync('./img')) {
     console.log(`${colors.green}✓${colors.reset} Imagens copiadas (${images.length} arquivo(s))`);
 }
 
-// Copiar server.js para produção
-fs.copyFileSync('./server.js', path.join(distDir, 'server.js'));
-console.log(`${colors.green}✓${colors.reset} server.js copiado`);
+// server.js NÃO é copiado: o servidor HTTPS local é apenas para desenvolvimento.
+// Produção é publicada como site estático no GitHub Pages (.github/workflows/pages.yml).
 
-// Copiar CNAME (importante para domínio customizado)
+// Copiar CNAME (importante para domínio customizado no GitHub Pages)
 if (fs.existsSync('./CNAME')) {
     fs.copyFileSync('./CNAME', path.join(distDir, 'CNAME'));
     console.log(`${colors.green}✓${colors.reset} CNAME copiado`);
 }
 
-// Criar package.json simplificado para produção
-const prodPackage = {
-    name: "xcoreng-site",
-    version: "1.0.0",
-    description: "xcoreng Official Site - Production Build",
-    main: "server.js",
-    scripts: {
-        start: "node server.js"
-    },
-    author: "xCor.Eng",
-    license: "MIT"
-};
-
-fs.writeFileSync(
-    path.join(distDir, 'package.json'),
-    JSON.stringify(prodPackage, null, 2)
-);
-console.log(`${colors.green}✓${colors.reset} package.json criado`);
+// .nojekyll: GitHub Pages serve os arquivos como estão, sem processamento Jekyll
+fs.writeFileSync(path.join(distDir, '.nojekyll'), '');
+console.log(`${colors.green}✓${colors.reset} .nojekyll criado`);
 
 // Gerar relatório de build
 const buildInfo = {
@@ -101,8 +85,7 @@ const buildInfo = {
     version: "1.0.0",
     files: {
         html: fs.statSync(path.join(distDir, 'index.html')).size,
-        css: fs.statSync(path.join(distDir, 'style.css')).size,
-        js: fs.statSync(path.join(distDir, 'server.js')).size
+        css: fs.statSync(path.join(distDir, 'style.css')).size
     }
 };
 
@@ -113,5 +96,4 @@ fs.writeFileSync(
 
 console.log(`\n${colors.blue}📦 Build concluído com sucesso!${colors.reset}`);
 console.log(`${colors.yellow}📁 Arquivos de produção em: ./dist/${colors.reset}`);
-console.log(`\n${colors.green}Para executar a versão de produção:${colors.reset}`);
-console.log(`   cd dist && node server.js\n`);
+console.log(`\n${colors.green}Deploy:${colors.reset} push na branch main publica dist/ no GitHub Pages.\n`);
