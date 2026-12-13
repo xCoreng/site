@@ -10,6 +10,18 @@
 - Add a card for the article to `blog/articles/index.html`.
 - Keep the article's own design. Add only the site links (Home, Articles) and the meta tags below.
 
+## End-of-article structure
+
+Every article ends in this order, as in the HFT on FPGA article:
+
+1. **Byline in the header**: author name, role, date, reading time and LinkedIn, with the 52px round author photo (`img/author.jpg`, 288x288 JPEG) beside it.
+2. **Conclusion**: the last numbered section.
+3. **About the author**: the `section.author` box, with the same `img/author.jpg` at 88px. It comes right after the conclusion, before the glossary.
+4. **Glossary**: inside a `<details class="fold">` toggle, closed by default, with the term count under the title.
+5. **References**: also inside a `<details class="fold">` toggle, closed by default, with the source count.
+
+The small script at the end of the page opens a toggle when a link points inside it (citations `#ref-N`, the `#glossary` and `#references` TOC links, or a direct URL hash), and opens every toggle before printing. Keep the `h2` ids inside `<summary>` so the table of contents links keep working.
+
 ## Social preview (LinkedIn, X, etc.)
 Every article ships with a large full-width link preview:
 
