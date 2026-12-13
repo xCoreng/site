@@ -63,7 +63,7 @@
                 <a href="#advisory">Advisory</a>
                 <a href="#contact" class="nav-cta">Contact</a>
             </nav>
-            <div class="status" aria-hidden="true"><i></i><span>Simulated feed</span><time id="clk">--:--:-- UTC</time></div>
+            <div class="status"><i></i><span id="feed">Live feed · updates every 120 s</span><time id="clk">--:--:-- UTC</time></div>
         </div>
         <div class="tape" aria-hidden="true">
             <div class="tape-win"><div class="tape-track" id="tape"></div></div>
@@ -298,25 +298,60 @@
         const clock = () => { const d = new Date(); clk.textContent = pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) + ':' + pad(d.getUTCSeconds()) + ' UTC'; };
         clock(); if (!rm) setInterval(clock, 1000);
 
-        /* ---------- ticker tape (random walk, simulated) ---------- */
-        const syms = [['USDC/BRL', 5.42, 4], ['USD/BRL', 5.431, 4], ['EUR/USD', 1.084, 4], ['BTC/USD', 97250, 0], ['ETH/USD', 3610, 1], ['USDT/BRL', 5.419, 4], ['GBP/USD', 1.271, 4], ['XAU/USD', 2650, 1]];
-        const tape = $('#tape'), cells = [];
+        /* ---------- ticker tape (live public market data, refreshed every 120 s) ---------- */
+        // Sources (free, keyless, CORS-enabled): Coinbase Exchange (BTC, ETH in USD),
+        // Binance (USDT/BRL, USDC/BRL), AwesomeAPI (USD/BRL, EUR/USD, GBP/USD, XAU/USD).
+        // Change % is the 24 h change reported by each source. On failure the last value stays, dimmed.
+        const REFRESH = 120000;
+        const syms = [['USDC/BRL', 4], ['USD/BRL', 4], ['EUR/USD', 4], ['BTC/USD', 0], ['ETH/USD', 2], ['USDT/BRL', 4], ['GBP/USD', 4], ['XAU/USD', 2]].map(([n, d]) => ({ n, d, v: null, ch: null, ok: false }));
+        const bySym = Object.fromEntries(syms.map(s => [s.n, s]));
+        const tape = $('#tape'), cells = [], feed = $('#feed');
         for (let k = 0; k < 2; k++) for (const s of syms) {
             const it = document.createElement('span'); it.className = 'ti';
             const n = document.createElement('b'), p = document.createElement('i'), c = document.createElement('em');
-            n.textContent = s[0]; it.append(n, p, c); tape.append(it);
-            cells.push({ s, p, c });
+            n.textContent = s.n; p.textContent = '--'; it.append(n, p, c); tape.append(it);
+            cells.push({ s, it, p, c });
         }
-        const tapeUpd = () => {
-            for (const s of syms) s.v = (s.v || s[1]) * (1 + rnd(-.0005, .0005));
+        const getJ = async u => {
+            const ac = new AbortController(), to = setTimeout(() => ac.abort(), 10000);
+            try { const r = await fetch(u, { signal: ac.signal, cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return await r.json(); }
+            finally { clearTimeout(to); }
+        };
+        const put = (n, v, ch) => { const s = bySym[n]; if (isFinite(v) && v > 0) { s.v = v; s.ch = isFinite(ch) ? ch : null; s.ok = true; } };
+        const sources = [
+            async () => { for (const [n, id] of [['BTC/USD', 'BTC-USD'], ['ETH/USD', 'ETH-USD']]) {
+                const j = await getJ('https://api.exchange.coinbase.com/products/' + id + '/stats');
+                put(n, +j.last, (j.last / j.open - 1) * 100);
+            } },
+            async () => {
+                const j = await getJ('https://api.binance.com/api/v3/ticker/24hr?symbols=' + encodeURIComponent('["USDTBRL","USDCBRL"]') + '&type=MINI');
+                for (const t of j) put(t.symbol === 'USDTBRL' ? 'USDT/BRL' : 'USDC/BRL', +t.lastPrice, (t.lastPrice / t.openPrice - 1) * 100);
+            },
+            async () => {
+                const j = await getJ('https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-USD,GBP-USD,XAU-USD');
+                for (const [k, n] of [['USDBRL', 'USD/BRL'], ['EURUSD', 'EUR/USD'], ['GBPUSD', 'GBP/USD'], ['XAUUSD', 'XAU/USD']]) if (j[k]) put(n, +j[k].bid, +j[k].pctChange);
+            }
+        ];
+        const render = () => {
             for (const o of cells) {
-                const s = o.s, ch = (s.v / s[1] - 1) * 100;
-                o.p.textContent = s.v.toFixed(s[2]);
-                o.c.textContent = (ch >= 0 ? '+' : '') + ch.toFixed(2) + '%';
-                o.c.className = ch >= 0 ? 'up' : 'dn';
+                const s = o.s;
+                o.it.classList.toggle('stale', !s.ok);
+                o.p.textContent = s.v == null ? '--' : s.v.toLocaleString('en-US', { minimumFractionDigits: s.d, maximumFractionDigits: s.d });
+                o.c.textContent = s.ch == null ? '' : (s.ch >= 0 ? '+' : '') + s.ch.toFixed(2) + '%';
+                o.c.className = s.ch == null ? '' : s.ch >= 0 ? 'up' : 'dn';
             }
         };
-        tapeUpd(); if (!rm) setInterval(tapeUpd, 900);
+        const tapeUpd = async () => {
+            for (const s of syms) s.ok = false;
+            const res = await Promise.allSettled(sources.map(f => f()));
+            const live = syms.filter(s => s.ok).length;
+            render();
+            feed.classList.toggle('off', live === 0);
+            feed.textContent = live === 0 ? 'Feed unavailable · retrying in 120 s' : live < syms.length ? 'Live feed (partial) · updates every 120 s' : 'Live feed · updates every 120 s';
+            feed.title = 'Last update ' + new Date().toISOString().slice(11, 19) + ' UTC. 24 h change. Sources: Coinbase, Binance, AwesomeAPI.';
+            if (res.some(r => r.status === 'rejected')) console.warn('ticker: some sources failed', res.filter(r => r.status === 'rejected').map(r => String(r.reason)));
+        };
+        tapeUpd(); setInterval(tapeUpd, REFRESH);
 
         /* ---------- order book + candles ---------- */
         const TICK = .0005, BASE = 5.42, NC = 60;
