@@ -47,6 +47,22 @@ const minifiedCSS = cssContent
 fs.writeFileSync(path.join(distDir, 'style.css'), minifiedCSS);
 console.log(`${colors.green}✓${colors.reset} style.css minificado`);
 
+// Folha de estilo padrão xCoreng (css/xcoreng.css): copiar e minificar a pasta css/
+if (fs.existsSync('./css')) {
+    fs.mkdirSync(path.join(distDir, 'css'), { recursive: true });
+    fs.readdirSync('./css').filter(f => f.endsWith('.css')).forEach(f => {
+        const min = fs.readFileSync(path.join('./css', f), 'utf8')
+            .replace(/\/\*[\s\S]*?\*\//g, '')
+            .replace(/\s+/g, ' ')
+            .replace(/\s*{\s*/g, '{')
+            .replace(/\s*}\s*/g, '}')
+            .replace(/\s*;\s*/g, ';')
+            .trim();
+        fs.writeFileSync(path.join(distDir, 'css', f), min);
+    });
+    console.log(`${colors.green}✓${colors.reset} css/ (padrão de design) copiado`);
+}
+
 // Copiar e otimizar HTML
 let htmlContent = fs.readFileSync('./index.html', 'utf8');
 // Remove espaços extras entre tags
