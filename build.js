@@ -66,6 +66,12 @@ if (fs.existsSync('./img')) {
     console.log(`${colors.green}✓${colors.reset} Imagens copiadas (${images.length} arquivo(s))`);
 }
 
+// Copiar seção de artigos (blog/) mantendo a estrutura de pastas
+if (fs.existsSync('./blog')) {
+    fs.cpSync('./blog', path.join(distDir, 'blog'), { recursive: true });
+    console.log(`${colors.green}✓${colors.reset} Seção blog/ copiada`);
+}
+
 // server.js NÃO é copiado: o servidor HTTPS local é apenas para desenvolvimento.
 // Produção é publicada como site estático no GitHub Pages (.github/workflows/pages.yml).
 
