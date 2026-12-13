@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HFT on FPGA: Anatomy of an Order in Nanoseconds | xCor.Eng</title>
+<meta name="description" content="Architecture, the tick-to-trade journey, pre-trade risk, regulation and the economics of ultra-low-latency trading on FPGAs, with a focus on B3. By Alexandre Brandão Lustosa, xCoreng Technologies.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/c2c9b9c6-6a78-405e-9c44-e363056ef0cd/hft-on-fpga/">
+<link rel="icon" type="image/png" href="/img/Logo.png">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCor.Eng">
+<meta property="og:title" content="HFT on FPGA: Anatomy of an Order in Nanoseconds">
+<meta property="og:description" content="Architecture, the tick-to-trade journey, pre-trade risk, regulation and the economics of ultra-low-latency trading on FPGAs, with a focus on B3. By Alexandre Brandão Lustosa, xCoreng Technologies.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/c2c9b9c6-6a78-405e-9c44-e363056ef0cd/hft-on-fpga/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/c2c9b9c6-6a78-405e-9c44-e363056ef0cd/hft-on-fpga/img/cover.jpg">
+<meta property="article:published_time" content="2026-12-13">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(34px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 10px;letter-spacing:-.01em}
+.head p{margin:0;color:#A9BEE8;font-size:19px}
+.byline{font-size:15px;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline b{color:#F4F8FF;font-size:17px;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin-top:12px;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint)}
+.note p{margin:4px 0 0}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block}
+.note.warn{background:var(--warnbg)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--mintbg)}.note.math .nl{color:var(--mint)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px 0;border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace}
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+pre code{background:none;padding:0;color:#D6E6FF;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.gloss p{margin:10px 0;padding-left:14px;border-left:2px solid var(--line)}
+.refs{max-width:760px;margin:0 auto}
+.refs ol{list-style:none;padding:0;font-size:14.5px}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:8px 0;border-top:1px solid var(--line)}
+.refs li:target{background:var(--tint)}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+.author{max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:20px}.author{grid-template-columns:minmax(0,1fr)}figure{margin:28px 0}}
+@media(max-width:600px){table{font-size:13px}body{font-size:16px}.lead{font-size:19px}}
+@media print{nav.toc,.copy{display:none}body{background:#fff;font-size:11pt}.hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ figure,.note,.code,table,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3{break-after:avoid}figure{margin:18px 0}
+ footer,.author,th{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}}
+@page{size:A4;margin:14mm 14mm}
+.sitenav{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:4px 0 14px}.sitenav a{color:#A9BEE8;text-decoration:none;font:500 14px Inter,sans-serif}.sitenav a:hover,.sitenav a:focus-visible{color:#4FD8FF}.sitenav .home{display:flex;align-items:center;gap:10px;color:#F4F8FF;font:700 18px 'Space Grotesk',sans-serif}.sitenav .home img{width:28px;height:auto}.sitenav .links{display:flex;gap:18px}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <nav class="sitenav" aria-label="Site"><a class="home" href="/"><img src="/img/Logo.png" alt="">xCor.Eng</a><span class="links"><a href="/">Home</a><a href="/blog/articles/">Articles</a></span></nav>
+    <img src="img/cover.jpg" alt="Isometric illustration of an FPGA chip on a field of glossy blue tiles, with light beams for market data in, orders out and the PCIe control plane" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>HFT on FPGA: Anatomy of an Order in Nanoseconds</h1>
+      <p>Architecture, the tick-to-trade journey, pre-trade risk, regulation and the economics of ultra-low-latency trading in silicon.</p>
+    </div>
+    <div class="byline"><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 36 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#executive-summary">Executive summary</a><a href="#1-the-race-for-nanoseconds">The race for nanoseconds</a><a href="#2-the-fpga-on-one-page-why-silicon-beats-software-on-the-critical-path">The FPGA on one page</a><a href="#3-the-tick-to-trade-journey-in-eight-blocks">The tick-to-trade journey in eight blocks</a><a href="#4-reference-architecture-data-plane-control-plane-and-time">Reference architecture</a><a href="#5-the-c4-model-applied">The C4 model applied</a><a href="#6-true-cut-through-what-wire-time-allows">True cut-through</a><a href="#7-pre-trade-risk-and-regulation">Pre-trade risk and regulation</a><a href="#8-the-brazilian-case-b3-in-focus">The Brazilian case</a><a href="#9-ecosystem-and-state-of-the-art">Ecosystem and state of the art</a><a href="#10-cost-benefit-and-a-decision-tree">Cost-benefit and a decision tree</a><a href="#11-from-zero-to-the-lab-an-mvp-in-four-milestones">From zero to the lab</a><a href="#12-conclusion-where-the-race-is-heading">Conclusion</a><a href="#glossary">Glossary</a><a href="#references">References</a></div></nav>
+<main>
+<article>
+<p class="lead">Between the instant a market data packet reaches the card and the instant the responding order begins to leave it, a few hundred nanoseconds now suffice: less time than light needs to cross a football field inside an optical fiber. Within that interval, a purpose-built circuit parses the packet, updates the book, decides, checks risk and transmits. This article opens that black box block by block and shows when it justifies its cost, and when it does not.</p>
+<h2 id="executive-summary">Executive summary</h2>
+<ul>
+<li><strong>The race is economic before it is technical.</strong> In FTSE 100 stocks, the modal latency race lasts 5 to 10 microseconds, more than 20% of volume trades in races, and the six fastest firms win more than 80% of them <a class="cite" href="#ref-5">[5]</a>. Second place pays for adverse selection.</li>
+<li><strong>FPGAs win on the critical path by replacing instructions with circuitry.</strong> A 25 GbE reference design with parser, order book, simple strategy and inline risk sits in the order of 150 to 450 ns wire-to-wire. The 13.9 ns STAC-T0 record <a class="cite" href="#ref-1">[1]</a> measures network I/O with minimal logic, not a complete strategy.</li>
+<li><strong>Wire time is a non-negotiable floor.</strong> Each byte takes 0.8 ns at 10 GbE and 0.32 ns at 25 GbE; a price ending at byte 100 arrives 80 ns after the start of the frame at 10 GbE. Good architectures decide as soon as the decisive field arrives.</li>
+<li><strong>Pre-trade risk is mandatory.</strong> SEC Rule 15c3-5 <a class="cite" href="#ref-7">[7]</a>, MiFID II RTS 6, CVM Resolution 35 <a class="cite" href="#ref-10">[10]</a> and B3's LiNe <a class="cite" href="#ref-11">[11]</a> require controls that prevent erroneous orders from entering the market. Corrupting the FCS of a frame in flight is a last resort, not the primary control.</li>
+<li><strong>B3 particularities change the design.</strong> Binary UMDF uses SBE with a market-by-order (MBO) book, A/B feeds and snapshot recovery, with no TCP gap-recovery channel <a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-14">[14]</a>. Order entry runs over TCP (EntryPoint FIX 4.4 or Binary EntryPoint FIXP+SBE) <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-16">[16]</a>, requiring a hardware TCP stack or a hybrid model.</li>
+<li><strong>FPGAs are not for everyone.</strong> For most proprietary desks, C++ with <em>kernel bypass</em> at 1 to 3 µs delivers most of the benefit at a fraction of the cost. Silicon pays off in the contest for the front of the queue, given co-location, a stable strategy and sufficient volume.</li>
+</ul>
+<h2 id="1-the-race-for-nanoseconds">1. The race for nanoseconds</h2>
+<p>Why spend millions for a few tens of nanoseconds? Because in a continuous limit order book, arriving first separates profit from loss.</p>
+<h3 id="the-economic-rationale">The economic rationale</h3>
+<p>Budish, Cramton and Shim showed that the continuous limit order book inherently creates mechanical arbitrage whenever public information moves fair value: when the index future ticks up, every resting offer in the constituents becomes stale at once, and the first to reach them captures the difference. They propose <em>frequent batch auctions</em> as a market design response <a class="cite" href="#ref-6">[6]</a>.</p>
+<p>Speed is valuable through three mechanisms:</p>
+<ol>
+<li><strong>Adverse selection.</strong> A market maker must cancel its quotes as soon as fair value moves. If a faster competitor <em>snipes</em> first, the quote is filled at a stale price. Cancellation speed is insurance.</li>
+<li><strong>Queue priority.</strong> Under price-time priority, a good queue position raises the probability of a fill without paying the <em>spread</em>.</li>
+<li><strong>Latency arbitrage.</strong> Dislocations between correlated instruments (future versus cash basket, full-size versus mini, one asset on two venues) last microseconds; only the first to react profits.</li>
+</ol>
+<p>Aquilina, Budish and O'Neill quantified the phenomenon for the BIS using London Stock Exchange message data <a class="cite" href="#ref-5">[5]</a>:</p>
+<ul>
+<li>roughly one race per minute per FTSE 100 stock;</li>
+<li>a modal race duration of 5 to 10 microseconds;</li>
+<li>more than 20% of volume traded in races;</li>
+<li>a latency arbitrage "tax" of about 0.42 basis points of volume, roughly GBP 60 million per year in the UK and on the order of USD 5 billion per year in global equities;</li>
+<li>the six fastest firms winning over 80% of races;</li>
+<li>eliminating latency arbitrage would cut the cost of liquidity by about 17%.</li>
+</ul>
+<aside class="note exec"><span class="nl">For the executive</span><p>The decisive figure is concentration. If six firms win more than 80% of races <a class="cite" href="#ref-5">[5]</a>, the seventh does not receive 7% of the pie: it receives almost nothing and still absorbs adverse selection.</p></aside>
+<h3 id="the-physics-5-nanoseconds-per-meter">The physics: 5 nanoseconds per meter</h3>
+<p>Light covers about 30 cm per nanosecond in a vacuum. In optical fiber, with a refractive index near 1.47, it propagates at roughly two thirds of that speed: about 4.9 to 5 ns per meter, or 5 µs per kilometer <a class="cite" href="#ref-24">[24]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>An extra 10-meter patch cord between your rack and the exchange switch costs about 50 ns <a class="cite" href="#ref-24">[24]</a>, comparable to the entire strategy and risk logic of a good FPGA design. In co-location, centimeters of cable belong in the spreadsheet.</p></aside>
+<p>Hence exchanges equalize co-location cable lengths, and no silicon compensates for another building, city or the public cloud.</p>
+<h3 id="orders-of-magnitude">Orders of magnitude</h3>
+<p>Except for STAC, values are orders of magnitude for well-tuned systems, measured wire-to-wire (<em>tick-to-trade</em>).</p>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Approach</th>
+<th style="text-align: left;">Typical tick-to-trade</th>
+<th style="text-align: left;">Variation (<em>jitter</em>)</th>
+<th style="text-align: left;">Remarks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Linux kernel sockets</td>
+<td style="text-align: left;">5 to 20 µs, tails of tens of µs</td>
+<td style="text-align: left;">High</td>
+<td style="text-align: left;">Interrupts, copies, context switches</td>
+</tr>
+<tr>
+<td style="text-align: left;">C++ with <em>kernel bypass</em> (OpenOnload/ef_vi, DPDK)</td>
+<td style="text-align: left;">1 to 3 µs</td>
+<td style="text-align: left;">Medium, depends on core isolation and cache</td>
+<td style="text-align: left;">Best cost-benefit for most desks</td>
+</tr>
+<tr>
+<td style="text-align: left;">FPGA, complete logic (parser, book, strategy, risk)</td>
+<td style="text-align: left;">150 to 450 ns</td>
+<td style="text-align: left;">Low, a few cycles</td>
+<td style="text-align: left;">Requires hardware team and co-location</td>
+</tr>
+<tr>
+<td style="text-align: left;">STAC-T0, Exegy/AMD (April 2024)</td>
+<td style="text-align: left;">13.9 ns minimum <a class="cite" href="#ref-1">[1]</a></td>
+<td style="text-align: left;">Measured by dedicated equipment <a class="cite" href="#ref-1">[1]</a></td>
+<td style="text-align: left;">Network I/O with minimal logic, not a strategy <a class="cite" href="#ref-1">[1]</a></td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-latencia"><img src="img/latencia.jpg" alt="Typical tick-to-trade latency by technology, from Linux kernel sockets (5 to 20 µs) and C++ with kernel bypass (1 to 3 µs) to a complete FPGA pipeline (150 to 450 ns) and the 13.9 ns STAC-T0 network I/O record. Values other than STAC-T0 are orders of magnitude for well-tuned systems." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Typical tick-to-trade latency by technology, from Linux kernel sockets (5 to 20 µs) and C++ with kernel bypass (1 to 3 µs) to a complete FPGA pipeline (150 to 450 ns) and the 13.9 ns STAC-T0 network I/O record. Values other than STAC-T0 are orders of magnitude for well-tuned systems.</figcaption></figure>
+
+<aside class="note warn"><span class="nl">Caution</span><p>Comparing 13.9 ns <a class="cite" href="#ref-1">[1]</a> with a real strategy is comparing a sprinter with a marathon runner. A production system with a market-by-order book, strategy and risk sits an order of magnitude higher.</p></aside>
+<h2 id="2-the-fpga-on-one-page-why-silicon-beats-software-on-the-critical-path">2. The FPGA on one page: why silicon beats software on the critical path</h2>
+<p>An FPGA (<em>Field-Programmable Gate Array</em>) is a chip whose logic is defined after fabrication. Rather than executing instructions, it is configured to <em>be</em> the circuit, turning the path from market data to order into a physical assembly line with every stage operating in parallel.</p>
+<h3 id="the-building-blocks">The building blocks</h3>
+<ul>
+<li><strong>LUTs and CLBs.</strong> The <em>Look-Up Table</em>, a small memory implementing any 6-input Boolean function, is the elementary logic cell; with flip-flops and carry logic it forms CLBs (<em>Configurable Logic Blocks</em>), which host comparators, state machines and field decoders.</li>
+<li><strong>BRAM and UltraRAM.</strong> On-chip memories with one- or two-cycle access and configurable width: the natural home of the order book, instrument tables and risk limits. UltraRAM, in AMD UltraScale+ devices, provides larger blocks suited to market-by-order books.</li>
+<li><strong>DSP slices.</strong> Dedicated multiply-accumulate blocks for fair value, weighted averages and linear signals; the Alveo UL3524 has 1,680 <a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>Transceivers.</strong> High-speed SerDes (GTY and GTF at AMD; equivalents at Altera) convert the serial line signal into parallel words. They are the entry and exit points and a material share of the latency budget; AMD quotes below 3 ns on the UL3524 <a class="cite" href="#ref-3">[3]</a>.</li>
+</ul>
+<h3 id="fpga-cpu-gpu-and-asic-side-by-side">FPGA, CPU, GPU and ASIC side by side</h3>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Criterion</th>
+<th style="text-align: left;">CPU</th>
+<th style="text-align: left;">GPU</th>
+<th style="text-align: left;">FPGA</th>
+<th style="text-align: left;">ASIC</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Execution model</td>
+<td style="text-align: left;">Sequential instructions, a few cores</td>
+<td style="text-align: left;">Thousands of batched threads (SIMT)</td>
+<td style="text-align: left;">Dedicated pipelined circuit</td>
+<td style="text-align: left;">Fixed dedicated circuit</td>
+</tr>
+<tr>
+<td style="text-align: left;">Single-event latency</td>
+<td style="text-align: left;">Microseconds with network</td>
+<td style="text-align: left;">Poor: built for throughput</td>
+<td style="text-align: left;">Tens to hundreds of ns</td>
+<td style="text-align: left;">Lowest possible</td>
+</tr>
+<tr>
+<td style="text-align: left;">Predictability</td>
+<td style="text-align: left;">Depends on cache, OS, interrupts</td>
+<td style="text-align: left;">Low for isolated events</td>
+<td style="text-align: left;">High, counted in cycles</td>
+<td style="text-align: left;">High</td>
+</tr>
+<tr>
+<td style="text-align: left;">Time to change logic</td>
+<td style="text-align: left;">Minutes</td>
+<td style="text-align: left;">Minutes</td>
+<td style="text-align: left;">Hours (synthesis) to weeks (verification)</td>
+<td style="text-align: left;">Months to years, new tape-out</td>
+</tr>
+<tr>
+<td style="text-align: left;">Entry cost</td>
+<td style="text-align: left;">Low</td>
+<td style="text-align: left;">Medium</td>
+<td style="text-align: left;">High (card, IP, team)</td>
+<td style="text-align: left;">Very high (millions)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Typical HFT use</td>
+<td style="text-align: left;">Control plane, microsecond strategies</td>
+<td style="text-align: left;">Off-path research and model training</td>
+<td style="text-align: left;">Data plane, risk gateways</td>
+<td style="text-align: left;">Rare, very large firms</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="determinism-without-exaggeration">Determinism, without exaggeration</h3>
+<p>The source material speaks of "absolute determinism"; the correct term is <em>high predictability</em>. In the FPGA fabric, a synchronous path always takes the same number of cycles, with no garbage collection, context switches or cache misses. Wire-to-wire latency still varies for real reasons:</p>
+<ul>
+<li><strong>Word alignment.</strong> A field may fall anywhere in the 64-bit word, shifting its availability by one cycle.</li>
+<li><strong>Clock domain crossing (CDC).</strong> Asynchronous FIFOs add one or two cycles of uncertainty.</li>
+<li><strong>Message position.</strong> A datagram's third message arrives tens of nanoseconds after the first.</li>
+<li><strong>Egress contention.</strong> If TX is already sending another order, the new one waits.</li>
+</ul>
+<aside class="note prac"><span class="nl">In practice</span><p>A good FPGA design exhibits jitter of a few nanoseconds, one or two clock cycles (2.5 to 6.5 ns), against microsecond tails in software. The advantage is enormous, but it is not zero, and anyone who promises zero has not measured with an optical tap.</p></aside>
+<h2 id="3-the-tick-to-trade-journey-in-eight-blocks">3. The tick-to-trade journey in eight blocks</h2>
+<p>Follow one event: a new sell order our strategy considers cheap. Blocks 1 and 2 lie outside our chip but shape what happens inside it; Blocks 3 to 8 form the critical path a hardware team controls. Timings are orders of magnitude for a 25 GbE reference design unless sourced.</p>
+<figure id="fig-jornada"><img src="img/jornada.jpg" alt="The tick-to-trade journey of a single market event in eight blocks, from the exchange matching engine and co-location network to RX, parsing, order book, strategy, pre-trade risk and order transmission. Blocks 1 and 2 lie outside the FPGA; Blocks 3 to 8 form the hardware critical path." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The tick-to-trade journey of a single market event in eight blocks, from the exchange matching engine and co-location network to RX, parsing, order book, strategy, pre-trade risk and order transmission. Blocks 1 and 2 lie outside the FPGA; Blocks 3 to 8 form the hardware critical path.</figcaption></figure>
+
+<h3 data-n="1" class="bh" id="block-1-the-event-is-born-in-the-matching-engine">Block 1: The event is born in the matching engine</h3><div class="blk"><div class="bi"><span>What happens</span><p>A participant submits a sell order; the exchange <em>matching engine</em> validates it and, finding no contra-side, rests it in the book. The publisher serializes the event into a binary message sent over UDP <em>multicast</em>.</p></div><div class="bi"><span>Typical time</span><p>Outside our control and outside the wire-to-wire measurement; it depends on exchange architecture and load.</p></div><div class="bi"><span>Common pitfall</span><p>Assuming feed order mirrors internal event order across channels; instruments may sit on different multicast channels with independent sequences.</p></div><div class="bi"><span>For the executive</span><p>The exchange is the race's reference clock; its internal latency is, in principle, equal for all clients on a channel, so the advantage is contested downstream.</p></div></div>
+<p>On Nasdaq, the event is a 36-byte ITCH 5.0 <code>'A'</code> message (<em>Add Order, No MPID Attribution</em>): message type (1), stock locate (2), tracking number (2), timestamp in nanoseconds since midnight (6), order reference number (8), buy/sell indicator (1), shares (4), stock symbol in ASCII (8) and price (4, with four implied decimal places) <a class="cite" href="#ref-18">[18]</a>. Several such messages share a MoldUDP64 datagram, with a 20-byte header (10-byte session, 8-byte sequence number, 2-byte message count) and a 2-byte length prefix per message <a class="cite" href="#ref-19">[19]</a>.</p>
+<p>At B3, the equivalent is Binary UMDF: little-endian SBE (<em>Simple Binary Encoding</em>) messages over UDP multicast, with a 16-byte packet header (ChannelID, SequenceVersion, SequenceNumber, SendingTime) and a 12-byte SBE header <a class="cite" href="#ref-12">[12]</a>. The feed is <em>market by order</em> (MBO): every individual order is published <a class="cite" href="#ref-12">[12]</a>.</p>
+<h3 data-n="2" class="bh" id="block-2-fiber-switch-and-the-co-location-rack">Block 2: Fiber, switch and the co-location rack</h3><div class="blk"><div class="bi"><span>What happens</span><p>The packet crosses the exchange distribution network and the co-location switch, then fiber or copper to our card's port.</p></div><div class="bi"><span>Typical time</span><p>About 5 ns per meter of fiber <a class="cite" href="#ref-24">[24]</a>; Layer 1 switches (physical replication without reading the frame) add a few nanoseconds, low-latency Layer 2/3 switches hundreds (orders of magnitude).</p></div><div class="bi"><span>Common pitfall</span><p>Shaving 20 ns of logic while the rack cable is 8 meters too long, or an intermediate switch runs <em>store-and-forward</em> (buffering the whole frame before forwarding).</p></div><div class="bi"><span>For the executive</span><p>This block is a contract, not code. Rack position, connection type and cable length are worth as much as months of engineering.</p></div></div>
+<p>Redundancy is also defined here: the exchange publishes identical A and B feeds over distinct paths, and B3's guidance is to process the first copy and discard the duplicate <a class="cite" href="#ref-12">[12]</a> (Section 4).</p>
+<h3 data-n="3" class="bh" id="block-3-serdes-pcs-and-mac-light-becomes-64-bit-words">Block 3: SerDes, PCS and MAC: light becomes 64-bit words</h3><div class="blk"><div class="bi"><span>What happens</span><p>The optical module (SFP28) converts light into an electrical signal. The transceiver recovers the clock and deserializes the stream; the PCS (<em>Physical Coding Sublayer</em>) performs 64b/66b block alignment and descrambling; the MAC (<em>Media Access Control</em>) detects the start of frame and hands bytes to the fabric without waiting for the end of the packet.</p></div><div class="bi"><span>Typical time</span><p>30 to 80 ns across transceiver, PCS and MAC in conventional configurations (order of magnitude); low-latency transceivers take less than 3 ns for their portion <a class="cite" href="#ref-3">[3]</a>.</p></div><div class="bi"><span>Common pitfall</span><p>Using the vendor's standard MAC IP, built for throughput, with internal FIFOs, aligners and FCS verification before release. It works perfectly and costs tens of nanoseconds.</p></div><div class="bi"><span>For the executive</span><p>Ultra-low-latency IP pays off most here; rewriting a MAC and PCS is a project in itself.</p></div></div>
+<p>The source material conflates bus width and clock frequency. 10GBASE-R runs at 10.3125 GBd with 64b/66b encoding; the typical parallel interface is 32 bits at about 322.27 MHz (≈3.1 ns per cycle) or 64 bits at 156.25 MHz (6.4 ns). 25GBASE-R, at 25.78125 GBd, commonly uses 64 bits at about 390.6 MHz (2.56 ns per cycle; order of magnitude, implementation dependent). "64 bits at 322 MHz" at 10 GbE would exceed 20 Gb/s.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>A low-latency MAC releases bytes while computing the FCS (the frame's CRC-32) in parallel, so downstream logic may act on a packet that proves corrupt at its last byte. Errors on short links are rare, but the design needs a policy: risk-layer price bands, cross-checks against the redundant feed and an "invalid frame" signal that cancels whatever still can be.</p></aside>
+<h3 data-n="4" class="bh" id="block-4-the-parser-from-packet-to-field">Block 4: The parser: from packet to field</h3><div class="blk"><div class="bi"><span>What happens</span><p>A state machine walks the Ethernet (14 bytes), IPv4 (20) and UDP (8) headers, filters by multicast group and port, reads the exchange header (MoldUDP64 or UMDF), splits messages and extracts fields by <em>byte offset</em>.</p></div><div class="bi"><span>Typical time</span><p>2 to 4 cycles after the field arrives, about 5 to 10 ns at 25 GbE; wire time to the field dominates, 30 to 40 ns at 25 GbE for a price near byte 100 (order of magnitude).</p></div><div class="bi"><span>Common pitfall</span><p>A parser that waits for the whole packet, or assumes one message per packet. In MoldUDP64 <a class="cite" href="#ref-19">[19]</a> and UMDF <a class="cite" href="#ref-12">[12]</a>, a datagram carries several variable-length messages whose boundaries rarely align with a 64-bit word.</p></div><div class="bi"><span>For the executive</span><p>Parsers are exchange- and version-specific; every new schema means hardware and verification work.</p></div></div>
+<p>Consider ITCH. Ethernet, IPv4 and UDP total 42 bytes; the MoldUDP64 header adds 20 <a class="cite" href="#ref-19">[19]</a> and the first length prefix 2, so the <code>'A'</code> message begins at byte 64 of the frame. Per the specification <a class="cite" href="#ref-18">[18]</a>, side is at message offset 19, shares at 20, stock at 24 and price at bytes 32 to 35, so the first price ends at frame byte 100: about 32 ns of wire time from the first Ethernet byte at 25 GbE, 80 ns at 10 GbE.</p>
+<p>For B3 Binary UMDF, the 42 bytes of network headers plus the 16-byte packet header and 12-byte SBE header <a class="cite" href="#ref-12">[12]</a> place the first message body near byte 70, with price and quantity a few tens of bytes later, depending on the templateID. SBE is little-endian <a class="cite" href="#ref-12">[12]</a> and ITCH big-endian <a class="cite" href="#ref-18">[18]</a>; in hardware, byte swapping is free wiring.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>The parser does not "read"; it knows that at cycle N the price sits on specific bus lanes and registers them. The source material calls this "counting cycles", with one caveat: message alignment varies per packet, so a good parser computes offsets dynamically with <em>barrel shifters</em> rather than assuming fixed positions.</p></aside>
+<h3 data-n="5" class="bh" id="block-5-the-order-book-in-hardware">Block 5: The order book in hardware</h3><div class="blk"><div class="bi"><span>What happens</span><p>The extracted event (add, modify, cancel or execute) updates the book, which then publishes the new best bid and offer to the strategy and, if required, the depth of the first levels.</p></div><div class="bi"><span>Typical time</span><p>2 to 6 cycles for <em>top of book</em>, about 5 to 15 ns at 25 GbE; 15 to 50 ns for a market-by-order book requiring table lookup and level recomputation (order of magnitude).</p></div><div class="bi"><span>Common pitfall</span><p>Designing the book as a price array indexed by instrument ID, forgetting that an MBO feed publishes individual orders. Processing a cancel or execution requires knowing that order's price and side, hence an order-to-level table.</p></div><div class="bi"><span>For the executive</span><p>Universe size and book depth set the memory required and often the card model; full depth across thousands of instruments does not fit a top-of-book budget for twenty contracts.</p></div></div>
+<p>The source material's "1 to 3 cycles using the instrument ID as the address" holds for a top-of-book on a few instruments. In an MBO feed such as B3's <a class="cite" href="#ref-12">[12]</a>, a cancel may carry only the order identifier, so the hardware needs a BRAM or UltraRAM hash table mapping each order to instrument, side, price and remaining quantity. Collisions, deletions and partial fills make it one of the hardest blocks to verify; large universes may need HBM or DDR, with traded instruments cached on the critical path.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>A wrong book is worse than a slow one. A deletion lost to a hash collision leaves a phantom price at the top, and the strategy will fire at it. The hardware book needs cross-validation against a software replica and an alarm that disables the strategy on divergence.</p></aside>
+<h3 data-n="6" class="bh" id="block-6-strategy-and-signal">Block 6: Strategy and signal</h3><div class="blk"><div class="bi"><span>What happens</span><p>The decision logic compares the new best price with fair value, applies a minimum edge and the available quantity, and emits a trigger with price and quantity.</p></div><div class="bi"><span>Typical time</span><p>1 to 4 cycles, 3 to 15 ns at 25 GbE (order of magnitude), for comparisons and simple fixed-point arithmetic.</p></div><div class="bi"><span>Common pitfall</span><p>Placing a model that changes weekly, or floating-point arithmetic, on the critical path: timing fails to close, cycles accumulate and months slip.</p></div><div class="bi"><span>For the executive</span><p>The right division of labor is "hardware fires, software thinks": the CPU recomputes fair value and thresholds in micro- or milliseconds; the FPGA only compares and reacts.</p></div></div>
+<p>The typical Brazilian case pairs two contracts that should move together. If the full-size index future rallies before the mini's best offer adjusts, the mini's fair value exceeds that offer; if the difference covers the minimum edge (costs, fees, execution risk), the strategy buys. Fair value may be computed with DSP slices or written by the CPU into a register. Section 5 implements this comparison in SystemVerilog.</p>
+<h3 data-n="7" class="bh" id="block-7-pre-trade-risk-and-order-assembly">Block 7: Pre-trade risk and order assembly</h3><div class="blk"><div class="bi"><span>What happens</span><p>In parallel with the decision, comparators check price band, maximum quantity, exposure and position, message rate and <em>kill switch</em> state, while the order generator fills a pre-built frame <em>template</em> with only the variable fields: price, quantity, order ID, sequence numbers and checksums.</p></div><div class="bi"><span>Typical time</span><p>2 to 6 cycles for risk and assembly combined, about 15 to 40 ns at 25 GbE (order of magnitude); risk runs in parallel, but merging its verdict with the trigger costs at least one cycle.</p></div><div class="bi"><span>Common pitfall</span><p>Assuming "parallel risk" means "free risk". The verdict must be ready before the order's decisive field goes out on the wire; otherwise the only remedy is to abort the frame, a last resort discussed in Section 7.</p></div><div class="bi"><span>For the executive</span><p>Regulation requires controls that prevent erroneous orders from <em>entering</em> the market <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-10">[10]</a>. Hardware risk is the first line of defense; B3's LiNe <a class="cite" href="#ref-11">[11]</a> and Line EntryPoint <a class="cite" href="#ref-16">[16]</a> follow, outside your latency control.</p></div></div>
+<p>The source material's "TCP/IP + OUCH" needs two corrections. OUCH is Nasdaq's protocol; B3 order entry uses EntryPoint over FIX 4.4 <a class="cite" href="#ref-16">[16]</a> or Binary EntryPoint with FIXP and SBE <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-15">[15]</a>. Either way, the transport is stateful TCP (sequence, acknowledgment, window, retransmission). The options are a full hardware TCP stack, expensive and hard to validate, or, more commonly, a hybrid model: the host owns the session (establishment, heartbeats, retransmission) and the FPGA injects pre-computed segments, updating sequence, acknowledgment and checksum at trigger time. Host and FPGA must share this state carefully: an out-of-order sequence number tears down the connection.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>The TCP checksum sits in the header, ahead of the payload, yet depends on it. If the price is known only at the last moment, the hardware must update the checksum incrementally (template checksum plus the variable fields' contribution) in one or two cycles, one reason "transmit before deciding" is harder than it appears (Section 6).</p></aside>
+<h3 data-n="8" class="bh" id="block-8-tx-acknowledgment-position-and-reconciliation">Block 8: TX, acknowledgment, position and reconciliation</h3><div class="blk"><div class="bi"><span>What happens</span><p>The TX MAC serializes the frame and appends the FCS; the order crosses the switch, the exchange <em>order entry gateway</em> and its risk controls to the matching engine. The returning <em>execution report</em> updates the hardware position, and a DMA copy lets the CPU reconcile and recalibrate limits.</p></div><div class="bi"><span>Typical time</span><p>30 to 80 ns for TX MAC, PCS and transceiver in conventional configurations (order of magnitude); the acknowledgment depends on the exchange gateway and engine, typically microseconds, outside the wire-to-wire measurement.</p></div><div class="bi"><span>Common pitfall</span><p>Tracking position only on the CPU. Before the acknowledgment, hardware may fire again on the same signal; without hardware pending-order and position counters, the system "buys the entire book" in a burst.</p></div><div class="bi"><span>For the executive</span><p>Reconciliation against the exchange <em>drop copy</em> <a class="cite" href="#ref-16">[16]</a> and the audit trail lets the firm tell the regulator and the board what happened, in what order and why.</p></div></div>
+<p>The acknowledgment closes the loop: in market making, the fill shifts inventory and quotes; in arbitrage, one leg's execution triggers or confirms the other. Hardware handles the immediate reaction, the CPU handles P&amp;L, daily limits and reporting. In co-location, acknowledgments arrive in microseconds; milliseconds signal congestion, rejection or session trouble and should raise an alert.</p>
+<h3 id="latency-budget">Latency budget</h3>
+<p>The table summarizes the wire-to-wire path of a 25 GbE reference design (order of magnitude, not a product measurement), from the first bit of the market data packet at the RX port to the first bit of the order at the TX port; Blocks 1 and 2 and the acknowledgment lie outside it.</p>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Block</th>
+<th style="text-align: left;">Stage</th>
+<th style="text-align: left;">Range (order of magnitude)</th>
+<th style="text-align: left;">Reference value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">1</td>
+<td style="text-align: left;">Matching engine and publication</td>
+<td style="text-align: left;">Outside wire-to-wire measurement</td>
+<td style="text-align: left;">n/a</td>
+</tr>
+<tr>
+<td style="text-align: left;">2</td>
+<td style="text-align: left;">Fiber and co-location switch</td>
+<td style="text-align: left;">Outside measurement (≈5 ns/m <a class="cite" href="#ref-24">[24]</a>)</td>
+<td style="text-align: left;">n/a</td>
+</tr>
+<tr>
+<td style="text-align: left;">3</td>
+<td style="text-align: left;">RX: transceiver, PCS and MAC</td>
+<td style="text-align: left;">30 to 80 ns</td>
+<td style="text-align: left;">45 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">4</td>
+<td style="text-align: left;">Parser, including wire time to the decisive field</td>
+<td style="text-align: left;">40 to 90 ns</td>
+<td style="text-align: left;">55 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">5</td>
+<td style="text-align: left;">Order book (top of book or MBO)</td>
+<td style="text-align: left;">15 to 50 ns</td>
+<td style="text-align: left;">25 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">6</td>
+<td style="text-align: left;">Strategy and signal</td>
+<td style="text-align: left;">5 to 40 ns</td>
+<td style="text-align: left;">15 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">7</td>
+<td style="text-align: left;">Parallel risk and order assembly</td>
+<td style="text-align: left;">15 to 40 ns</td>
+<td style="text-align: left;">20 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">3 to 8</td>
+<td style="text-align: left;">Integration: CDC, FIFOs, A/B arbitration</td>
+<td style="text-align: left;">15 to 70 ns</td>
+<td style="text-align: left;">25 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">8</td>
+<td style="text-align: left;">TX: MAC, PCS and transceiver</td>
+<td style="text-align: left;">30 to 80 ns</td>
+<td style="text-align: left;">45 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;"><strong>Total</strong></td>
+<td style="text-align: left;"><strong>Wire-to-wire</strong></td>
+<td style="text-align: left;"><strong>150 to 450 ns</strong></td>
+<td style="text-align: left;"><strong>≈230 ns</strong></td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-orcamento"><img src="img/orcamento.jpg" alt="Wire-to-wire latency budget of a 25 GbE reference design, broken down by block, totaling 150 to 450 ns with a reference value of about 230 ns. Nearly half of the budget is consumed at the RX and TX edges and in wire time rather than in strategy logic." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Wire-to-wire latency budget of a 25 GbE reference design, broken down by block, totaling 150 to 450 ns with a reference value of about 230 ns. Nearly half of the budget is consumed at the RX and TX edges and in wire time rather than in strategy logic.</figcaption></figure>
+
+<aside class="note exec"><span class="nl">For the executive</span><p>Nearly half the budget sits at the edges (RX and TX) and in wire time, not in the strategy; hence the competition on transceivers <a class="cite" href="#ref-3">[3]</a> and the price of low-latency MAC IP. Strategy is usually the cheapest part in nanoseconds and the most expensive in verification hours.</p></aside>
+<h2 id="4-reference-architecture-data-plane-control-plane-and-time">4. Reference architecture: data plane, control plane and time</h2>
+<p>An FPGA trading system pairs a fast, narrow path that does very little very quickly with a slow, wide path that does everything else. Separating them cleanly is the project's most important architectural decision.</p>
+<figure id="fig-arquitetura"><img src="img/arquitetura.jpg" alt="Reference architecture separating the FPGA data plane (ingress, A/B arbitration, parser, book, trigger, inline risk and order egress) from the host CPU control plane, linked by PCIe with CSRs and DMA and synchronized by PTP. The narrow fast path handles the critical path; the wide slow path handles parameters, sessions, recovery and audit." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Reference architecture separating the FPGA data plane (ingress, A/B arbitration, parser, book, trigger, inline risk and order egress) from the host CPU control plane, linked by PCIe with CSRs and DMA and synchronized by PTP. The narrow fast path handles the critical path; the wide slow path handles parameters, sessions, recovery and audit.</figcaption></figure>
+
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Aspect</th>
+<th style="text-align: left;">Data plane (FPGA)</th>
+<th style="text-align: left;">Control plane (host CPU)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Target latency</td>
+<td style="text-align: left;">150 to 450 ns wire-to-wire (order of magnitude)</td>
+<td style="text-align: left;">Microseconds to milliseconds</td>
+</tr>
+<tr>
+<td style="text-align: left;">Responsibilities</td>
+<td style="text-align: left;">Ingress, A/B arbitration, parsing, book, trigger, inline risk, order assembly and egress</td>
+<td style="text-align: left;">Parameters, limits, heavier fair-value models, TCP sessions, book recovery, P&amp;L, logging, audit</td>
+</tr>
+<tr>
+<td style="text-align: left;">Interface</td>
+<td style="text-align: left;">Optical 10/25 GbE transceivers on the exchange network</td>
+<td style="text-align: left;">PCIe with DMA and <em>kernel bypass</em>; corporate network</td>
+</tr>
+<tr>
+<td style="text-align: left;">Rate of change</td>
+<td style="text-align: left;">Weeks (synthesis, timing, verification)</td>
+<td style="text-align: left;">Daily or intraday</td>
+</tr>
+<tr>
+<td style="text-align: left;">Typical failure</td>
+<td style="text-align: left;">Logic error that repeats within nanoseconds</td>
+<td style="text-align: left;">Delay, process hang, session loss</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="pcie-dma-and-csrs">PCIe, DMA and CSRs</h3>
+<p>PCIe carries two kinds of traffic: <em>Control and Status Registers</em> (CSRs), through which the CPU writes fair value, edges, limits and the kill switch and reads counters; and DMA (<em>Direct Memory Access</em>), through which the FPGA copies timestamped messages, orders and acknowledgments to host memory. PCIe stays off the tick-to-trade path.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>CPU parameter writes are asynchronous to the pipeline. A 40-bit fair value split across two 32-bit registers may be observed half-written. The classic remedy is the shadow register: the CPU writes all fields, then a commit bit that copies them atomically into the active registers.</p></aside>
+<h3 id="book-synchronization-snapshot-plus-incremental">Book synchronization: snapshot plus incremental</h3>
+<p>At startup or after packet loss, the book must be rebuilt. At B3: join and queue the incremental channel, read instrument definitions, read the <em>snapshot</em>, discard incrementals with sequence numbers at or below the snapshot's last processed one, and apply the rest <a class="cite" href="#ref-12">[12]</a>. With no TCP recovery channel <a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-14">[14]</a>, a packet lost on both feeds means returning to the snapshot.</p>
+<p>Mature designs let the CPU rebuild the book and load it into the FPGA, with the strategy disabled for that instrument; the hardware only detects the gap (a sequence jump) and raises a flag.</p>
+<h3 id="ab-feed-arbitration-in-hardware">A/B feed arbitration in hardware</h3>
+<p>With identical messages and sequence numbers on A and B, hardware arbitration is a comparator: expected sequence, process; less than or equal to the last, discard; greater, a gap, and the logic briefly waits for the other feed's copy before declaring loss <a class="cite" href="#ref-12">[12]</a>. It costs a few cycles, and the first arrival always wins.</p>
+<h3 id="time-ptp-and-rts-25">Time: PTP and RTS 25</h3>
+<p>Every event needs a reliable timestamp, for audit and latency measurement. PTP (<em>Precision Time Protocol</em>, IEEE 1588) <a class="cite" href="#ref-25">[25]</a> delivers sub-microsecond accuracy with hardware support. For HFT, MiFID II RTS 25 requires at most 100 µs divergence from UTC and 1 µs granularity or better <a class="cite" href="#ref-9">[9]</a>: ample headroom at nanosecond scale, but traceability must be documented.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Measure wire-to-wire with optical taps and hardware-timestamping capture cards, as STAC-T0 itself did with the Arista 7130 MetaWatch <a class="cite" href="#ref-1">[1]</a>. Internal cycle counters help debug stages but cannot see the transceiver or optical module.</p></aside>
+<h2 id="5-the-c4-model-applied">5. The C4 model applied</h2>
+<p>The C4 model describes a system at four zoom levels (context, containers, components, code), serving audiences from investment approvers to RTL authors.</p>
+<h3 id="level-1-context">Level 1: Context</h3>
+<p>The system faces two worlds: the exchange, from which it receives market data over UDP multicast (ITCH at Nasdaq, Binary UMDF at B3) and to which it sends orders over TCP (OUCH at Nasdaq; EntryPoint or Binary EntryPoint at B3) <a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-16">[16]</a><a class="cite" href="#ref-18">[18]</a>; and the trading desk and risk function, which adjust parameters, monitor telemetry and can trigger the kill switch.</p>
+<h3 id="level-2-containers">Level 2: Containers</h3>
+<p>The co-location rack holds two containers: the FPGA card, on the exchange fibers, running the data plane; and the host server, linked to the card over PCIe and to the corporate network, running the C++ control plane.</p>
+<figure id="fig-c4n12"><img src="img/c4n12.jpg" alt="C4 model, Levels 1 and 2: the trading system in context with the exchange (UDP multicast market data, TCP order entry) and the trading desk and risk function, and its two containers in the co-location rack, the FPGA card and the host server." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> C4 model, Levels 1 and 2: the trading system in context with the exchange (UDP multicast market data, TCP order entry) and the trading desk and risk function, and its two containers in the co-location rack, the FPGA card and the host server.</figcaption></figure>
+
+<h3 id="level-3-components">Level 3: Components</h3>
+<p>Inside the FPGA, the chain follows Blocks 3 to 8: RX transceiver and PCS, RX MAC, A/B arbitration, parser, book, strategy, risk, order generator, TX MAC and TX transceiver. Alongside sit the CSR bank and DMA engine on PCIe and the PTP-disciplined timestamp module <a class="cite" href="#ref-25">[25]</a>.</p>
+<figure id="fig-c4n3"><img src="img/c4n3.jpg" alt="C4 model, Level 3: the component chain inside the FPGA, from receive transceiver and PCS through MAC, A/B arbitration, parser, book, strategy, risk and order generator to the transmit transceiver, alongside the CSR bank, DMA engine and PTP-disciplined timestamp module." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> C4 model, Level 3: the component chain inside the FPGA, from receive transceiver and PCS through MAC, A/B arbitration, parser, book, strategy, risk and order generator to the transmit transceiver, alongside the CSR bank, DMA engine and PTP-disciplined timestamp module.</figcaption></figure>
+
+<h3 id="level-4-code">Level 4: Code</h3>
+<p>The source material's example has issues any RTL reviewer would flag; the revised version follows.</p>
+<div class="code"><div class="codebar"><span>strategy_trigger.sv · SystemVerilog</span><button type="button" class="copy">Copy</button></div><pre><code class="language-systemverilog">// strategy_trigger: buy-decision core (teaching example)
+// Prices in unsigned fixed point with PRICE_FRAC implied decimal places.
+// E.g., PRICE_FRAC = 4 -&gt; 123.4500 is represented as 1234500.
+module strategy_trigger #(
+    parameter int PRICE_W    = 40,  // fixed-point price width
+    parameter int QTY_W      = 32,  // quantity width
+    parameter int PRICE_FRAC = 4    // implied decimal places (documentation)
+) (
+    input  logic               clk,
+    input  logic               rst,            // SYNCHRONOUS reset, active high (design choice)
+
+    // Book update: book_valid is a 1-cycle pulse per event
+    input  logic               book_valid,
+    input  logic [PRICE_W-1:0] best_ask_price,
+    input  logic [QTY_W-1:0]   best_ask_qty,
+
+    // Parameters from CSRs (stable; updated through shadow registers)
+    input  logic               enable,         // strategy enable
+    input  logic [PRICE_W-1:0] fair_price,     // computed fair value
+    input  logic [PRICE_W-1:0] min_edge,       // minimum required edge
+    input  logic [QTY_W-1:0]   min_qty,        // minimum worthwhile size
+    input  logic [QTY_W-1:0]   max_qty,        // per-order limit
+
+    // Output to the risk/assembly block: valid/ready handshake
+    output logic               order_valid,
+    input  logic               order_ready,
+    output logic [PRICE_W-1:0] order_price,
+    output logic [QTY_W-1:0]   order_qty
+);
+
+    // ---------------- Combinational logic ----------------
+    logic [PRICE_W:0] ask_plus_edge;  // 1 extra bit: prevents overflow in the sum
+    logic             edge_ok;
+    logic             qty_ok;
+    logic             fire;
+    logic [QTY_W-1:0] qty_clip;
+
+    always_comb begin
+        ask_plus_edge = {1'b0, best_ask_price} + {1'b0, min_edge};
+        edge_ok       = (ask_plus_edge &lt;= {1'b0, fair_price});
+        qty_ok        = (best_ask_qty &gt;= min_qty);
+        // Never request more than the limit: min(available, max_qty)
+        qty_clip      = (best_ask_qty &lt; max_qty) ? best_ask_qty : max_qty;
+        fire          = enable &amp;&amp; book_valid &amp;&amp; edge_ok &amp;&amp; qty_ok
+                        &amp;&amp; (qty_clip != '0);
+    end
+
+    // ---------------- Output register ----------------
+    // Synchronous reset: simplifies timing and is the usual recommendation
+    // for AMD FPGAs; an asynchronous reset with a synchronizer is also valid.
+    always_ff @(posedge clk) begin
+        if (rst) begin
+            order_valid &lt;= 1'b0;
+            order_price &lt;= '0;
+            order_qty   &lt;= '0;
+        end else if (order_valid &amp;&amp; !order_ready) begin
+            // Backpressure: hold the order stable until it is accepted.
+            // A new signal in this interval is deliberately dropped:
+            // a stale opportunity must not be queued.
+        end else if (fire) begin
+            order_valid &lt;= 1'b1;            // order ready on the next cycle
+            order_price &lt;= best_ask_price;
+            order_qty   &lt;= qty_clip;
+        end else begin
+            order_valid &lt;= 1'b0;
+        end
+    end
+
+endmodule
+</code></pre></div>
+<p>Changes relative to the original:</p>
+<ul>
+<li><strong>Corrected structure.</strong> The original called an <code>always_ff</code> block "purely combinational logic". Logic now sits in <code>always_comb</code>, the output register in <code>always_ff</code>; the decision follows the book event by one cycle.</li>
+<li><strong>Explicit fixed-point price.</strong> <code>PRICE_W</code> bits with <code>PRICE_FRAC</code> implied decimals, like ITCH <code>Price(4)</code> <a class="cite" href="#ref-18">[18]</a>, replace a generic <code>[31:0]</code>; the sum carries an overflow bit.</li>
+<li><strong>Parameters versus CSRs.</strong> Widths are parameters; business values (fair value, edge, lots) arrive via CSRs.</li>
+<li><strong>Minimum-edge condition.</strong> The trigger is <code>best_ask_price + min_edge &lt;= fair_price</code>, the source material's own rule, with no subtraction that could underflow.</li>
+<li><strong>Valid/ready handshake.</strong> AXI-Stream style: the order survives a busy TX, and a stale signal is never queued.</li>
+<li><strong>Bounded quantity.</strong> The original copied <code>best_ask_qty</code>, so 50,000 contracts at the top meant buying 50,000. Quantity is now min(available, <code>max_qty</code>), never zero.</li>
+<li><strong>Enable and reset.</strong> <code>enable</code> lets the desk disable the strategy without recompiling; the synchronous reset is a documented choice that must be consistent project-wide.</li>
+</ul>
+<aside class="note warn"><span class="nl">Caution</span><p>This module fires on every book update while the condition persists. Re-entry protection (pending orders, maximum position, message rate) belongs in the independent risk block: the logic that wants to buy must be separate from the logic that authorizes the purchase.</p></aside>
+<h2 id="6-true-cut-through-what-wire-time-allows">6. True cut-through: what wire time allows</h2>
+<p><em>Cut-through</em> means processing a packet while it is still arriving. The source material pushes the idea to its limit: transmitting the order before the market data packet has fully arrived. This is possible, but depends on one question: at which byte does the decisive information sit?</p>
+<figure id="fig-cutthrough"><img src="img/cutthrough.jpg" alt="True cut-through on the wire: the arrival time of the decisive field at 10 GbE and 25 GbE versus the start of order transmission, including the speculative-transmission window bounded by the TCP checksum at byte 50 of the outbound frame." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> True cut-through on the wire: the arrival time of the decisive field at 10 GbE and 25 GbE versus the start of order transmission, including the speculative-transmission window bounded by the TCP checksum at byte 50 of the outbound frame.</figcaption></figure>
+
+<h3 id="wire-time-arithmetic">Wire-time arithmetic</h3>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Quantity</th>
+<th style="text-align: left;">10 GbE</th>
+<th style="text-align: left;">25 GbE</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Time per byte</td>
+<td style="text-align: left;">0.8 ns</td>
+<td style="text-align: left;">0.32 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">Minimum frame (64 bytes + 8 preamble + 12 inter-frame gap)</td>
+<td style="text-align: left;">≈67 ns</td>
+<td style="text-align: left;">≈27 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">To the end of the price in the first ITCH <code>'A'</code> message (byte 100)</td>
+<td style="text-align: left;">≈80 ns</td>
+<td style="text-align: left;">≈32 ns</td>
+</tr>
+<tr>
+<td style="text-align: left;">Full 1,400-byte UMDF packet</td>
+<td style="text-align: left;">≈1.1 µs</td>
+<td style="text-align: left;">≈450 ns</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="note math"><span class="nl">Quick math</span><p>Waiting for the price costs about 80 ns at 10 GbE and 32 ns at 25 GbE; waiting for a full large UMDF packet, over 1 µs and 450 ns. Moving from 10 to 25 GbE, where offered, beats months of logic optimization.</p></aside>
+<h3 id="when-transmission-can-begin-before-reception-ends">When transmission can begin before reception ends</h3>
+<p>Three cases arise:</p>
+<ol>
+<li><strong>The decisive field arrives early.</strong> The decision is made around byte 100, and the order starts leaving well before the inbound packet ends. This is the most favorable case and the most common for simple strategies.</li>
+<li><strong>The decisive field comes last or in a later message.</strong> In ITCH <code>'A'</code>, price is the last field <a class="cite" href="#ref-18">[18]</a>; if the opportunity lies in the fifth message, nothing leaves before it arrives.</li>
+<li><strong>Speculative transmission.</strong> TX sends the preamble and Ethernet, IP and TCP headers (54 bytes, about 17 ns at 25 GbE) while the decision is made. If the answer is "no", the frame must be aborted through FCS corruption (Section 7).</li>
+</ol>
+<p>Speculation has a physical limit the source material omits: the TCP checksum sits at byte 50 of the frame (14 bytes of Ethernet, 20 of IP and 16 into the TCP header) and depends on the payload. Decision and final price must therefore be known before byte 50 of the order leaves. The real gain is a few tens of bytes, not the entire frame.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>"send before receiving" pays off only when the decisive field arrives early and the decision is short. Design starts from "at which byte do I know?", not from the technique.</p></aside>
+<h2 id="7-pre-trade-risk-and-regulation">7. Pre-trade risk and regulation</h2>
+<p>An FPGA strategy can send thousands of erroneous orders before a human notices, so every relevant jurisdiction requires pre-trade controls that prevent them from <em>entering</em> the market, not merely detect them afterwards.</p>
+<figure id="fig-risco"><img src="img/risco.jpg" alt="Pre-trade risk checks executed in parallel in hardware (price collar, fat-finger check, maximum notional, exposure and position, message throttle and kill switch), combined by a logical AND before order release, with FCS corruption shown only as a last-resort abort path." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Pre-trade risk checks executed in parallel in hardware (price collar, fat-finger check, maximum notional, exposure and position, message throttle and kill switch), combined by a logical AND before order release, with FCS corruption shown only as a last-resort abort path.</figcaption></figure>
+
+<h3 id="what-regulation-requires">What regulation requires</h3>
+<ul>
+<li><strong>United States, SEC Rule 15c3-5.</strong> The Market Access Rule requires broker-dealers with market access to maintain pre-trade <em>market access controls</em>, under their "direct and exclusive" control, that prevent the entry of orders exceeding credit or capital thresholds and of orders erroneous in price or size <a class="cite" href="#ref-7">[7]</a>. FINRA continues to treat it as a supervisory priority <a class="cite" href="#ref-8">[8]</a>.</li>
+<li><strong>European Union, MiFID II.</strong> For algorithmic trading, RTS 6 (Commission Delegated Regulation (EU) 2017/589) requires price collars, maximum order value and volume, message limits and a kill switch; RTS 25 governs clock synchronization <a class="cite" href="#ref-9">[9]</a>.</li>
+<li><strong>Brazil, CVM Resolution 35.</strong> Article 16 covers orders received through direct market access (DMA). Paragraph 1 requires traceability of order origin and a "system for the control and management of pre-trade risks", with operational limits and parameters to identify erroneous orders; Paragraph 2 requires monitoring, controlling and acting on orders exceeding each client's limits <a class="cite" href="#ref-10">[10]</a>. Article 18 requires exchanges to have CVM-approved DMA rules <a class="cite" href="#ref-10">[10]</a>.</li>
+<li><strong>B3, LiNe and Line EntryPoint.</strong> LiNe Trading, integrated with PUMA (B3's trading platform), checks orders ahead of the matching engine and rejects breaches of limits such as TMOC and TMOV (maximum buy and sell order size) and SPCI and SPVI (potential balance per instrument), set per participant and client for DMA, desk and advisor flow <a class="cite" href="#ref-11">[11]</a>. Line EntryPoint applies pre-trade limits at order entry <a class="cite" href="#ref-16">[16]</a>.</li>
+</ul>
+<h3 id="typical-hardware-checks">Typical hardware checks</h3>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Check</th>
+<th style="text-align: left;">Mechanism</th>
+<th style="text-align: left;">Typical cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Price band (<em>collar</em>)</td>
+<td style="text-align: left;">Compares price with a reference plus or minus a tolerance</td>
+<td style="text-align: left;">1 cycle</td>
+</tr>
+<tr>
+<td style="text-align: left;">Maximum size (<em>fat-finger check</em>)</td>
+<td style="text-align: left;">Compares quantity with the per-instrument limit</td>
+<td style="text-align: left;">1 cycle</td>
+</tr>
+<tr>
+<td style="text-align: left;">Maximum notional</td>
+<td style="text-align: left;">Price times quantity, in a DSP slice, against a limit</td>
+<td style="text-align: left;">1 to 2 cycles</td>
+</tr>
+<tr>
+<td style="text-align: left;">Exposure and position</td>
+<td style="text-align: left;">Position plus pending plus new order, against a limit</td>
+<td style="text-align: left;">1 to 2 cycles</td>
+</tr>
+<tr>
+<td style="text-align: left;">Message rate (<em>throttle</em>)</td>
+<td style="text-align: left;">Counter per time window</td>
+<td style="text-align: left;">1 cycle</td>
+</tr>
+<tr>
+<td style="text-align: left;"><em>Kill switch</em></td>
+<td style="text-align: left;">CSR bit or physical input that blocks everything</td>
+<td style="text-align: left;">0 to 1 cycle</td>
+</tr>
+</tbody>
+</table></div>
+<p>(Cycle costs are orders of magnitude; the comparators run in parallel and the final result is a logical AND.)</p>
+<h3 id="the-fcs-corruption-technique">The FCS-corruption technique</h3>
+<p>The source material describes an industry technique: if a violation is detected after the order starts leaving, the TX MAC deliberately appends an invalid FCS and the receiver discards the frame. It is the only way to "cancel" a frame on the wire, born of the window opened by speculative transmission (Section 6). Its limitations are serious:</p>
+<ul>
+<li><strong>The first switch may not drop it.</strong> A store-and-forward switch drops the frame at once; a cut-through switch may forward it to the exchange gateway NIC, which drops it. Same outcome, but outside your control.</li>
+<li><strong>Error counters.</strong> Invalid-FCS frames register as link errors and, in volume, may trigger exchange alarms, investigation or disconnection.</li>
+<li><strong>Regulation speaks of preventing entry</strong> <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-10">[10]</a>. An aborted frame technically does not enter, but relying on that as the primary mechanism is hard to defend in an audit.</li>
+<li><strong>TCP complicates matters.</strong> If the aborted frame consumed a sequence number in the FPGA's session state, the session may become inconsistent; a discarded frame must not alter connection state.</li>
+</ul>
+<aside class="note warn"><span class="nl">Caution</span><p>FCS corruption must be the last resort, not the primary control. The preferred design completes the risk decision before the first payload byte leaves or, at the latest, before the end of the frame, under a policy validated and documented by compliance. If the latency budget only closes by aborting frames frequently, the problem lies in the budget.</p></aside>
+<h2 id="8-the-brazilian-case-b3-in-focus">8. The Brazilian case: B3 in focus</h2>
+<p>B3 runs equities, derivatives and FX on one platform, the PUMA Trading System: an opportunity (cross-market correlations in one data center) with its own technical specifics.</p>
+<figure id="fig-b3"><img src="img/b3.jpg" alt="The B3 setup: Binary UMDF market data (SBE, market by order, A/B incremental feeds, instrument definition and snapshot recovery) and TCP order entry through EntryPoint or Binary EntryPoint, with LiNe and Line EntryPoint pre-trade risk ahead of the PUMA matching engine." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> The B3 setup: Binary UMDF market data (SBE, market by order, A/B incremental feeds, instrument definition and snapshot recovery) and TCP order entry through EntryPoint or Binary EntryPoint, with LiNe and Line EntryPoint pre-trade risk ahead of the PUMA matching engine.</figcaption></figure>
+
+<h3 id="market-data-binary-umdf">Market data: Binary UMDF</h3>
+<p>Binary UMDF, based on SBE, replaced FIX/FAST as B3's high-performance standard <a class="cite" href="#ref-14">[14]</a>. Its main characteristics <a class="cite" href="#ref-12">[12]</a>:</p>
+<ul>
+<li>little-endian SBE over UDP multicast, packets of up to 1,400 bytes;</li>
+<li>a 16-byte packet header and a 12-byte SBE header;</li>
+<li>MBO only in SBE (price-level aggregation and top of book are available only in FAST);</li>
+<li>incremental channels with A and B feeds, an instrument definition channel, a snapshot channel and a C feed for disaster recovery;</li>
+<li>no TCP gap-recovery channel: recovery is via snapshot <a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-14">[14]</a>.</li>
+</ul>
+<p>On March 23, 2026, the feed carried about 883.2 million MBO messages (654.0 million Bovespa segment, 229.2 million BM&amp;F segment), peaking at 0.26 million in one second and 5.6 million in one minute <a class="cite" href="#ref-13">[13]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>0.26 million messages per second <a class="cite" href="#ref-13">[13]</a> averages one every 3.8 µs, comfortable for a pipeline consuming a message in a few cycles. The challenge is bursts, when dozens of messages arrive together and the MBO book cannot drop any.</p></aside>
+<h3 id="order-entry">Order entry</h3>
+<p>B3 offers EntryPoint over FIX 4.4 <a class="cite" href="#ref-16">[16]</a> and Binary EntryPoint (B3 BOE, FIXP with SBE) <a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-15">[15]</a> in parallel. Both run over TCP, with cancel-on-disconnect, flow control, drop copy and a TCP Replayer <a class="cite" href="#ref-16">[16]</a>; the hybrid model of Block 7 applies.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>ITCH and OUCH are Nasdaq protocols; B3's equivalents are Binary UMDF and EntryPoint or Binary EntryPoint. An "ITCH-ready" IP core needs a new parser for B3.</p></aside>
+<h3 id="co-location">Co-location</h3>
+<p>B3 offers hosting and co-location under its own commercial policy <a class="cite" href="#ref-17">[17]</a>; outside it, network latency dominates and the FPGA is irrelevant.</p>
+<h3 id="markets-and-typical-arbitrages">Markets and typical arbitrages</h3>
+<p>B3's most liquid derivatives, WIN (Mini Ibovespa futures), WDO (Mini US dollar futures) and DI1 (One-day Interbank Deposit futures), define most low-latency opportunities in Brazil:</p>
+<ul>
+<li><strong>WIN versus IND versus equities.</strong> The mini and the full-size Ibovespa future (IND) share the same underlying, which also links to the cash basket and index ETFs. A move in the full-size contract or in heavily weighted stocks opens short windows in the mini.</li>
+<li><strong>WDO versus DOL.</strong> The mini dollar is one fifth of the full-size US dollar future (DOL); dislocations between the two books under concentrated flow are the classic mini versus full-size arbitrage.</li>
+<li><strong>Cash versus futures.</strong> The spot-futures basis depends on interest rates and tenor; rapid deviations, particularly around news, create opportunities.</li>
+<li><strong>DI1.</strong> The yield curve has many related maturities (slopes, butterflies); the latency edge typically lies in reacting to moves in the most liquid vertices.</li>
+</ul>
+<p>B3 versus New York strategies, such as Brazilian ADRs, are not nanosecond races: distance imposes tens of milliseconds one way (order of magnitude, at 5 µs per km <a class="cite" href="#ref-24">[24]</a>). The FPGA helps at the local end, but the telecommunications route defines the advantage.</p>
+<h2 id="9-ecosystem-and-state-of-the-art">9. Ecosystem and state of the art</h2>
+<p>The market has matured: purpose-built cards, commercial IP and open alternatives for study.</p>
+<h3 id="cards-and-chips">Cards and chips</h3>
+<ul>
+<li><strong>AMD Alveo UL3524.</strong> Announced in September 2023: a custom 16 nm Virtex UltraScale+ with 64 ultra-low-latency GTF transceivers (below 3 ns in simulation), 780,000 LUTs and 1,680 DSP slices. AMD claims 7x over the previous generation, measured in internal loopback without protocol overhead <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a>.</li>
+<li><strong>Altera Agilex 7 F-Series.</strong> Altera's high-performance family, with partner SmartNIC offerings for HFT <a class="cite" href="#ref-22">[22]</a>.</li>
+<li><strong>Cisco and Exablaze.</strong> Cisco acquired Exablaze, an Australian maker of ultra-low-latency switches and network cards, and continues the Nexus 3550 line <a class="cite" href="#ref-21">[21]</a>.</li>
+</ul>
+<h3 id="the-stac-t0-record">The STAC-T0 record</h3>
+<p>In April 2024, Exegy and AMD reached 13.9 ns in STAC-T0, up to 49% below the previous 24.2 ns record, also set on AMD accelerators <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-26">[26]</a>. The stack comprised the Alveo UL3524, Exegy nxFramework with nxTCP-UDP-10g-ULL IP, a Dell R7525 with an AMD EPYC 7313, and an Arista 7130 MetaWatch for measurement <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-2">[2]</a>.</p>
+<h3 id="frameworks-ip-and-open-source">Frameworks, IP and open source</h3>
+<p>Exegy (nxFramework), Algo-Logic, Magmio and LDA sell frameworks and IP for parsers, books, sessions and risk, promising to cut time-to-market from years to months.</p>
+<p>In open source, Corundum is a 100 Gb/s FPGA NIC published at FCCM 2020 <a class="cite" href="#ref-23">[23]</a>, and its author also maintains verilog-ethernet; neither targets ultra-low latency, but both are excellent for learning. In academia, Lockwood and colleagues presented an FPGA library for HFT in 2012, among the first public, systematic treatments of the problem <a class="cite" href="#ref-20">[20]</a>.</p>
+<h3 id="hls">HLS</h3>
+<p>High-Level Synthesis (e.g., Vitis HLS) generates RTL from C++, suiting fast-changing strategy logic at the cost of cycle-level control; MAC, PCS and parser remain hand-written RTL.</p>
+<h2 id="10-cost-benefit-and-a-decision-tree">10. Cost-benefit and a decision tree</h2>
+<p>The FPGA excels at a narrow problem. The right question is not "how much faster?" but "what is speed worth to my strategy, and what does it cost to get there and stay there?".</p>
+<h3 id="costs">Costs</h3>
+<p>These estimates come from the source material without independent sourcing; treat them as orders of magnitude.</p>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Cost item</th>
+<th style="text-align: left;">Estimate</th>
+<th style="text-align: left;">Impact</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">FPGA card</td>
+<td style="text-align: left;">USD 5,000 to USD 15,000 or more per card (estimate)</td>
+<td style="text-align: left;">One-off; needs a compatible server and optics</td>
+</tr>
+<tr>
+<td style="text-align: left;">Infrastructure and co-location</td>
+<td style="text-align: left;">USD 3,000 to USD 15,000 per month (estimate)</td>
+<td style="text-align: left;">Recurring and mandatory to extract value</td>
+</tr>
+<tr>
+<td style="text-align: left;">Specialized engineering</td>
+<td style="text-align: left;">Scarce RTL, networking and market expertise</td>
+<td style="text-align: left;">Main bottleneck; time-to-market 5 to 10 times that of C++ (estimate)</td>
+</tr>
+<tr>
+<td style="text-align: left;">Intellectual property</td>
+<td style="text-align: left;">Tens of thousands of dollars per license (estimate)</td>
+<td style="text-align: left;">Reduces development from years to months</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="note exec"><span class="nl">For the executive</span><p>The source material's verdict stands. For small and mid-sized operations, C++ with kernel bypass at 1 to 3 µs delivers most of the benefit at a fraction of the cost. The FPGA becomes indispensable in the contest for the top positions, where concentration of wins <a class="cite" href="#ref-5">[5]</a> turns second place into a loss.</p></aside>
+<h3 id="decision-tree">Decision tree</h3>
+<figure id="fig-decisao"><img src="img/decisao.jpg" alt="Decision tree for adopting FPGA trading, based on strategy horizon, co-location availability, competitive landscape, frequency of logic changes, and budget and investment horizon." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Decision tree for adopting FPGA trading, based on strategy horizon, co-location availability, competitive landscape, frequency of logic changes, and budget and investment horizon.</figcaption></figure>
+
+<ol>
+<li><strong>What is the strategy's horizon?</strong> If a decision stays valid for seconds or longer, stop: an FPGA will not pay for itself. If microseconds, continue.</li>
+<li><strong>Is co-location available?</strong> Without it, the network dominates latency; resolve that before discussing silicon.</li>
+<li><strong>Who is the competition?</strong> If profitability depends on beating firms already on FPGAs, C++ will not catch them; if the edge lies in the model rather than speed, C++ probably suffices.</li>
+<li><strong>How often does the logic change?</strong> Daily changes favor software, or a hybrid in which the FPGA fires and the CPU recomputes parameters; stable logic favors hardware.</li>
+<li><strong>What are the budget and investment horizon?</strong> A serious initiative requires a dedicated team and at least a year of build-out (estimate). With less, start with commercial IP or an FPGA risk gateway, which has value even without a proprietary strategy.</li>
+</ol>
+<h2 id="11-from-zero-to-the-lab-an-mvp-in-four-milestones">11. From zero to the lab: an MVP in four milestones</h2>
+<p>A bench prototype teaches the essentials cheaply. The source material's plan is sound, with a few corrections below.</p>
+<h3 id="tools">Tools</h3>
+<p>Start without a card. Verilator, cocotb (Python testbenches), GTKWave and AMD Vivado ML Standard Edition are free; verilog-ethernet and Corundum <a class="cite" href="#ref-23">[23]</a> provide MAC, IP and UDP for study. The main test stimulus is market data pcap replay.</p>
+<h3 id="the-four-milestones">The four milestones</h3>
+<ol>
+<li><strong>UDP echo in hardware.</strong> Receive a datagram, swap source and destination addresses and return it, with no soft-core processor; measure with cycle counters, not from the PC.</li>
+<li><strong>Binary parser.</strong> Start with a simple format (type, instrument, price, quantity), then real messages: ITCH <code>'A'</code> over MoldUDP64 <a class="cite" href="#ref-18">[18]</a><a class="cite" href="#ref-19">[19]</a> or a Binary UMDF subset <a class="cite" href="#ref-12">[12]</a>, with multiple messages per datagram.</li>
+<li><strong>BRAM book and a simple strategy.</strong> A top-of-book for a few instruments and the <code>strategy_trigger</code> module from Section 5, generating an order datagram.</li>
+<li><strong>Real-time control.</strong> Adjust parameters without recompiling, over UART and then PCIe or AXI-Lite, with shadow registers.</li>
+</ol>
+<h3 id="what-to-measure">What to measure</h3>
+<p>Cycles to each field; cycles from decisive field to trigger; LUT, BRAM and DSP utilization; timing slack; burst behavior.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Distrust conclusions drawn at 1 GbE, where each byte takes 8 ns, a minimum frame about 670 ns, and the external PHY adds latency. A "sub-microsecond RTT" measured from a PC does not hold: the PC stack dominates at tens of microseconds. The source material's boards also need revision: the Basys 3 has no Ethernet port and the Arty A7 offers only 10/100 Mb/s. For production-representative work, use 10 GbE or faster transceivers.</p></aside>
+<h2 id="12-conclusion-where-the-race-is-heading">12. Conclusion: where the race is heading</h2>
+<p>The race is approaching the physical floor. The STAC-T0 record fell from 24.2 to 13.9 ns <a class="cite" href="#ref-1">[1]</a>, and transceivers are already quoted below 3 ns <a class="cite" href="#ref-3">[3]</a>. With serious competitors nanoseconds apart, the advantage must come from elsewhere.</p>
+<p>Three trends deserve attention. Signal quality: near the latency limit, whoever decides better within the same budget wins, pushing richer models toward the hardware. Risk as a product: FPGA risk gateways serve brokers that do not race. Market design: frequent batch auctions <a class="cite" href="#ref-6">[6]</a> and the BIS estimates <a class="cite" href="#ref-5">[5]</a> keep alive the debate on whether the race itself is desirable.</p>
+<p>For Brazil, the timing is compelling. B3 has modernized its protocols with Binary UMDF and Binary EntryPoint <a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-15">[15]</a>, the feed peaks at hundreds of millions of messages per day <a class="cite" href="#ref-13">[13]</a>, and WIN, WDO and DI1 have the liquidity to sustain high-frequency trading. Entrants must proceed with clarity: an FPGA is a business decision before an engineering one, and makes sense only when every nanosecond saved has a known price.</p>
+<h2 id="glossary">Glossary</h2><div class="gloss">
+<p><strong>A/B arbitration</strong>: consuming two identical feeds over distinct paths, keeping the first copy of each message and discarding the duplicate by sequence number.</p>
+<p><strong>Adverse selection</strong>: the loss a liquidity provider incurs when filled by a better-informed or faster counterparty.</p>
+<p><strong>BRAM / UltraRAM</strong>: on-chip FPGA memory with one- or two-cycle access, used for books, tables and limits.</p>
+<p><strong>CDC (<em>Clock Domain Crossing</em>)</strong>: signal transfer between clock domains, requiring synchronizers or asynchronous FIFOs and adding cycles.</p>
+<p><strong>Co-location</strong>: hosting a participant's servers in the exchange data center, near the matching engine.</p>
+<p><strong>CSR (<em>Control and Status Registers</em>)</strong>: memory-mapped registers through which the CPU configures and monitors FPGA logic.</p>
+<p><strong>Cut-through</strong>: processing or forwarding a frame while it is still arriving, without waiting for the last byte.</p>
+<p><strong>FCS (<em>Frame Check Sequence</em>)</strong>: the final 4 bytes of an Ethernet frame, a CRC-32 that lets the receiver detect errors and discard the frame.</p>
+<p><strong>Jitter</strong>: the variation in latency across similar events.</p>
+<p><strong>Kernel bypass</strong>: direct application access to the network card, bypassing the operating system stack (e.g., OpenOnload/ef_vi, DPDK).</p>
+<p><strong>Kill switch</strong>: a mechanism that immediately blocks new orders and usually cancels resting ones.</p>
+<p><strong>LUT (<em>Look-Up Table</em>)</strong>: the elementary FPGA logic cell, able to implement any Boolean function of a few inputs.</p>
+<p><strong>MAC (<em>Media Access Control</em>)</strong>: the Ethernet sublayer that delimits frames and checks and generates the FCS.</p>
+<p><strong>MBO (<em>Market by Order</em>)</strong>: a feed publishing every individual order, not merely per-level aggregates.</p>
+<p><strong>PCS (<em>Physical Coding Sublayer</em>)</strong>: the physical sublayer that performs 64b/66b encoding, block alignment and scrambling.</p>
+<p><strong>PTP (<em>Precision Time Protocol</em>)</strong>: the IEEE 1588 protocol for clock synchronization over a network.</p>
+<p><strong>SBE (<em>Simple Binary Encoding</em>)</strong>: fixed-position binary encoding for FIX messages, used in B3 UMDF and Binary EntryPoint.</p>
+<p><strong>SerDes</strong>: serializer/deserializer converting the serial link stream to parallel words and back.</p>
+<p><strong>Tick-to-trade</strong>: the time from arrival of a market event to departure of the resulting order, measured wire-to-wire.</p></div>
+</article>
+<section class="refs"><h2 id="references">References</h2><ol><li id="ref-1"><span class="rn">[1]</span><span>AMD. <i>AMD Sets STAC Benchmark World Record for Fastest Electronic Trade Execution</i>. 2024. <a href="https://www.amd.com/en/blogs/2024/amd-sets-stac-benchmark-world-record-for-fastest-e.html" rel="noopener">https://www.amd.com/en/blogs/2024/amd-sets-stac-benchmark-world-record-for-fastest-e.html</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>STAC Research. <i>STAC Report: STAC-T0 Exegy/AMD</i>. 2024. <a href="https://stacresearch.com/node/48577" rel="noopener">https://stacresearch.com/node/48577</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>AMD. <i>AMD Unveils Purpose-Built, FPGA-Based Accelerator for Ultra-Low Latency Electronic Trading</i>. 2023. <a href="https://ir.amd.com/news-events/press-releases/detail/1158/amd-unveils-purpose-built-fpga-based-accelerator-for" rel="noopener">https://ir.amd.com/news-events/press-releases/detail/1158/amd-unveils-purpose-built-fpga-based-accelerator-for</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>AMD. <i>AMD Alveo UL3524</i> (product page). 2023. <a href="https://www.amd.com/en/products/accelerators/alveo/ul3524.html" rel="noopener">https://www.amd.com/en/products/accelerators/alveo/ul3524.html</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Aquilina, M.; Budish, E.; O&#x27;Neill, P. <i>Quantifying the High-Frequency Trading &quot;Arms Race&quot;</i>. BIS Working Paper 955. 2021. <a href="https://www.bis.org/publ/work955.pdf" rel="noopener">https://www.bis.org/publ/work955.pdf</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Budish, E.; Cramton, P.; Shim, J. <i>The High-Frequency Trading Arms Race: Frequent Batch Auctions as a Market Design Response</i>. Quarterly Journal of Economics. 2015. <a href="https://www.econ.umd.edu/publicationprofile/2087" rel="noopener">https://www.econ.umd.edu/publicationprofile/2087</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>SEC. <i>Rule 15c3-5, Risk Management Controls for Brokers or Dealers with Market Access (17 CFR 240.15c3-5)</i>. 2010. <a href="https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFRc8401dcba174f73/section-240.15c3-5" rel="noopener">https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFRc8401dcba174f73/section-240.15c3-5</a> ; FAQ: <a href="https://www.sec.gov/files/faq-15c-5-risk-management-controls-bd.htm" rel="noopener">https://www.sec.gov/files/faq-15c-5-risk-management-controls-bd.htm</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>FINRA. <i>2026 FINRA Annual Regulatory Oversight Report: Market Access Rule</i>. 2026. <a href="https://www.finra.org/rules-guidance/guidance/reports/2026-finra-annual-regulatory-oversight-report/market-access-rule" rel="noopener">https://www.finra.org/rules-guidance/guidance/reports/2026-finra-annual-regulatory-oversight-report/market-access-rule</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>European Union. <i>MiFID II RTS 25, Commission Delegated Regulation (EU) 2017/574</i> (via Meinberg and Red Hat). 2016. <a href="https://blog.meinbergglobal.com/2016/07/26/mifid-ii-faq-meinberg" rel="noopener">https://blog.meinbergglobal.com/2016/07/26/mifid-ii-faq-meinberg</a> ; <a href="https://www.redhat.com/en/blog/mifid-ii-rts-25-and-time-synchronisation-red-hat-enterprise-linux-and-red-hat-virtualization" rel="noopener">https://www.redhat.com/en/blog/mifid-ii-rts-25-and-time-synchronisation-red-hat-enterprise-linux-and-red-hat-virtualization</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>CVM. <i>Resolução CVM nº 35</i> [CVM Resolution No. 35, on securities intermediation]. 2021. <a href="https://conteudo.cvm.gov.br/legislacao/resolucoes/resol035.html" rel="noopener">https://conteudo.cvm.gov.br/legislacao/resolucoes/resol035.html</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>B3. <i>LiNe Trading (LINE 5.0)</i>. <a href="https://b3.com.br/pt_br/solucoes/plataformas/gestao-de-risco/line-5/line-trading/" rel="noopener">https://b3.com.br/pt_br/solucoes/plataformas/gestao-de-risco/line-5/line-trading/</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>B3. <i>Binary UMDF Message Specification Guidelines v2.3.1.2</i>. <a href="https://www.b3.com.br/data/files/84/B7/1D/9E/AB611A103BBB511AAC094EA8/BinaryUMDF-MessageSpecificationGuidelines-v.2.3.1.2-enUS.pdf" rel="noopener">https://www.b3.com.br/data/files/84/B7/1D/9E/AB611A103BBB511AAC094EA8/BinaryUMDF-MessageSpecificationGuidelines-v.2.3.1.2-enUS.pdf</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>B3. <i>Binary UMDF</i>. 2026. <a href="https://b3.com.br/en_us/solutions/platforms/puma-trading-system/for-developers-and-vendors/binary-umdf" rel="noopener">https://b3.com.br/en_us/solutions/platforms/puma-trading-system/for-developers-and-vendors/binary-umdf</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>OnixS. <i>The rise of PUMA B3: how new developments are reshaping trading in Brazil</i>. 2024. <a href="https://www.onixs.biz/insights/the-rise-of-puma-b3-how-new-developments-are-reshaping-trading-in-brazil" rel="noopener">https://www.onixs.biz/insights/the-rise-of-puma-b3-how-new-developments-are-reshaping-trading-in-brazil</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>B3. <i>Binary EntryPoint Message Specification Guidelines 8.4.2.3</i>. <a href="https://www.b3.com.br/data/files/69/35/F1/AB/94711A103BBB511AAC094EA8/BinaryEntryPoint-MessageSpecificationGuidelines-8.4.2.3-enUS.pdf" rel="noopener">https://www.b3.com.br/data/files/69/35/F1/AB/94711A103BBB511AAC094EA8/BinaryEntryPoint-MessageSpecificationGuidelines-8.4.2.3-enUS.pdf</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>B3. <i>EntryPoint (FIX 4.4)</i>. <a href="https://www.b3.com.br/en_us/solutions/platforms/puma-trading-system/for-developers-and-vendors/entrypoint-8AA8D0CC95C8AC5601961178692278BE" rel="noopener">https://www.b3.com.br/en_us/solutions/platforms/puma-trading-system/for-developers-and-vendors/entrypoint-8AA8D0CC95C8AC5601961178692278BE</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>B3. <i>Hosting &amp; Co-location</i> and <i>Política Comercial de Colocation</i> [Co-location Commercial Policy]. 2022. <a href="https://www.b3.com.br/pt_br/solucoes/hosting-colocation" rel="noopener">https://www.b3.com.br/pt_br/solucoes/hosting-colocation</a> ; <a href="https://www.b3.com.br/data/files/3E/03/2D/39/558C38101E311E28AC094EA8/Politica%20Comercial%20Colocation_PT_2022%20v3%20Abril22.pdf" rel="noopener">https://www.b3.com.br/data/files/3E/03/2D/39/558C38101E311E28AC094EA8/Politica%20Comercial%20Colocation_PT_2022%20v3%20Abril22.pdf</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Nasdaq. <i>Nasdaq TotalView-ITCH 5.0 Specification</i>. <a href="https://nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf" rel="noopener">https://nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Nasdaq. <i>MoldUDP64 Protocol Specification</i>. <a href="https://m.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/moldudp64.pdf" rel="noopener">https://m.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/moldudp64.pdf</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Lockwood, J. W.; Gupte, A.; Mehta, N. et al. <i>A Low-Latency Library in FPGA Hardware for High-Frequency Trading</i>. IEEE Hot Interconnects. 2012. <a href="https://insidehpc.com/2012/08/video-a-low-latency-library-in-fpga-hardware-for-high-frequency-trading" rel="noopener">https://insidehpc.com/2012/08/video-a-low-latency-library-in-fpga-hardware-for-high-frequency-trading</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Cisco. <i>Cisco acquires Exablaze</i> and <i>Cisco Nexus Blazes Forward with Ultra-Low Latency Technology</i>. 2020. <a href="https://www.cisco.com/site/us/en/about/corporate-development/acquisitions/exablaze/index.html" rel="noopener">https://www.cisco.com/site/us/en/about/corporate-development/acquisitions/exablaze/index.html</a> ; <a href="https://blogs.cisco.com/datacenter/cisco-nexus-blazes-forward-with-ultra-low-latency-technology" rel="noopener">https://blogs.cisco.com/datacenter/cisco-nexus-blazes-forward-with-ultra-low-latency-technology</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Altera. <i>Agilex 7 F-Series</i> and <i>SmartNIC HFT</i>. <a href="https://www.altera.com/products/fpga/agilex/7/f-series" rel="noopener">https://www.altera.com/products/fpga/agilex/7/f-series</a> ; <a href="https://www.altera.com/asap/offering/po-3304/smartnic-hft" rel="noopener">https://www.altera.com/asap/offering/po-3304/smartnic-hft</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Forencich, A. et al. <i>Corundum: An Open-Source 100-Gbps NIC</i>. FCCM. 2020. <a href="https://github.com/corundum/corundum" rel="noopener">https://github.com/corundum/corundum</a> ; <a href="https://ieeexplore.ieee.org/document/9114811" rel="noopener">https://ieeexplore.ieee.org/document/9114811</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>CommScope. <i>Latency in Optical Fiber Systems</i> (white paper). <a href="https://www.commscope.com/globalassets/digizuite/2799-latency-in-optical-fiber-systems-wp-111432-en.pdf" rel="noopener">https://www.commscope.com/globalassets/digizuite/2799-latency-in-optical-fiber-systems-wp-111432-en.pdf</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>IEEE. <i>IEEE 1588-2019, Precision Time Protocol</i>. 2019. <a href="https://standards.ieee.org/ieee/1588/6825/" rel="noopener">https://standards.ieee.org/ieee/1588/6825/</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>A-Team Insight. <i>Exegy and AMD Achieve Record-Breaking Tick-to-Trade Latency in STAC-T0 Benchmark</i>. 2024. <a href="https://a-teaminsight.com/blog/exegy-and-amd-achieve-record-breaking-tick-to-trade-latency-in-stac-t0-benchmark/" rel="noopener">https://a-teaminsight.com/blog/exegy-and-amd-achieve-record-breaking-tick-to-trade-latency-in-stac-t0-benchmark/</a></span></li></ol></section>
+<section class="author" aria-label="About the author">
+  <div class="avatar">AB</div>
+  <div><h2 id="about-the-author">About the author</h2><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with 30 years of experience in software engineering, mission-critical systems architecture and AI-native solutions. A Microsoft MVP Award recipient for seven consecutive years (2019-2026), Alexandre focuses on applied research and engineering for financial markets, low-latency systems and trading infrastructure. Connect on LinkedIn: <a href="https://www.linkedin.com/in/abrandaol">linkedin.com/in/abrandaol</a> · <a href="https://xcoreng.com">xcoreng.com</a></p></div>
+</section>
+</main>
+<footer><div class="wrap"><span><a href="/blog/articles/">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Figures produced by xCoreng Technologies. Latency figures are orders of magnitude unless cited.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+}
+</script>
+</body>
+</html>

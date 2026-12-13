@@ -7,8 +7,10 @@ const HTTP_PORT = 3000;
 const HTTPS_PORT = 3443;
 
 const mimeTypes = {
-    '.html': 'text/html',
-    '.css': 'text/css',
+    '.html': 'text/html; charset=utf-8',
+    '.css': 'text/css; charset=utf-8',
+    '.webp': 'image/webp',
+    '.json': 'application/json',
     '.js': 'text/javascript',
     '.png': 'image/png',
     '.jpg': 'image/jpeg',
@@ -20,9 +22,34 @@ const mimeTypes = {
 
 // Handler para servir arquivos
 const requestHandler = (req, res) => {
-    let filePath = '.' + req.url;
-    if (filePath === './') {
-        filePath = './index.html';
+    // Remover query string e decodificar a URL
+    let urlPath;
+    try {
+        urlPath = decodeURIComponent(req.url.split('?')[0].split('#')[0]);
+    } catch (e) {
+        res.writeHead(400);
+        res.end('Bad request');
+        return;
+    }
+
+    // Impedir acesso fora do diretório do site (path traversal)
+    const root = path.resolve(__dirname);
+    let filePath = path.join(root, path.normalize(urlPath));
+    if (!filePath.startsWith(root)) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+    }
+
+    // Diretórios servem index.html (ex.: /blog/articles/)
+    if (fs.existsSync(filePath) && fs.statSync(filePath).isDirectory()) {
+        if (!urlPath.endsWith('/')) {
+            // Redirecionar para a barra final, como o GitHub Pages faz
+            res.writeHead(301, { Location: urlPath + '/' });
+            res.end();
+            return;
+        }
+        filePath = path.join(filePath, 'index.html');
     }
 
     const extname = String(path.extname(filePath)).toLowerCase();
