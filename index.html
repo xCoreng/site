@@ -94,22 +94,40 @@
         <section id="markets" class="section term-sec">
             <div class="wrap">
                 <p class="cmd"><b>XCR</b> &lt;GO&gt;</p>
-                <h2>Every tick, scored and gated.</h2>
+                <h2 class="term-h">Every tick, <em>scored and gated.</em></h2>
                 <p class="section-lead">A simulated view of the data the platform handles: order book, price action and the latency and throughput it is engineered around.</p>
-                <div class="term" role="img" aria-label="Simulated trading terminal showing an order book, a candlestick chart and latency indicators.">
-                    <div class="term-bar"><b>XCR</b><span>USDC/BRL</span><em>Simulated market data. Not xCoreng production metrics.</em></div>
+                <div class="term" role="group" aria-label="Simulated trading terminal showing an order book, a candlestick chart and latency indicators.">
+                    <div class="term-bar">
+                        <b>XCR</b><span class="tb-pair">USDC/BRL</span>
+                        <strong class="tb-last" id="tb-last">5.4200</strong>
+                        <i class="tb-chg" id="tb-chg">+0.00%</i>
+                        <dl class="tb-stats">
+                            <div><dt>High</dt><dd id="tb-h">5.4200</dd></div>
+                            <div><dt>Low</dt><dd id="tb-l">5.4200</dd></div>
+                            <div><dt>Vol</dt><dd id="tb-v">0</dd></div>
+                        </dl>
+                        <button class="sim" type="button" aria-describedby="sim-tip">SIM<span class="sim-tip" role="tooltip" id="sim-tip">Simulated market data. Not xCoreng production metrics.</span></button>
+                    </div>
                     <div class="term-body">
                         <div class="book">
                             <div class="bk-h"><span>Price</span><span>Size</span><span>Depth</span></div>
                             <div id="asks"></div>
-                            <div class="bk-mid"><b id="mid">5.4200</b><span>spread 0.0005</span></div>
+                            <div class="bk-mid"><b><i id="mid-dir" aria-hidden="true">▲</i><span id="mid">5.4200</span></b><span id="spr">spread 0.0005</span></div>
                             <div id="bids"></div>
                         </div>
-                        <div class="chart"><canvas id="candles"></canvas></div>
+                        <div class="chart">
+                            <div class="tf" role="group" aria-label="Candle interval">
+                                <button type="button" data-tf="1" aria-pressed="true">1m</button>
+                                <button type="button" data-tf="5" aria-pressed="false">5m</button>
+                                <button type="button" data-tf="15" aria-pressed="false">15m</button>
+                                <button type="button" data-tf="60" aria-pressed="false">1h</button>
+                            </div>
+                            <canvas id="candles" role="img" aria-label="Simulated USDC/BRL candlestick chart with volume bars."></canvas>
+                        </div>
                         <div class="stats">
-                            <div class="stat"><span>Order-to-ack p99</span><b id="v1">184 µs</b><canvas id="s1"></canvas></div>
-                            <div class="stat"><span>Messages per second</span><b id="v2">1.24M</b><canvas id="s2"></canvas></div>
-                            <div class="stat"><span>Agent decisions per second</span><b id="v3">3,480</b><canvas id="s3"></canvas></div>
+                            <div class="stat"><span>Order-to-ack p99</span><b id="v1">184 µs</b><small>target &lt; 250 µs</small><canvas id="s1" aria-hidden="true"></canvas></div>
+                            <div class="stat"><span>Messages per second</span><b id="v2">1.24M</b><small id="r2">capacity 2.0M</small><canvas id="s2" aria-hidden="true"></canvas></div>
+                            <div class="stat"><span>Agent decisions per second</span><b id="v3">3,480</b><small>100% policy-gated</small><canvas id="s3" aria-hidden="true"></canvas></div>
                         </div>
                     </div>
                 </div>
@@ -306,7 +324,7 @@
         /* Resolve a design token (may use light-dark()) to a concrete rgb() string for canvas. */
         const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
         const css = n => { probe.style.color = 'var(' + n + ')'; return getComputedStyle(probe).color; };
-        const C = { bid: css('--bid'), ask: css('--ask'), amber: css('--accent'), cyan: css('--cyan'), line: css('--line'), dim: css('--dim') };
+        const C = { bid: css('--bid'), ask: css('--ask'), amber: css('--accent'), cyan: css('--cyan'), line: css('--line'), dim: css('--dim'), onAcc: css('--on-acc') };
 
         /* ---------- clock ---------- */
         const clk = $('#clk');
@@ -368,79 +386,136 @@
         };
         tapeUpd(); setInterval(tapeUpd, REFRESH);
 
-        /* ---------- order book + candles ---------- */
-        const TICK = .0005, BASE = 5.42, NC = 60;
-        let mid = BASE;
+        /* ---------- order book + candles (simulated, live) ---------- */
+        const TICK = .0005, BASE = 5.42, NC = 60, LV = 8;
+        const TF = { 1: { n: 12, v: 1 }, 5: { n: 18, v: 2.2 }, 15: { n: 24, v: 3.8 }, 60: { n: 32, v: 7.5 } };
+        let tf = 1, mid = BASE, prevMid = BASE, lastDir = 1, flashT = 0, tickN = 0;
+        const dayOpen = BASE - .0031;
+        let dayH = BASE + .0029, dayL = BASE - .0062, dayVol = 38.4e6;
         const mkRows = (el, n) => { const r = []; for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.className = 'row'; d.innerHTML = '<span></span><span></span><span></span>'; el.append(d); r.push(d); } return r; };
-        const asksR = mkRows($('#asks'), 8), bidsR = mkRows($('#bids'), 8);
-        const fill = (rs, d, mx) => rs.forEach((r, i) => {
-            const [p, s, t] = d[i];
+        const asksR = mkRows($('#asks'), LV), bidsR = mkRows($('#bids'), LV);
+        const sz = n => Array.from({ length: n }, (_, k) => Math.round(rnd(20, 240) * (1 + k * .22)));
+        const aSz = sz(LV), bSz = sz(LV);
+        const flashRow = r => { r.classList.remove('fl'); void r.offsetWidth; r.classList.add('fl'); };
+        /* rows: k = distance from the spread (0 = touch). Bars fade from strong at the touch to faint at the edges. */
+        const fill = (rs, d, mx, near) => rs.forEach((r, i) => {
+            const [p, s, t] = d[i], k = near ? i : LV - 1 - i;
             r.children[0].textContent = p.toFixed(4); r.children[1].textContent = s + 'K'; r.children[2].textContent = t + 'K';
             r.style.setProperty('--w', (t / mx * 100).toFixed(0) + '%');
+            r.style.setProperty('--o', (.42 - k * .048).toFixed(3));
         });
-        const book = () => {
+        const book = (mutate) => {
+            if (mutate) for (const arr of [aSz, bSz]) for (let j = 0; j < 3; j++) {
+                const k = (Math.random() * LV) | 0;
+                arr[k] = Math.max(8, Math.round(arr[k] * rnd(.7, 1.35)));
+                flashRow((arr === aSz ? asksR[LV - 1 - k] : bidsR[k]));
+            }
             const as = [], bs = []; let ta = 0, tb = 0;
-            for (let k = 0; k < 8; k++) {
-                const a = Math.round(rnd(20, 240) * (1 + k * .22)), b = Math.round(rnd(20, 240) * (1 + k * .22));
-                ta += a; tb += b;
-                as.push([mid + TICK * (k + .5), a, ta]); bs.push([mid - TICK * (k + .5), b, tb]);
+            for (let k = 0; k < LV; k++) {
+                ta += aSz[k]; tb += bSz[k];
+                as.push([mid + TICK * (k + .5), aSz[k], ta]); bs.push([mid - TICK * (k + .5), bSz[k], tb]);
             }
             const mx = Math.max(ta, tb);
-            fill(asksR, as.reverse(), mx); fill(bidsR, bs, mx);
-            $('#mid').textContent = mid.toFixed(4);
+            fill(asksR, as.reverse(), mx, false); fill(bidsR, bs, mx, true);
         };
 
-        const cs = [];
-        { let p = BASE - .004;
-          for (let i = 0; i < NC; i++) {
-              const o = p; let h = o, l = o;
-              for (let j = 0; j < 10; j++) { p += rnd(-.0012, .0012) + (BASE - p) * .02; h = Math.max(h, p); l = Math.min(l, p); }
-              cs.push({ o, h, l, c: p, v: rnd(.2, 1) });
-          }
-          mid = p; }
+        let cs = [];
+        const genHist = () => {
+            const T = TF[tf]; cs = [];
+            let p = BASE - .004 * T.v;
+            for (let i = 0; i < NC; i++) {
+                const o = p; let h = o, l = o;
+                for (let j = 0; j < 10; j++) { p += rnd(-.0012, .0012) * T.v + (BASE - p) * .02; h = Math.max(h, p); l = Math.min(l, p); }
+                cs.push({ o, h, l, c: p, v: rnd(.25, 1) });
+            }
+            cs[NC - 1].c = mid; cs[NC - 1].h = Math.max(cs[NC - 1].h, mid); cs[NC - 1].l = Math.min(cs[NC - 1].l, mid);
+        };
+
+        /* header: last, change vs day open, high, low, volume; price flashes green/red on each tick */
+        const tbLast = $('#tb-last'), tbChg = $('#tb-chg'), midEl = $('#mid'), midDir = $('#mid-dir');
+        const flashEl = (el, up) => { el.classList.remove('f-up', 'f-dn'); void el.offsetWidth; el.classList.add(up ? 'f-up' : 'f-dn'); };
+        const fmtV = v => v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : (v / 1e6).toFixed(1) + 'M';
+        const head = () => {
+            dayH = Math.max(dayH, mid); dayL = Math.min(dayL, mid);
+            const ch = (mid - dayOpen) / dayOpen * 100, up = ch >= 0;
+            tbLast.textContent = mid.toFixed(4); midEl.textContent = mid.toFixed(4);
+            tbChg.textContent = (up ? '+' : '') + ch.toFixed(2) + '%'; tbChg.className = 'tb-chg ' + (up ? 'up' : 'dn');
+            $('#tb-h').textContent = dayH.toFixed(4); $('#tb-l').textContent = dayL.toFixed(4); $('#tb-v').textContent = fmtV(dayVol);
+            midDir.textContent = lastDir > 0 ? '▲' : '▼'; midDir.className = lastDir > 0 ? 'up' : 'dn';
+            if (mid !== prevMid) { flashEl(tbLast, mid > prevMid); flashEl(midEl.parentNode, mid > prevMid); }
+        };
 
         const cv = $('#candles');
         const drawC = () => {
             const [x, w, h] = fit(cv);
             x.clearRect(0, 0, w, h);
+            /* show as many candles as fit at >= 7 px each (fewer on phones) */
+            const NV = Math.min(NC, Math.max(16, Math.floor((w - 60) / 7))), vc = cs.slice(NC - NV);
             let hi = -1e9, lo = 1e9;
-            for (const k of cs) { hi = Math.max(hi, k.h); lo = Math.min(lo, k.l); }
-            const padT = 14, volH = h * .16, ph = h - padT - volH - 8, rg = (hi - lo) || 1e-4;
+            for (const k of vc) { hi = Math.max(hi, k.h); lo = Math.min(lo, k.l); }
+            const padT = 40, volH = h * .17, ph = h - padT - volH - 14, rg = (hi - lo) || 1e-4;
             const Y = v => padT + (1 - (v - lo) / rg) * ph;
+            const AX = 60, pw = w - AX, cw = pw / NV;
             x.font = '10px "JetBrains Mono", monospace'; x.textBaseline = 'middle';
             x.strokeStyle = C.line; x.fillStyle = C.dim; x.lineWidth = 1;
             for (let i = 0; i <= 4; i++) {
-                const yy = padT + ph * i / 4; x.beginPath(); x.moveTo(0, yy + .5); x.lineTo(w - 48, yy + .5); x.stroke();
-                x.fillText((hi - rg * i / 4).toFixed(4), w - 44, yy);
+                const yy = padT + ph * i / 4; x.beginPath(); x.moveTo(0, yy + .5); x.lineTo(pw, yy + .5); x.stroke();
+                x.fillText((hi - rg * i / 4).toFixed(4), pw + 8, yy);
             }
-            const cw = (w - 52) / NC;
-            cs.forEach((k, i) => {
-                const up = k.c >= k.o, col = up ? C.bid : C.ask, cx = i * cw + cw / 2;
+            /* volume baseline */
+            x.beginPath(); x.moveTo(0, h - volH - 4.5); x.lineTo(pw, h - volH - 4.5); x.stroke();
+            const bw = Math.max(1, cw * .62);
+            vc.forEach((k, i) => {
+                const up = k.c >= k.o, col = up ? C.bid : C.ask, cx = Math.round(i * cw + cw / 2) + .5;
+                const live = i === NV - 1;
                 x.strokeStyle = col; x.fillStyle = col;
+                if (live) { x.shadowColor = col; x.shadowBlur = 12; }
                 x.beginPath(); x.moveTo(cx, Y(k.h)); x.lineTo(cx, Y(k.l)); x.stroke();
                 const t = Y(Math.max(k.o, k.c)), b = Y(Math.min(k.o, k.c));
-                x.fillRect(cx - cw * .32, t, cw * .64, Math.max(1, b - t));
-                x.globalAlpha = .28; x.fillRect(cx - cw * .32, h - k.v * volH, cw * .64, k.v * volH); x.globalAlpha = 1;
+                x.fillRect(cx - bw / 2, t, bw, Math.max(1, b - t));
+                x.shadowBlur = 0;
+                /* volume, same x and width as the candle body, colored by direction */
+                x.globalAlpha = live ? .9 : .55; x.fillRect(cx - bw / 2, h - k.v * volH, bw, k.v * volH); x.globalAlpha = 1;
             });
-            const ly = Y(cs[NC - 1].c);
-            x.setLineDash([3, 3]); x.strokeStyle = C.amber; x.beginPath(); x.moveTo(0, ly); x.lineTo(w - 48, ly); x.stroke(); x.setLineDash([]);
-            x.fillStyle = C.amber; x.fillRect(w - 50, ly - 8, 50, 16);
-            x.fillStyle = '#070D24'; x.fillText(cs[NC - 1].c.toFixed(4), w - 46, ly);
+            /* live price line + label; label flashes green/red for 450 ms after a tick */
+            const lc = cs[NC - 1].c, ly = Y(lc), fresh = performance.now() - flashT < 450;
+            const lcol = fresh ? (lastDir > 0 ? C.bid : C.ask) : C.amber;
+            x.setLineDash([3, 3]); x.strokeStyle = lcol; x.beginPath(); x.moveTo(0, ly); x.lineTo(pw, ly); x.stroke(); x.setLineDash([]);
+            x.fillStyle = lcol; x.fillRect(pw + 2, ly - 9, AX - 2, 18);
+            x.fillStyle = C.onAcc; x.fillText(lc.toFixed(4), pw + 8, ly);
+            /* pulse on the forming candle */
+            if (!rm) {
+                const ph2 = (performance.now() % 1200) / 1200, cx = (NV - 1) * cw + cw / 2;
+                x.strokeStyle = lcol; x.globalAlpha = 1 - ph2; x.beginPath(); x.arc(cx, ly, 3 + ph2 * 9, 0, Math.PI * 2); x.stroke(); x.globalAlpha = 1;
+            }
         };
+
+        document.querySelectorAll('.tf button').forEach(btn => btn.addEventListener('click', () => {
+            tf = +btn.dataset.tf; tickN = 0;
+            document.querySelectorAll('.tf button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
+            genHist(); drawC();
+        }));
 
         /* ---------- sparklines ---------- */
         const sp = [
-            { c: $('#s1'), v: $('#v1'), d: [], f: () => 170 + rnd(0, 30) + (Math.random() < .06 ? rnd(30, 70) : 0), t: n => Math.round(n) + ' µs', col: C.amber },
+            { c: $('#s1'), v: $('#v1'), d: [], f: () => 170 + rnd(0, 30) + (Math.random() < .06 ? rnd(20, 42) : 0), t: n => Math.round(n) + ' µs', col: C.amber, tg: 250 },
             { c: $('#s2'), v: $('#v2'), d: [], f: () => 1.15 + rnd(0, .2), t: n => n.toFixed(2) + 'M', col: C.cyan },
             { c: $('#s3'), v: $('#v3'), d: [], f: () => 3200 + rnd(0, 600), t: n => Math.round(n).toLocaleString('en-US'), col: C.bid }
         ];
-        for (const s of sp) for (let i = 0; i < 50; i++) s.d.push(s.f());
+        for (const s of sp) for (let i = 0; i < 60; i++) s.d.push(s.f());
         const drawS = s => {
             const [x, w, h] = fit(s.c); x.clearRect(0, 0, w, h);
-            const mn = Math.min(...s.d), mxv = Math.max(...s.d), r = (mxv - mn) || 1;
-            x.strokeStyle = s.col; x.lineWidth = 1.4; x.beginPath();
-            s.d.forEach((v, i) => { const px = i / (s.d.length - 1) * w, py = h - 3 - (v - mn) / r * (h - 6); i ? x.lineTo(px, py) : x.moveTo(px, py); });
-            x.stroke();
+            let mn = Math.min(...s.d), mxv = Math.max(...s.d);
+            if (s.tg) { mn = Math.min(mn, s.tg); mxv = Math.max(mxv, s.tg); }
+            const r = (mxv - mn) || 1, Yv = v => h - 3 - (v - mn) / r * (h - 6);
+            if (s.tg) { x.setLineDash([2, 3]); x.strokeStyle = C.ask; x.globalAlpha = .7; x.beginPath(); x.moveTo(0, Yv(s.tg) + .5); x.lineTo(w, Yv(s.tg) + .5); x.stroke(); x.setLineDash([]); x.globalAlpha = 1; }
+            x.beginPath();
+            s.d.forEach((v, i) => { const px = i / (s.d.length - 1) * w; i ? x.lineTo(px, Yv(v)) : x.moveTo(px, Yv(v)); });
+            x.strokeStyle = s.col; x.lineWidth = 1.5; x.stroke();
+            x.lineTo(w, h); x.lineTo(0, h); x.closePath();
+            x.globalAlpha = .14; x.fillStyle = s.col; x.fill(); x.globalAlpha = 1;
+            const lx = w - 1, lyy = Yv(s.d[s.d.length - 1]);
+            x.fillStyle = s.col; x.beginPath(); x.arc(lx - 2, lyy, 2.5, 0, Math.PI * 2); x.fill();
             s.v.textContent = s.t(s.d[s.d.length - 1]);
         };
 
@@ -458,20 +533,29 @@
         };
 
         const all = () => { drawC(); sp.forEach(drawS); };
-        book();
+        genHist(); book(false); head();
         for (let i = 0; i < 6; i++) addRow();
         if (rm) all();
         else {
             let n = 0;
             setInterval(() => {
-                n++;
-                mid += rnd(-.0004, .0004) + (BASE - mid) * .01;
+                n++; tickN++;
+                const T = TF[tf];
+                prevMid = mid;
+                mid += Math.round((rnd(-.0004, .0004) * Math.sqrt(T.v) + (BASE - mid) * .01) * 1e4) / 1e4;
+                mid = Math.round(mid * 1e4) / 1e4;
+                if (mid !== prevMid) { lastDir = mid > prevMid ? 1 : -1; flashT = performance.now(); }
+                dayVol += rnd(2e3, 6e4);
                 const k = cs[NC - 1];
                 k.c = mid; k.h = Math.max(k.h, mid); k.l = Math.min(k.l, mid); k.v = Math.min(1, k.v + rnd(0, .05));
-                if (n % 12 === 0) { cs.shift(); cs.push({ o: mid, h: mid, l: mid, c: mid, v: .1 }); }
-                if (n % 3 === 0) { book(); for (const s of sp) { s.d.shift(); s.d.push(s.f()); } sp.forEach(drawS); }
-                drawC();
+                if (tickN % T.n === 0) { cs.shift(); cs.push({ o: mid, h: mid, l: mid, c: mid, v: .08 }); }
+                head();
+                if (n % 3 === 0) { book(true); for (const s of sp) { s.d.shift(); s.d.push(s.f()); } sp.forEach(drawS); }
+                else book(false);
             }, 150);
+            let vis = true; new IntersectionObserver(e => { vis = e[0].isIntersecting; }).observe(cv);
+            const loop = () => { if (vis && !document.hidden) drawC(); requestAnimationFrame(loop); };
+            requestAnimationFrame(loop);
             setInterval(addRow, 1300);
         }
         new ResizeObserver(all).observe(cv);
