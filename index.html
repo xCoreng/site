@@ -110,6 +110,7 @@
                     </div>
                     <div class="term-body">
                         <div class="book">
+                            <canvas id="depth" aria-hidden="true"></canvas>
                             <div class="bk-h"><span>Price</span><span>Size</span><span>Depth</span></div>
                             <div id="asks"></div>
                             <div class="bk-mid"><b><i id="mid-dir" aria-hidden="true">▲</i><span id="mid">5.4200</span></b><span id="spr">spread 0.0005</span></div>
@@ -394,20 +395,22 @@
         let dayH = BASE + .0029, dayL = BASE - .0062, dayVol = 38.4e6;
         const mkRows = (el, n) => { const r = []; for (let i = 0; i < n; i++) { const d = document.createElement('div'); d.className = 'row'; d.innerHTML = '<span></span><span></span><span></span>'; el.append(d); r.push(d); } return r; };
         const asksR = mkRows($('#asks'), LV), bidsR = mkRows($('#bids'), LV);
-        const sz = n => Array.from({ length: n }, (_, k) => Math.round(rnd(20, 240) * (1 + k * .22)));
-        const aSz = sz(LV), bSz = sz(LV);
+        /* level sizes in thousands: each level drifts around its own base and stays inside [MINS, MAXS] */
+        const MINS = 8, MAXS = 900;
+        const sz = n => Array.from({ length: n }, (_, k) => Math.round(rnd(40, 240) * (1 + k * .22)));
+        const aBase = sz(LV), bBase = sz(LV), aSz = aBase.slice(), bSz = bBase.slice();
+        const fmtK = n => n >= 1000 ? (n / 1000).toFixed(n >= 1e4 ? 1 : 2) + 'M' : Math.round(n) + 'K';
         const flashRow = r => { r.classList.remove('fl'); void r.offsetWidth; r.classList.add('fl'); };
         /* rows: k = distance from the spread (0 = touch). Bars fade from strong at the touch to faint at the edges. */
         const fill = (rs, d, mx, near) => rs.forEach((r, i) => {
             const [p, s, t] = d[i], k = near ? i : LV - 1 - i;
-            r.children[0].textContent = p.toFixed(4); r.children[1].textContent = s + 'K'; r.children[2].textContent = t + 'K';
-            r.style.setProperty('--w', (t / mx * 100).toFixed(0) + '%');
-            r.style.setProperty('--o', (.42 - k * .048).toFixed(3));
+            r.children[0].textContent = p.toFixed(4); r.children[1].textContent = fmtK(s); r.children[2].textContent = fmtK(t);
+            r._w = t / mx; r._k = k;
         });
         const book = (mutate) => {
             if (mutate) for (const arr of [aSz, bSz]) for (let j = 0; j < 3; j++) {
-                const k = (Math.random() * LV) | 0;
-                arr[k] = Math.max(8, Math.round(arr[k] * rnd(.7, 1.35)));
+                const k = (Math.random() * LV) | 0, base = (arr === aSz ? aBase : bBase)[k];
+                arr[k] = Math.min(MAXS, Math.max(MINS, Math.round(arr[k] * rnd(.8, 1.25) + (base - arr[k]) * .25)));
                 flashRow((arr === aSz ? asksR[LV - 1 - k] : bidsR[k]));
             }
             const as = [], bs = []; let ta = 0, tb = 0;
@@ -417,18 +420,54 @@
             }
             const mx = Math.max(ta, tb);
             fill(asksR, as.reverse(), mx, false); fill(bidsR, bs, mx, true);
+            drawDepth();
         };
+
+        /* depth walls: each level is an extruded block, so the cumulative depth reads as a stepped 3D mountain of liquidity */
+        const dc = $('#depth'), bookEl = $('.book');
+        const rgbOf = c => (c.match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+        const tone = (c, f, a = 1) => { const v = rgbOf(c).map(n => Math.round(f >= 0 ? n + (255 - n) * f : n * (1 + f))); return 'rgba(' + v.join(',') + ',' + a + ')'; };
+        function drawDepth() {
+            if (!dc) return;
+            const [x, w, h] = fit(dc); x.clearRect(0, 0, w, h);
+            const ob = bookEl.getBoundingClientRect(), DX = Math.min(7, w * .035), DY = 4;
+            const blocks = [];
+            for (const [rs, col] of [[asksR, C.ask], [bidsR, C.bid]]) for (const r of rs) {
+                const rb = r.getBoundingClientRect(), bw = Math.max(4, (r._w || 0) * (w - DX - 4));
+                blocks.push({ x0: w - bw, y: rb.top - ob.top + 1, h: rb.height - 2, col, k: r._k || 0 });
+            }
+            /* pass 1: tops and left faces (behind), pass 2: front faces */
+            for (const b of blocks) {
+                const a = .62 - b.k * .045;
+                x.fillStyle = tone(b.col, .35, a * .7);
+                x.beginPath(); x.moveTo(b.x0, b.y); x.lineTo(b.x0 - DX, b.y - DY); x.lineTo(w, b.y - DY); x.lineTo(w, b.y); x.fill();
+                x.fillStyle = tone(b.col, -.45, a * .9);
+                x.beginPath(); x.moveTo(b.x0, b.y); x.lineTo(b.x0 - DX, b.y - DY); x.lineTo(b.x0 - DX, b.y + b.h - DY); x.lineTo(b.x0, b.y + b.h); x.fill();
+            }
+            for (const b of blocks) {
+                const a = .5 - b.k * .04, g = x.createLinearGradient(b.x0, 0, w, 0);
+                g.addColorStop(0, tone(b.col, .1, a * .55)); g.addColorStop(1, tone(b.col, -.2, a * .25));
+                x.fillStyle = g; x.fillRect(b.x0, b.y, w - b.x0, b.h);
+                x.fillStyle = tone(b.col, .5, a); x.fillRect(b.x0, b.y, w - b.x0, 1);
+            }
+        }
 
         let cs = [];
         const genHist = () => {
+            /* same tick process as the live feed, so history and live candles share one scale */
             const T = TF[tf]; cs = [];
-            let p = BASE - .004 * T.v;
+            let p = BASE;
             for (let i = 0; i < NC; i++) {
-                const o = p; let h = o, l = o;
-                for (let j = 0; j < 10; j++) { p += rnd(-.0012, .0012) * T.v + (BASE - p) * .02; h = Math.max(h, p); l = Math.min(l, p); }
-                cs.push({ o, h, l, c: p, v: rnd(.25, 1) });
+                const o = p, act = rnd(.35, 1.7); let h = o, l = o, v = .08;
+                const n = i === NC - 1 ? Math.max(1, tickN % T.n) : T.n;
+                for (let j = 0; j < n; j++) {
+                    p = Math.round((p + rnd(-.0004, .0004) * Math.sqrt(T.v) + (BASE - p) * .01) * 1e4) / 1e4;
+                    h = Math.max(h, p); l = Math.min(l, p); v = Math.min(1.6, v + rnd(0, .05) * act);
+                }
+                cs.push({ o, h, l, c: p, v, act });
             }
-            cs[NC - 1].c = mid; cs[NC - 1].h = Math.max(cs[NC - 1].h, mid); cs[NC - 1].l = Math.min(cs[NC - 1].l, mid);
+            const off = mid - p;
+            for (const k of cs) { k.o += off; k.h += off; k.l += off; k.c += off; }
         };
 
         /* header: last, change vs day open, high, low, volume; price flashes green/red on each tick */
@@ -446,43 +485,88 @@
         };
 
         const cv = $('#candles');
+        /* extruded box: front face with vertical gradient, lighter top, darker right side */
+        const prism = (x, l, t, bw, bh, col, d, a = 1) => {
+            const dy = d * .6;
+            x.fillStyle = tone(col, -.5, a);
+            x.beginPath(); x.moveTo(l + bw, t); x.lineTo(l + bw + d, t - dy); x.lineTo(l + bw + d, t + bh - dy); x.lineTo(l + bw, t + bh); x.fill();
+            x.fillStyle = tone(col, .45, a);
+            x.beginPath(); x.moveTo(l, t); x.lineTo(l + d, t - dy); x.lineTo(l + bw + d, t - dy); x.lineTo(l + bw, t); x.fill();
+            const g = x.createLinearGradient(0, t, 0, t + bh);
+            g.addColorStop(0, tone(col, .12, a)); g.addColorStop(1, tone(col, -.28, a));
+            x.fillStyle = g; x.fillRect(l, t, bw, bh);
+        };
         const drawC = () => {
             const [x, w, h] = fit(cv);
             x.clearRect(0, 0, w, h);
-            /* show as many candles as fit at >= 7 px each (fewer on phones) */
-            const NV = Math.min(NC, Math.max(16, Math.floor((w - 60) / 7))), vc = cs.slice(NC - NV);
-            let hi = -1e9, lo = 1e9;
-            for (const k of vc) { hi = Math.max(hi, k.h); lo = Math.min(lo, k.l); }
-            const padT = 40, volH = h * .17, ph = h - padT - volH - 14, rg = (hi - lo) || 1e-4;
+            /* show as many candles as fit at >= 8 px each (fewer on phones) */
+            const NV = Math.min(NC, Math.max(16, Math.floor((w - 60) / 8))), vc = cs.slice(NC - NV);
+            let hi = -1e9, lo = 1e9, vmx = .05;
+            for (const k of vc) { hi = Math.max(hi, k.h); lo = Math.min(lo, k.l); vmx = Math.max(vmx, k.v); }
+            const rg0 = (hi - lo) || 1e-3; hi += rg0 * .06; lo -= rg0 * .04;
+            const AXB = 18, padT = 44, volH = h * .16, ph = h - padT - volH - AXB - 14, rg = hi - lo;
             const Y = v => padT + (1 - (v - lo) / rg) * ph;
-            const AX = 60, pw = w - AX, cw = pw / NV;
-            x.font = '10px "JetBrains Mono", monospace'; x.textBaseline = 'middle';
-            x.strokeStyle = C.line; x.fillStyle = C.dim; x.lineWidth = 1;
+            const AX = 60, pw = w - AX, cw = pw / NV, vb = h - AXB;
+            /* floor: perspective grid that fades into the distance */
+            const fl = x.createLinearGradient(0, padT, 0, vb);
+            fl.addColorStop(0, 'rgba(79,216,255,0)'); fl.addColorStop(1, 'rgba(79,216,255,.07)');
+            x.fillStyle = fl; x.fillRect(0, padT - 10, pw, vb - padT + 10);
+            x.lineWidth = 1;
             for (let i = 0; i <= 4; i++) {
-                const yy = padT + ph * i / 4; x.beginPath(); x.moveTo(0, yy + .5); x.lineTo(pw, yy + .5); x.stroke();
-                x.fillText((hi - rg * i / 4).toFixed(4), pw + 8, yy);
+                const yy = Math.round(padT + ph * i / 4) + .5;
+                x.strokeStyle = tone(C.cyan, 0, .05 + i * .025); x.beginPath(); x.moveTo(0, yy); x.lineTo(pw, yy); x.stroke();
             }
-            /* volume baseline */
-            x.beginPath(); x.moveTo(0, h - volH - 4.5); x.lineTo(pw, h - volH - 4.5); x.stroke();
-            const bw = Math.max(1, cw * .62);
+            const vstep = Math.max(1, Math.round(NV / 8), Math.ceil(52 / cw));
+            for (let i = NV - 1; i >= 0; i -= vstep) {
+                const xx = Math.round(i * cw + cw / 2) + .5, g = x.createLinearGradient(0, padT, 0, vb);
+                g.addColorStop(0, tone(C.cyan, 0, 0)); g.addColorStop(1, tone(C.cyan, 0, .12));
+                x.strokeStyle = g; x.beginPath(); x.moveTo(xx, padT); x.lineTo(xx, vb); x.stroke();
+            }
+            x.font = '10px "JetBrains Mono", monospace'; x.textBaseline = 'middle'; x.fillStyle = C.dim;
+            const lyL = Y(cs[NC - 1].c);
+            for (let i = 0; i <= 4; i++) { const yy = padT + ph * i / 4; if (Math.abs(yy - lyL) > 14) x.fillText((hi - rg * i / 4).toFixed(4), pw + 8, yy); }
+            /* time axis */
+            const now = Date.now(), tfm = tf * 60e3, t0 = Math.floor(now / tfm) * tfm;
+            x.textAlign = 'center';
+            for (let i = NV - 1 - vstep; i >= 0; i -= vstep) {
+                const d = new Date(t0 - (NV - 1 - i) * tfm);
+                x.fillText(pad(d.getHours()) + ':' + pad(d.getMinutes()), Math.max(18, i * cw + cw / 2), h - AXB / 2);
+            }
+            x.textAlign = 'start';
+            x.strokeStyle = tone(C.cyan, 0, .18); x.beginPath(); x.moveTo(0, vb + .5); x.lineTo(pw, vb + .5); x.stroke();
+            const bw = Math.max(2, cw * .52), dz = Math.min(7, Math.max(2, cw * .3));
             vc.forEach((k, i) => {
-                const up = k.c >= k.o, col = up ? C.bid : C.ask, cx = Math.round(i * cw + cw / 2) + .5;
-                const live = i === NV - 1;
-                x.strokeStyle = col; x.fillStyle = col;
-                if (live) { x.shadowColor = col; x.shadowBlur = 12; }
-                x.beginPath(); x.moveTo(cx, Y(k.h)); x.lineTo(cx, Y(k.l)); x.stroke();
+                const up = k.c >= k.o, col = up ? C.bid : C.ask, l = Math.round(i * cw + (cw - bw - dz) / 2);
+                const live = i === NV - 1, cx = l + bw / 2 + dz / 2, cy = -dz * .3;
+                /* volume: isometric blocks on the floor */
+                const vh = Math.max(2, k.v / vmx * volH);
+                prism(x, l, vb - vh, bw, vh, col, dz, live ? .9 : .42);
+                /* wick through the middle of the prism */
+                x.strokeStyle = tone(col, .2, .9); x.lineWidth = 1;
+                x.beginPath(); x.moveTo(Math.round(cx) + .5, Y(k.h) + cy); x.lineTo(Math.round(cx) + .5, Y(k.l) + cy); x.stroke();
                 const t = Y(Math.max(k.o, k.c)), b = Y(Math.min(k.o, k.c));
-                x.fillRect(cx - bw / 2, t, bw, Math.max(1, b - t));
+                if (live) { x.shadowColor = C.cyan; x.shadowBlur = 16; }
+                prism(x, l, t, bw, Math.max(2, b - t), col, dz);
                 x.shadowBlur = 0;
-                /* volume, same x and width as the candle body, colored by direction */
-                x.globalAlpha = live ? .9 : .55; x.fillRect(cx - bw / 2, h - k.v * volH, bw, k.v * volH); x.globalAlpha = 1;
+                if (live) { x.strokeStyle = tone(C.cyan, .3, .85); x.strokeRect(l - 1.5, t - 1.5, bw + 3, Math.max(2, b - t) + 3); }
             });
-            /* live price line + label; label flashes green/red for 450 ms after a tick */
-            const lc = cs[NC - 1].c, ly = Y(lc), fresh = performance.now() - flashT < 450;
-            const lcol = fresh ? (lastDir > 0 ? C.bid : C.ask) : C.amber;
-            x.setLineDash([3, 3]); x.strokeStyle = lcol; x.beginPath(); x.moveTo(0, ly); x.lineTo(pw, ly); x.stroke(); x.setLineDash([]);
-            x.fillStyle = lcol; x.fillRect(pw + 2, ly - 9, AX - 2, 18);
-            x.fillStyle = C.onAcc; x.fillText(lc.toFixed(4), pw + 8, ly);
+            /* live price line: cyan beam with glow; flashes mint/coral for 450 ms after a tick */
+            const lc = cs[NC - 1].c, ly = Math.round(Y(lc)) + .5, fresh = performance.now() - flashT < 450;
+            const lcol = fresh ? (lastDir > 0 ? C.bid : C.ask) : C.cyan;
+            const beam = x.createLinearGradient(0, 0, pw, 0);
+            beam.addColorStop(0, tone(lcol, 0, 0)); beam.addColorStop(1, tone(lcol, 0, .95));
+            x.strokeStyle = beam; x.lineWidth = 1.5; x.shadowColor = lcol; x.shadowBlur = 8;
+            x.beginPath(); x.moveTo(0, ly); x.lineTo(pw, ly); x.stroke(); x.shadowBlur = 0; x.lineWidth = 1;
+            /* travelling particles along the beam */
+            if (!rm) {
+                const tt = performance.now() / 1600;
+                for (let j = 0; j < 3; j++) {
+                    const f = (tt + j / 3) % 1;
+                    x.fillStyle = tone(lcol, .4, f); x.beginPath(); x.arc(f * pw, ly, 1.6, 0, Math.PI * 2); x.fill();
+                }
+            }
+            x.fillStyle = lcol; x.beginPath(); x.roundRect ? x.roundRect(pw + 2, ly - 9, AX - 4, 18, 4) : x.rect(pw + 2, ly - 9, AX - 4, 18); x.fill();
+            x.fillStyle = C.onAcc; x.fillText(lc.toFixed(4), pw + 7, ly);
             /* pulse on the forming candle */
             if (!rm) {
                 const ph2 = (performance.now() % 1200) / 1200, cx = (NV - 1) * cw + cw / 2;
@@ -513,7 +597,8 @@
             s.d.forEach((v, i) => { const px = i / (s.d.length - 1) * w; i ? x.lineTo(px, Yv(v)) : x.moveTo(px, Yv(v)); });
             x.strokeStyle = s.col; x.lineWidth = 1.5; x.stroke();
             x.lineTo(w, h); x.lineTo(0, h); x.closePath();
-            x.globalAlpha = .14; x.fillStyle = s.col; x.fill(); x.globalAlpha = 1;
+            const sg = x.createLinearGradient(0, 0, 0, h); sg.addColorStop(0, tone(s.col, 0, .32)); sg.addColorStop(1, tone(s.col, 0, 0));
+            x.fillStyle = sg; x.fill();
             const lx = w - 1, lyy = Yv(s.d[s.d.length - 1]);
             x.fillStyle = s.col; x.beginPath(); x.arc(lx - 2, lyy, 2.5, 0, Math.PI * 2); x.fill();
             s.v.textContent = s.t(s.d[s.d.length - 1]);
@@ -547,8 +632,8 @@
                 if (mid !== prevMid) { lastDir = mid > prevMid ? 1 : -1; flashT = performance.now(); }
                 dayVol += rnd(2e3, 6e4);
                 const k = cs[NC - 1];
-                k.c = mid; k.h = Math.max(k.h, mid); k.l = Math.min(k.l, mid); k.v = Math.min(1, k.v + rnd(0, .05));
-                if (tickN % T.n === 0) { cs.shift(); cs.push({ o: mid, h: mid, l: mid, c: mid, v: .08 }); }
+                k.c = mid; k.h = Math.max(k.h, mid); k.l = Math.min(k.l, mid); k.v = Math.min(1.6, k.v + rnd(0, .05) * (k.act || 1));
+                if (tickN % T.n === 0) { cs.shift(); cs.push({ o: mid, h: mid, l: mid, c: mid, v: .08, act: rnd(.35, 1.7) }); }
                 head();
                 if (n % 3 === 0) { book(true); for (const s of sp) { s.d.shift(); s.d.push(s.f()); } sp.forEach(drawS); }
                 else book(false);
@@ -558,7 +643,19 @@
             requestAnimationFrame(loop);
             setInterval(addRow, 1300);
         }
-        new ResizeObserver(all).observe(cv);
+        new ResizeObserver(() => { all(); drawDepth(); }).observe(cv);
+        /* glass panel: slight tilt and moving sheen that follow the mouse (desktop only) */
+        const termEl = $('.term');
+        if (!rm && matchMedia('(hover: hover) and (pointer: fine)').matches) {
+            termEl.addEventListener('pointermove', e => {
+                const r = termEl.getBoundingClientRect(), px = (e.clientX - r.left) / r.width, py = (e.clientY - r.top) / r.height;
+                termEl.style.setProperty('--ry', ((px - .5) * 4).toFixed(2) + 'deg');
+                termEl.style.setProperty('--rx', ((.5 - py) * 3).toFixed(2) + 'deg');
+                termEl.style.setProperty('--mx', (px * 100).toFixed(1) + '%');
+                termEl.style.setProperty('--my', (py * 100).toFixed(1) + '%');
+            });
+            termEl.addEventListener('pointerleave', () => { ['--rx', '--ry'].forEach(v => termEl.style.setProperty(v, '0deg')); });
+        }
         if (document.fonts) document.fonts.ready.then(all);
 
         /* ---------- 3D layered stack ---------- */
