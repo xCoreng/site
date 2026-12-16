@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fine-Tuning LLMs: Full Updates, LoRA and QLoRA</title>
+<meta name="description" content="A long-form xCoreng Technologies paper on fine-tuning large language models: what full fine-tuning, LoRA and QLoRA change inside the model, what they cost in memory and money, what the evidence says about quality, and how financial institutions should govern each adapter as a model change.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="A long-form xCoreng Technologies paper on fine-tuning large language models: what full fine-tuning, LoRA and QLoRA change inside the model, what they cost in memory and money, what the evidence says about quality, and how financial institutions should govern each adapter as a model change. Includes 12 figures, worked memory and cost arithmetic, a working QLoRA code example, a global regulation map and 68 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/401839ab-b979-480b-92b1-423f3399ed90/llm-fine-tuning/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Fine-Tuning LLMs: Full Updates, LoRA and QLoRA">
+<meta property="og:description" content="A long-form xCoreng Technologies paper on fine-tuning large language models: what full fine-tuning, LoRA and QLoRA change inside the model, what they cost in memory and money, what the evidence says about quality, and how financial institutions should govern each adapter as a model change.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/401839ab-b979-480b-92b1-423f3399ed90/llm-fine-tuning/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/401839ab-b979-480b-92b1-423f3399ed90/llm-fine-tuning/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/401839ab-b979-480b-92b1-423f3399ed90/llm-fine-tuning/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Fine-Tuning LLMs: Full Updates, LoRA and QLoRA">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fine-Tuning LLMs: Full Updates, LoRA and QLoRA">
+<meta name="twitter:description" content="A long-form xCoreng Technologies paper on fine-tuning large language models: what full fine-tuning, LoRA and QLoRA change inside the model, what they cost in memory and money, what the evidence says about quality, and how financial institutions should govern each adapter as a model change.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/401839ab-b979-480b-92b1-423f3399ed90/llm-fine-tuning/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px 0;border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace}
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+pre code{background:none;padding:0;color:#D6E6FF;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}}
+@media(max-width:600px){table{font-size:13px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{nav.toc,.copy,.tg-act,.btns{display:none!important}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ figure,.note,.code,table,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric illustration of a frozen base model drawn as a field of deep blue tiles with a glowing core, and two green trainable adapter strips, A and B, attached above it, with callouts for 16 bytes per parameter, 1.2 TB to 350 GB, under 48 GB and one third less memory" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Fine-Tuning LLMs<span class="sub">Full Updates, LoRA and QLoRA</span></h1>
+      <p>What each method changes inside the model, what it costs in memory and money, and how financial institutions should choose.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 47 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#executive-summary">Executive summary</a><a href="#1-why-adapting-a-model-became-a-capital-allocation-decision">Why adapt</a><a href="#2-prompting-rag-fine-tuning-or-pre-training-choosing-the-lever">Choosing the lever</a><a href="#3-anatomy-of-one-training-step">Training step</a><a href="#4-the-three-methods">Three methods</a><a href="#5-quick-math-memory-for-7b-and-70b-under-each-method">Memory math</a><a href="#6-what-the-evidence-says-about-quality">Quality evidence</a><a href="#7-from-training-run-to-production">Production</a><a href="#8-financial-markets-use-cases-data-model-risk-and-regulation">Financial markets</a><a href="#9-reference-architecture-for-a-regulated-fine-tuning-pipeline">Reference architecture</a><a href="#10-decision-guide">Decision guide</a><a href="#11-conclusion">Conclusion</a><a href="#about-the-author">Author</a><a href="#glossary">Glossary</a><a href="#references">References</a></div></nav>
+<main>
+<article>
+<p class="lead">A pre-trained language model knows a great deal about language and very little about a particular bank's credit memos, a broker's order tickets or a regulator's reporting templates. Fine-tuning closes part of that gap by training the model further on the institution's own examples. There are three common ways to do it: update every weight, train a small low-rank adapter beside frozen weights (LoRA), or do the same on top of a 4-bit compressed base model (QLoRA). Starting from an infographic by Duaa Faisal that compares the three side by side, we explain what it gets right, correct it where it simplifies too much, put numbers on memory and cost, and translate the choice into the language of model risk, data protection and vendor dependence that financial institutions must speak.</p>
+<h2 id="executive-summary">Executive summary</h2>
+<ul>
+<li><strong>Memory, not arithmetic, decides who can fine-tune.</strong> Full fine-tuning with mixed-precision Adam holds about 16 bytes per parameter before activations <a class="cite" href="#ref-1">[1]</a>, about 1.1 TB for a 70-billion-parameter model (our arithmetic). LoRA cut GPT-3 175B training memory from 1.2 TB to 350 GB <a class="cite" href="#ref-2">[2]</a>; QLoRA fine-tuned a 65B model in under 48 GB instead of more than 780 GB <a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>QLoRA trades time for memory.</strong> In one public measurement on Llama 2 7B (rank r = 8, LitGPT defaults), QLoRA used 14.18 GB against 21.33 GB for LoRA but took 2.79 hours against 1.85 <a class="cite" href="#ref-4">[4]</a>: about a third less memory and roughly 40 to 50% more time (Section 4). It is usually slower than LoRA, not faster.</li>
+<li><strong>LoRA learns less and forgets less.</strong> It can match full fine-tuning on small and medium instruction and reasoning datasets and in reinforcement learning <a class="cite" href="#ref-5">[5]</a>, but it fell substantially behind on code and mathematics in a controlled study, while preserving more of the base model's general ability <a class="cite" href="#ref-6">[6]</a>.</li>
+<li><strong>Fine-tuning is cheap; validating it is not.</strong> FinGPT estimated less than USD 300 per LoRA adaptation, against its own estimate of about USD 3 million per BloombergGPT training (1.3 million GPU-hours budgeted) <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-8">[8]</a>. Managed tuning of an open 8B model listed at USD 0.67 per million training tokens in December 2026 <a class="cite" href="#ref-9">[9]</a>. The larger cost sits in data, evaluation and model-risk governance.</li>
+<li><strong>Supervisors treat significant changes as model changes, and in our reading a new adapter is one.</strong> Singapore's MAS expects significant changes to trigger review and re-approval before implementation and names fine-tuning of third-party AI explicitly (guidelines issued October 2026, phased in from October 2027) <a class="cite" href="#ref-10">[10]</a>; Canada's OSFI E-23 lists model modifications, including parameter changes, as review triggers from 1 May 2027 <a class="cite" href="#ref-11">[11]</a>. In the United States, SR 26-2 places generative AI outside its scope <a class="cite" href="#ref-12">[12]</a>.</li>
+<li><strong>Vendor dependence is now a concrete risk.</strong> OpenAI stopped accepting new self-serve fine-tuning jobs on 15 December 2026 and shut down its fine-tuning endpoints, keeping existing fine-tuned models available for inference until their base models retire <a class="cite" href="#ref-13">[13]</a>. Open-weight models adapted with LoRA or QLoRA inside the institution's perimeter keep the data, the adapter and the lineage under its control.</li>
+</ul>
+<div class="part" id="part-a-why-and-when-to-adapt"><b>Part A</b><span>Why and when to adapt</span></div>
+
+<h2 id="1-why-adapting-a-model-became-a-capital-allocation-decision">1. Why adapting a model became a capital-allocation decision</h2>
+<p>A financial institution that wants a language model to speak its dialect has four levers: better prompts, retrieval of its own documents, further training of the model, or training a new model from scratch. Each costs different amounts of money, time and supervisory attention, so choosing among them is a capital-allocation decision.</p>
+<p>The infographic that inspired this article defines fine-tuning as "further training a pretrained model on task-specific or domain-specific data to adapt its learned behaviour and improve performance on targeted tasks" <a class="cite" href="#ref-14">[14]</a>. It then compares three methods on one simplified linear layer: full fine-tuning updates every weight; LoRA freezes the base and trains two small matrices; QLoRA stores the frozen base in 4 bits and trains the same small matrices. The comparison is clear and mostly correct. In practice, five simplifications deserve correction, and we address each in Parts B and C:</p>
+<ul>
+<li><strong>Gradients.</strong> The panels say LoRA and QLoRA compute "gradients for A and B only". Only the <em>weight</em> gradients are limited to A and B; <em>activation</em> gradients still flow backward through every frozen layer <a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>Speed.</strong> QLoRA's training speed is labeled "hardware-dependent". In a public comparison it took roughly 40 to 50% longer than LoRA on the same hardware <a class="cite" href="#ref-4">[4]</a>.</li>
+<li><strong>QLoRA's three innovations.</strong> The panel shows NF4 weights with scales. The original paper adds double quantization and paged optimizers <a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>Scaling, initialization and placement.</strong> The adapter output is scaled by alpha/r, B starts at zero, and the choice of which layers to adapt matters <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>Quality and precision.</strong> "Limited update flexibility" is true but incomplete <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-6">[6]</a>, and "16/32-bit" full fine-tuning hides a 16-byte-per-parameter memory bill <a class="cite" href="#ref-1">[1]</a>.</li>
+</ul>
+<p>Figure 1 places the three methods on the wider spectrum of adaptation options and lists these corrections.</p>
+<figure id="fig-spectrum"><img src="img/spectrum.jpg" alt="The spectrum of ways to adapt a language model, from prompting and retrieval (no weight change) through LoRA and QLoRA (small adapters on a frozen base) to full fine-tuning (every weight) and pre-training from scratch, with the five corrections this article makes to the source infographic by Duaa Faisal: activation gradients still flow through frozen layers, QLoRA is usually slower than LoRA, QLoRA has three innovations (NF4, double quantization, paged optimizers), LoRA depends on alpha/r scaling, B = 0 initialization and target modules, and mixed-precision full fine-tuning costs about 16 bytes per parameter." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The spectrum of ways to adapt a language model, from prompting and retrieval (no weight change) through LoRA and QLoRA (small adapters on a frozen base) to full fine-tuning (every weight) and pre-training from scratch, with the five corrections this article makes to the source infographic by Duaa Faisal: activation gradients still flow through frozen layers, QLoRA is usually slower than LoRA, QLoRA has three innovations (NF4, double quantization, paged optimizers), LoRA depends on alpha/r scaling, B = 0 initialization and target modules, and mixed-precision full fine-tuning costs about 16 bytes per parameter.</figcaption></figure>
+
+<h3 id="why-the-economics-changed">Why the economics changed</h3>
+<p>Three facts moved fine-tuning into bank budgets. First, parameter-efficient methods collapsed the hardware bill: LoRA reduced the checkpoint for GPT-3 175B from 350 GB to 35 MB (r = 4, query and value projections only) <a class="cite" href="#ref-2">[2]</a>, so a bank can store one adapter per desk, product or jurisdiction instead of one full model copy per task. Second, open-weight models became good enough to adapt, which lets institutions keep client data inside their perimeter. Third, managed alternatives proved less permanent than many assumed, as OpenAI's exit from self-serve fine-tuning in 2026 showed (Section 8) <a class="cite" href="#ref-13">[13]</a>.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>Fine-tuning compute for a 7B or 8B model is now a rounding error; budget for data, evaluation and validation, not the GPUs.</p></aside>
+<h3 id="what-fine-tuning-is-good-at-and-what-it-is-not">What fine-tuning is good at, and what it is not</h3>
+<p>Fine-tuning changes <em>behavior</em>: format, tone, task framing, classification boundaries, the habit of answering in a house style or emitting a strict JSON schema. It is a weak tool for injecting fresh <em>facts</em> that change daily, such as prices, positions or a client's latest balance; retrieval serves those better. Huyen's treatment of when not to fine-tune makes the same distinction <a class="cite" href="#ref-15">[15]</a>. The practical rule is that retrieval supplies knowledge and fine-tuning supplies skill.</p>
+<h2 id="2-prompting-rag-fine-tuning-or-pre-training-choosing-the-lever">2. Prompting, RAG, fine-tuning or pre-training: choosing the lever</h2>
+<p>Before choosing a method, an institution should ask whether to fine-tune at all. The evidence from finance is mixed: domain training helps on some tasks and loses to larger general models on others.</p>
+<h3 id="three-data-points-from-finance">Three data points from finance</h3>
+<p><strong>BloombergGPT</strong> is the reference case for training from scratch. It has 50 billion parameters, drew on a 363-billion-token financial corpus plus 345 billion general tokens, and was trained on 569 billion tokens over about 53 days on 512 A100 40 GB GPUs, within a compute budget of 1.3 million GPU-hours <a class="cite" href="#ref-8">[8]</a>. It was pre-trained, not fine-tuned.</p>
+<p><strong>FinGPT</strong> took the opposite route. Its authors applied LoRA to an open model, reducing trainable parameters "from 6.17 billion to a mere 3.67 million", and estimated the adaptation cost at less than USD 300 per training, contrasting it with their own estimate of around USD 3 million per BloombergGPT training <a class="cite" href="#ref-7">[7]</a>. That USD 3 million is FinGPT's estimate, not a figure Bloomberg published.</p>
+<p><strong>Li et al.</strong> compared ChatGPT and GPT-4 with fine-tuned and domain models on typical financial text tasks <a class="cite" href="#ref-16">[16]</a>. GPT-4 won clearly on numerical question answering (FinQA, 78.03 against 68.90 for the specialized FinQANet) and roughly tied fine-tuned FinBERT on Financial PhraseBank sentiment. However, fine-tuned small models still won on headline classification (95.36 for fine-tuned BERT, 86.00 for GPT-4, 82.20 for BloombergGPT) and on named-entity recognition (82.70 for a CRF model, 60.82 for BloombergGPT, 56.71 for GPT-4).</p>
+<p>The lesson is not that fine-tuning is obsolete. It is that narrow, well-labeled extraction and classification tasks still reward a small fine-tuned model, while open-ended reasoning over documents favors a large general model with good context.</p>
+<h3 id="retrieval-first-when-the-problem-is-knowledge">Retrieval first, when the problem is knowledge</h3>
+<p>Morgan Stanley Wealth Management's 2023 GPT-4 assistant for advisors is often cited as a fine-tuning case. Its press release says answers are "generated exclusively from MSWM content and with links to the source documents" and does not say the model was fine-tuned <a class="cite" href="#ref-17">[17]</a>. It is a retrieval design, and a sensible one for a knowledge base that changes.</p>
+<h3 id="where-banks-have-fine-tuned">Where banks have fine-tuned</h3>
+<p>Two primary-source cases illustrate the pattern "pre-train or adopt once, fine-tune per task". DocLLM, from researchers at JPMorgan AI Research, is a layout-aware document model that was "fine-tuned using a large-scale instruction dataset, covering four core document intelligence tasks" and outperformed state-of-the-art LLMs on 14 of 16 datasets <a class="cite" href="#ref-18">[18]</a>. Nubank fine-tuned nuFormer, a transformer pre-trained on transaction sequences, jointly with a DCNv2 tabular model and reported a "1.68% relative improvement in AUC" over a LightGBM baseline on features alone <a class="cite" href="#ref-19">[19]</a>. nuFormer models transactions, not text, but the governance pattern is the same.</p>
+<p>For Portuguese, Brazil now has national options. Sabiá-3 was "trained on a large brazilian-centric corpus" and its authors report results "reinforcing the benefits of domain specialization" <a class="cite" href="#ref-20">[20]</a>. Sabiá-3 is offered by Maritaca AI as a paid service; its report does not state that the weights are released, so in-house fine-tuning depends on the vendor's terms <a class="cite" href="#ref-20">[20]</a>. Tucano was trained natively in Portuguese on GigaVerbo, a corpus of 200 billion deduplicated tokens; its models and data are open and can be fine-tuned inside a bank's perimeter, though they are much smaller than the 7B to 70B models discussed here <a class="cite" href="#ref-21">[21]</a>.</p>
+<h3 id="comparing-the-four-levers">Comparing the four levers</h3>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Lever</th>
+<th style="text-align: left;">What changes</th>
+<th style="text-align: left;">Typical cost driver</th>
+<th style="text-align: left;">Best for</th>
+<th style="text-align: left;">Main risk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Prompting and few-shot</td>
+<td style="text-align: left;">Nothing in the model</td>
+<td style="text-align: left;">Inference tokens</td>
+<td style="text-align: left;">Format and simple tasks</td>
+<td style="text-align: left;">Brittle, long prompts</td>
+</tr>
+<tr>
+<td style="text-align: left;">Retrieval (RAG)</td>
+<td style="text-align: left;">Context supplied at run time</td>
+<td style="text-align: left;">Index, retrieval quality</td>
+<td style="text-align: left;">Facts that change, citations</td>
+<td style="text-align: left;">Retrieval misses, data leakage in context</td>
+</tr>
+<tr>
+<td style="text-align: left;">Fine-tuning (full, LoRA, QLoRA)</td>
+<td style="text-align: left;">Weights or adapters</td>
+<td style="text-align: left;">Labeled data, evaluation, validation</td>
+<td style="text-align: left;">Behavior, style, narrow classification and extraction</td>
+<td style="text-align: left;">Forgetting, overfitting, model-change governance</td>
+</tr>
+<tr>
+<td style="text-align: left;">Pre-training or continued pre-training</td>
+<td style="text-align: left;">Base model knowledge</td>
+<td style="text-align: left;">Corpus and GPU-hours (BloombergGPT: 1.3M GPU-hour budget <a class="cite" href="#ref-8">[8]</a>)</td>
+<td style="text-align: left;">New language or domain at scale</td>
+<td style="text-align: left;">Cost, time, obsolescence</td>
+</tr>
+</tbody>
+</table></div>
+<p>Start with prompting and retrieval, measure the gap on a held-out set, and fine-tune only for the residual. Alammar and Grootendorst's sequence (supervised fine-tuning, parameter-efficient methods, evaluation, then preference tuning) is a sound order of work <a class="cite" href="#ref-22">[22]</a>.</p>
+<div class="part" id="part-b-inside-the-training-step"><b>Part B</b><span>Inside the training step</span></div>
+
+<h2 id="3-anatomy-of-one-training-step">3. Anatomy of one training step</h2>
+<p>Every fine-tuning method runs the same loop: show the model an example, measure its error, compute how each weight contributed, and nudge the weights. The methods differ only in <em>which</em> numbers are allowed to move and <em>how</em> they are stored. Understanding where memory goes in one step explains almost every cost difference in this article. Figure 2 traces one step for a single linear layer.</p>
+<figure id="fig-step"><img src="img/step.jpg" alt="Anatomy of one training step for a linear layer: forward pass (h = Wx), cross-entropy loss against target tokens, backward pass producing both weight gradients and activation gradients, and the AdamW update with first moment, second moment and decoupled weight decay." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Anatomy of one training step for a linear layer: forward pass (h = Wx), cross-entropy loss against target tokens, backward pass producing both weight gradients and activation gradients, and the AdamW update with first moment, second moment and decoupled weight decay.</figcaption></figure>
+
+<h3 id="forward-pass-loss-and-backward-pass">Forward pass, loss and backward pass</h3>
+<p>In the <strong>forward pass</strong>, input activations flow through each layer; for a linear layer, the output is h = Wx. At the end, a <strong>loss</strong> measures the gap between the model's predicted next-token distribution and the target tokens, usually cross-entropy. In the <strong>backward pass</strong>, the chain rule computes two kinds of gradients at each layer: the gradient with respect to the layer's <em>weights</em> (needed to update them) and the gradient with respect to the layer's <em>inputs</em> (needed to keep propagating the error toward earlier layers) <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>That second kind of gradient is the reason the infographic's phrase "gradients for A and B only" needs a qualification. Even when the base weights are frozen, the backward pass must still traverse them to carry the error signal to adapters in earlier layers. QLoRA's authors state it directly: gradients are backpropagated through the frozen, quantized model into the adapters <a class="cite" href="#ref-3">[3]</a>.</p>
+<h3 id="adamw-two-moments-and-decoupled-weight-decay">AdamW: two moments and decoupled weight decay</h3>
+<p>Almost every LLM fine-tune uses AdamW. Adam keeps two running statistics per trainable parameter, the first moment (an average of gradients) and the second moment (an average of squared gradients), and scales each step by their ratio <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-24">[24]</a>. Loshchilov and Hutter showed that L2 regularization and weight decay are not equivalent in Adam and decoupled the decay from the gradient step <a class="cite" href="#ref-24">[24]</a>; that is the infographic's "AdamW" box.</p>
+<h3 id="where-the-memory-goes">Where the memory goes</h3>
+<p>For a model with Ψ parameters trained in mixed precision with Adam, ZeRO's authors count 2Ψ bytes for 16-bit weights, 2Ψ for 16-bit gradients and 12Ψ for the optimizer: a 32-bit master copy of the weights plus the two 32-bit moments. The total is 16Ψ bytes <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>At 16 bytes per parameter, that means 112 GB for a 7B model and 1,120 GB for a 70B model, before a single activation is stored (our arithmetic from <a class="cite" href="#ref-1">[1]</a>). An H100 holds 80 GB <a class="cite" href="#ref-25">[25]</a>.</p>
+<p><strong>Activations</strong> are the fourth consumer, and they do not shrink with LoRA. Korthikanti et al. give the activation memory of one transformer layer, without parallelism and with 16-bit activations, as sbh(34 + 5as/h) bytes, where s is sequence length, b microbatch size, h hidden size and a the number of attention heads <a class="cite" href="#ref-26">[26]</a>. The coefficients were derived for GPT-style layers, so the formula is approximate for SwiGLU models.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>For s = 4,096, b = 1, h = 4,096 and a = 32, the formula gives about 3.25 GB per layer, or about 104 GB for 32 layers. Dropping the 5as/h attention-score term, which memory-efficient attention kernels such as FlashAttention avoid storing <a class="cite" href="#ref-27">[27]</a>, leaves about 18 GB. Checkpointing only each layer's 16-bit input leaves about 1 GB (our arithmetic from <a class="cite" href="#ref-26">[26]</a>).</p></aside>
+<p>Gradient (activation) checkpointing, introduced by Chen et al., trades memory for compute: it keeps a subset of activations and recomputes the rest, reaching O(sqrt(n)) memory for n layers at the cost of about one extra forward pass per mini-batch <a class="cite" href="#ref-28">[28]</a>.</p>
+<h3 id="sharding-when-one-gpu-is-not-enough">Sharding when one GPU is not enough</h3>
+<p>When model states exceed one device, they are partitioned across data-parallel workers. ZeRO's three stages partition optimizer states (about 4x reduction), then gradients (about 8x), then parameters (linear in the number of devices). For a 7.5B model on 64 GPUs, per-device model-state memory falls from 120 GB to 31.4 GB, 16.6 GB and 1.88 GB <a class="cite" href="#ref-1">[1]</a>. PyTorch's Fully Sharded Data Parallel implements the same idea natively, and its documentation invites FSDP1 users to "consider migrating to FSDP2" <a class="cite" href="#ref-29">[29]</a>. Figure 3 summarizes where the memory goes and what sharding removes.</p>
+<figure id="fig-memory"><img src="img/memory.jpg" alt="Where training memory goes under mixed-precision Adam: 2 bytes per parameter for 16-bit weights, 2 for gradients and 12 for the 32-bit master copy and two moments, 16 in total; plus activations of sbh(34 + 5as/h) bytes per layer, about 3.25 GB per layer (about 104 GB for 32 layers) at s = 4,096, b = 1, h = 4,096, a = 32, about 18 GB without the attention-score term and about 1 GB when only each layer&#x27;s input is checkpointed (our arithmetic; approximate for SwiGLU models); and ZeRO stages reducing per-GPU model states for a 7.5B model on 64 GPUs from 120 GB to 31.4, 16.6 and 1.88 GB." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Where training memory goes under mixed-precision Adam: 2 bytes per parameter for 16-bit weights, 2 for gradients and 12 for the 32-bit master copy and two moments, 16 in total; plus activations of sbh(34 + 5as/h) bytes per layer, about 3.25 GB per layer (about 104 GB for 32 layers) at s = 4,096, b = 1, h = 4,096, a = 32, about 18 GB without the attention-score term and about 1 GB when only each layer&#x27;s input is checkpointed (our arithmetic; approximate for SwiGLU models); and ZeRO stages reducing per-GPU model states for a 7.5B model on 64 GPUs from 120 GB to 31.4, 16.6 and 1.88 GB.</figcaption></figure>
+
+<h2 id="4-the-three-methods">4. The three methods</h2>
+<p>The three methods answer one question differently: which numbers in the model are allowed to change, and in what precision are the unchanged ones stored? The cards below summarize each method (Figures 4, 5 and 6); the subsections that follow give the mathematics.</p>
+<h3 data-n="1" class="bh" id="block-1-full-fine-tuning">Block 1. Full fine-tuning</h3>
+<figure id="fig-full"><img src="img/full.jpg" alt="Full fine-tuning: every weight is trainable, gradients and AdamW first and second moments exist for all parameters, about 16 bytes per parameter in mixed precision; GPT-3 175B needed about 1.2 TB of training memory and a 65B model more than 780 GB in 16-bit; each task yields a full-size model copy." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Full fine-tuning: every weight is trainable, gradients and AdamW first and second moments exist for all parameters, about 16 bytes per parameter in mixed precision; GPT-3 175B needed about 1.2 TB of training memory and a 65B model more than 780 GB in 16-bit; each task yields a full-size model copy.</figcaption></figure>
+
+<div class="blk"><div class="bi"><span>What it does</span><p>Updates every pre-trained parameter with the full optimizer, exactly as in pre-training but on a smaller, task-specific dataset. Each task produces a complete new copy of the model.</p></div><div class="bi"><span>Key detail</span><p>It has the most capacity to change the model. Biderman et al. found that full fine-tuning learns weight perturbations with a rank 10 to 100 times greater than typical LoRA configurations <a class="cite" href="#ref-6">[6]</a>, which is why it adapts better to domains far from the pre-training data, such as code and mathematics.</p></div><div class="bi"><span>Memory and cost</span><p>About 16 bytes per parameter for weights, gradients and Adam states in mixed precision <a class="cite" href="#ref-1">[1]</a>, plus activations. For GPT-3 175B, LoRA's authors report 1.2 TB of training memory with full fine-tuning against 350 GB with LoRA <a class="cite" href="#ref-2">[2]</a>; QLoRA's authors put full 16-bit fine-tuning of a 65B model above 780 GB <a class="cite" href="#ref-3">[3]</a>.</p></div><div class="bi"><span>Pitfall</span><p>Catastrophic forgetting and storage sprawl. Full updates overwrite general abilities more than adapters do <a class="cite" href="#ref-6">[6]</a>, and every variant is a full-size artifact to store, validate and serve.</p></div></div><h4 id="how-to-make-full-fine-tuning-affordable">How to make full fine-tuning affordable</h4>
+<p>Three techniques reduce its bill without changing what it learns. Sharding with ZeRO stage 3 or FSDP divides model states across GPUs <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-29">[29]</a>. Eight-bit optimizers store Adam's statistics in 8 bits with block-wise quantization and match 32-bit performance <a class="cite" href="#ref-30">[30]</a>; the bitsandbytes documentation says large models "can be finetuned with 75% less GPU memory" than with standard 32-bit optimizers <a class="cite" href="#ref-31">[31]</a>, consistent with optimizer states falling from 8 to 2 bytes per parameter (our arithmetic). GaLore, memory-efficient full training rather than an adapter method, projects gradients onto a low-rank subspace and cuts optimizer-state memory by up to 65.5% <a class="cite" href="#ref-32">[32]</a>.</p>
+<h3 data-n="2" class="bh" id="block-2-lora">Block 2. LoRA</h3>
+<figure id="fig-lora"><img src="img/lora.jpg" alt="LoRA: the frozen weight W0 (d by k) in parallel with trainable matrices A (r by k) and B (d by r), output h = W0x + (alpha/r)BAx, B initialized to zero; weight gradients and optimizer states only for A and B, while activation gradients still pass through W0; at r = 16 a 4,096 by 4,096 projection trains 131,072 parameters (about 0.8%); on GPT-3 175B, up to 10,000 times fewer trainable parameters, about 3 times less memory (1.2 TB to 350 GB) and a 35 MB checkpoint (r = 4, query and value projections only); merging W = W0 + (alpha/r)BA removes inference overhead." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> LoRA: the frozen weight W0 (d by k) in parallel with trainable matrices A (r by k) and B (d by r), output h = W0x + (alpha/r)BAx, B initialized to zero; weight gradients and optimizer states only for A and B, while activation gradients still pass through W0; at r = 16 a 4,096 by 4,096 projection trains 131,072 parameters (about 0.8%); on GPT-3 175B, up to 10,000 times fewer trainable parameters, about 3 times less memory (1.2 TB to 350 GB) and a 35 MB checkpoint (r = 4, query and value projections only); merging W = W0 + (alpha/r)BA removes inference overhead.</figcaption></figure>
+
+<div class="blk"><div class="bi"><span>What it does</span><p>Freezes the pre-trained weight matrix W0 and learns a low-rank update BA beside it, so the layer computes h = W0x + (alpha/r)BAx <a class="cite" href="#ref-2">[2]</a>. Only A and B are trained.</p></div><div class="bi"><span>Key detail</span><p>B starts at zero, so the model is unchanged at step 0, and the scaling alpha/r keeps the update size stable when the rank changes <a class="cite" href="#ref-2">[2]</a>. Which layers receive adapters matters: the original paper adapted only the attention query and value projections <a class="cite" href="#ref-2">[2]</a>, while later work found that adapting all linear layers, especially the MLP blocks, is needed to match full fine-tuning <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-5">[5]</a>.</p></div><div class="bi"><span>Memory and cost</span><p>Gradients and optimizer states exist only for A and B. On GPT-3 175B, LoRA reduced trainable parameters by up to 10,000 times, training memory by about 3 times and the checkpoint from 350 GB to 35 MB, with about 25% faster training <a class="cite" href="#ref-2">[2]</a>. The frozen base still occupies 2 bytes per parameter in 16-bit precision.</p></div><div class="bi"><span>Pitfall</span><p>Activations are not reduced. The backward pass still runs through every frozen layer, so long sequences can exhaust memory even when the adapter is tiny. LoRA also needs a higher learning rate than full fine-tuning, about 10 times in one systematic study <a class="cite" href="#ref-5">[5]</a>.</p></div></div><h4 id="the-mathematics">The mathematics</h4>
+<p>Take a pre-trained weight W0 of shape d by k. LoRA learns B of shape d by r and A of shape r by k, with rank r much smaller than min(d, k) <a class="cite" href="#ref-2">[2]</a>. The update BA has the same shape as W0 but only r(d + k) free parameters instead of dk.</p>
+<p>For a 4,096 by 4,096 attention projection, full training updates about 16.8 million weights. LoRA at r = 16 trains 16 x (4,096 + 4,096) = 131,072, about 0.8% (our arithmetic).</p>
+<p><em>Initialization.</em> The paper initializes A with a random Gaussian and B with zeros, so BA = 0 at the start <a class="cite" href="#ref-2">[2]</a>; PEFT's default uses Kaiming-uniform for A and zeros for B <a class="cite" href="#ref-33">[33]</a>. Training therefore begins exactly at the pre-trained model, a useful property for validation: step 0 can be tested against the base and must reproduce it. Two exceptions apply: under QLoRA, step 0 reproduces the quantized base, not the 16-bit original, and PiSSA and LoftQ initializations deliberately change step 0 (Section 6).</p>
+<p><em>Scaling.</em> The update is multiplied by alpha/r <a class="cite" href="#ref-2">[2]</a>. With a fixed alpha, raising r shrinks the per-component scale, so practitioners can vary rank without retuning the learning rate much. Kalajdzievski argued that the correct divisor is sqrt(r), not r, because rank-based scaling slows learning at higher ranks; PEFT exposes this as rsLoRA <a class="cite" href="#ref-33">[33]</a><a class="cite" href="#ref-34">[34]</a>. The code example uses r = 16 and alpha = 32, a starting point to tune, not a rule.</p>
+<p><em>Gradients, precisely.</em> Input gradients flow through both W0 and BA because earlier layers need them; only the weight gradients for A and B are computed and stored.</p>
+<p><em>Merging.</em> After training, W = W0 + (alpha/r)BA can be computed once and stored, so inference has no extra latency <a class="cite" href="#ref-2">[2]</a>. PEFT's <code>merge_and_unload()</code> does this <a class="cite" href="#ref-33">[33]</a>. The cost of merging is flexibility: once merged, different tasks cannot easily share one batch <a class="cite" href="#ref-2">[2]</a>. Section 7 discusses serving many unmerged adapters.</p>
+<h3 data-n="3" class="bh" id="block-3-qlora">Block 3. QLoRA</h3>
+<figure id="fig-qlora"><img src="img/qlora.jpg" alt="QLoRA: the frozen base stored in 4-bit NF4 with one scale per block of 64 weights, double quantization of the scales in blocks of 256 (saving about 0.37 bit per parameter), each layer&#x27;s weights dequantized to BF16 just before every matrix product, 16-bit LoRA adapters (BF16 in the paper), and paged optimizers in unified memory; a 65B model fine-tuned in under 48 GB instead of more than 780 GB; on Llama 2 7B (r = 8, LitGPT defaults), 14.18 GB and 2.79 h against 21.33 GB and 1.85 h for LoRA: about a third less memory and roughly 40 to 50% more time." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> QLoRA: the frozen base stored in 4-bit NF4 with one scale per block of 64 weights, double quantization of the scales in blocks of 256 (saving about 0.37 bit per parameter), each layer&#x27;s weights dequantized to BF16 just before every matrix product, 16-bit LoRA adapters (BF16 in the paper), and paged optimizers in unified memory; a 65B model fine-tuned in under 48 GB instead of more than 780 GB; on Llama 2 7B (r = 8, LitGPT defaults), 14.18 GB and 2.79 h against 21.33 GB and 1.85 h for LoRA: about a third less memory and roughly 40 to 50% more time.</figcaption></figure>
+
+<div class="blk"><div class="bi"><span>What it does</span><p>Stores the frozen base model in 4-bit NormalFloat (NF4), dequantizes each layer's weights to BFloat16 (BF16) when they are needed, and trains 16-bit LoRA adapters on top <a class="cite" href="#ref-3">[3]</a>. Gradients are backpropagated through the frozen 4-bit model into the adapters.</p></div><div class="bi"><span>Key detail</span><p>The paper introduces three innovations, not one: NF4, which its authors describe as information-theoretically optimal for normally distributed weights; double quantization, which quantizes the quantization constants themselves; and paged optimizers, which use NVIDIA unified memory to absorb memory spikes <a class="cite" href="#ref-3">[3]</a>.</p></div><div class="bi"><span>Memory and cost</span><p>QLoRA reduced the memory needed to fine-tune a 65B model from more than 780 GB to under 48 GB, without degrading performance relative to 16-bit baselines in the authors' tests <a class="cite" href="#ref-3">[3]</a>. The price is time, quantified later in this block.</p></div><div class="bi"><span>Pitfall</span><p>Slower steps and a quantized base. Every forward and backward pass pays for dequantization. The authors also state that they did not establish that QLoRA matches full 16-bit fine-tuning at the 33B and 65B scales <a class="cite" href="#ref-3">[3]</a>. The serving plan must decide whether to merge into a 16-bit base or serve the 4-bit base with the adapter. Either way the served weights differ slightly from those trained against, so the golden set must be re-run on the exact artifact that will be served, merged or not.</p></div></div><h4 id="nf4-and-block-wise-scales">NF4 and block-wise scales</h4>
+<p>Pre-trained weights are roughly normally distributed. NF4 places its 16 representable values at quantiles of a normal distribution, so each code is used about equally often <a class="cite" href="#ref-3">[3]</a>. Weights are quantized in blocks of 64, each with its own scaling constant (the "scales" in the infographic) <a class="cite" href="#ref-3">[3]</a>; a block with an outlier therefore does not degrade the precision of the whole tensor.</p>
+<h4 id="double-quantization">Double quantization</h4>
+<p>Storing one 32-bit constant per 64 weights adds 0.5 bit per parameter (our arithmetic). Double quantization quantizes those constants a second time, in blocks of 256, using 8-bit floats for the first-level constants, saving about 0.37 bit per parameter, roughly 3 GB on a 65B model <a class="cite" href="#ref-3">[3]</a>.</p>
+<h4 id="paged-optimizers">Paged optimizers</h4>
+<p>Long sequences create short memory spikes, especially with gradient checkpointing. Paged optimizers place optimizer states in NVIDIA unified memory so that they move to CPU memory when the GPU runs short and return when needed <a class="cite" href="#ref-3">[3]</a>.</p>
+<h4 id="dequantize-and-multiply">Dequantize and multiply</h4>
+<p>QLoRA separates storage from computation. Weights are stored in 4 bits, but every matrix product runs in BF16: each layer's 4-bit weights are dequantized to BF16 just before the matrix product, used, and the 16-bit copy is discarded <a class="cite" href="#ref-3">[3]</a>. Weight gradients are computed only for the LoRA parameters, in BF16 <a class="cite" href="#ref-3">[3]</a>. The extra dequantization work is why QLoRA is usually slower than LoRA on the same GPU.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>In his Llama 2 7B experiment (r = 8, LitGPT defaults), Raschka reports about 39% longer runtime and about 33% less memory; his tabulated figures (1.85 h against 2.79 h; 21.33 GB against 14.18 GB) imply about 51% more time by direct ratio (our arithmetic) <a class="cite" href="#ref-4">[4]</a>. Read it as about a third less memory for roughly 40 to 50% more time; the gap depends on kernels and batch size. Choose QLoRA when memory is the binding constraint, LoRA when GPU-hours are. The infographic's "hardware-dependent" is true, but the direction is usually the same.</p></aside>
+<h4 id="working-code">Working code</h4>
+<p>The following example loads a base model in 4-bit NF4 and attaches LoRA adapters to all linear layers. The APIs used are documented in current Transformers and PEFT guides <a class="cite" href="#ref-31">[31]</a><a class="cite" href="#ref-33">[33]</a>, and the package versions were checked on PyPI <a class="cite" href="#ref-35">[35]</a>.</p>
+<div class="code"><div class="codebar"><span>qlora_setup.py · Python</span><button type="button" class="copy">Copy</button></div><pre><code class="language-python"># Library versions verified on PyPI, 16 Dec 2026:
+# torch 2.15.0, transformers 5.27.1 (docs cited: v5.27.0), peft 0.22.0, bitsandbytes 0.51.0,
+# accelerate 1.16.0, trl 1.20.0. Re-check before use.
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
+from peft import LoraConfig, get_peft_model, prepare_model_for_kbit_training
+
+base_id = &quot;your-org/your-base-model&quot;  # placeholder: an approved open-weight model
+
+bnb_config = BitsAndBytesConfig(
+    load_in_4bit=True,                      # store frozen base weights in 4 bits
+    bnb_4bit_quant_type=&quot;nf4&quot;,              # NormalFloat4
+    bnb_4bit_use_double_quant=True,         # quantize the quantization constants
+    bnb_4bit_compute_dtype=torch.bfloat16,  # dequantize to BF16 for matmuls
+    # for multi-GPU QLoRA with FSDP, also set bnb_4bit_quant_storage=torch.bfloat16
+)
+
+tokenizer = AutoTokenizer.from_pretrained(base_id)
+model = AutoModelForCausalLM.from_pretrained(
+    base_id,
+    quantization_config=bnb_config,
+    dtype=torch.bfloat16,  # Transformers v5 uses dtype= (formerly torch_dtype=)
+    device_map=&quot;auto&quot;,
+)
+model = prepare_model_for_kbit_training(model)  # also enables gradient checkpointing
+
+lora_config = LoraConfig(
+    r=16,
+    lora_alpha=32,                 # scale alpha/r = 2
+    target_modules=&quot;all-linear&quot;,   # attention and MLP projections
+    lora_dropout=0.05,
+    task_type=&quot;CAUSAL_LM&quot;,
+)
+model = get_peft_model(model, lora_config)
+model.print_trainable_parameters()
+</code></pre></div>
+<p>Hugging Face's TRL library accepts the same configuration in all its trainers through a <code>peft_config</code> argument, including supervised fine-tuning and DPO <a class="cite" href="#ref-36">[36]</a>. Transformers documents that 8-bit and 4-bit training "is only supported for training extra parameters" <a class="cite" href="#ref-31">[31]</a>, which is exactly the QLoRA setting. The snippet only prepares the model; training is done with TRL's SFTTrainer or a standard loop. <code>prepare_model_for_kbit_training</code> also turns on gradient checkpointing, part of QLoRA's speed cost, and upcasts non-quantized layers to 32 bits.</p>
+<p>Targeting all linear layers (<code>target_modules="all-linear"</code>) is the recommendation in the PEFT quantization guide's QLoRA section, but the guide's main example lists the attention projections explicitly <a class="cite" href="#ref-33">[33]</a>. Record the resolved list of adapted modules in the model card; "all-linear" means different things for different architectures.</p>
+<h2 id="5-quick-math-memory-for-7b-and-70b-under-each-method">5. Quick math: memory for 7B and 70B under each method</h2>
+<p>Memory decides the hardware, and hardware decides where a project can run. The table below puts the three methods side by side for a 7B and a 70B model, counting only weights, gradients and optimizer states. Activations come on top and depend on sequence length and batch size (Section 3). Figure 7 sets the results against single-GPU capacities.</p>
+<figure id="fig-budget"><img src="img/budget.jpg" alt="Memory for model states (weights, gradients and optimizer, activations excluded) for 7B and 70B models: full fine-tuning about 112 GB and 1,120 GB; full fine-tuning with 8-bit Adam about 70 GB and 700 GB; LoRA about 14.6 GB and 143 GB; QLoRA about 4.3 GB and 39 GB (our arithmetic, r = 16 on all linear layers, adapters in 32 bits; embeddings, output layer and norms upcast to 32 bits by PEFT not counted); compared with single-GPU capacities of 80 GB (H100), 141 GB (H200), 192 GB (B200, MI300X), 256 GB (MI325X) and 288 GB (B300, MI355X)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Memory for model states (weights, gradients and optimizer, activations excluded) for 7B and 70B models: full fine-tuning about 112 GB and 1,120 GB; full fine-tuning with 8-bit Adam about 70 GB and 700 GB; LoRA about 14.6 GB and 143 GB; QLoRA about 4.3 GB and 39 GB (our arithmetic, r = 16 on all linear layers, adapters in 32 bits; embeddings, output layer and norms upcast to 32 bits by PEFT not counted); compared with single-GPU capacities of 80 GB (H100), 141 GB (H200), 192 GB (B200, MI300X), 256 GB (MI325X) and 288 GB (B300, MI355X).</figcaption></figure>
+
+<p>Assumptions (illustrative, our arithmetic):</p>
+<ul>
+<li><em>Precision.</em> Mixed-precision Adam at 16 bytes per trained parameter <a class="cite" href="#ref-1">[1]</a>; a 16-bit frozen base for LoRA (2 bytes per parameter); an NF4 base with double quantization for QLoRA at about 4.13 bits per parameter (4 bits plus about 0.13 bit of constants after the 0.37-bit saving <a class="cite" href="#ref-3">[3]</a>).</li>
+<li><em>Adapters.</em> r = 16 on all linear layers, kept in 32 bits with Adam (16 bytes per adapter parameter). The QLoRA paper kept adapters in BF16; PEFT by default stores adapter weights in float32, which is what we assume <a class="cite" href="#ref-33">[33]</a>.</li>
+<li><em>7B shapes.</em> Hidden size 4,096, MLP width 11,008, 32 layers: about 40 million adapter parameters.</li>
+<li><em>70B shapes.</em> Hidden size 8,192, MLP width 28,672, 80 layers, grouped-query attention: about 207 million adapter parameters.</li>
+<li><em>Exclusions.</em> Embeddings, the output layer and norms are not quantized; <code>prepare_model_for_kbit_training</code> upcasts them to 32 bits, adding about 1 GB for a 7B model and 2 to 8 GB for a 70B model depending on vocabulary size. They are not counted in the table.</li>
+</ul>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Method</th>
+<th style="text-align: left;">Bytes per parameter (base)</th>
+<th style="text-align: left;">7B model states</th>
+<th style="text-align: left;">70B model states</th>
+<th style="text-align: left;">7B on one GPU</th>
+<th style="text-align: left;">70B on one GPU</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Full fine-tuning, mixed-precision Adam</td>
+<td style="text-align: left;">16</td>
+<td style="text-align: left;">about 112 GB</td>
+<td style="text-align: left;">about 1,120 GB</td>
+<td style="text-align: left;">H200 141 GB, B200 or MI300X 192 GB, before activations</td>
+<td style="text-align: left;">No; shard across GPUs</td>
+</tr>
+<tr>
+<td style="text-align: left;">Full fine-tuning, 8-bit Adam</td>
+<td style="text-align: left;">about 10</td>
+<td style="text-align: left;">about 70 GB</td>
+<td style="text-align: left;">about 700 GB</td>
+<td style="text-align: left;">H100 80 GB with little room</td>
+<td style="text-align: left;">No</td>
+</tr>
+<tr>
+<td style="text-align: left;">LoRA, 16-bit base</td>
+<td style="text-align: left;">2 + adapter</td>
+<td style="text-align: left;">about 14.6 GB</td>
+<td style="text-align: left;">about 143 GB</td>
+<td style="text-align: left;">Yes</td>
+<td style="text-align: left;">Just above H200 141 GB; fits 192 GB parts</td>
+</tr>
+<tr>
+<td style="text-align: left;">QLoRA, NF4 base</td>
+<td style="text-align: left;">about 0.52 + adapter</td>
+<td style="text-align: left;">about 4.3 GB</td>
+<td style="text-align: left;">about 39 GB</td>
+<td style="text-align: left;">Yes, also 24 GB cards</td>
+<td style="text-align: left;">H100 80 GB with room for activations</td>
+</tr>
+</tbody>
+</table></div>
+<p>GPU capacities from vendor pages: H100 SXM 80 GB, H100 NVL 94 GB, H200 141 GB, Blackwell (B200) 192 GB per GPU, Blackwell Ultra (B300) 288 GB per GPU <a class="cite" href="#ref-25">[25]</a>; AMD MI300X 192 GB, MI325X 256 GB, MI355X 288 GB <a class="cite" href="#ref-37">[37]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>Full fine-tuning of a 70B model needs about 1.1 TB of model states. An 8x H100 node offers 640 GB, so it does not fit even before activations; an eight-GPU B300 node (about 2.1 to 2.3 TB, depending on the NVIDIA document) holds it in aggregate, but no single GPU does, so sharding (ZeRO-2 or ZeRO-3, FSDP or tensor parallelism) is mandatory; ZeRO-3 or FSDP leaves the most room for activations (our arithmetic from <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-25">[25]</a>).</p></aside>
+<p>Three conclusions follow. QLoRA's original headline, a 65B model in under 48 GB <a class="cite" href="#ref-3">[3]</a>, now fits on one 80 GB H100. LoRA on a 70B model needs a 192 GB-class part or a few 80 GB GPUs. Full fine-tuning of 70B-class models is a cluster project, which for most institutions means a cloud provider and an outsourcing and data-residency review.</p>
+<h3 id="what-it-costs-in-money">What it costs in money</h3>
+<p>Prices change and must be re-checked; the figures below are dated December 2026. On Google Cloud's Gemini platform, supervised tuning was listed at USD 0.67 per million training tokens for Llama 3.1 8B, USD 6.72 for Llama 3.3 70B and USD 25 for Gemini 2.5 Pro, where training tokens are dataset tokens times epochs <a class="cite" href="#ref-9">[9]</a>.</p>
+<p>Amazon Bedrock listed customization of Llama 2 70B at USD 7.99 per million training tokens, plus USD 1.95 per model per month for storage and USD 23.50 per hour for no-commit provisioned throughput of the custom model <a class="cite" href="#ref-9">[9]</a>. Lambda listed on-demand H100 80 GB at USD 4.59 per GPU-hour and B200 180 GB at USD 7.69 <a class="cite" href="#ref-9">[9]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>A 20-million-token dataset trained for three epochs is 60 million training tokens. At the listed rates, that is about USD 40 for Llama 3.1 8B, about USD 403 for Llama 3.3 70B and about USD 1,500 for Gemini 2.5 Pro. Ten hours of a self-hosted QLoRA run on one H100 at USD 4.59 per hour is about USD 46.</p><p><strong>Quick math:</strong> at USD 23.50 per hour, a Bedrock custom model served around the clock costs about USD 17,000 per month, far more than training it. Self-hosting is cheaper but not free: one H100 around the clock is about USD 3,350 per month, enough for a 7B or 8B model or a 4-bit 70B model; a 70B model in BF16 needs two to four H100s, about USD 6,700 to 13,400 per month (our arithmetic from <a class="cite" href="#ref-9">[9]</a>). Serving and validation, not training, dominate total cost.</p></aside>
+<div class="part" id="part-c-quality-production-and-regulation"><b>Part C</b><span>Quality, production and regulation</span></div>
+
+<h2 id="6-what-the-evidence-says-about-quality">6. What the evidence says about quality</h2>
+<p>The central question for a risk committee is simple: does the cheaper method give a worse model? The honest answer is "sometimes, and in a predictable way". Parameter-efficient methods match full fine-tuning when the task asks for a modest change of behavior, and fall behind when the task asks the model to absorb a large amount of new knowledge or skill. In exchange, they damage less of what the model already knew. Figure 8 summarizes the evidence.</p>
+<figure id="fig-quality"><img src="img/quality.jpg" alt="What the evidence says about quality: LoRA matches full fine-tuning on small-to-medium instruction and reasoning datasets and in reinforcement learning (even at rank 1), needs about 10 times the full fine-tuning learning rate and all-layer adapters; it falls behind on code and mathematics while forgetting less, since full fine-tuning learns perturbations of 10 to 100 times higher rank; intruder dimensions accumulate in sequential fine-tuning; and selected variants (DoRA, rsLoRA, LoRA+, PiSSA, LoftQ, GaLore) with their reported results." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> What the evidence says about quality: LoRA matches full fine-tuning on small-to-medium instruction and reasoning datasets and in reinforcement learning (even at rank 1), needs about 10 times the full fine-tuning learning rate and all-layer adapters; it falls behind on code and mathematics while forgetting less, since full fine-tuning learns perturbations of 10 to 100 times higher rank; intruder dimensions accumulate in sequential fine-tuning; and selected variants (DoRA, rsLoRA, LoRA+, PiSSA, LoftQ, GaLore) with their reported results.</figcaption></figure>
+
+<h3 id="the-original-claims">The original claims</h3>
+<p>LoRA's authors reported quality equal to or better than full fine-tuning on RoBERTa, DeBERTa, GPT-2 and GPT-3 <a class="cite" href="#ref-2">[2]</a>; QLoRA's Guanaco 65B reached 99.3% of ChatGPT's performance on the Vicuna benchmark after 24 hours on one GPU <a class="cite" href="#ref-3">[3]</a>. Both papers evaluated mainly instruction following and natural-language benchmarks.</p>
+<h3 id="learns-less-forgets-less">Learns less, forgets less</h3>
+<p>Biderman et al. tested LoRA on harder targets, programming and mathematics, under both instruction tuning and continued pre-training. LoRA substantially underperformed full fine-tuning in those domains, and in exchange better preserved the base model's performance outside the target domain <a class="cite" href="#ref-6">[6]</a>. The paper's title states the trade-off: LoRA learns less and forgets less.</p>
+<h3 id="lora-without-regret">LoRA without regret</h3>
+<p>In September 2025, John Schulman and colleagues at Thinking Machines published a systematic study of when LoRA matches full fine-tuning <a class="cite" href="#ref-5">[5]</a>; its findings work as a configuration checklist:</p>
+<ul>
+<li>LoRA matches full fine-tuning for supervised fine-tuning on small-to-medium instruction and reasoning datasets, and for reinforcement learning, a regime they call "low-regret".</li>
+<li>Adapters should cover all layers, especially MLP and mixture-of-experts layers; attention-only LoRA underperforms.</li>
+<li>The optimal LoRA learning rate is about 10 times that of full fine-tuning (fitted multiplier 9.8).</li>
+<li>When the dataset exceeds the adapter's capacity, LoRA learns less efficiently; LoRA is also less tolerant of large batch sizes.</li>
+<li>In policy-gradient reinforcement learning, LoRA matched full fine-tuning even at rank 1.</li>
+<li>A LoRA pass costs slightly more than two-thirds of the FLOPs of a full fine-tuning pass.</li>
+</ul>
+<p>TRL's documentation turns this into defaults: rank 256 for post-training-scale supervised fine-tuning, ranks 1 to 32 for reinforcement learning, effective batch size below 32, and all linear layers as targets <a class="cite" href="#ref-5">[5]</a>.</p>
+<h3 id="an-illusion-of-equivalence">An illusion of equivalence</h3>
+<p>Shuttleworth, Andreas, Torralba and Sharma add a structural caution. Even when LoRA and full fine-tuning reach similar accuracy, LoRA introduces "intruder dimensions", new high-ranking singular vectors absent from full fine-tuning; forgetting concentrates in those dimensions, and they accumulate in sequential fine-tuning, where LoRA performs worse <a class="cite" href="#ref-38">[38]</a>. For a bank that plans to retrain an adapter every quarter on top of the previous one, this is a reason to retrain from the base model, not to stack adapters indefinitely.</p>
+<h3 id="variants-worth-knowing">Variants worth knowing</h3>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Variant</th>
+<th style="text-align: left;">Idea</th>
+<th style="text-align: left;">Reported result</th>
+<th style="text-align: left;">Venue</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">DoRA <a class="cite" href="#ref-39">[39]</a></td>
+<td style="text-align: left;">Split weight into magnitude and direction; LoRA on direction</td>
+<td style="text-align: left;">Outperforms LoRA on LLaMA, LLaVA and VL-BART; no extra inference overhead</td>
+<td style="text-align: left;">ICML 2024 (oral)</td>
+</tr>
+<tr>
+<td style="text-align: left;">rsLoRA <a class="cite" href="#ref-34">[34]</a></td>
+<td style="text-align: left;">Scale by alpha/sqrt(r) instead of alpha/r</td>
+<td style="text-align: left;">Stable learning at higher ranks</td>
+<td style="text-align: left;">arXiv 2023</td>
+</tr>
+<tr>
+<td style="text-align: left;">LoRA+ <a class="cite" href="#ref-40">[40]</a></td>
+<td style="text-align: left;">Different learning rates for A and B</td>
+<td style="text-align: left;">1% to 2% better and up to about 2x faster at equal compute</td>
+<td style="text-align: left;">ICML 2024</td>
+</tr>
+<tr>
+<td style="text-align: left;">PiSSA <a class="cite" href="#ref-41">[41]</a></td>
+<td style="text-align: left;">Initialize adapter from principal singular vectors of W</td>
+<td style="text-align: left;">Mistral-7B GSM8K 72.86% vs 67.7% for LoRA; QPiSSA on LLaMA-3-70B 86.05% vs 81.73% for QLoRA</td>
+<td style="text-align: left;">NeurIPS 2024</td>
+</tr>
+<tr>
+<td style="text-align: left;">LoftQ <a class="cite" href="#ref-42">[42]</a></td>
+<td style="text-align: left;">Quantize and initialize LoRA jointly</td>
+<td style="text-align: left;">Largest gains at 2-bit and mixed 2/4-bit</td>
+<td style="text-align: left;">ICLR 2024</td>
+</tr>
+<tr>
+<td style="text-align: left;">GaLore <a class="cite" href="#ref-32">[32]</a></td>
+<td style="text-align: left;">Low-rank gradient projection, full-parameter training</td>
+<td style="text-align: left;">Optimizer memory down up to 65.5%; 7B pre-training on a 24 GB GPU</td>
+<td style="text-align: left;">ICML 2024</td>
+</tr>
+</tbody>
+</table></div>
+<p>Most of these variants are available as options in PEFT, including rsLoRA, PiSSA and LoftQ initializations and a LoRA+ optimizer helper <a class="cite" href="#ref-33">[33]</a>.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Begin with plain LoRA on all linear layers and a rank sized to the dataset. Try variants only when a held-out evaluation shows a gap, one change at a time, so that the model-change record stays readable.</p></aside>
+<h3 id="forgetting-is-measurable">Forgetting is measurable</h3>
+<p>Forgetting is an old problem: Kirkpatrick et al.'s elastic weight consolidation pulls important weights back toward their earlier values to learn tasks in sequence <a class="cite" href="#ref-43">[43]</a>. Luo et al. observed forgetting generally in LLMs from 1B to 7B during continual fine-tuning, with severity increasing with scale in that range, and found that general instruction tuning helped to alleviate later forgetting <a class="cite" href="#ref-44">[44]</a>. Forgetting should be tested, not assumed (Section 7).</p>
+<h2 id="7-from-training-run-to-production">7. From training run to production</h2>
+<p>A fine-tuned adapter is not a product until it is evaluated, approved, versioned, served and monitored. This is where most of the effort goes, and where LoRA's small artifacts change serving economics. Figure 9 contrasts the two serving patterns and the evaluation gates.</p>
+<figure id="fig-serving"><img src="img/serving.jpg" alt="From training to production: a merged single model with no added latency versus one shared base serving many unmerged adapters (S-LoRA: 2,000 adapters, up to 4 times the throughput of vLLM with naive LoRA support and up to 30 times that of PEFT, 2023 baselines; Punica: about 12 times throughput at about 2 ms per token), with evaluation gates for task performance, retention, safety and leakage, DPO with the frozen base as reference, and registry-controlled adapter loading." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> From training to production: a merged single model with no added latency versus one shared base serving many unmerged adapters (S-LoRA: 2,000 adapters, up to 4 times the throughput of vLLM with naive LoRA support and up to 30 times that of PEFT, 2023 baselines; Punica: about 12 times throughput at about 2 ms per token), with evaluation gates for task performance, retention, safety and leakage, DPO with the frozen base as reference, and registry-controlled adapter loading.</figcaption></figure>
+
+<h3 id="merge-or-serve-unmerged">Merge or serve unmerged</h3>
+<p>With one adapter per model, merging is simplest: compute W0 + (alpha/r)BA once and serve a normal model with no added latency <a class="cite" href="#ref-2">[2]</a>. With many adapters, merging "leads to multiple weight copies and missed batching opportunities", as S-LoRA's authors put it; their system instead batches the shared base computation and applies each request's adapter on the fly with custom kernels <a class="cite" href="#ref-45">[45]</a>.</p>
+<p>S-LoRA served 2,000 adapters simultaneously and reported up to 4 times the throughput of vLLM with naive LoRA support and up to 30 times that of Hugging Face PEFT <a class="cite" href="#ref-45">[45]</a>; these are 2023 baselines, and current vLLM includes batched multi-LoRA kernels <a class="cite" href="#ref-46">[46]</a>.</p>
+<p>Punica reported about 12 times higher throughput than the state of the art for multi-LoRA serving, at about 2 ms of added latency per token <a class="cite" href="#ref-47">[47]</a>.</p>
+<p>These designs now ship in mainstream servers. vLLM enables adapters with <code>enable_lora=True</code> or <code>--enable-lora</code>, selects them per request, and exposes limits such as <code>max_loras</code> and <code>max_lora_rank</code> <a class="cite" href="#ref-46">[46]</a>. Its documentation flags runtime adapter loading through an HTTP endpoint as something that "comes with security risks" <a class="cite" href="#ref-46">[46]</a>.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>In a regulated environment, disable runtime adapter loading in production. An adapter is a model version; it should enter the server only through the release pipeline, with a hash checked against the model registry (Section 9).</p></aside>
+<p>A shared base with hundreds of small adapters, one per desk, product line or country, is the cheapest way to serve many specialized models. It also concentrates risk: a defect in the base model or the serving stack affects every adapter at once.</p>
+<h3 id="evaluation-that-a-validator-will-accept">Evaluation that a validator will accept</h3>
+<p>Evaluation should answer four questions, each with a held-out dataset frozen before training starts:</p>
+<ul>
+<li><strong>Task performance.</strong> Accuracy, F1 or exact match on the target task, compared with the base model, with prompting plus retrieval, and with the previous production version.</li>
+<li><strong>Retention.</strong> Performance on general and adjacent tasks to detect forgetting <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-44">[44]</a>.</li>
+<li><strong>Safety and conduct.</strong> Refusals, disclosures, suitability language and toxicity, using the institution's own red-team set.</li>
+<li><strong>Leakage.</strong> Tests for memorization and extraction of training records, which matter for client data (Section 8).</li>
+</ul>
+<p>For market data, time matters. López de Prado's warnings about leakage and backtest overfitting in financial machine learning apply directly: split by time, purge overlapping periods, and never let information from the evaluation window enter training <a class="cite" href="#ref-48">[48]</a>.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Keep a frozen "golden set" per use case, versioned with the model. Re-run it on every new adapter, every base-model upgrade and every serving-stack change. A change that moves the golden-set result is a model change, whatever its origin.</p></aside>
+<h3 id="alignment-after-supervised-fine-tuning">Alignment after supervised fine-tuning</h3>
+<p>Supervised fine-tuning teaches format and task; preference tuning teaches which of two acceptable answers the institution prefers. Direct Preference Optimization (DPO) reduces RLHF to a classification loss on preference pairs, without a separate reward model or sampling during training, and matched or exceeded PPO-based RLHF in its authors' tests <a class="cite" href="#ref-49">[49]</a>. With PEFT, TRL's DPO trainer needs no separate reference model: "the trainer automatically uses the frozen base model as the reference" <a class="cite" href="#ref-36">[36]</a>, which saves one full model copy in memory.</p>
+<h3 id="versioning-and-lineage">Versioning and lineage</h3>
+<p>Every production adapter should carry an immutable record: base model identifier and hash, adapter hash, training data snapshot and its legal basis, code version, library versions, hyperparameters, evaluation results and approvals. MAS's guidelines list "training procedures including code versions, environments, and hyperparameters" as documentation to keep <a class="cite" href="#ref-10">[10]</a>. Because a LoRA adapter is tens to hundreds of megabytes, keeping every version for rollback costs almost nothing.</p>
+<h2 id="8-financial-markets-use-cases-data-model-risk-and-regulation">8. Financial markets: use cases, data, model risk and regulation</h2>
+<p>Fine-tuning in a financial institution is governed less by the choice of method than by three older disciplines: data protection and secrecy, model risk management, and third-party risk. Each attaches to the training step itself, not only to outputs.</p>
+<h3 id="use-cases-that-justify-fine-tuning">Use cases that justify fine-tuning</h3>
+<p>Section 2 favors classification and extraction <a class="cite" href="#ref-16">[16]</a>, document understanding <a class="cite" href="#ref-18">[18]</a> and transaction models <a class="cite" href="#ref-19">[19]</a>. Typical candidates are:</p>
+<ul>
+<li><strong>Banks:</strong> extraction from credit memos and covenants; classification of complaints and of anti-money-laundering alert narratives; summarization of credit files into a house template.</li>
+<li><strong>Brokers and exchanges:</strong> triage of client messages and order instructions for routing to the right desk, never as order entry; normalization of corporate-action notices; surveillance triage that drafts a first narrative for an analyst.</li>
+<li><strong>Asset managers:</strong> tagging research and filings against an internal taxonomy; drafting fund commentary in a fixed regulatory format.</li>
+<li><strong>Fintechs:</strong> customer-service intent classification in local languages, including Portuguese, where Tucano offers an open national base and Sabiá-3 a vendor model usable under the vendor's terms <a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-21">[21]</a>.</li>
+</ul>
+<p>In each case the model drafts or classifies, and a person or a deterministic control decides.</p>
+<h3 id="data-residency-privacy-and-secrecy">Data residency, privacy and secrecy</h3>
+<p>Training is processing. Europe's data protection authorities, in EDPB Opinion 28/2024, said a model is anonymous only if identifying individuals whose data was used is "very unlikely", directly or through queries, and that unlawful processing during development "could have an impact on the lawfulness of its deployment" <a class="cite" href="#ref-50">[50]</a>. A bank that fine-tunes on client data must therefore document the legal basis for the training step and test the adapter for memorization; it cannot assume an adapter is anonymous.</p>
+<p>Brazil adds bank secrecy to data protection. Lei Complementar 105/2001 requires financial institutions to keep their operations and services secret, allows disclosure with the express consent of the interested parties, and makes breach a crime punishable by one to four years of imprisonment and a fine <a class="cite" href="#ref-51">[51]</a>.</p>
+<p>The LGPD (Lei 13.709/2018) sets the legal bases for processing in arts. 7 and 11 and a right to review of automated decisions in art. 20 <a class="cite" href="#ref-51">[51]</a>.</p>
+<p>The ANPD's technical study on generative AI defines fine-tuning as "um novo treinamento com um conjunto de dados mais restrito" (a new training on a more restricted dataset) and warns that refining a model trained on personal data may create data-protection risks <a class="cite" href="#ref-52">[52]</a>. In July 2024 the ANPD suspended, as a preventive measure, Meta's use of personal data to train generative AI, with a daily fine of R$ 50,000 for non-compliance <a class="cite" href="#ref-52">[52]</a>. The measure was lifted in late August 2024 after the ANPD approved Meta's compliance plan, as reported by trade press <a class="cite" href="#ref-53">[53]</a>.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Sending client transaction data to a third-party fine-tuning API raises a secrecy question in Brazil (LC 105/2001) and a legal-basis question under the LGPD and the GDPR <a class="cite" href="#ref-50">[50]</a><a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-54">[54]</a>. Fine-tuning open-weight models with LoRA or QLoRA on infrastructure the institution controls, or in a contracted cloud under CMN Resolutions 4.893 and 5.274, reduces that exposure. A contracted cloud is still a third party: Resolution 4.893 requires contract terms and notification to the BCB, and the secrecy analysis extends to the cloud provider <a class="cite" href="#ref-54">[54]</a>. This is our synthesis, not a regulator's statement.</p></aside>
+<h3 id="why-supervisors-would-treat-a-new-adapter-as-a-model-change">Why supervisors would treat a new adapter as a model change</h3>
+<p>Model risk management frameworks were written for scorecards and pricing models, but their change-management principles map cleanly onto adapters. No supervisor says in terms that an adapter is a model change; that is our reading of the texts below.</p>
+<ul>
+<li><strong>Singapore.</strong> MAS's Guidelines on AI Risk Management were issued on 7 October 2026 and apply in phases: Sections 3 and 4 from 7 October 2027, Sections 5 and 6 by 7 October 2028. They state that development controls "would apply where the FI makes modifications to or fine-tunes third-party AI before deployment" (footnote 38 to para 5.10), and that "significant changes should trigger appropriate reviews and re-approval processes before implementation" (para 5.25(a)) <a class="cite" href="#ref-10">[10]</a>. The provisions quoted here are in Section 5, which applies by 7 October 2028. This is the most explicit regulatory text on fine-tuning that we found.</li>
+<li><strong>Canada.</strong> OSFI Guideline E-23, effective 1 May 2027, lists "model modifications (including changes to algorithms, parameters, or supporting operational components)" as a review trigger, and asks that externally developed models be rated on a standalone basis <a class="cite" href="#ref-11">[11]</a>. In our reading, this suggests recording an open-weight base model and an in-house adapter as separate, linked inventory items.</li>
+<li><strong>United Kingdom.</strong> The PRA's SS1/23 applies directly to banks, building societies and PRA-designated investment firms with approval to use internal models for regulatory capital; other firms are invited to apply the principles proportionately <a class="cite" href="#ref-55">[55]</a>. It requires procedures for material model changes and development testing for them, with validation "commensurate to the materiality of the model change" <a class="cite" href="#ref-55">[55]</a>. The 2023 text has no dedicated AI sub-principle; AI enters through complexity factors and models that adapt or recalibrate <a class="cite" href="#ref-55">[55]</a>. FCA-regulated brokers and asset managers face no AI-specific rule; the FCA's Mills Review of AI in retail financial services reported on 6 July 2026 <a class="cite" href="#ref-56">[56]</a>, and conduct rules such as the Consumer Duty still apply.</li>
+<li><strong>European Union.</strong> The EBA's follow-up report on machine learning for internal ratings-based models says frequent updates of ML models should be analyzed in detail and that "no model change should be split into several changes or extensions of lower materiality" <a class="cite" href="#ref-57">[57]</a>. By analogy, a series of small adapter updates cannot be used to avoid a materiality assessment.</li>
+<li><strong>United States.</strong> SR 26-2, issued on 17 April 2026 and replacing SR 11-7, states that "generative AI and agentic AI models ... are not within the scope of this guidance" <a class="cite" href="#ref-12">[12]</a>. A US bank's fine-tuned LLM therefore has no explicit federal model-risk home; prudent practice is still to inventory and validate it, but SR 26-2 does not require it. Other obligations still apply: third-party risk management, consumer protection and fair-lending rules, and, for broker-dealers, FINRA rules that Regulatory Notice 24-09 (27 June 2024) confirms cover generative AI <a class="cite" href="#ref-58">[58]</a>.</li>
+</ul>
+<aside class="note prac"><span class="nl">In practice</span><p>We suggest a policy that classifies adapter changes in advance. A new adapter for a new use case is a new model; retraining on refreshed data with unchanged hyperparameters may be a minor change; a new base model is a material change, because every adapter on it must be revalidated. This is a proposed internal policy, not a regulator's text.</p></aside>
+<h3 id="when-does-a-fine-tuner-become-a-model-provider">When does a fine-tuner become a model provider?</h3>
+<p>Under the EU AI Act, a downstream modifier of a general-purpose AI (GPAI) model becomes its provider only if the modification significantly changes its generality, capabilities or systemic risk <a class="cite" href="#ref-59">[59]</a>. The Commission's guidelines of 18 July 2025 give an indicative criterion: the compute used for the modification exceeds one third of the original model's training compute; if that is unknown, one third of 10^23 FLOP (or of 10^25 FLOP for systemic-risk models) <a class="cite" href="#ref-59">[59]</a>. The Commission's FAQ says this happens "only in exceptional circumstances" and that obligations then cover only the modification <a class="cite" href="#ref-59">[59]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>One third of 10^23 FLOP is about 3.3 x 10^22. A fine-tune using 1,000 GPU-hours at an assumed sustained 10^15 FLOP per second (about an H100's dense BF16 peak, so a generous assumption and an upper bound) would consume about 3.6 x 10^21 FLOP, roughly one ninth of that fallback threshold (order of magnitude, our arithmetic). Typical LoRA and QLoRA runs use far fewer GPU-hours. The fallback applies only when the original training compute is unknown; for open-weight models with published compute, the threshold is far higher.</p></aside>
+<p>The separate question is the <em>AI system</em>. Under the AI Act as amended by the Digital Omnibus (Regulation (EU) 2026/1744), high-risk obligations for Annex III systems, including credit scoring of natural persons, apply from 2 December 2027 <a class="cite" href="#ref-60">[60]</a>. A bank that fine-tunes an LLM and builds it into a credit-scoring system for natural persons that it puts into service is, for that system, the provider of a high-risk AI system (and also its deployer), whatever its status under the general-purpose model rules <a class="cite" href="#ref-60">[60]</a>.</p>
+<h3 id="global-regulation-map">Global regulation map</h3>
+<figure id="fig-regmap"><img src="img/regmap.jpg" alt="Global regulation map for fine-tuned models in finance: United States (SR 26-2, generative AI out of scope; FINRA Regulatory Notice 24-09 for broker-dealers), European Union (AI Act Annex III from 2 Dec 2027; indicative one-third compute criterion for GPAI modifiers; EDPB Opinion 28/2024; EBA, for IRB models), United Kingdom (PRA SS1/23 for banks with internal-model approval; FCA Mills Review, 6 Jul 2026), Singapore (MAS, issued 7 Oct 2026, phased in from 7 Oct 2027; fine-tuning named, re-approval for significant changes), Hong Kong (SFC circular; HKMA &quot;ART&quot; framework, 15 Oct 2026), Japan (FSA), India (RBI FREE-AI), China (CAC Interim Measures), Australia (APRA, ASIC), Canada (OSFI E-23 from 1 May 2027), Brazil (LGPD, LC 105/2001, ANPD, CMN 4.893 and 5.274; PL 2338/2023 not law; no AI-specific BCB or CMN rule found), Chile (CMF NCG 502, 12 Jan 2024) and the multilateral FSB sound practices (15 Oct 2026). Treating a new adapter as a model change is the article&#x27;s reading of these texts." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Global regulation map for fine-tuned models in finance: United States (SR 26-2, generative AI out of scope; FINRA Regulatory Notice 24-09 for broker-dealers), European Union (AI Act Annex III from 2 Dec 2027; indicative one-third compute criterion for GPAI modifiers; EDPB Opinion 28/2024; EBA, for IRB models), United Kingdom (PRA SS1/23 for banks with internal-model approval; FCA Mills Review, 6 Jul 2026), Singapore (MAS, issued 7 Oct 2026, phased in from 7 Oct 2027; fine-tuning named, re-approval for significant changes), Hong Kong (SFC circular; HKMA &quot;ART&quot; framework, 15 Oct 2026), Japan (FSA), India (RBI FREE-AI), China (CAC Interim Measures), Australia (APRA, ASIC), Canada (OSFI E-23 from 1 May 2027), Brazil (LGPD, LC 105/2001, ANPD, CMN 4.893 and 5.274; PL 2338/2023 not law; no AI-specific BCB or CMN rule found), Chile (CMF NCG 502, 12 Jan 2024) and the multilateral FSB sound practices (15 Oct 2026). Treating a new adapter as a model change is the article&#x27;s reading of these texts.</figcaption></figure>
+
+<p>Figure 10 maps the jurisdictions in the table below. Other Latin American jurisdictions beyond Brazil and Chile were not reviewed for this article.</p>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Jurisdiction</th>
+<th style="text-align: left;">Instrument and date</th>
+<th style="text-align: left;">What it means for fine-tuning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">United States</td>
+<td style="text-align: left;">SR 26-2, 17 Apr 2026 <a class="cite" href="#ref-12">[12]</a>; FINRA Regulatory Notice 24-09, 27 Jun 2024 <a class="cite" href="#ref-58">[58]</a></td>
+<td style="text-align: left;">Generative AI outside SR 26-2; no federal model risk management (MRM) text covers a fine-tuned LLM explicitly; broker-dealer rules apply in a technology-neutral way</td>
+</tr>
+<tr>
+<td style="text-align: left;">European Union</td>
+<td style="text-align: left;">AI Act with Omnibus, Annex III from 2 Dec 2027 <a class="cite" href="#ref-60">[60]</a>; GPAI guidelines, 18 Jul 2025 <a class="cite" href="#ref-59">[59]</a>; EDPB Opinion 28/2024 <a class="cite" href="#ref-50">[50]</a>; EBA ML-IRB report, 4 Aug 2023 <a class="cite" href="#ref-57">[57]</a></td>
+<td style="text-align: left;">Modifier becomes GPAI provider only exceptionally (indicative one-third compute criterion, guidelines para 63); training needs a legal basis; for IRB models, frequent updates must be analyzed and changes cannot be split to avoid materiality (by analogy for adapters)</td>
+</tr>
+<tr>
+<td style="text-align: left;">United Kingdom</td>
+<td style="text-align: left;">PRA SS1/23, effective 17 May 2024, revised 23 Apr 2026 <a class="cite" href="#ref-55">[55]</a>; FCA Mills Review, final report 6 Jul 2026 <a class="cite" href="#ref-56">[56]</a></td>
+<td style="text-align: left;">Material change procedures and proportionate revalidation for banks with internal-model approval; retail conduct rules for FCA-regulated firms</td>
+</tr>
+<tr>
+<td style="text-align: left;">Singapore</td>
+<td style="text-align: left;">MAS AI Risk Management Guidelines, issued 7 Oct 2026; Sections 3 and 4 from 7 Oct 2027, Sections 5 and 6 by 7 Oct 2028 <a class="cite" href="#ref-10">[10]</a></td>
+<td style="text-align: left;">Fine-tuning of third-party AI named; re-approval before significant changes</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hong Kong</td>
+<td style="text-align: left;">SFC circular on generative AI, 12 Nov 2024 <a class="cite" href="#ref-61">[61]</a>; HKMA "ART" framework (Accountability, Resilience, Trust), 15 Oct 2026 <a class="cite" href="#ref-62">[62]</a></td>
+<td style="text-align: left;">SFC: model risk, third-party provider risk, human review of high-risk outputs; HKMA: updated supervisory guidance on responsible AI adoption for banks</td>
+</tr>
+<tr>
+<td style="text-align: left;">Japan</td>
+<td style="text-align: left;">FSA AI Discussion Paper v1.1, 3 Mar 2026 <a class="cite" href="#ref-61">[61]</a></td>
+<td style="text-align: left;">Non-binding discussion of how existing rules apply</td>
+</tr>
+<tr>
+<td style="text-align: left;">India</td>
+<td style="text-align: left;">RBI FREE-AI Committee report, 13 Aug 2025 <a class="cite" href="#ref-61">[61]</a></td>
+<td style="text-align: left;">26 recommendations; committee report, not binding</td>
+</tr>
+<tr>
+<td style="text-align: left;">China</td>
+<td style="text-align: left;">CAC Interim Measures, effective 15 Aug 2023 <a class="cite" href="#ref-63">[63]</a>; NFRA guiding opinions on AI in banking and insurance, released 18 Jun 2026, as reported by Xinhua <a class="cite" href="#ref-63">[63]</a></td>
+<td style="text-align: left;">Lawful training data and base models for pre-training and optimization training; public-facing services in scope</td>
+</tr>
+<tr>
+<td style="text-align: left;">Australia</td>
+<td style="text-align: left;">APRA letter, 30 Apr 2026; ASIC REP 798, 29 Oct 2024 <a class="cite" href="#ref-64">[64]</a></td>
+<td style="text-align: left;">AI inventory, human involvement in high-risk decisions; ASIC reviewed AI governance at 23 licensees</td>
+</tr>
+<tr>
+<td style="text-align: left;">Canada</td>
+<td style="text-align: left;">OSFI E-23, effective 1 May 2027 <a class="cite" href="#ref-11">[11]</a></td>
+<td style="text-align: left;">Model modifications, including parameter changes, trigger review; vendor base rated standalone</td>
+</tr>
+<tr>
+<td style="text-align: left;">Brazil</td>
+<td style="text-align: left;">LGPD; LC 105/2001 <a class="cite" href="#ref-51">[51]</a>; ANPD <a class="cite" href="#ref-52">[52]</a>; CMN 4.893 and 5.274 <a class="cite" href="#ref-54">[54]</a>; PL 2338/2023 not law <a class="cite" href="#ref-65">[65]</a></td>
+<td style="text-align: left;">Legal basis and secrecy attach to training; cloud and outsourcing rules apply; no AI-specific BCB or CMN rule found</td>
+</tr>
+<tr>
+<td style="text-align: left;">Chile</td>
+<td style="text-align: left;">CMF NCG 502, 12 Jan 2024, under Fintec Law 21.521 <a class="cite" href="#ref-66">[66]</a></td>
+<td style="text-align: left;">Fintec Law providers need approval, evaluation and control policies for algorithms; for automated advice, the firm must certify the person who verifies the algorithm's coherence</td>
+</tr>
+<tr>
+<td style="text-align: left;">Multilateral</td>
+<td style="text-align: left;">FSB Sound Practices for Responsible Adoption of AI, final report, 15 Oct 2026 <a class="cite" href="#ref-67">[67]</a></td>
+<td style="text-align: left;">12 practices on governance, life-cycle risk management and third-party AI</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="brazil-in-more-detail">Brazil in more detail</h3>
+<p>We found no AI-specific rule from the Banco Central do Brasil (BCB) or the Conselho Monetário Nacional (CMN) as of December 2026, and the AI bill PL 2338/2023 was still awaiting the rapporteur's report in the Chamber of Deputies <a class="cite" href="#ref-65">[65]</a>. Existing rules apply in a technology-neutral way: CMN Resolution 4.893/2021 on cybersecurity and cloud contracting, amended by Resolution 5.274 of 18 December 2025 to add audit trails, secure development and annual independent intrusion tests <a class="cite" href="#ref-54">[54]</a>.</p>
+<p>The CVM created a financial technology division (DITEC) through Resolution 246 of 30 July 2026, an internal organizational rule rather than a market conduct rule <a class="cite" href="#ref-65">[65]</a>.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>In Brazil, the binding constraints on fine-tuning are LC 105/2001, the LGPD and the CMN cloud and cybersecurity rules, not an AI law. The legal basis for training data and the location of the training run are decisions for the data protection officer and legal team.</p></aside>
+<h3 id="vendor-dependence-the-december-2026-lesson">Vendor dependence: the December 2026 lesson</h3>
+<p>OpenAI's withdrawal from self-serve fine-tuning was gradual and documented: organizations that had never fine-tuned were blocked from 7 May 2026, those without recent fine-tuned inference from 2 July 2026, and from 15 December 2026 no new jobs were accepted and the endpoints were shut down, a cutoff moved up from 6 January 2027 <a class="cite" href="#ref-13">[13]</a>. Existing fine-tuned models remain usable for inference until their base models are shut down <a class="cite" href="#ref-13">[13]</a>.</p>
+<p>For a regulated institution, the lesson is about exit plans, not about one vendor. MAS asks institutions to manage vendor notification when third-party AI is updated <a class="cite" href="#ref-10">[10]</a>, and OSFI's decommissioning text allows a retired model to be kept "as a benchmark or fallback" <a class="cite" href="#ref-11">[11]</a>. In the European Union, DORA requires exit strategies for ICT third-party services that support critical or important functions <a class="cite" href="#ref-68">[68]</a>. Keeping training data, evaluation sets and the recipe in-house, and being able to reproduce the adapter on an open-weight base, is the practical exit strategy.</p>
+<div class="part" id="part-d-building-and-deciding"><b>Part D</b><span>Building and deciding</span></div>
+
+<h2 id="9-reference-architecture-for-a-regulated-fine-tuning-pipeline">9. Reference architecture for a regulated fine-tuning pipeline</h2>
+<p>A regulated institution needs fine-tuning to be repeatable, auditable and reversible. Every artifact (data snapshot, base model, adapter, evaluation report, approval) is versioned and linked, so any production answer can be traced to its data and decisions. The six stages below, shown in Figure 11, are vendor-neutral.</p>
+<figure id="fig-pipeline"><img src="img/pipeline.jpg" alt="Reference architecture for a regulated fine-tuning pipeline in six stages: data (legal basis, curation, frozen and purged splits, contamination check against the golden set), training (pinned environment, method selection, run tracking, adapters saved as safetensors), evaluation (automated suite, human review), registry and approval (base and adapter as separate, linked inventory items; each adapter bound to base-model hash, tokenizer, chat template and quantization configuration; adapters classified like their training data; materiality rating; independent validation), serving (merged or multi-adapter, serving precision recorded in the model version, registry-only loading, fallback adapter) and monitoring (drift thresholds, incident linkage, vendor and base-model retirement watch)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Reference architecture for a regulated fine-tuning pipeline in six stages: data (legal basis, curation, frozen and purged splits, contamination check against the golden set), training (pinned environment, method selection, run tracking, adapters saved as safetensors), evaluation (automated suite, human review), registry and approval (base and adapter as separate, linked inventory items; each adapter bound to base-model hash, tokenizer, chat template and quantization configuration; adapters classified like their training data; materiality rating; independent validation), serving (merged or multi-adapter, serving precision recorded in the model version, registry-only loading, fallback adapter) and monitoring (drift thresholds, incident linkage, vendor and base-model retirement watch).</figcaption></figure>
+
+<h3 id="stage-1-data">Stage 1. Data</h3>
+<ul>
+<li><strong>Sourcing and legal basis.</strong> Each dataset is registered with its owner, purpose, legal basis and retention period <a class="cite" href="#ref-50">[50]</a><a class="cite" href="#ref-51">[51]</a>. Client data subject to secrecy is minimized, pseudonymized or excluded.</li>
+<li><strong>Curation and labeling.</strong> Instructions and answers are written or reviewed by subject-matter experts; disagreements are logged. Quality matters more than volume at the dataset sizes where LoRA performs well <a class="cite" href="#ref-5">[5]</a>.</li>
+<li><strong>Splits.</strong> Training, validation and golden test sets are frozen and hashed before training; time-ordered and purged splits for anything touching market data <a class="cite" href="#ref-48">[48]</a>. A duplicate and contamination check between the training and golden sets runs before every training job.</li>
+</ul>
+<h3 id="stage-2-training">Stage 2. Training</h3>
+<ul>
+<li><strong>Environment.</strong> Containers pinned to exact library versions (Section 4) and to a base-model hash. Training runs inside the institution's perimeter or an approved cloud region <a class="cite" href="#ref-54">[54]</a>.</li>
+<li><strong>Method selection.</strong> QLoRA when memory is the constraint, LoRA when GPU-hours are, full fine-tuning only when the evaluation gap justifies it (Section 10).</li>
+<li><strong>Tracking.</strong> Every run records code commit, hyperparameters, seeds, data hashes and resource use, matching the documentation MAS lists <a class="cite" href="#ref-10">[10]</a>.</li>
+<li><strong>Artifact format.</strong> Adapters are saved as safetensors, not pickle files, because loading a pickled file can execute code.</li>
+</ul>
+<h3 id="stage-3-evaluation">Stage 3. Evaluation</h3>
+<ul>
+<li><strong>Automated suite.</strong> Task metrics, retention metrics, safety and conduct tests, and memorization probes, compared against the base model and the current production version (Section 7).</li>
+<li><strong>Human review.</strong> Domain experts score a stratified sample; the scoring rubric is versioned with the golden set.</li>
+</ul>
+<h3 id="stage-4-registry-and-approval">Stage 4. Registry and approval</h3>
+<ul>
+<li><strong>Model registry.</strong> The base model and each adapter are separate, linked inventory entries, consistent with our reading of OSFI's standalone rating of externally developed models <a class="cite" href="#ref-11">[11]</a>. Each adapter is bound to the exact base-model hash, tokenizer, chat template and quantization configuration it was trained against; a QLoRA adapter is valid only with that combination.</li>
+<li><strong>Data classification.</strong> An adapter trained on client data carries the same data classification as that data, which governs registry access <a class="cite" href="#ref-50">[50]</a>.</li>
+<li><strong>Materiality classification.</strong> Each change is rated minor or material under the institution's policy, without splitting one change into several smaller ones <a class="cite" href="#ref-57">[57]</a>.</li>
+<li><strong>Independent validation and sign-off.</strong> Material changes go to model validation and to the accountable owner before release <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-55">[55]</a>.</li>
+</ul>
+<h3 id="stage-5-serving">Stage 5. Serving</h3>
+<ul>
+<li><strong>Merged or multi-adapter.</strong> One merged model for a single high-volume use case; a shared base with unmerged adapters for many low-volume ones <a class="cite" href="#ref-45">[45]</a><a class="cite" href="#ref-46">[46]</a>. The serving precision (merged BF16, 4-bit base plus adapter, and so on) is part of the model version.</li>
+<li><strong>Controlled loading.</strong> Adapters enter production only from the registry, with hash checks; runtime loading endpoints are disabled <a class="cite" href="#ref-46">[46]</a>.</li>
+<li><strong>Fallback.</strong> The previous approved adapter stays deployable for immediate rollback, which OSFI's decommissioning text supports <a class="cite" href="#ref-11">[11]</a>.</li>
+</ul>
+<h3 id="stage-6-monitoring">Stage 6. Monitoring</h3>
+<ul>
+<li><strong>Drift and performance.</strong> Sampled production outputs are scored against the rubric; thresholds trigger review, as PRA and OSFI expect for monitored models <a class="cite" href="#ref-11">[11]</a><a class="cite" href="#ref-55">[55]</a>.</li>
+<li><strong>Incidents and complaints.</strong> Linked to the adapter version that produced the output.</li>
+<li><strong>Vendor watch.</strong> Base-model retirement dates and license changes tracked in the inventory <a class="cite" href="#ref-13">[13]</a>.</li>
+</ul>
+<aside class="note prac"><span class="nl">In practice</span><p>The pipeline is the control. If the institution can rebuild any production adapter from registered data, code and base model, and show the evaluation and approval that released it, most model-risk questions have documented answers.</p></aside>
+<h2 id="10-decision-guide">10. Decision guide</h2>
+<p>The choice among methods is easier when framed as a sequence of questions rather than a ranking (Figure 12). Most institutions will find that LoRA on an open-weight model is the default, QLoRA the answer when hardware is scarce, and full fine-tuning an exception that must earn its cost.</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="Decision guide: first rule out cases where fine-tuning is not worth it (changing facts, a general model already meets the target, too little data to validate, governance cost above benefit); then choose LoRA on all linear layers as the default, QLoRA when GPU memory is the constraint, unmerged LoRA for many tenants, full fine-tuning or continued pre-training (or a Portuguese-native base such as Tucano, or Sabiá-3 under the vendor&#x27;s terms) for large new skills, LoRA with policy-gradient RL or DPO for post-training, and retraining from the base for periodic updates." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> Decision guide: first rule out cases where fine-tuning is not worth it (changing facts, a general model already meets the target, too little data to validate, governance cost above benefit); then choose LoRA on all linear layers as the default, QLoRA when GPU memory is the constraint, unmerged LoRA for many tenants, full fine-tuning or continued pre-training (or a Portuguese-native base such as Tucano, or Sabiá-3 under the vendor&#x27;s terms) for large new skills, LoRA with policy-gradient RL or DPO for post-training, and retraining from the base for periodic updates.</figcaption></figure>
+
+<h3 id="when-fine-tuning-is-not-worth-it">When fine-tuning is not worth it</h3>
+<ul>
+<li>The problem is missing or changing <em>facts</em>: use retrieval <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-17">[17]</a>.</li>
+<li>A large general model with good prompts already meets the target on a held-out set; on numerical question answering, GPT-4 beat specialized models <a class="cite" href="#ref-16">[16]</a>.</li>
+<li>There are fewer labeled examples than needed to evaluate the result credibly; a model you cannot validate is a model you cannot approve.</li>
+<li>The use case cannot carry the governance: if a new adapter would need full revalidation every quarter and the benefit is marginal, the prompt-and-retrieval path is likely to be cheaper over the life of the use case.</li>
+</ul>
+<h3 id="when-to-choose-each-method">When to choose each method</h3>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Situation</th>
+<th style="text-align: left;">Recommended method</th>
+<th style="text-align: left;">Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Style, format, classification or extraction on 7B to 70B open models</td>
+<td style="text-align: left;">LoRA, all linear layers</td>
+<td style="text-align: left;">Matches full fine-tuning in the low-regret regime <a class="cite" href="#ref-5">[5]</a>; small artifacts; cheap rollback</td>
+</tr>
+<tr>
+<td style="text-align: left;">Same, but limited GPU memory (one GPU: 24 GB for 7B to 13B models, 48 GB or more for 70B)</td>
+<td style="text-align: left;">QLoRA</td>
+<td style="text-align: left;">4-bit base cuts memory by about four times relative to 16 bits (our arithmetic); accept slower steps <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a></td>
+</tr>
+<tr>
+<td style="text-align: left;">Many tenants, desks or countries on one base</td>
+<td style="text-align: left;">LoRA, served unmerged</td>
+<td style="text-align: left;">One shared base, many adapters <a class="cite" href="#ref-45">[45]</a><a class="cite" href="#ref-47">[47]</a></td>
+</tr>
+<tr>
+<td style="text-align: left;">Large new skill (code, mathematics, a new language)</td>
+<td style="text-align: left;">Full fine-tuning or continued pre-training; or a Portuguese-native base such as Tucano, or a vendor model such as Sabiá-3 under the vendor's terms</td>
+<td style="text-align: left;">LoRA learns less on such targets <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-21">[21]</a></td>
+</tr>
+<tr>
+<td style="text-align: left;">Reinforcement learning or preference tuning after SFT</td>
+<td style="text-align: left;">LoRA with DPO or RL</td>
+<td style="text-align: left;">LoRA matched full fine-tuning in policy-gradient RL even at rank 1 <a class="cite" href="#ref-5">[5]</a>; for DPO, PEFT removes the need for a separate reference model <a class="cite" href="#ref-36">[36]</a></td>
+</tr>
+<tr>
+<td style="text-align: left;">Sequential retraining every period</td>
+<td style="text-align: left;">Retrain adapter from the base, not on top of the last adapter</td>
+<td style="text-align: left;">Intruder dimensions accumulate in sequential fine-tuning <a class="cite" href="#ref-38">[38]</a></td>
+</tr>
+</tbody>
+</table></div>
+<aside class="note exec"><span class="nl">For the executive</span><p>Approve fine-tuning projects that state the baseline (prompting plus retrieval), the target metric, the evaluation set, the method and the change-management path before the first GPU-hour is spent. Projects that cannot state these are research, and should be funded as research.</p></aside>
+<h2 id="11-conclusion">11. Conclusion</h2>
+<p>The infographic by Duaa Faisal captures the essential geometry of fine-tuning: full fine-tuning moves every weight, LoRA moves a small low-rank add-on, and QLoRA does the same over a compressed base <a class="cite" href="#ref-14">[14]</a>. Its simplifications matter: activations still flow through frozen layers, QLoRA usually trades time for memory, and LoRA learns less and forgets less.</p>
+<p>For financial institutions, the method is the smaller decision. The larger ones are whether to fine-tune at all, where the training data may legally go, how each adapter is classified as a model change, and how to exit a provider. Parameter-efficient methods make it affordable to keep the whole process in-house: an adapter of tens to hundreds of megabytes, trained in hours on one GPU, on an open-weight model whose weights the institution holds. That is a model a validator can rebuild, a supervisor can trace and a vendor cannot switch off.</p>
+<p>The binding constraint is now governance. Institutions that treat each adapter as a versioned, validated and monitored model will be able to use many of them.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is for information only. It is not investment, legal or regulatory advice. Prices, library versions and regulatory texts are stated as read on the dates given and may change; readers should consult the primary sources and their own advisers before acting. Mention of a vendor, model or institution is not an endorsement.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with 30 years of experience in software engineering, mission-critical systems architecture and AI-native solutions. A Microsoft MVP Award recipient for seven consecutive years (2019 to 2026), he focuses on applied research and engineering for AI systems, model adaptation and governance, and their use in financial markets and trading infrastructure.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">34 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Activation</strong>: the output of a layer for a given input, stored during the forward pass so that the backward pass can compute gradients.</p><p><strong>Activation (gradient) checkpointing</strong>: storing only some activations and recomputing the rest during the backward pass, trading compute for memory.</p><p><strong>Adapter</strong>: a small set of trainable parameters added to a frozen model; in LoRA, the matrices A and B.</p><p><strong>AdamW</strong>: the Adam optimizer with weight decay applied directly to the weights, decoupled from the gradient step.</p><p><strong>Alpha (lora_alpha)</strong>: the LoRA hyperparameter that, divided by the rank r, scales the adapter's contribution.</p><p><strong>BFloat16 (BF16)</strong>: a 16-bit floating-point format with the exponent range of 32-bit floats, used for computation in QLoRA.</p><p><strong>Catastrophic forgetting</strong>: loss of previously learned abilities when a model is trained on new data.</p><p><strong>Continued pre-training</strong>: further self-supervised training of a base model on a large domain corpus, before or instead of task fine-tuning.</p><p><strong>Double quantization</strong>: quantizing the quantization constants of a 4-bit model a second time to save memory.</p><p><strong>DoRA (Weight-Decomposed Low-Rank Adaptation)</strong>: a LoRA variant that splits each weight into magnitude and direction and applies LoRA to the direction.</p><p><strong>DPO (Direct Preference Optimization)</strong>: a method that tunes a model on pairs of preferred and rejected answers with a classification-style loss, without a separate reward model.</p><p><strong>First and second moments</strong>: Adam's running averages of the gradient and of the squared gradient for each trainable parameter.</p><p><strong>FSDP (Fully Sharded Data Parallel)</strong>: PyTorch's implementation of sharding parameters, gradients and optimizer states across GPUs.</p><p><strong>Full fine-tuning</strong>: further training that updates every parameter of a pre-trained model.</p><p><strong>GaLore</strong>: full-parameter training that projects gradients onto a low-rank subspace to cut optimizer-state memory; not an adapter method.</p><p><strong>GPAI model</strong>: a general-purpose AI model under the EU AI Act, indicatively one trained with more than 10^23 FLOP that can generate language or images.</p><p><strong>Golden set</strong>: a frozen, versioned evaluation dataset used to compare every model version on the same terms.</p><p><strong>Intruder dimensions</strong>: new high-ranking singular vectors that LoRA introduces into weight matrices and that full fine-tuning does not.</p><p><strong>LoRA (Low-Rank Adaptation)</strong>: fine-tuning that freezes a weight matrix and learns a low-rank update BA beside it.</p><p><strong>Merging</strong>: adding the scaled adapter product to the base weights so that the adapted model runs with no extra latency.</p><p><strong>Mixed precision</strong>: training with 16-bit weights and gradients for speed while keeping a 32-bit master copy for accuracy.</p><p><strong>MLP (multilayer perceptron) block</strong>: the feed-forward part of each transformer layer, made of linear projections around a nonlinearity.</p><p><strong>Model change (material)</strong>: in model risk management, a change to a model's algorithm, parameters, data or use significant enough to require review or revalidation.</p><p><strong>Multi-adapter serving</strong>: serving one shared base model with many unmerged adapters selected per request.</p><p><strong>NF4 (NormalFloat 4-bit)</strong>: a 4-bit data type whose values are placed for normally distributed weights, introduced with QLoRA.</p><p><strong>Open-weight model</strong>: a model whose trained weights are published for download and local use, under the terms of its license.</p><p><strong>Paged optimizer</strong>: an optimizer whose states live in unified memory and can move between GPU and CPU to absorb memory spikes.</p><p><strong>PEFT (parameter-efficient fine-tuning)</strong>: the family of methods, including LoRA, that train a small fraction of parameters; also the name of a Hugging Face library.</p><p><strong>QLoRA</strong>: LoRA applied to a frozen base model stored in 4-bit NF4, with double quantization and paged optimizers.</p><p><strong>Quantization</strong>: representing numbers with fewer bits, such as storing weights in 4 bits instead of 16.</p><p><strong>Rank (r)</strong>: the inner dimension of LoRA's matrices B and A, which bounds the rank of the learned update.</p><p><strong>Retrieval-augmented generation (RAG)</strong>: supplying relevant documents to the model in its context at run time instead of changing its weights.</p><p><strong>Supervised fine-tuning (SFT)</strong>: fine-tuning on input and target-output pairs with a next-token prediction loss.</p><p><strong>ZeRO</strong>: a family of techniques that partition optimizer states, gradients and parameters across data-parallel workers.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">68 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Rajbhandari, S.; Rasley, J.; Ruwase, O.; He, Y. <i>ZeRO: Memory Optimizations Toward Training Trillion Parameter Models</i> (SC20; arXiv:1910.02054). 2020. <a href="https://arxiv.org/abs/1910.02054" rel="noopener">https://arxiv.org/abs/1910.02054</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Hu, E. J.; Shen, Y.; Wallis, P.; Allen-Zhu, Z.; Li, Y.; Wang, S.; Wang, L.; Chen, W. <i>LoRA: Low-Rank Adaptation of Large Language Models</i> (ICLR 2022; arXiv:2106.09685, 17 Jun 2021). 2022. <a href="https://arxiv.org/abs/2106.09685" rel="noopener">https://arxiv.org/abs/2106.09685</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Dettmers, T.; Pagnoni, A.; Holtzman, A.; Zettlemoyer, L. <i>QLoRA: Efficient Finetuning of Quantized LLMs</i> (NeurIPS 2023; arXiv:2305.14314, 23 May 2023). 2023. <a href="https://arxiv.org/abs/2305.14314" rel="noopener">https://arxiv.org/abs/2305.14314</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Raschka, S. <i>Practical Tips for Finetuning LLMs Using LoRA</i> (blog, 19 Nov 2023). 2023. <a href="https://magazine.sebastianraschka.com/p/practical-tips-for-finetuning-llms" rel="noopener">https://magazine.sebastianraschka.com/p/practical-tips-for-finetuning-llms</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Schulman, J.; Thinking Machines Lab. <i>LoRA Without Regret</i> (Connectionism blog, 29 Sep 2025); Hugging Face. <i>LoRA Without Regret</i> (TRL documentation, accessed 16 Dec 2026). 2025. <a href="https://thinkingmachines.ai/blog/lora/" rel="noopener">https://thinkingmachines.ai/blog/lora/</a> ; <a href="https://huggingface.co/docs/trl/main/en/lora_without_regret" rel="noopener">https://huggingface.co/docs/trl/main/en/lora_without_regret</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Biderman, D. et al. <i>LoRA Learns Less and Forgets Less</i> (Transactions on Machine Learning Research; arXiv:2405.09673). 2024. <a href="https://arxiv.org/abs/2405.09673" rel="noopener">https://arxiv.org/abs/2405.09673</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Yang, H.; Liu, X.-Y.; Wang, C. D. <i>FinGPT: Open-Source Financial Large Language Models</i> (arXiv:2306.06031, 9 Jun 2023). 2023. <a href="https://arxiv.org/abs/2306.06031" rel="noopener">https://arxiv.org/abs/2306.06031</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Wu, S.; Irsoy, O.; Lu, S.; Dabravolski, V.; Dredze, M.; Gehrmann, S.; Kambadur, P.; Rosenberg, D.; Mann, G. <i>BloombergGPT: A Large Language Model for Finance</i> (arXiv:2303.17564, 30 Mar 2023; v3 21 Dec 2023). 2023. <a href="https://arxiv.org/abs/2303.17564" rel="noopener">https://arxiv.org/abs/2303.17564</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Google Cloud. <i>Gemini platform pricing: Model tuning</i> (accessed 16 Dec 2026); Amazon Web Services. <i>Amazon Bedrock pricing</i> (accessed 16 Dec 2026); Lambda. <i>Pricing</i> (accessed 16 Dec 2026). 2026. <a href="https://cloud.google.com/vertex-ai/generative-ai/pricing" rel="noopener">https://cloud.google.com/vertex-ai/generative-ai/pricing</a> ; <a href="https://aws.amazon.com/bedrock/pricing/" rel="noopener">https://aws.amazon.com/bedrock/pricing/</a> ; <a href="https://lambda.com/pricing" rel="noopener">https://lambda.com/pricing</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Monetary Authority of Singapore. <i>Guidelines on Artificial Intelligence Risk Management</i> (issued 7 Oct 2026). 2026. <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Office of the Superintendent of Financial Institutions. <i>Guideline E-23: Model Risk Management (2027)</i> (final guideline, letter 11 Sep 2025; effective 1 May 2027). 2025. <a href="https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027" rel="noopener">https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Board of Governors of the Federal Reserve System; OCC; FDIC. <i>SR 26-2: Revised Guidance on Model Risk Management</i> (17 Apr 2026). 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>OpenAI. <i>Deprecations: Update to OpenAI's self-serve fine-tuning</i> (notice 7 May 2026, updated; accessed 16 Dec 2026) and <i>Pricing</i> (fine-tuning section, accessed 16 Dec 2026). 2026. <a href="https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning" rel="noopener">https://developers.openai.com/api/docs/deprecations#update-to-openais-self-serve-fine-tuning</a> ; <a href="https://developers.openai.com/api/docs/pricing" rel="noopener">https://developers.openai.com/api/docs/pricing</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Faisal, D. <i>LLM Fine-Tuning: Full Fine-Tuning vs LoRA vs QLoRA</i> (LinkedIn infographic, undated). n.d.</span></li><li id="ref-15"><span class="rn">[15]</span><span>Huyen, C. <i>AI Engineering</i> (O'Reilly Media, Dec 2024). 2024. <a href="https://www.oreilly.com/library/view/ai-engineering/9781098166298/" rel="noopener">https://www.oreilly.com/library/view/ai-engineering/9781098166298/</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Li, X.; Chan, S.; Zhu, X.; Pei, Y.; Ma, Z.; Liu, X.; Shah, S. <i>Are ChatGPT and GPT-4 General-Purpose Solvers for Financial Text Analytics? A Study on Several Typical Tasks</i> (EMNLP 2023 Industry Track, pp. 408-422). 2023. <a href="https://aclanthology.org/2023.emnlp-industry.39" rel="noopener">https://aclanthology.org/2023.emnlp-industry.39</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Morgan Stanley. <i>Key Milestone in Innovation Journey with OpenAI</i> (press release, 14 Mar 2023). 2023. <a href="https://www.morganstanley.com/press-releases/key-milestone-in-innovation-journey-with-openai" rel="noopener">https://www.morganstanley.com/press-releases/key-milestone-in-innovation-journey-with-openai</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Wang, D.; Raman, N.; Sibue, M.; Ma, Z.; Babkin, P.; Kaur, S.; Pei, Y.; Nourbakhsh, A.; Liu, X. <i>DocLLM: A layout-aware generative language model for multimodal document understanding</i> (arXiv:2401.00908, 31 Dec 2023). 2023. <a href="https://arxiv.org/abs/2401.00908" rel="noopener">https://arxiv.org/abs/2401.00908</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Braithwaite, D.; Cavalcanti, M.; Udagawa, H. (Nubank). <i>Fine-tuning transaction user models</i> (Building Nu, 14 May 2025); Braithwaite, D. T. et al. <i>Your Spending Needs Attention: Modeling Financial Habits with Transformers</i> (arXiv:2507.23267, Aug 2025). 2025. <a href="https://building.nu.com/fine-tuning-transaction-user-models/" rel="noopener">https://building.nu.com/fine-tuning-transaction-user-models/</a> ; <a href="https://arxiv.org/abs/2507.23267" rel="noopener">https://arxiv.org/abs/2507.23267</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Abonizio, H.; Almeida, T. S.; Laitz, T.; Malaquias Junior, R.; Bonás, G. K.; Nogueira, R.; Pires, R. <i>Sabiá-3 Technical Report</i> (arXiv:2410.12049, 15 Oct 2024). 2024. <a href="https://arxiv.org/abs/2410.12049" rel="noopener">https://arxiv.org/abs/2410.12049</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Corrêa, N. K.; Sen, A.; Falk, S.; Fatimah, S. <i>Tucano: Advancing Neural Text Generation for Portuguese</i> (arXiv:2411.07854, 12 Nov 2024). 2024. <a href="https://arxiv.org/abs/2411.07854" rel="noopener">https://arxiv.org/abs/2411.07854</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Alammar, J.; Grootendorst, M. <i>Hands-On Large Language Models</i> (O'Reilly Media, Sep 2024). 2024. <a href="https://www.oreilly.com/library/view/hands-on-large-language/9781098150952/" rel="noopener">https://www.oreilly.com/library/view/hands-on-large-language/9781098150952/</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Goodfellow, I.; Bengio, Y.; Courville, A. <i>Deep Learning</i> (The MIT Press). 2016. <a href="https://search.worldcat.org/title/955778308" rel="noopener">https://search.worldcat.org/title/955778308</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Loshchilov, I.; Hutter, F. <i>Decoupled Weight Decay Regularization</i> (ICLR 2019; arXiv:1711.05101, 14 Nov 2017). 2019. <a href="https://arxiv.org/abs/1711.05101" rel="noopener">https://arxiv.org/abs/1711.05101</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>NVIDIA. <i>H100 Tensor Core GPU</i>, <i>H200 Tensor Core GPU</i> and <i>DGX B200</i> (product pages, accessed 16 Dec 2026); Aubrey, K.; Stam, N. <i>Inside NVIDIA Blackwell Ultra: The Chip Powering the AI Factory Era</i> (NVIDIA Technical Blog, 22 Aug 2025). 2025 and 2026. <a href="https://www.nvidia.com/en-us/data-center/h100/" rel="noopener">https://www.nvidia.com/en-us/data-center/h100/</a> ; <a href="https://www.nvidia.com/en-us/data-center/h200/" rel="noopener">https://www.nvidia.com/en-us/data-center/h200/</a> ; <a href="https://www.nvidia.com/en-us/data-center/dgx-b200/" rel="noopener">https://www.nvidia.com/en-us/data-center/dgx-b200/</a> ; <a href="https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/" rel="noopener">https://developer.nvidia.com/blog/inside-nvidia-blackwell-ultra-the-chip-powering-the-ai-factory-era/</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Korthikanti, V. A.; Casper, J.; Lym, S.; McAfee, L.; Andersch, M.; Shoeybi, M.; Catanzaro, B. <i>Reducing Activation Recomputation in Large Transformer Models</i> (MLSys 2023; arXiv:2205.05198). 2023. <a href="https://arxiv.org/abs/2205.05198" rel="noopener">https://arxiv.org/abs/2205.05198</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Dao, T.; Fu, D. Y.; Ermon, S.; Rudra, A.; Ré, C. <i>FlashAttention: Fast and Memory-Efficient Exact Attention with IO-Awareness</i> (NeurIPS 2022; arXiv:2205.14135). 2022. <a href="https://arxiv.org/abs/2205.14135" rel="noopener">https://arxiv.org/abs/2205.14135</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Chen, T.; Xu, B.; Zhang, C.; Guestrin, C. <i>Training Deep Nets with Sublinear Memory Cost</i> (arXiv:1604.06174, 21 Apr 2016). 2016. <a href="https://arxiv.org/abs/1604.06174" rel="noopener">https://arxiv.org/abs/1604.06174</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Zhao, Y.; Gu, A.; Varma, R. et al. <i>PyTorch FSDP: Experiences on Scaling Fully Sharded Data Parallel</i> (Proc. VLDB Endow. 16(12):3848-3860, 2023); PyTorch. <i>torch.distributed.fsdp.fully_shard</i> (documentation, accessed 16 Dec 2026). 2023 and 2026. <a href="https://arxiv.org/abs/2304.11277" rel="noopener">https://arxiv.org/abs/2304.11277</a> ; <a href="https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html" rel="noopener">https://docs.pytorch.org/docs/stable/distributed.fsdp.fully_shard.html</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Dettmers, T.; Lewis, M.; Shleifer, S.; Zettlemoyer, L. <i>8-bit Optimizers via Block-wise Quantization</i> (ICLR 2022; arXiv:2110.02861). 2022. <a href="https://arxiv.org/abs/2110.02861" rel="noopener">https://arxiv.org/abs/2110.02861</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Hugging Face. <i>bitsandbytes</i> (Transformers v5.27.0 documentation, accessed 16 Dec 2026) and <i>8-bit optimizers</i> (bitsandbytes documentation, accessed 16 Dec 2026). 2026. <a href="https://huggingface.co/docs/transformers/quantization/bitsandbytes" rel="noopener">https://huggingface.co/docs/transformers/quantization/bitsandbytes</a> ; <a href="https://huggingface.co/docs/bitsandbytes/main/en/optimizers" rel="noopener">https://huggingface.co/docs/bitsandbytes/main/en/optimizers</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Zhao, J.; Zhang, Z.; Chen, B.; Wang, Z.; Anandkumar, A.; Tian, Y. <i>GaLore: Memory-Efficient LLM Training by Gradient Low-Rank Projection</i> (ICML 2024, PMLR 235:61121-61143). 2024. <a href="https://proceedings.mlr.press/v235/zhao24s.html" rel="noopener">https://proceedings.mlr.press/v235/zhao24s.html</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Hugging Face. <i>LoRA</i> and <i>Quantization</i> (PEFT developer guides, v0.22.0 and main, accessed 16 Dec 2026). 2026. <a href="https://huggingface.co/docs/peft/developer_guides/lora" rel="noopener">https://huggingface.co/docs/peft/developer_guides/lora</a> ; <a href="https://huggingface.co/docs/peft/developer_guides/quantization" rel="noopener">https://huggingface.co/docs/peft/developer_guides/quantization</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Kalajdzievski, D. <i>A Rank Stabilization Scaling Factor for Fine-Tuning with LoRA</i> (arXiv:2312.03732, 28 Nov 2023). 2023. <a href="https://arxiv.org/abs/2312.03732" rel="noopener">https://arxiv.org/abs/2312.03732</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Python Package Index. <i>peft, bitsandbytes, transformers, trl, torch, accelerate</i> (release metadata, queried 16 Dec 2026). 2026. <a href="https://pypi.org/project/peft/" rel="noopener">https://pypi.org/project/peft/</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Hugging Face. <i>PEFT integration</i> (TRL documentation, accessed 16 Dec 2026). 2026. <a href="https://huggingface.co/docs/trl/peft_integration" rel="noopener">https://huggingface.co/docs/trl/peft_integration</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>AMD. <i>AMD Instinct MI300X</i>, <i>MI325X</i> and <i>MI355X</i> (product pages, accessed 16 Dec 2026). 2026. <a href="https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html" rel="noopener">https://www.amd.com/en/products/accelerators/instinct/mi300/mi300x.html</a> ; <a href="https://www.amd.com/en/products/accelerators/instinct/mi300/mi325x.html" rel="noopener">https://www.amd.com/en/products/accelerators/instinct/mi300/mi325x.html</a> ; <a href="https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html" rel="noopener">https://www.amd.com/en/products/accelerators/instinct/mi350/mi355x.html</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Shuttleworth, R.; Andreas, J.; Torralba, A.; Sharma, P. <i>LoRA vs Full Fine-tuning: An Illusion of Equivalence</i> (arXiv:2410.21228, v3 22 Oct 2025). 2025. <a href="https://arxiv.org/abs/2410.21228" rel="noopener">https://arxiv.org/abs/2410.21228</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Liu, S.-Y.; Wang, C.-Y.; Yin, H.; Molchanov, P.; Wang, Y.-C. F.; Cheng, K.-T.; Chen, M.-H. <i>DoRA: Weight-Decomposed Low-Rank Adaptation</i> (ICML 2024 oral, PMLR 235:32100-32121). 2024. <a href="https://proceedings.mlr.press/v235/liu24bn.html" rel="noopener">https://proceedings.mlr.press/v235/liu24bn.html</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Hayou, S.; Ghosh, N.; Yu, B. <i>LoRA+: Efficient Low Rank Adaptation of Large Models</i> (ICML 2024, PMLR 235:17783-17806). 2024. <a href="https://proceedings.mlr.press/v235/hayou24a.html" rel="noopener">https://proceedings.mlr.press/v235/hayou24a.html</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Meng, F.; Wang, Z.; Zhang, M. <i>PiSSA: Principal Singular Values and Singular Vectors Adaptation of Large Language Models</i> (NeurIPS 2024; arXiv:2404.02948). 2024. <a href="https://arxiv.org/abs/2404.02948" rel="noopener">https://arxiv.org/abs/2404.02948</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Li, Y.; Yu, Y.; Liang, C.; Karampatziakis, N.; He, P.; Chen, W.; Zhao, T. <i>LoftQ: LoRA-Fine-Tuning-aware Quantization for Large Language Models</i> (ICLR 2024, pp. 13409-13424). 2024. <a href="https://arxiv.org/abs/2310.08659" rel="noopener">https://arxiv.org/abs/2310.08659</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Kirkpatrick, J.; Pascanu, R.; Rabinowitz, N. et al. <i>Overcoming catastrophic forgetting in neural networks</i> (PNAS 114(13):3521-3526). 2017. <a href="https://doi.org/10.1073/pnas.1611835114" rel="noopener">https://doi.org/10.1073/pnas.1611835114</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Luo, Y.; Yang, Z.; Meng, F.; Li, Y.; Zhou, J.; Zhang, Y. <i>An Empirical Study of Catastrophic Forgetting in Large Language Models During Continual Fine-tuning</i> (arXiv:2308.08747). 2023. <a href="https://arxiv.org/abs/2308.08747" rel="noopener">https://arxiv.org/abs/2308.08747</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Sheng, Y.; Cao, S.; Li, D.; Hooper, C.; Lee, N.; Yang, S.; Chou, C.; Zhu, B.; Zheng, L.; Keutzer, K.; Gonzalez, J. E.; Stoica, I. <i>S-LoRA: Serving Thousands of Concurrent LoRA Adapters</i> (MLSys 2024; arXiv:2311.03285). 2024. <a href="https://arxiv.org/abs/2311.03285" rel="noopener">https://arxiv.org/abs/2311.03285</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>vLLM Project. <i>LoRA Adapters</i> (vLLM documentation, examples for v0.35.0, accessed 16 Dec 2026). 2026. <a href="https://docs.vllm.ai/en/stable/features/lora/" rel="noopener">https://docs.vllm.ai/en/stable/features/lora/</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Chen, L.; Ye, Z.; Wu, Y.; Zhuo, D.; Ceze, L.; Krishnamurthy, A. <i>Punica: Multi-Tenant LoRA Serving</i> (Proc. MLSys 6, 2024, pp. 1-13). 2024. <a href="https://arxiv.org/abs/2310.18547" rel="noopener">https://arxiv.org/abs/2310.18547</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>López de Prado, M. <i>Advances in Financial Machine Learning</i> (John Wiley and Sons). 2018. <a href="https://www.oreilly.com/library/view/-/9781119482086/" rel="noopener">https://www.oreilly.com/library/view/-/9781119482086/</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>Rafailov, R.; Sharma, A.; Mitchell, E.; Manning, C. D.; Ermon, S.; Finn, C. <i>Direct Preference Optimization: Your Language Model is Secretly a Reward Model</i> (NeurIPS 2023; arXiv:2305.18290). 2023. <a href="https://arxiv.org/abs/2305.18290" rel="noopener">https://arxiv.org/abs/2305.18290</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>European Data Protection Board. <i>Opinion 28/2024 on certain data protection aspects related to the processing of personal data in the context of AI models</i> (18 Dec 2024). 2024. <a href="https://www.edpb.europa.eu/node/8396_en" rel="noopener">https://www.edpb.europa.eu/node/8396_en</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Brasil. <i>Lei Complementar nº 105, de 10 de janeiro de 2001</i> [bank secrecy law] and <i>Lei nº 13.709, de 14 de agosto de 2018 (LGPD)</i> [General Data Protection Law] (Planalto, consolidated texts). 2001 and 2018. <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp105.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp105.htm</a> ; <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Autoridade Nacional de Proteção de Dados. <i>Radar Tecnológico nº 3: Inteligência Artificial Generativa</i> [Technology Radar 3: Generative AI] (Nov 2024); Agência Gov. <i>ANPD determina suspensão cautelar do tratamento de dados pessoais para treinamento da IA da Meta</i> [ANPD orders preventive suspension of personal data processing for Meta's AI training] (2 Jul 2024). 2024. <a href="https://www.gov.br/anpd/pt-br/centrais-de-conteudo/documentos-tecnicos-orientativos/radar_tecnologico_ia_generativa_anpd.pdf" rel="noopener">https://www.gov.br/anpd/pt-br/centrais-de-conteudo/documentos-tecnicos-orientativos/radar_tecnologico_ia_generativa_anpd.pdf</a> ; <a href="https://agenciagov.ebc.com.br/noticias/202407/anpd-determina-suspensao-cautelar-do-tratamento-de-dados-pessoais-para-treinamento-da-ia-da-meta" rel="noopener">https://agenciagov.ebc.com.br/noticias/202407/anpd-determina-suspensao-cautelar-do-tratamento-de-dados-pessoais-para-treinamento-da-ia-da-meta</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Teletime. <i>ANPD aprova plano de conformidade da Meta e derruba medida preventiva</i> [ANPD approves Meta's compliance plan and lifts preventive measure] (trade press, 30 Aug 2024; secondary source). 2024. <a href="https://teletime.com.br/30/08/2024/anpd-aprova-plano-de-conformidade-da-meta-e-derruba-medida-preventiva/" rel="noopener">https://teletime.com.br/30/08/2024/anpd-aprova-plano-de-conformidade-da-meta-e-derruba-medida-preventiva/</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>Banco Central do Brasil. <i>Resolução CMN nº 4.893</i> [CMN Resolution 4.893 on cybersecurity policy and cloud contracting] (26 Feb 2021) and <i>Voto CMN 88/2025</i> [basis of CMN Resolution 5.274, 18 Dec 2025]. 2021 and 2025. <a href="https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&amp;numero=4893" rel="noopener">https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20CMN&amp;numero=4893</a> ; <a href="https://normativos.bcb.gov.br/Votos/CMN/202588/Voto_do_CMN_88_2025.pdf" rel="noopener">https://normativos.bcb.gov.br/Votos/CMN/202588/Voto_do_CMN_88_2025.pdf</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>Bank of England, Prudential Regulation Authority. <i>SS1/23: Model risk management principles for banks</i> (May 2023; effective 17 May 2024; revised 23 Apr 2026). 2023. <a href="https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/supervisory-statement/2023/ss123.pdf" rel="noopener">https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/supervisory-statement/2023/ss123.pdf</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>Financial Conduct Authority. <i>The Mills Review: AI and the future of retail financial services</i> (final report, 6 Jul 2026; press release). 2026. <a href="https://www.fca.org.uk/news/press-releases/fca-publishes-landmark-review-impact-ai-retail-financial-services" rel="noopener">https://www.fca.org.uk/news/press-releases/fca-publishes-landmark-review-impact-ai-retail-financial-services</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>European Banking Authority. <i>Follow-up report on the use of machine learning for internal ratings-based models</i> (4 Aug 2023). 2023. <a href="https://www.eba.europa.eu/publications-and-media/press-releases/eba-publishes-follow-report-use-machine-learning-internal" rel="noopener">https://www.eba.europa.eu/publications-and-media/press-releases/eba-publishes-follow-report-use-machine-learning-internal</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>Financial Industry Regulatory Authority. <i>Regulatory Notice 24-09: FINRA Reminds Members of Regulatory Obligations When Using Generative Artificial Intelligence and Large Language Models</i> (27 Jun 2024). 2024. <a href="https://www.finra.org/rules-guidance/notices/24-09" rel="noopener">https://www.finra.org/rules-guidance/notices/24-09</a></span></li><li id="ref-59"><span class="rn">[59]</span><span>European Commission. <i>Guidelines on the scope of the obligations for general-purpose AI models established by Regulation (EU) 2024/1689</i> (C(2025) 5045 final, 18 Jul 2025) and <i>Guidelines on obligations for GPAI providers: FAQ</i> (updated 11 Nov 2025). 2025. <a href="https://digital-strategy.ec.europa.eu/en/library/guidelines-scope-obligations-providers-general-purpose-ai-models-under-ai-act" rel="noopener">https://digital-strategy.ec.europa.eu/en/library/guidelines-scope-obligations-providers-general-purpose-ai-models-under-ai-act</a> ; <a href="https://digital-strategy.ec.europa.eu/en/faqs/guidelines-obligations-gpai-providers" rel="noopener">https://digital-strategy.ec.europa.eu/en/faqs/guidelines-obligations-gpai-providers</a></span></li><li id="ref-60"><span class="rn">[60]</span><span>European Union. <i>Regulation (EU) 2024/1689 (AI Act)</i> and <i>Regulation (EU) 2026/1744 (Digital Omnibus on AI)</i> (OJ 24 Jul 2026; in force 27 Jul 2026). 2024 and 2026. <a href="https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2024/1689/oj/eng</a> ; <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng</a></span></li><li id="ref-61"><span class="rn">[61]</span><span>Securities and Futures Commission (Hong Kong). <i>Circular on use of generative AI language models</i> (24EC55, 12 Nov 2024); Financial Services Agency (Japan). <i>AI Discussion Paper v1.1</i> (3 Mar 2026); Reserve Bank of India. <i>Report of the FREE-AI Committee</i> (13 Aug 2025). 2024 to 2026. <a href="https://apps.sfc.hk/edistributionWeb/api/circular/list-content/circular/intermediaries/supervision/doc?lang=EN&amp;refNo=24EC55" rel="noopener">https://apps.sfc.hk/edistributionWeb/api/circular/list-content/circular/intermediaries/supervision/doc?lang=EN&amp;refNo=24EC55</a> ; <a href="https://www.fsa.go.jp/en/news/2026/20260303/aidp.html" rel="noopener">https://www.fsa.go.jp/en/news/2026/20260303/aidp.html</a> ; <a href="https://www.rbi.org.in/Scripts/PublicationReportDetails.aspx?ID=1306" rel="noopener">https://www.rbi.org.in/Scripts/PublicationReportDetails.aspx?ID=1306</a></span></li><li id="ref-62"><span class="rn">[62]</span><span>Hong Kong Monetary Authority. <i>Press release on the "ART" framework (Accountability, Resilience, Trust) and updated supervisory guidance for responsible adoption of AI</i> (15 Oct 2026). 2026. <a href="https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/" rel="noopener">https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/</a></span></li><li id="ref-63"><span class="rn">[63]</span><span>Cyberspace Administration of China et al. <i>Interim Measures for the Management of Generative Artificial Intelligence Services</i> (Order No. 15, 13 Jul 2023; effective 15 Aug 2023); Xinhua. <i>National Financial Regulatory Administration guiding opinions on safe AI development and application in banking and insurance</i> (news report, 18 Jun 2026). 2023 and 2026. <a href="https://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm" rel="noopener">https://www.cac.gov.cn/2023-07/13/c_1690898327029107.htm</a> ; <a href="https://www.news.cn/tech/20260618/52e251c6c92a4059bae3936266172a6e/c.html" rel="noopener">https://www.news.cn/tech/20260618/52e251c6c92a4059bae3936266172a6e/c.html</a></span></li><li id="ref-64"><span class="rn">[64]</span><span>Australian Prudential Regulation Authority. <i>Letter to industry on artificial intelligence</i> (30 Apr 2026); Australian Securities and Investments Commission. <i>REP 798 Beware the gap: Governance arrangements in the face of AI innovation</i> (29 Oct 2024). 2024 and 2026. <a href="https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai</a> ; <a href="https://www.asic.gov.au/regulatory-resources/find-a-document/reports/rep-798-beware-the-gap-governance-arrangements-in-the-face-of-ai-innovation" rel="noopener">https://www.asic.gov.au/regulatory-resources/find-a-document/reports/rep-798-beware-the-gap-governance-arrangements-in-the-face-of-ai-innovation</a></span></li><li id="ref-65"><span class="rn">[65]</span><span>Câmara dos Deputados. <i>PL 2338/2023</i> [AI bill], procedural record (accessed 15 Dec 2026); Comissão de Valores Mobiliários. <i>Resolução cria Divisão de Tecnologia Financeira (DITEC)</i> [CVM Resolution 246 creates DITEC] (30 Jul 2026). 2026. <a href="https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao=2487262" rel="noopener">https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao=2487262</a> ; <a href="https://www.gov.br/cvm/pt-br/assuntos/noticias/2026/resolucao-cria-divisao-de-tecnologia-financeira-ditec-na-superintendencia-de-desenvolvimento-de-inteligencia-sdi-na-cvm" rel="noopener">https://www.gov.br/cvm/pt-br/assuntos/noticias/2026/resolucao-cria-divisao-de-tecnologia-financeira-ditec-na-superintendencia-de-desenvolvimento-de-inteligencia-sdi-na-cvm</a></span></li><li id="ref-66"><span class="rn">[66]</span><span>Comisión para el Mercado Financiero (Chile). <i>Norma de Carácter General No. 502</i> [registration, authorization and obligations of financial service providers under Fintec Law 21.521] (12 Jan 2024; amended Dec 2024). 2024. <a href="https://www.cmfchile.cl/normativa/ncg_502_2024.pdf" rel="noopener">https://www.cmfchile.cl/normativa/ncg_502_2024.pdf</a></span></li><li id="ref-67"><span class="rn">[67]</span><span>Financial Stability Board. <i>Sound Practices for Responsible Adoption of AI: Final report</i> (15 Oct 2026). 2026. <a href="https://www.fsb.org/2026/10/fsb-finalises-sound-practices-for-the-responsible-adoption-of-artificial-intelligence-ai/" rel="noopener">https://www.fsb.org/2026/10/fsb-finalises-sound-practices-for-the-responsible-adoption-of-artificial-intelligence-ai/</a></span></li><li id="ref-68"><span class="rn">[68]</span><span>European Union. <i>Regulation (EU) 2022/2554 on digital operational resilience for the financial sector (DORA)</i> (applicable from 17 Jan 2025). 2022. <a href="https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2022/2554/oj/eng</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Figures produced by xCoreng Technologies. Estimates are marked; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
