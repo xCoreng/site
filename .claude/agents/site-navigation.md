@@ -21,7 +21,7 @@ catalogue grows. The agent owns these components and keeps them consistent acros
 
 ## Article bar standard
 1. Injected right after `<body>` into every `blog/articles/<uuid>/<slug>/index.html` at build time. Article files are not edited by hand; a page that already contains `data-xc-sitebar` is left alone (idempotent).
-2. Markup: skip link "Skip to content" (target `#main`, the injector adds `id="main"` to the first `<main>` when missing) then `<header class="xc-sitebar" data-xc-sitebar>` with:
+2. Markup: skip link "Skip to content" (target: the article hero `header.hero`, else the first `<main>`; an existing id is reused, otherwise `id="main"` is added) then `<header class="xc-sitebar" data-xc-sitebar>` with:
    - brand: logo + "xCoreng", links to `/`, `aria-label="xCoreng home"`;
    - `<nav aria-label="Site">`: Home (`/`), Articles (`/blog/articles/`);
    - `<nav aria-label="Breadcrumb">` with `<ol>`: Home / Articles / current article title (from `<title>`, `aria-current="page"`, truncated with ellipsis visually, full text kept);
@@ -35,8 +35,8 @@ catalogue grows. The agent owns these components and keeps them consistent acros
 ## Article list pagination standard
 1. Page size: `data-page-size="6"` on `ul.article-list` (newest first, as written in the HTML).
 2. Without JavaScript every article is listed (no content is ever hidden server-side).
-3. With JavaScript: items outside the current page get `hidden`; a `<nav class="xc-pager" aria-label="Article pages">` renders Previous, numbered pages and Next. Current page has `aria-current="page"`; unavailable Previous/Next are rendered as disabled, non-focusable elements with `aria-disabled="true"`. Long ranges collapse with an ellipsis (1 … 4 5 6 … 12).
-4. A live status line ("Showing 1–6 of 14 articles", `aria-live="polite"`) above the controls.
+3. With JavaScript: items outside the current page get `hidden`; when everything fits on one page no pager is shown; a `<nav class="xc-pager" aria-label="Article pages">` renders Previous, numbered pages and Next. Current page has `aria-current="page"`; unavailable Previous/Next are rendered as disabled, non-focusable elements with `aria-disabled="true"`. Long ranges collapse with an ellipsis (1 … 4 5 6 … 12); below 480px only first, current and last page numbers show and Previous/Next become icon buttons with accessible names.
+4. A live status line ("Articles 1 to 6 of 14", or "Article 13 of 13" for a single card, `aria-live="polite"`) above the controls. No dashes in the wording.
 5. State in the URL: `?page=N`, deep-linkable, clamped to the valid range, `history.pushState` on change and `popstate` support. Page 1 uses the clean URL.
 6. On page change focus moves to the list heading (`tabindex="-1"`) and the view scrolls to it (smooth only when motion is allowed).
 7. Controls are at least 40x40 px, keyboard operable, visible focus ring.

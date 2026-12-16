@@ -6,19 +6,13 @@
 const MARKER = 'data-xc-sitebar';
 const ARTICLE_PATH = /(^|[\\/])blog[\\/]articles[\\/][^\\/]+[\\/][^\\/]+[\\/]index\.html$/;
 
+// Escape for HTML text and attributes while keeping entities already present in the <title>
+// (for example &amp; or &#8212;) intact.
 const escapeHtml = (s) => String(s)
-    .replace(/&/g, '&amp;')
+    .replace(/&(?![a-z][a-z0-9]*;|#\d+;|#x[0-9a-f]+;)/gi, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
-
-// Decode the few entities that can appear in a <title> so they are not double-escaped.
-const decodeEntities = (s) => String(s)
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&amp;/g, '&');
 
 function isArticlePage(filePath) {
     return ARTICLE_PATH.test(filePath);
@@ -26,15 +20,15 @@ function isArticlePage(filePath) {
 
 function articleTitle(html) {
     const m = html.match(/<title>([\s\S]*?)<\/title>/i);
-    const raw = m ? decodeEntities(m[1]).replace(/\s+/g, ' ').trim() : 'Article';
+    const raw = m ? m[1].replace(/\s+/g, ' ').trim() : 'Article';
     // Drop a trailing site suffix such as " | xCoreng" if a page ever adds one.
     return raw.replace(/\s*[|·]\s*xCoreng.*$/i, '') || 'Article';
 }
 
-function barMarkup(title) {
+function barMarkup(title, target) {
     const t = escapeHtml(title);
     return [
-        '<a class="xc-skip" href="#main">Skip to content</a>',
+        `<a class="xc-skip" href="#${target}">Skip to content</a>`,
         `<header class="xc-sitebar" ${MARKER}>`,
         '<div class="xc-sitebar-in">',
         '<a class="xc-brand" href="/" aria-label="xCoreng home"><img src="/img/Logo.png" alt="" width="26" height="27"><span>xCoreng</span></a>',
@@ -64,15 +58,29 @@ function injectSiteNav(html) {
         ? html.replace(/<\/head>/i, head + '</head>')
         : html.replace(/<body[^>]*>/i, (m) => head + m);
 
-    out = out.replace(/<body([^>]*)>/i, (m, attrs) => {
-        const withClass = /\bclass="/i.test(attrs)
-            ? attrs.replace(/\bclass="/i, 'class="xc-has-sitebar ')
-            : attrs + ' class="xc-has-sitebar"';
-        return `<body${withClass}>` + barMarkup(articleTitle(html));
-    });
+    // Skip link target: the article hero (title, byline) when present, otherwise the first <main>.
+    // An existing id is reused; "main" is added only when no element already carries it.
+    const targetRe = /<header\b[^>]*\bclass\s*=\s*["']?[^"'>]*\bhero\b[^>]*>/i.test(out)
+        ? /<header\b[^>]*\bclass\s*=\s*["']?[^"'>]*\bhero\b[^>]*>/i
+        : /<main\b[^>]*>/i;
+    let target = 'main';
+    const tag = (out.match(targetRe) || [])[0];
+    if (tag) {
+        const idm = tag.match(/\bid\s*=\s*["']?([^"'\s>]+)/i);
+        if (idm) {
+            target = idm[1];
+        } else if (!/\bid\s*=\s*["']?main["'\s>]/i.test(out)) {
+            out = out.replace(targetRe, (m) => m.replace(/^<(\w+)/, '<$1 id="main" tabindex="-1"'));
+        }
+    }
 
-    // Skip link target: the first <main> gets id="main" when it has no id.
-    out = out.replace(/<main(?![^>]*\bid=)([^>]*)>/i, '<main id="main" tabindex="-1"$1>');
+    out = out.replace(/<body([^>]*)>/i, (m, attrs) => {
+        const cls = /\bclass\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
+        const withClass = cls.test(attrs)
+            ? attrs.replace(cls, (c, d, q, u) => `class="xc-has-sitebar ${d ?? q ?? u}"`)
+            : attrs + ' class="xc-has-sitebar"';
+        return `<body${withClass}>` + barMarkup(articleTitle(html), target);
+    });
     return out;
 }
 
