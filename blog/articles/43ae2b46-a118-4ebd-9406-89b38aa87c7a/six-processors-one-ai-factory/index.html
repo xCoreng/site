@@ -178,69 +178,51 @@ footer a{color:#8DB6F2}
       <h1>Six Processors, One AI Factory<span class="sub">CPU, GPU, TPU, NPU, LPU and DPU in Depth</span></h1>
       <p>How general-purpose cores, throughput engines, systolic arrays, edge accelerators, SRAM inference chips and infrastructure processors divide the work of modern AI, and how to choose among them.</p>
     </div>
-    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 48 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 50 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
   </div>
 </header>
-<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#executive-summary">Executive summary</a><a href="#1-why-ai-infrastructure-became-heterogeneous">Why AI infrastructure became heterogeneous</a><a href="#2-first-principles-compute-memory-and-the-roofline">First principles</a><a href="#3-five-years-of-evolution-2021-to-2026">Five years of evolution, 2021 to 2026</a><a href="#4-benchmarks-how-to-read-the-numbers">Benchmarks</a><a href="#5-big-tech-and-the-market">Big tech and the market</a><a href="#6-who-consumes-this-compute">Who consumes this compute</a><a href="#7-cpu-the-orchestrator">CPU</a><a href="#8-gpu-the-throughput-machine">GPU</a><a href="#9-tpu-the-systolic-array">TPU</a><a href="#10-npu-ai-in-your-pocket">NPU</a><a href="#11-lpu-deterministic-inference">LPU</a><a href="#12-dpu-the-infrastructure-processor">DPU</a><a href="#13-interconnect-and-the-ai-factory">Interconnect and the AI factory</a><a href="#14-a-revised-decision-guide">A revised decision guide</a><a href="#15-success-cases">Success cases</a><a href="#16-conclusion-no-single-winner">Conclusion</a><a href="#about-the-author">About the author</a><a href="#glossary">Glossary</a><a href="#references">References</a></div></nav>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#executive-summary">Executive summary</a><a href="#1-why-one-kind-of-chip-no-longer-suffices">Why AI infrastructure became heterogeneous</a><a href="#2-first-principles-keeping-the-arithmetic-fed">First principles</a><a href="#3-five-years-of-evolution-2021-to-2026">Five years of evolution, 2021 to 2026</a><a href="#4-reading-benchmarks-without-being-misled">Benchmarks</a><a href="#5-big-tech-and-the-market">Big tech and the market</a><a href="#6-who-consumes-this-compute">Who consumes this compute</a><a href="#7-cpu-the-conductor-that-cannot-play-every-instrument">CPU</a><a href="#8-gpu-throughput-hbm-and-the-cuda-moat">GPU</a><a href="#9-tpu-an-old-idea-scaled-to-a-superpod">TPU</a><a href="#10-npu-the-accelerator-someone-else-already-paid-for">NPU</a><a href="#11-lpu-putting-the-weights-on-the-chip">LPU</a><a href="#12-dpu-the-processor-that-guards-the-others">DPU</a><a href="#13-interconnect-the-factory-is-the-network">Interconnect and the AI factory</a><a href="#14-choosing-among-them-a-revised-decision-guide">A revised decision guide</a><a href="#15-three-deployments-that-worked">Success cases</a><a href="#16-conclusion-no-single-winner">Conclusion</a><a href="#about-the-author">About the author</a><a href="#glossary">Glossary</a><a href="#references">References</a></div></nav>
 <main>
 <article>
-<p class="lead">A single chatbot answer now crosses half a dozen kinds of silicon: a DPU on the network, a CPU that tokenizes and schedules, a GPU or TPU that digests the prompt, perhaps an SRAM-heavy accelerator that streams the answer, and a phone's NPU for what never leaves the device. A popular infographic sums this up in six panels. This article corrects those panels where they simplify too much and explains, from first principles to an illustrative cost-per-token model, why each processor exists and when it is not worth its cost.</p>
+<p class="lead">A single chatbot answer now crosses half a dozen kinds of silicon: a DPU on the network, a CPU that tokenizes and schedules, a GPU or TPU that digests the prompt, perhaps an SRAM-heavy accelerator that streams the answer back, and a phone's NPU for whatever never leaves the device. A popular infographic sums this up in six panels. This article corrects those panels where they simplify too much and explains, from first principles to an illustrative cost-per-token model, why each processor exists and when it is not worth its cost.</p>
 <h2 id="executive-summary">Executive summary</h2>
-<ul>
-<li><strong>Heterogeneity is an economic outcome.</strong> The four largest US hyperscalers planned about USD 725 billion of 2026 capital expenditure (total capex, not only AI chips) as of April 2026 <a class="cite" href="#ref-1">[1]</a>. At that scale, a 2x gain in one stage justifies a dedicated chip, and NPUs and DPUs are core infrastructure, not peripherals: Copilot+ PCs require 40 NPU TOPS <a class="cite" href="#ref-2">[2]</a>, and every modern AWS instance runs on Nitro <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a>.</li>
-<li><strong>Memory bandwidth, not peak FLOPS, governs most inference.</strong> Decode at batch size 1 performs about 2 operations per byte of weights read at FP8, while a B200 in the GB200 configuration needs about 625 to stay busy (our arithmetic from <a class="cite" href="#ref-5">[5]</a>).</li>
-<li><strong>The GPU remains the default platform.</strong> Vera Rubin NVL72, in full production since mid-2026 and shipping in the second half of 2026, carries 72 GPUs and 3.6 exaFLOPS of NVFP4 inference per rack <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-7">[7]</a>.</li>
-<li><strong>The TPU is no longer a Google-only machine.</strong> Ironwood superpods reach 9,216 chips <a class="cite" href="#ref-8">[8]</a>; Anthropic announced plans to expand to up to one million TPUs <a class="cite" href="#ref-9">[9]</a>, and Google names Citadel Securities among TPU 8 customers <a class="cite" href="#ref-10">[10]</a>.</li>
-<li><strong>SRAM-first inference is moving into the mainstream.</strong> Nvidia licensed Groq technology in a deal reported at about USD 20 billion, terms not disclosed <a class="cite" href="#ref-11">[11]</a>, and ships a 256-LPU rack beside Rubin <a class="cite" href="#ref-12">[12]</a>. BlueField-4 and the Groq 3 LPU, added in March 2026, are two of the seven chips of Nvidia's Rubin platform <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-12">[12]</a>.</li>
-<li><strong>Decide on cost per useful token, performance per watt and software maturity.</strong> Independently reviewed benchmarks such as MLPerf (peer-reviewed) and STAC-A2 (STAC-audited) are the fairest yardsticks available, within their coverage limits; vendor peak TOPS are not.</li>
-</ul>
+<p>Heterogeneity in AI hardware is an economic outcome. The four largest US hyperscalers planned about USD 725 billion of 2026 capital expenditure (total capex, not only AI chips) as of April 2026 <a class="cite" href="#ref-1">[1]</a>. At that scale, a 2x gain in a single stage of the pipeline justifies a dedicated chip, which is why NPUs and DPUs, once treated as peripherals, are now core infrastructure: Copilot+ PCs require 40 NPU TOPS <a class="cite" href="#ref-2">[2]</a>, and every modern AWS instance runs on Nitro <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a>.</p>
+<p>The central technical finding is that memory bandwidth, not peak FLOPS, governs most inference. Decode at batch size 1 performs about 2 operations per byte of weights read at FP8, while a B200 in the GB200 configuration needs about 625 to stay busy (our arithmetic from <a class="cite" href="#ref-5">[5]</a>).</p>
+<p>The GPU remains the default platform: Vera Rubin NVL72, in full production since mid-2026 and shipping in the second half of 2026, carries 72 GPUs and 3.6 exaFLOPS of NVFP4 inference per rack <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-7">[7]</a>. Yet the TPU is no longer a Google-only machine. Ironwood superpods reach 9,216 chips <a class="cite" href="#ref-8">[8]</a>, Anthropic announced plans to expand to up to one million TPUs <a class="cite" href="#ref-9">[9]</a>, and Google names Citadel Securities among TPU 8 customers <a class="cite" href="#ref-10">[10]</a>. SRAM-first inference, for its part, is moving into the mainstream. Nvidia licensed Groq technology in a deal reported at about USD 20 billion, terms not disclosed <a class="cite" href="#ref-11">[11]</a>, and ships a 256-LPU rack beside Rubin <a class="cite" href="#ref-12">[12]</a>; BlueField-4 and the Groq 3 LPU, added in March 2026, are two of the seven chips of Nvidia's Rubin platform <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-12">[12]</a>.</p>
+<p>Decision-makers should buy on cost per useful token, performance per watt and software maturity. Independently reviewed benchmarks such as MLPerf (peer-reviewed) and STAC-A2 (STAC-audited) are the fairest yardsticks available, within their coverage limits. Vendor peak TOPS are not.</p>
 <div class="part" id="part-a-the-landscape"><b>Part A</b><span>The landscape</span></div>
-<h2 id="1-why-ai-infrastructure-became-heterogeneous">1. Why AI infrastructure became heterogeneous</h2>
-<p>Neural networks reduce to billions of multiply-accumulate operations per token, which a general-purpose core executes inefficiently. When one workload dominates spending, a chip built for it wins.</p>
-<p>The infographic that inspired this article arranges the result into six classes: the CPU as "The Backbone", the GPU for "Massive Parallelism", the TPU for "Google-Scale Tensor Processing", the NPU as "AI in Your Pocket", the LPU for "Low-Latency LLM Inference" and the DPU for "Infrastructure Offload". As an engineering map, it has gaps:</p>
-<ul>
-<li><strong>Custom accelerators are missing.</strong> AWS Trainium3 <a class="cite" href="#ref-13">[13]</a>, Microsoft Maia 200 <a class="cite" href="#ref-14">[14]</a> and Meta's MTIA <a class="cite" href="#ref-15">[15]</a> are neither GPUs nor TPUs (Section 5).</li>
-<li><strong>Wafer-scale and reconfigurable silicon are missing.</strong> Cerebras builds a single 44 GB SRAM wafer <a class="cite" href="#ref-16">[16]</a>; FPGAs and tuned CPUs serve the most latency-critical trading paths (Section 15.1).</li>
-<li><strong>Interconnect is invisible.</strong> NVLink, ICI, InfiniBand, Ultra Ethernet and UALink decide whether thousands of chips act as one machine. Nvidia's networking revenue was above USD 21 billion in fiscal Q3 2027, per CFO commentary <a class="cite" href="#ref-17">[17]</a>.</li>
-<li><strong>"LPU" is a brand, not a category.</strong> It is Groq's name for its Tensor Streaming Processor (TSP) <a class="cite" href="#ref-18">[18]</a>; we use it for the broader class of SRAM-first inference chips.</li>
-</ul>
+
+<h2 id="1-why-one-kind-of-chip-no-longer-suffices">1. Why one kind of chip no longer suffices</h2>
+<p>Neural networks reduce to billions of multiply-accumulate operations per token, and a general-purpose core executes them inefficiently. When one workload dominates spending, a chip built for that workload wins.</p>
+<p>The infographic that inspired this article arranges the result into six classes: the CPU as "The Backbone", the GPU for "Massive Parallelism", the TPU for "Google-Scale Tensor Processing", the NPU as "AI in Your Pocket", the LPU for "Low-Latency LLM Inference" and the DPU for "Infrastructure Offload". As an engineering map, it has gaps.</p>
+<p>The first is custom silicon. AWS Trainium3 <a class="cite" href="#ref-13">[13]</a>, Microsoft Maia 200 <a class="cite" href="#ref-14">[14]</a> and Meta's MTIA <a class="cite" href="#ref-15">[15]</a> are neither GPUs nor TPUs (Section 5). Wafer-scale and reconfigurable silicon are missing as well: Cerebras builds a single 44 GB SRAM wafer <a class="cite" href="#ref-16">[16]</a>, while FPGAs and tuned CPUs serve the most latency-critical trading paths (Section 15.1).</p>
+<p>The more serious omission is the interconnect, which the poster leaves invisible. NVLink, ICI, InfiniBand, Ultra Ethernet and UALink decide whether thousands of chips act as one machine; Nvidia's networking revenue was above USD 21 billion in fiscal Q3 2027, per CFO commentary <a class="cite" href="#ref-17">[17]</a>. Finally, a point of vocabulary. "LPU" is a brand, not a category; it is Groq's name for its Tensor Streaming Processor (TSP) <a class="cite" href="#ref-18">[18]</a>. We use it here for the broader class of SRAM-first inference chips.</p>
 <figure id="fig-mapa"><img src="img/mapa.jpg" alt="Map of the six processor classes in an AI factory (CPU, GPU, TPU, NPU, LPU, DPU), each with its role and representative 2026 products, plus the classes the source infographic omits: custom accelerators (Trainium, Maia, MTIA), wafer-scale and reconfigurable silicon (Cerebras, FPGA) and the interconnect that joins them." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Map of the six processor classes in an AI factory (CPU, GPU, TPU, NPU, LPU, DPU), each with its role and representative 2026 products, plus the classes the source infographic omits: custom accelerators (Trainium, Maia, MTIA), wafer-scale and reconfigurable silicon (Cerebras, FPGA) and the interconnect that joins them.</figcaption></figure>
 
-<h2 id="2-first-principles-compute-memory-and-the-roofline">2. First principles: compute, memory and the roofline</h2>
-<p>Every processor here answers one question: how to keep arithmetic units fed. Moving bytes costs more than arithmetic.</p>
-<h3 id="arithmetic-intensity-and-the-roofline">Arithmetic intensity and the roofline</h3>
-<p>Williams, Waterman and Patterson defined <em>arithmetic intensity</em> as operations performed per byte moved from main memory <a class="cite" href="#ref-19">[19]</a>. Attainable performance is the lower of peak compute and intensity times memory bandwidth; the two meet at the <em>ridge point</em>.</p>
-<aside class="note math"><span class="nl">Quick math</span><p>At FP8, an H100 offers about 1,979 dense TFLOPS and 3.35 TB/s <a class="cite" href="#ref-5">[5]</a>, a ridge near 591 FLOP per byte (about 295 at BF16). A B200 in the GB200 configuration offers 5 dense PFLOPS and 8 TB/s <a class="cite" href="#ref-5">[5]</a>, a ridge near 625; the HGX B200 board part, at about 4.5 PFLOPS and 1,000 W, sits near 584 <a class="cite" href="#ref-20">[20]</a> (4,500 TFLOPS over 7.7 TB/s). Ironwood's 4,614 TFLOPS and 7.37 TB/s <a class="cite" href="#ref-8">[8]</a> give 626.</p></aside>
-<h3 id="why-matrix-multiply-is-friendly">Why matrix multiply is friendly</h3>
-<p>Multiplying two n by n matrices costs 2n³ operations but touches only about 3n² values, so intensity grows with n: for BF16 operands about n/3 FLOP per byte, roughly 1,365 at n = 4,096 (our arithmetic). Large matrix products are <em>compute bound</em>.</p>
-<h3 id="the-memory-wall-prefill-and-decode">The memory wall, prefill and decode</h3>
-<ul>
-<li><strong>Prefill</strong> processes the whole prompt at once; thousands of tokens share each weight read, so it is compute bound.</li>
-<li><strong>Decode</strong> generates one token at a time per sequence, reading every weight once for about 2 operations. At FP8 intensity is about 2 FLOP per byte, two orders of magnitude below the ridge.</li>
-</ul>
+<h2 id="2-first-principles-keeping-the-arithmetic-fed">2. First principles: keeping the arithmetic fed</h2>
+<p>Every processor here answers one question: how to keep its arithmetic units fed when moving a byte costs more than computing with it.</p>
+<h3 id="the-roofline-and-its-ridge-point">The roofline and its ridge point</h3>
+<p>Williams, Waterman and Patterson defined <em>arithmetic intensity</em> as the operations a program performs per byte it moves from main memory <a class="cite" href="#ref-19">[19]</a>. Attainable performance is the lower of two ceilings, peak compute on one side and intensity times memory bandwidth on the other, and the two meet at the <em>ridge point</em>. A kernel to the left of the ridge waits for memory; a kernel to the right waits for arithmetic.</p>
+<p>Today's flagships have similar ridge points. At FP8 an H100 offers about 1,979 dense TFLOPS and 3.35 TB/s <a class="cite" href="#ref-5">[5]</a>, a ridge near 591 FLOP per byte (about 295 at BF16). A B200 in the GB200 configuration offers 5 dense PFLOPS and 8 TB/s <a class="cite" href="#ref-5">[5]</a>, a ridge near 625; the HGX B200 board part, at about 4.5 PFLOPS and 1,000 W, sits near 584 <a class="cite" href="#ref-20">[20]</a> (4,500 TFLOPS over 7.7 TB/s). Ironwood, with 4,614 TFLOPS and 7.37 TB/s <a class="cite" href="#ref-8">[8]</a>, gives 626.</p>
+<p>Matrix multiplication clears those ridges easily. Multiplying two n by n matrices costs 2n³ operations but touches only about 3n² values, so intensity grows with n: for BF16 operands it is about n/3 FLOP per byte, roughly 1,365 at n = 4,096 (our arithmetic). Large matrix products are <em>compute bound</em>.</p>
+<h3 id="prefill-decode-and-the-memory-wall">Prefill, decode and the memory wall</h3>
+<p>LLM inference, however, straddles the ridge. Prefill processes the whole prompt at once; thousands of tokens share each weight read, so it is compute bound. Decode generates one token at a time per sequence and reads every weight once for about 2 operations. At FP8 its intensity is about 2 FLOP per byte, two orders of magnitude below the ridge.</p>
 <aside class="note math"><span class="nl">Quick math</span><p>A 70-billion-parameter model at FP8 holds about 70 GB. At 8 TB/s <a class="cite" href="#ref-5">[5]</a>, one read takes about 8.75 ms, capping a single sequence near 114 tokens per second on one B200 (estimate). Batching 300 sequences raises intensity to about 600 FLOP per byte, counting weight reads only. KV-cache reads do not amortize: a Llama 3 70B-class model (80 layers, 8 KV heads of 128 dimensions <a class="cite" href="#ref-21">[21]</a>) with an FP8 KV cache stores about 160 KB per token, so 300 sequences at 4,096 tokens read about 200 GB per step. Effective intensity falls to about 155, and the batch no longer fits in 192 GB (our arithmetic).</p></aside>
-<p>This <em>memory wall</em> shapes Part B: GPUs add HBM and batch; TPUs reuse data in systolic arrays; LPUs keep weights in SRAM; NPUs quantize.</p>
+<p>This <em>memory wall</em> shapes all of Part B. GPUs answer it with more HBM and larger batches; TPUs reuse data inside systolic arrays; LPUs keep weights in SRAM; NPUs quantize until the model fits.</p>
 <h3 id="amdahls-law-still-applies">Amdahl's law still applies</h3>
-<p>If tokenization, retrieval, network and scheduling take 10% of a request's time, an infinitely fast accelerator delivers at most a 10x end-to-end gain (illustrative). That is why the CPU and DPU matter.</p>
+<p>If tokenization, retrieval, network and scheduling take 10% of a request's time, an infinitely fast accelerator delivers at most a 10x end-to-end gain (illustrative). That is why the CPU and the DPU matter.</p>
 <figure id="fig-roofline"><img src="img/roofline.jpg" alt="The roofline model: attainable performance is bounded by peak compute and by arithmetic intensity times memory bandwidth. At FP8, ridge points of about 591 FLOP/byte (H100), 625 (B200 in GB200 configuration) and 626 (Ironwood) contrast with about 2 FLOP/byte for batch-1 LLM decode, about 600 for a 300-sequence batch counting weight reads only (about 155 once KV-cache traffic is included) and n/3 for large matrix multiplication." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The roofline model: attainable performance is bounded by peak compute and by arithmetic intensity times memory bandwidth. At FP8, ridge points of about 591 FLOP/byte (H100), 625 (B200 in GB200 configuration) and 626 (Ironwood) contrast with about 2 FLOP/byte for batch-1 LLM decode, about 600 for a 300-sequence batch counting weight reads only (about 155 once KV-cache traffic is included) and n/3 for large matrix multiplication.</figcaption></figure>
 
 <h2 id="3-five-years-of-evolution-2021-to-2026">3. Five years of evolution, 2021 to 2026</h2>
-<p>Three forces set the pace: lower precision (FP8, then FP4), faster stacked memory (HBM2e to HBM4) and larger coherent domains, from 8 GPUs per server to 72 per rack and 9,216 TPUs per superpod <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-8">[8]</a>.</p>
-<ul>
-<li><strong>GPU.</strong> A100 to Rubin <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-6">[6]</a>; AMD MI355X to MI455X <a class="cite" href="#ref-22">[22]</a>.</li>
-<li><strong>TPU.</strong> v4 with optical switching <a class="cite" href="#ref-23">[23]</a> to Trillium <a class="cite" href="#ref-24">[24]</a>, Ironwood <a class="cite" href="#ref-8">[8]</a> and TPU 8t and 8i <a class="cite" href="#ref-10">[10]</a>.</li>
-<li><strong>NPU.</strong> 38 TOPS on Apple's M4 <a class="cite" href="#ref-25">[25]</a> to 80 TOPS in 2026 PCs <a class="cite" href="#ref-2">[2]</a>.</li>
-<li><strong>LPU.</strong> Research paper (2020) <a class="cite" href="#ref-18">[18]</a> to cloud service <a class="cite" href="#ref-26">[26]</a> to Nvidia rack <a class="cite" href="#ref-12">[12]</a>.</li>
-<li><strong>DPU.</strong> BlueField-3 at 400 Gb/s <a class="cite" href="#ref-27">[27]</a> to BlueField-4 at 800 Gb/s <a class="cite" href="#ref-6">[6]</a>, plus Pensando <a class="cite" href="#ref-28">[28]</a>, Intel's IPU <a class="cite" href="#ref-29">[29]</a> and AWS Nitro <a class="cite" href="#ref-3">[3]</a>.</li>
-<li><strong>CPU.</strong> Up to 128 P-cores (Xeon 6900P) <a class="cite" href="#ref-30">[30]</a> or 288 E-cores (Xeon 6900E) <a class="cite" href="#ref-31">[31]</a>, 256 in EPYC Venice <a class="cite" href="#ref-32">[32]</a>.</li>
-</ul>
+<p>Three forces have set the pace: lower precision (FP8, then FP4), faster stacked memory (HBM2e to HBM4) and larger coherent domains, which grew from 8 GPUs per server to 72 per rack and 9,216 TPUs per superpod <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-8">[8]</a>.</p>
+<p>Nvidia's GPU line ran from A100 to Rubin <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-6">[6]</a>, and AMD's from MI355X to MI455X <a class="cite" href="#ref-22">[22]</a>. Google's TPU moved from v4, the generation that brought optical switching <a class="cite" href="#ref-23">[23]</a>, through Trillium <a class="cite" href="#ref-24">[24]</a> and Ironwood <a class="cite" href="#ref-8">[8]</a> to the split TPU 8t and 8i <a class="cite" href="#ref-10">[10]</a>. Client NPUs climbed from 38 TOPS on Apple's M4 <a class="cite" href="#ref-25">[25]</a> to 80 TOPS in 2026 PCs <a class="cite" href="#ref-2">[2]</a>. The LPU went from a research paper (2020) <a class="cite" href="#ref-18">[18]</a> to a cloud service <a class="cite" href="#ref-26">[26]</a> and then into an Nvidia rack <a class="cite" href="#ref-12">[12]</a>. DPUs doubled their line rate, from BlueField-3 at 400 Gb/s <a class="cite" href="#ref-27">[27]</a> to BlueField-4 at 800 Gb/s <a class="cite" href="#ref-6">[6]</a>, while Pensando <a class="cite" href="#ref-28">[28]</a>, Intel's IPU <a class="cite" href="#ref-29">[29]</a> and AWS Nitro <a class="cite" href="#ref-3">[3]</a> developed alongside. CPUs grew to up to 128 P-cores (Xeon 6900P) <a class="cite" href="#ref-30">[30]</a> or 288 E-cores (Xeon 6900E) <a class="cite" href="#ref-31">[31]</a>, and 256 in AMD's EPYC Venice <a class="cite" href="#ref-32">[32]</a>.</p>
 <figure id="fig-timeline"><img src="img/timeline.jpg" alt="Five years of evolution, 2021 to 2026, per processor class: GPUs from A100 to Rubin, TPUs from v4 to TPU 8t and 8i, NPUs from 38 to 80 TOPS, Groq from research chip to Nvidia-licensed rack, DPUs from 400 to 800 Gb/s, and server CPUs from tens to hundreds of cores." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Five years of evolution, 2021 to 2026, per processor class: GPUs from A100 to Rubin, TPUs from v4 to TPU 8t and 8i, NPUs from 38 to 80 TOPS, Groq from research chip to Nvidia-licensed rack, DPUs from 400 to 800 Gb/s, and server CPUs from tens to hundreds of cores.</figcaption></figure>
 
-<h2 id="4-benchmarks-how-to-read-the-numbers">4. Benchmarks: how to read the numbers</h2>
-<p>Vendors quote peak numbers; buyers pay for sustained, useful work. Four kinds of measurement close that gap, each with blind spots; the table carries the detail.</p>
-<p><strong>MLPerf.</strong> MLCommons runs peer-reviewed suites; Training v6.0 (June 2026) drew 95 systems across 13 accelerator types <a class="cite" href="#ref-33">[33]</a>, and in Inference v6.1 the best per-accelerator DeepSeek-R1 server result was 5.7x better than a year earlier <a class="cite" href="#ref-34">[34]</a>. TPU, Trainium, Groq and Cerebras have been largely absent from recent closed-division results.</p>
-<p><strong>Tokens per second and latency.</strong> For gpt-oss-120b in late November 2026, time to first answer token (TTFT) was 1.51 s on Cerebras, 5.10 s on Groq and 11.17 s on Google Vertex <a class="cite" href="#ref-35">[35]</a>: service measurements, not chip comparisons.</p>
-<p><strong>STAC-A2.</strong> A benchmark standard defined by bank quants and technologists through the STAC Benchmark Council; STAC audits vendor-submitted systems against it <a class="cite" href="#ref-36">[36]</a> (results in Section 15.1).</p>
+<h2 id="4-reading-benchmarks-without-being-misled">4. Reading benchmarks without being misled</h2>
+<p>Vendors quote peak numbers; buyers pay for sustained, useful work. Four kinds of measurement narrow that gap, each with blind spots.</p>
+<p>The broadest is MLPerf. MLCommons runs peer-reviewed suites: Training v6.0 (June 2026) drew 95 systems across 13 accelerator types <a class="cite" href="#ref-33">[33]</a>, and in Inference v6.1 the best per-accelerator DeepSeek-R1 server result was 5.7x better than a year earlier <a class="cite" href="#ref-34">[34]</a>. Its weakness is coverage. TPU, Trainium, Groq and Cerebras have been largely absent from recent closed-division results.</p>
+<p>Service measurements of tokens per second and latency fill part of that hole. For gpt-oss-120b in late November 2026, time to first answer token (TTFT) was 1.51 s on Cerebras, 5.10 s on Groq and 11.17 s on Google Vertex <a class="cite" href="#ref-35">[35]</a>. Those are service measurements, not chip comparisons.</p>
+<p>Finance has its own yardstick. STAC-A2 is a benchmark standard defined by bank quants and technologists through the STAC Benchmark Council, and STAC audits vendor-submitted systems against it <a class="cite" href="#ref-36">[36]</a>; we return to its results in Section 15.1.</p>
 <div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -286,151 +268,65 @@ footer a{color:#8DB6F2}
 <figure id="fig-benchmarks"><img src="img/benchmarks.jpg" alt="How to read AI hardware numbers: peak TOPS and FLOPS versus independently reviewed benchmarks (MLPerf Training and Inference, peer-reviewed; STAC-A2, STAC-audited), service-level measurements (tokens per second, time to first token) and vendor performance-per-watt claims, with what each captures and its main blind spot." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> How to read AI hardware numbers: peak TOPS and FLOPS versus independently reviewed benchmarks (MLPerf Training and Inference, peer-reviewed; STAC-A2, STAC-audited), service-level measurements (tokens per second, time to first token) and vendor performance-per-watt claims, with what each captures and its main blind spot.</figcaption></figure>
 
 <h2 id="5-big-tech-and-the-market">5. Big tech and the market</h2>
-<h3 id="nvidia-scale-and-software">Nvidia: scale and software</h3>
-<p>Nvidia reported Q3 FY2027 revenue of USD 115.8 billion, USD 107.6 billion of it from data centers, at a 74.8% GAAP gross margin, and guided USD 130 billion for Q4 assuming no China data-center compute revenue <a class="cite" href="#ref-7">[7]</a>. Its main competitive advantage is CUDA and the libraries built around it. On 12 November 2026, Jensen Huang resigned as President, CEO and a member of the Board, effective immediately; CFO Colette Kress became interim CEO while remaining CFO, Harvey C. Jones became the board's first Chair, a search for a permanent CEO is under way, and the filing gives no reason <a class="cite" href="#ref-37">[37]</a>.</p>
+<h3 id="nvidia-scale-software-and-a-sudden-change-at-the-top">Nvidia: scale, software and a sudden change at the top</h3>
+<p>Nvidia reported Q3 FY2027 revenue of USD 115.8 billion, USD 107.6 billion of it from data centers, at a 74.8% GAAP gross margin, and guided USD 130 billion for Q4 assuming no China data-center compute revenue <a class="cite" href="#ref-7">[7]</a>. Its main competitive advantage is not a chip but CUDA and the libraries built around it. Leadership also changed abruptly. On 12 November 2026, Jensen Huang resigned as President, CEO and a member of the Board, effective immediately; CFO Colette Kress became interim CEO while remaining CFO, Harvey C. Jones became the board's first Chair, and a search for a permanent CEO is under way. The filing gives no reason <a class="cite" href="#ref-37">[37]</a>.</p>
 <h3 id="google-the-tpu-merchant">Google, the TPU merchant</h3>
-<p>In October 2025 Anthropic announced plans to expand to up to one million TPUs <a class="cite" href="#ref-9">[9]</a> and, in April 2026, a multi-gigawatt agreement with Google and Broadcom for capacity from 2027 <a class="cite" href="#ref-38">[38]</a>. Meta reportedly rents TPUs, unconfirmed by either company <a class="cite" href="#ref-15">[15]</a>. Google names Citadel Securities among TPU 8 customers, with a quote from its CTO; the workloads are not specified <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>In October 2025 Anthropic announced plans to expand to up to one million TPUs <a class="cite" href="#ref-9">[9]</a> and, in April 2026, a multi-gigawatt agreement with Google and Broadcom for capacity from 2027 <a class="cite" href="#ref-38">[38]</a>. Meta reportedly rents TPUs, which neither company has confirmed <a class="cite" href="#ref-15">[15]</a>. Google also names Citadel Securities among TPU 8 customers, with a quote from its CTO, although the workloads are not specified <a class="cite" href="#ref-10">[10]</a>.</p>
 <h3 id="custom-silicon-and-the-other-suppliers">Custom silicon and the other suppliers</h3>
-<ul>
-<li><strong>Hyperscaler chips:</strong> AWS Trainium3, 2.52 PFLOPS FP8 <a class="cite" href="#ref-13">[13]</a>; Microsoft Maia 200, over 10 PFLOPS FP4, serving GPT-5.2 <a class="cite" href="#ref-14">[14]</a>; Meta MTIA, reportedly delayed (press report) <a class="cite" href="#ref-15">[15]</a>.</li>
-<li><strong>Broadcom</strong>, design partner behind TPUs and other XPUs, expects about USD 125 billion of AI hardware revenue for FY2027, as reported by The Next Platform <a class="cite" href="#ref-39">[39]</a>. <strong>AMD</strong> ships MI355X and MI455X <a class="cite" href="#ref-22">[22]</a>.</li>
-<li><strong>Cerebras</strong> listed on NASDAQ in May 2026; G42 was 87% of its revenue in its 2024 S-1 filing (later withdrawn), and OpenAI became a customer in 2026 <a class="cite" href="#ref-16">[16]</a>. <strong>Groq</strong> raised USD 650 million in June 2026 <a class="cite" href="#ref-40">[40]</a>.</li>
-</ul>
+<p>AWS Trainium3 delivers 2.52 PFLOPS FP8 <a class="cite" href="#ref-13">[13]</a>; Microsoft's Maia 200 offers over 10 PFLOPS FP4 and serves GPT-5.2 <a class="cite" href="#ref-14">[14]</a>; Meta's MTIA is reportedly delayed, according to a press report <a class="cite" href="#ref-15">[15]</a>. Broadcom, the design partner behind TPUs and other XPUs, expects about USD 125 billion of AI hardware revenue for FY2027, as reported by The Next Platform <a class="cite" href="#ref-39">[39]</a>. AMD, meanwhile, ships MI355X and MI455X <a class="cite" href="#ref-22">[22]</a>.</p>
+<p>The independents have raised capital at scale. Cerebras listed on NASDAQ in May 2026; G42 was 87% of its revenue in its 2024 S-1 filing (later withdrawn), and OpenAI became a customer in 2026 <a class="cite" href="#ref-16">[16]</a>. Groq raised USD 650 million in June 2026 <a class="cite" href="#ref-40">[40]</a>.</p>
 <h3 id="supply-chain-policy-and-concentration-risk">Supply chain, policy and concentration risk</h3>
-<p>TSMC's CoWoS packaging may reach 120,000 to 140,000 wafers per month in 2026 <a class="cite" href="#ref-41">[41]</a>; HBM revenue in Q3 2026 split SK hynix 44%, Samsung 35% and Micron 21% <a class="cite" href="#ref-42">[42]</a>. US controls moved in January 2026 to case-by-case licensing of H200-class chips to China, with 25% collected through a Section 232 tariff <a class="cite" href="#ref-43">[43]</a>. In China in 2025, IDC data reported by Reuters put Nvidia at about 55% of roughly 4 million AI accelerators and Huawei at about 20% <a class="cite" href="#ref-44">[44]</a>; Huawei promises an 8,192-chip SuperPoD in Q4 2026 (vendor claim) <a class="cite" href="#ref-45">[45]</a>.</p>
-<p>The EU proposed a Chips Act 2.0 <a class="cite" href="#ref-46">[46]</a>; Japan raised Rapidus support to about JPY 2.4 trillion <a class="cite" href="#ref-47">[47]</a>; Nvidia lists a planned buildout of up to 2 GW by 2027 for DSX AI factories in collaboration with Australia's data-center ecosystem <a class="cite" href="#ref-7">[7]</a>; Brazil plans an AI supercomputer of about 7,200 PFLOPS (AI precision, as stated by the government) <a class="cite" href="#ref-48">[48]</a>.</p>
-<p>These facts add up to concentration risk: leading-edge logic and CoWoS depend on one foundry in Taiwan, HBM on three suppliers in Korea and the United States, and Nvidia's revenue on a few hyperscale buyers (about 56% of data-center revenue, analyst estimate) <a class="cite" href="#ref-17">[17]</a>. These are the main channels through which a shock would transmit through the capex cycle.</p>
+<p>The physical supply chain is narrow. TSMC's CoWoS packaging may reach 120,000 to 140,000 wafers per month in 2026 <a class="cite" href="#ref-41">[41]</a>, and HBM revenue in Q3 2026 split SK hynix 44%, Samsung 35% and Micron 21% <a class="cite" href="#ref-42">[42]</a>. Policy adds friction: US controls moved in January 2026 to case-by-case licensing of H200-class chips to China, with 25% collected through a Section 232 tariff <a class="cite" href="#ref-43">[43]</a>. In China in 2025, IDC data reported by Reuters put Nvidia at about 55% of roughly 4 million AI accelerators and Huawei at about 20% <a class="cite" href="#ref-44">[44]</a>, and Huawei promises an 8,192-chip SuperPoD in Q4 2026 (vendor claim) <a class="cite" href="#ref-45">[45]</a>.</p>
+<p>Elsewhere, governments and vendors are planning and funding new capacity. The EU proposed a Chips Act 2.0 <a class="cite" href="#ref-46">[46]</a>; Japan raised Rapidus support to about JPY 2.4 trillion <a class="cite" href="#ref-47">[47]</a>; Nvidia lists a planned buildout of up to 2 GW by 2027 for DSX AI factories in collaboration with Australia's data-center ecosystem <a class="cite" href="#ref-7">[7]</a>; and Brazil plans an AI supercomputer of about 7,200 PFLOPS (AI precision, as stated by the government) <a class="cite" href="#ref-48">[48]</a>.</p>
+<p>Taken together, these facts describe concentration risk. Leading-edge logic and CoWoS depend on one foundry in Taiwan, HBM on three suppliers in Korea and the United States, and Nvidia's revenue on a few hyperscale buyers (about 56% of data-center revenue, analyst estimate) <a class="cite" href="#ref-17">[17]</a>. These are the main channels through which a shock would transmit through the capex cycle.</p>
 <figure id="fig-mercado"><img src="img/mercado.jpg" alt="The AI accelerator market as of December 2026: Nvidia&#x27;s quarterly results and leadership change, Google&#x27;s TPU customers, hyperscaler custom silicon, the CoWoS and HBM supply chain and its concentration risk, and the main policy moves in the United States, China, Europe, Japan, Australia and Brazil." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The AI accelerator market as of December 2026: Nvidia&#x27;s quarterly results and leadership change, Google&#x27;s TPU customers, hyperscaler custom silicon, the CoWoS and HBM supply chain and its concentration risk, and the main policy moves in the United States, China, Europe, Japan, Australia and Brazil.</figcaption></figure>
 
 <h2 id="6-who-consumes-this-compute">6. Who consumes this compute</h2>
-<p>Demand is concentrated: a few hyperscalers and AI labs buy most accelerators, while finance, telecom and device makers form smaller but distinct markets with different processor mixes.</p>
-<p><strong>Financial markets</strong> are a smaller but demanding buyer. Scotiabank runs XVA on GPUs with AAD (Risk.net, 2021) <a class="cite" href="#ref-49">[49]</a>; Murex reports XVA speed-ups on Grace Hopper (vendor claim, 2024) <a class="cite" href="#ref-50">[50]</a>. Nubank trains transformer-based foundation models on customer transaction data, using GPU infrastructure, for tasks including credit scoring and fraud detection <a class="cite" href="#ref-51">[51]</a>.</p>
-<p><strong>Telecom</strong> operators build sovereign inference: Bell Canada named Groq exclusive inference provider for a 500 MW target network <a class="cite" href="#ref-52">[52]</a>. <strong>Phones and PCs</strong> carry NPUs by default (Section 10). For <strong>automotive and healthcare</strong> we found no audited 2026 figures and quote none.</p>
+<p>Demand is concentrated. A few hyperscalers and AI labs buy most accelerators; finance, telecom and device makers form smaller markets with different processor mixes.</p>
+<p>Financial markets are a smaller but demanding buyer. Scotiabank runs XVA on GPUs with AAD (Risk.net, 2021) <a class="cite" href="#ref-49">[49]</a>; Murex reports XVA speed-ups on Grace Hopper (vendor claim, 2024) <a class="cite" href="#ref-50">[50]</a>. Nubank trains transformer-based foundation models on customer transaction data, using GPU infrastructure, for tasks including credit scoring and fraud detection <a class="cite" href="#ref-51">[51]</a>.</p>
+<p>Telecom operators are building sovereign inference: Bell Canada named Groq exclusive inference provider for a 500 MW target network <a class="cite" href="#ref-52">[52]</a>. Phones and PCs, as Section 10 shows, carry NPUs by default. For automotive and healthcare we found no audited 2026 figures, and we quote none.</p>
 <div class="part" id="part-b-the-six-processors-in-depth"><b>Part B</b><span>The six processors in depth</span></div>
-<h2 id="7-cpu-the-orchestrator">7. CPU: the orchestrator</h2>
+
+<h2 id="7-cpu-the-conductor-that-cannot-play-every-instrument">7. CPU: the conductor that cannot play every instrument</h2>
 <p>A CPU is the only processor in the factory that can run anything: the operating system, the scheduler, the tokenizer, the retry logic. It was designed to make one thread of unpredictable code finish as soon as possible. That makes it indispensable as a coordinator and uneconomical as a matrix engine.</p>
 <figure id="fig-bloco-cpu"><img src="img/bloco-cpu.jpg" alt="Block diagram of a server CPU in an AI system: out-of-order cores with AVX-512 or SVE2 vector units and AMX or SVE2 matrix instructions, cache hierarchy, DDR5 or MRDIMM memory channels across NUMA nodes, PCIe and CXL I/O to accelerators and NICs, and the corrected five-step request flow." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Block diagram of a server CPU in an AI system: out-of-order cores with AVX-512 or SVE2 vector units and AMX or SVE2 matrix instructions, cache hierarchy, DDR5 or MRDIMM memory channels across NUMA nodes, PCIe and CXL I/O to accelerators and NICs, and the corrected five-step request flow.</figcaption></figure>
 
-<h3 id="anatomy">Anatomy</h3>
-<p>A modern server core is an <em>out-of-order</em> machine: it fetches several instructions per cycle, predicts branches, renames registers and executes whatever is ready, retiring results in program order. Most of its transistors keep one thread moving (prediction, reordering, large private caches), not doing arithmetic.</p>
-<ul>
-<li><strong>Cache hierarchy.</strong> Private L1 and L2 per core and a large shared L3; Intel's Xeon 6980P carries 504 MB of L3 for 128 P-cores <a class="cite" href="#ref-30">[30]</a>.</li>
-<li><strong>Vector and matrix units.</strong> AVX-512 processes 512-bit vectors. Intel adds AMX (Advanced Matrix Extensions), tile registers with a matrix-multiply unit for BF16 and INT8 <a class="cite" href="#ref-30">[30]</a>; AMD's EPYC Venice supports AVX-512 but not AMX <a class="cite" href="#ref-32">[32]</a>. Arm's architectural equivalent, the Scalable Matrix Extension (SME), has so far shipped in client chips such as Apple M4 and Arm C1 clusters; Arm server cores (Neoverse V2 in Grace, Neoverse V3) rely on SVE2 and NEON with BF16 and INT8 matrix-multiply instructions <a class="cite" href="#ref-53">[53]</a>.</li>
-<li><strong>Memory and NUMA.</strong> Each socket owns its memory channels; reaching another socket's memory costs extra latency (<em>non-uniform memory access</em>, NUMA), so inference servers pin threads and buffers to the right node.</li>
-<li><strong>I/O.</strong> PCIe lanes attach accelerators and NICs; Venice moves to PCIe Gen6 <a class="cite" href="#ref-32">[32]</a>. CXL, layered on PCIe, adds coherent memory expansion <a class="cite" href="#ref-54">[54]</a>.</li>
-</ul>
-<h3 id="memory-capacity-over-bandwidth">Memory: capacity over bandwidth</h3>
-<aside class="note math"><span class="nl">Quick math</span><p>EPYC Venice offers 16 DDR5 channels at up to 8,000 MT/s with standard RDIMMs <a class="cite" href="#ref-32">[32]</a>. At 8 bytes per transfer, that is about 64 GB/s per channel and about 1 TB/s per socket (peak, estimate); with MRDIMM-12800, which Venice also supports, about 1.6 TB/s. A B200 reads 8 TB/s from HBM <a class="cite" href="#ref-5">[5]</a>. For bandwidth-bound decode the socket is 5x to 8x slower, but it addresses terabytes instead of hundreds of gigabytes.</p></aside>
-<p>Nvidia's Vera shows the hybrid direction: 88 custom Arm cores, up to 1.5 TB of LPDDR5X at 1.2 TB/s, and a 1.8 TB/s NVLink-C2C link to the GPU <a class="cite" href="#ref-6">[6]</a>. The CPU becomes a large, coherent memory tier for the accelerator.</p>
-<h3 id="numeric-formats-and-software">Numeric formats and software</h3>
-<p>CPUs run FP64 and FP32 natively, and BF16 and INT8 through AMX on Xeon or SVE2 matrix instructions on Arm <a class="cite" href="#ref-30">[30]</a><a class="cite" href="#ref-53">[53]</a>. The software stack is the broadest of any processor, from PyTorch and ONNX Runtime to llama.cpp-class runtimes. Software alone moves results: Xeon 6980P improved Llama 3.1 8B server throughput 2.4x between MLPerf Inference v6.0 and v6.1 with no hardware change <a class="cite" href="#ref-34">[34]</a>.</p>
-<h3 id="the-corrected-five-step-flow">The corrected five-step flow</h3>
-<p>The infographic's flow (user request, CPU schedules, routes to processor, manages I/O, returns result) is right in spirit. In practice:</p>
-<ol>
-<li><strong>Receive and authenticate</strong> the request, after a front-end load balancer or proxy tier has terminated the client's TLS session; a DPU may offload encryption on the internal path.</li>
-<li><strong>Pre-process</strong>: tokenize, retrieve documents, assemble the prompt.</li>
-<li><strong>Schedule and batch</strong>: queue the request and form batches for the accelerator.</li>
-<li><strong>Launch and feed</strong>: submit kernels and DMA transfers, manage KV-cache placement.</li>
-<li><strong>Post-process and return</strong>: detokenize, apply safety filters, log and stream to the client.</li>
-</ol>
-<h3 id="reference-numbers">Reference numbers</h3>
-<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
-<thead>
-<tr>
-<th style="text-align: left;">CPU</th>
-<th style="text-align: left;">Cores</th>
-<th style="text-align: left;">Memory and I/O</th>
-<th style="text-align: left;">AI features</th>
-<th style="text-align: left;">Ref</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;">Intel Xeon 6980P</td>
-<td style="text-align: left;">128 P-cores</td>
-<td style="text-align: left;">MRDIMM, up to 39% more bandwidth</td>
-<td style="text-align: left;">AMX (BF16, INT8)</td>
-<td style="text-align: left;"><a class="cite" href="#ref-30">[30]</a></td>
-</tr>
-<tr>
-<td style="text-align: left;">Intel Xeon 6900E</td>
-<td style="text-align: left;">up to 288 E-cores</td>
-<td style="text-align: left;">Same 6900 platform</td>
-<td style="text-align: left;">Throughput-oriented cores</td>
-<td style="text-align: left;"><a class="cite" href="#ref-31">[31]</a></td>
-</tr>
-<tr>
-<td style="text-align: left;">AMD EPYC 9006 Venice</td>
-<td style="text-align: left;">up to 256 Zen 6C</td>
-<td style="text-align: left;">16 x DDR5-8000 or MRDIMM-12800, PCIe Gen6</td>
-<td style="text-align: left;">AVX-512, no AMX</td>
-<td style="text-align: left;"><a class="cite" href="#ref-32">[32]</a></td>
-</tr>
-<tr>
-<td style="text-align: left;">Nvidia Vera</td>
-<td style="text-align: left;">88 Arm (176 threads)</td>
-<td style="text-align: left;">1.5 TB LPDDR5X, 1.2 TB/s, C2C 1.8 TB/s</td>
-<td style="text-align: left;">Accelerator host</td>
-<td style="text-align: left;"><a class="cite" href="#ref-6">[6]</a></td>
-</tr>
-<tr>
-<td style="text-align: left;">AWS Graviton5</td>
-<td style="text-align: left;">192</td>
-<td style="text-align: left;">3 nm</td>
-<td style="text-align: left;">up to 35% faster ML inference vs Graviton4 (vendor)</td>
-<td style="text-align: left;"><a class="cite" href="#ref-3">[3]</a></td>
-</tr>
-</tbody>
-</table></div>
-<p>Cloud providers are converging on their own Arm hosts: Graviton, Grace and Vera, and Axion for TPU 8 <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-10">[10]</a>.</p>
-<h3 id="strengths-limits-and-when-not-to-use-it">Strengths, limits and when not to use it</h3>
-<ul>
-<li><strong>Strengths:</strong> runs any code; strongest single-thread performance; terabytes of memory; no porting cost.</li>
-<li><strong>Limits:</strong> far lower FLOPS per watt on dense math; DDR bandwidth well below HBM.</li>
-<li><strong>When not to use it:</strong> training beyond small models; high-throughput LLM serving.</li>
-</ul>
-<p>The infographic lists "Uses a lot of throughput" as a CPU limitation. The issue is the opposite: a CPU is latency-optimized and offers modest parallel throughput.</p>
-<aside class="note prac"><span class="nl">In practice</span><p>CPUs are a credible engine for small models, embeddings and classical machine learning at low request volume. Before buying an accelerator for a 1 to 8 billion parameter model, benchmark AMX (on Xeon) or SVE2 with BF16 and INT8 matrix instructions (on Arm) on the servers you already own.</p>
-<p><strong>For the executive:</strong> the CPU is cheap relative to the accelerators around it, but starving them is expensive. Size host cores and memory to keep accelerators busy.</p></aside>
-<h2 id="8-gpu-the-throughput-machine">8. GPU: the throughput machine</h2>
+<h3 id="built-to-keep-one-thread-moving">Built to keep one thread moving</h3>
+<p>A modern server core is an <em>out-of-order</em> machine. It fetches several instructions per cycle, predicts branches, renames registers and executes whatever is ready, then retires results in program order. Most of its transistors keep one thread moving (prediction, reordering, large private caches), not doing arithmetic. Each core has private L1 and L2 caches and shares a large L3 with its neighbors; Intel's Xeon 6980P carries 504 MB of L3 for 128 P-cores <a class="cite" href="#ref-30">[30]</a>.</p>
+<p>AVX-512 processes 512-bit vectors, and Intel adds AMX (Advanced Matrix Extensions), tile registers with a matrix-multiply unit for BF16 and INT8 <a class="cite" href="#ref-30">[30]</a>. AMD's EPYC Venice supports AVX-512 but not AMX <a class="cite" href="#ref-32">[32]</a>. Arm's architectural equivalent, the Scalable Matrix Extension (SME), has so far shipped in client chips such as Apple M4 and Arm C1 clusters, while Arm server cores (Neoverse V2 in Grace, Neoverse V3) rely on SVE2 and NEON with BF16 and INT8 matrix-multiply instructions <a class="cite" href="#ref-53">[53]</a>.</p>
+<p>Each socket owns its memory channels, and reaching another socket's memory costs extra latency (<em>non-uniform memory access</em>, NUMA), so inference servers pin threads and buffers to the right node. PCIe lanes attach accelerators and NICs, Venice moves to PCIe Gen6 <a class="cite" href="#ref-32">[32]</a>, and CXL, layered on PCIe, adds coherent memory expansion <a class="cite" href="#ref-54">[54]</a>.</p>
+<h3 id="a-memory-tier-not-a-matrix-engine">A memory tier, not a matrix engine</h3>
+<p>The CPU trades bandwidth for capacity. EPYC Venice offers 16 DDR5 channels at up to 8,000 MT/s with standard RDIMMs <a class="cite" href="#ref-32">[32]</a>. At 8 bytes per transfer, that is about 64 GB/s per channel and about 1 TB/s per socket (peak, estimate); with MRDIMM-12800, which Venice also supports, about 1.6 TB/s. A B200 reads 8 TB/s from HBM <a class="cite" href="#ref-5">[5]</a>. For bandwidth-bound decode the socket is therefore 5x to 8x slower, but it addresses terabytes instead of hundreds of gigabytes.</p>
+<p>Nvidia's Vera shows where this leads. It pairs 88 custom Arm cores (176 threads) with up to 1.5 TB of LPDDR5X at 1.2 TB/s and a 1.8 TB/s NVLink-C2C link to the GPU <a class="cite" href="#ref-6">[6]</a>. The CPU becomes a large, coherent memory tier for the accelerator.</p>
+<p>Other hosts take different routes. Intel's Xeon 6980P uses MRDIMMs for up to 39% more bandwidth <a class="cite" href="#ref-30">[30]</a>; the Xeon 6900E trades big cores for up to 288 throughput-oriented E-cores on the same 6900 platform <a class="cite" href="#ref-31">[31]</a>; and the EPYC 9006 Venice reaches up to 256 Zen 6C cores with 16 channels of DDR5-8000 or MRDIMM-12800 <a class="cite" href="#ref-32">[32]</a>. AWS's Graviton5 packs 192 cores on a 3 nm process and claims up to 35% faster ML inference than Graviton4 (vendor) <a class="cite" href="#ref-3">[3]</a>. Cloud providers are converging on their own Arm hosts: Graviton, Grace and Vera, and Axion for TPU 8 <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-10">[10]</a>.</p>
+<p>CPUs run FP64 and FP32 natively, and BF16 and INT8 through AMX on Xeon or SVE2 matrix instructions on Arm <a class="cite" href="#ref-30">[30]</a><a class="cite" href="#ref-53">[53]</a>. Their software stack is the broadest of any processor, from PyTorch and ONNX Runtime to llama.cpp-class runtimes. Software alone moves results: Xeon 6980P improved Llama 3.1 8B server throughput 2.4x between MLPerf Inference v6.0 and v6.1 with no hardware change <a class="cite" href="#ref-34">[34]</a>.</p>
+<h3 id="what-the-host-actually-does-with-a-request">What the host actually does with a request</h3>
+<p>Seen from the host, a request is a series of chores. It arrives after a front-end load balancer or proxy tier has terminated the client's TLS session (a DPU may offload encryption on the internal path), and the CPU authenticates it. The CPU then tokenizes, retrieves documents and assembles the prompt; queues the request and forms batches for the accelerator; submits kernels and DMA transfers and decides where the KV cache lives; and finally detokenizes, applies safety filters, logs and streams the answer to the client. None is heavy arithmetic, yet each can stall the accelerator, a point the infographic's tidy flow (user request, CPU schedules, routes to processor, manages I/O, returns result) misses.</p>
+<p>The infographic lists "Uses a lot of throughput" as a CPU limitation, which inverts the issue. A CPU is latency-optimized and offers modest parallel throughput; its real limits are far lower FLOPS per watt on dense math and DDR bandwidth well below HBM. In exchange it runs any code, has the strongest single-thread performance, addresses terabytes of memory and carries no porting cost. We would not use it for training beyond small models or for high-throughput LLM serving.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>CPUs are a credible engine for small models, embeddings and classical machine learning at low request volume. Before buying an accelerator for a 1 to 8 billion parameter model, benchmark AMX (on Xeon) or SVE2 with BF16 and INT8 matrix instructions (on Arm) on the servers you already own.</p></aside>
+<p>The CPU is cheap relative to the accelerators around it, but starving them is expensive; size host cores and memory to keep them busy.</p>
+<h2 id="8-gpu-throughput-hbm-and-the-cuda-moat">8. GPU: throughput, HBM and the CUDA moat</h2>
 <p>The GPU began as a graphics chip that shaded millions of pixels in parallel. That design, thousands of simple lanes executing one instruction across many data elements, fits the dense linear algebra of neural networks well. Add matrix units, stacked memory and nearly two decades of CUDA software (CUDA dates from 2007) <a class="cite" href="#ref-55">[55]</a>, and the GPU became the default AI accelerator.</p>
 <figure id="fig-bloco-gpu"><img src="img/bloco-gpu.jpg" alt="Block diagram of a data-center GPU: streaming multiprocessors with warps, CUDA cores and Tensor Cores, HBM stacks on a CoWoS-family interposer, and NVLink to NVSwitch, scaled to a 72-GPU NVL72 rack, with the four parallelism strategies and the corrected five-step inference flow." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Block diagram of a data-center GPU: streaming multiprocessors with warps, CUDA cores and Tensor Cores, HBM stacks on a CoWoS-family interposer, and NVLink to NVSwitch, scaled to a 72-GPU NVL72 rack, with the four parallelism strategies and the corrected five-step inference flow.</figcaption></figure>
 
-<h3 id="anatomy-sms-warps-and-simt">Anatomy: SMs, warps and SIMT</h3>
-<p>A GPU is an array of <em>streaming multiprocessors</em> (SMs); a Rubin GPU has 224 SMs across two compute dies <a class="cite" href="#ref-6">[6]</a>. Each SM schedules groups of 32 threads called <em>warps</em>, which issue together as a group, a model Nvidia calls SIMT (single instruction, multiple threads); when threads in a warp take different branches, the divergent paths are serialized <a class="cite" href="#ref-55">[55]</a>. When one warp stalls on memory, the scheduler switches to another in a single cycle: the GPU hides latency with parallelism rather than with deep caches and speculation. Each SM contains:</p>
-<ul>
-<li><strong>CUDA cores</strong> for scalar and vector FP32 and integer work.</li>
-<li><strong>Tensor Cores</strong>, matrix-multiply-accumulate units that process small matrix tiles per instruction and deliver most of the advertised FLOPS.</li>
-<li><strong>Register file and shared memory</strong>, on-chip storage that kernels manage explicitly to reuse data and raise arithmetic intensity.</li>
-</ul>
-<h3 id="numeric-formats-the-transformer-engine">Numeric formats: the Transformer Engine</h3>
-<p>Hopper introduced FP8 with a <em>Transformer Engine</em> that tracks value ranges and rescales tensors; Blackwell added NVFP4, a 4-bit format with fine-grained scaling. Each halving roughly doubles peak throughput: H100 offers about 1,979 dense FP8 TFLOPS <a class="cite" href="#ref-5">[5]</a>, B200 (GB200 configuration) 10 dense NVFP4 PFLOPS <a class="cite" href="#ref-5">[5]</a>, Rubin 35 dense NVFP4 PFLOPS for training and 50 for inference <a class="cite" href="#ref-6">[6]</a>.</p>
+<h3 id="hiding-latency-with-parallelism">Hiding latency with parallelism</h3>
+<p>A GPU is an array of <em>streaming multiprocessors</em> (SMs); a Rubin GPU has 224 SMs across two compute dies <a class="cite" href="#ref-6">[6]</a>. Each SM schedules groups of 32 threads called <em>warps</em>, which issue together as a group, a model Nvidia calls SIMT (single instruction, multiple threads). When threads in a warp take different branches, the divergent paths are serialized <a class="cite" href="#ref-55">[55]</a>. When one warp stalls on memory, the scheduler switches to another in a single cycle. Unlike the CPU, the GPU hides latency with parallelism rather than with deep caches and speculation.</p>
+<p>Inside each SM, CUDA cores handle scalar and vector FP32 and integer work, but most of the advertised FLOPS come from <em>Tensor Cores</em>, matrix-multiply-accumulate units that process small matrix tiles per instruction. Around them sit the register file and shared memory, on-chip storage that kernels manage explicitly to reuse data and raise arithmetic intensity.</p>
+<h3 id="precision-packaging-and-memory">Precision, packaging and memory</h3>
+<p>Hopper introduced FP8 with a <em>Transformer Engine</em> that tracks value ranges and rescales tensors; Blackwell added NVFP4, a 4-bit format with fine-grained scaling. Each halving roughly doubles peak throughput. H100 offers about 1,979 dense FP8 TFLOPS <a class="cite" href="#ref-5">[5]</a>, B200 (GB200 configuration) 10 dense NVFP4 PFLOPS <a class="cite" href="#ref-5">[5]</a>, and Rubin 35 dense NVFP4 PFLOPS for training and 50 for inference <a class="cite" href="#ref-6">[6]</a>.</p>
 <aside class="note warn"><span class="nl">Caution</span><p>Check precision, sparsity and configuration. H100's headline 3,958 TFLOPS FP8 assumes 2:4 structured sparsity <a class="cite" href="#ref-5">[5]</a>; Rubin's 50 PFLOPS is a Transformer Engine inference figure <a class="cite" href="#ref-6">[6]</a>. The B200 is rated at 5 PFLOPS dense FP8 and 1,200 W in GB200 systems but about 4.5 PFLOPS and 1,000 W on the HGX B200 board <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-20">[20]</a>.</p></aside>
-<h3 id="hbm-bandwidth-bought-with-packaging">HBM: bandwidth bought with packaging</h3>
-<p>High Bandwidth Memory stacks DRAM dies beside the GPU on an interposer (TSMC's CoWoS family). Capacity rose from 80 GB at 2 TB/s on A100 <a class="cite" href="#ref-5">[5]</a> to 288 GB of HBM4 on Rubin, whose bandwidth Nvidia gives as 22 TB/s in one source and 19.2 TB/s in another <a class="cite" href="#ref-6">[6]</a>; we use "about 20 TB/s".</p>
-<h3 id="nvlink-nvswitch-and-the-nvl72-rack">NVLink, NVSwitch and the NVL72 rack</h3>
-<p>A model too large for one GPU must be split, and the split is efficient only if GPUs exchange data quickly. NVLink connects GPUs directly; NVSwitch chips form a switched fabric so every GPU reaches every other at full speed: 900 GB/s per GPU on Hopper, 1.8 TB/s on Blackwell with 72 GPUs in one domain (NVL72) <a class="cite" href="#ref-5">[5]</a>, and 3.0 to 3.6 TB/s on Rubin, depending on the Nvidia source <a class="cite" href="#ref-6">[6]</a>. The Vera Rubin NVL72 rack combines 72 Rubin GPUs and 36 Vera CPUs, with 20.7 TB of HBM4 at about 1.4 PB/s <a class="cite" href="#ref-6">[6]</a>. Nvidia does not publish a Rubin TDP; B300 reached up to 1,400 W per GPU <a class="cite" href="#ref-5">[5]</a>, so liquid cooling is the norm.</p>
-<h3 id="software-cuda-versus-rocm">Software: CUDA versus ROCm</h3>
-<p>CUDA's advantage is not the language; it is cuDNN, cuBLAS, NCCL, TensorRT-LLM and the expectation that new kernels appear on Nvidia first <a class="cite" href="#ref-55">[55]</a>. AMD's ROCm has closed much of the gap for mainstream models: in MLPerf Inference v6.1, Crusoe and AMD ran 512 MI355X GPUs over RoCE Ethernet at 5.75 million tokens per second on gpt-oss-120b <a class="cite" href="#ref-34">[34]</a>. The infographic's "Leads to faster ecosystem" is best read as "broadest software ecosystem".</p>
-<h3 id="splitting-a-model-across-gpus">Splitting a model across GPUs</h3>
-<ul>
-<li><strong>Data parallelism:</strong> every GPU holds a replica and processes different samples; gradients are averaged with an all-reduce after each step.</li>
-<li><strong>Tensor parallelism:</strong> each matrix is split across GPUs, which exchange partial results inside every layer; this needs NVLink-class bandwidth.</li>
-<li><strong>Pipeline parallelism:</strong> consecutive layers live on different GPUs, over NVLink inside a rack and the scale-out network across racks.</li>
-<li><strong>Expert parallelism:</strong> mixture-of-experts layers place experts on different GPUs and route tokens to them, generating all-to-all traffic.</li>
-</ul>
-<p>NVL72 exists largely so that tensor and expert parallelism for trillion-parameter models can stay inside one rack, leaving the slower scale-out network for data parallelism.</p>
-<h3 id="the-corrected-five-step-flow_1">The corrected five-step flow</h3>
-<p>The infographic shows a training loop (load model, distribute across cores, matrix multiply, backpropagate, update weights). Most GPU hours now go to inference:</p>
-<ol>
-<li><strong>Load</strong> weights into HBM, sharded by tensor, pipeline or expert parallelism.</li>
-<li><strong>Prefill</strong> the prompt with large, compute-bound matrix multiplies.</li>
-<li><strong>Store</strong> keys and values in the KV cache in HBM.</li>
-<li><strong>Decode</strong> token by token, batching many users to raise arithmetic intensity.</li>
-<li><strong>Exchange</strong> activations over NVLink and return tokens to the CPU.</li>
-</ol>
-<p>Production servers either interleave prefill and decode with continuous or chunked batching, or disaggregate them onto separate GPU pools and transfer the KV cache between them; the Rubin plus LPX pairing extends the second pattern (Section 11). In training, steps 4 and 5 become a backward pass and an all-reduce of gradients.</p>
-<h3 id="reference-numbers_1">Reference numbers</h3>
+<p>High Bandwidth Memory (HBM) stacks DRAM dies beside the GPU on an interposer (TSMC's CoWoS family). Capacity rose from 80 GB at 2 TB/s on A100 <a class="cite" href="#ref-5">[5]</a> to 288 GB of HBM4 on Rubin, whose bandwidth Nvidia gives as 22 TB/s in one source and 19.2 TB/s in another <a class="cite" href="#ref-6">[6]</a>; we use "about 20 TB/s".</p>
+<h3 id="the-rack-is-the-new-gpu">The rack is the new GPU</h3>
+<p>A model too large for one GPU must be split, and the split is efficient only if the GPUs exchange data quickly. NVLink connects GPUs directly, and NVSwitch chips form a switched fabric so that every GPU reaches every other at full speed: 900 GB/s per GPU on Hopper, 1.8 TB/s on Blackwell with 72 GPUs in one domain (NVL72) <a class="cite" href="#ref-5">[5]</a>, and 3.0 to 3.6 TB/s on Rubin, depending on the Nvidia source <a class="cite" href="#ref-6">[6]</a>. The Vera Rubin NVL72 rack combines 72 Rubin GPUs and 36 Vera CPUs, with 20.7 TB of HBM4 at about 1.4 PB/s <a class="cite" href="#ref-6">[6]</a>. Nvidia does not publish a Rubin TDP; B300 reached up to 1,400 W per GPU <a class="cite" href="#ref-5">[5]</a>, so liquid cooling is the norm.</p>
+<p>The rack follows from how models are split. Data parallelism gives every GPU a replica that processes different samples, with gradients averaged by an all-reduce after each step. Tensor parallelism splits each matrix across GPUs, which exchange partial results inside every layer and so need NVLink-class bandwidth. Pipeline parallelism places consecutive layers on different GPUs, over NVLink inside a rack and the scale-out network across racks. Expert parallelism spreads the experts of mixture-of-experts layers across GPUs and routes tokens to them, generating all-to-all traffic. NVL72 exists largely so that tensor and expert parallelism for trillion-parameter models can stay inside one rack, leaving the slower scale-out network for data parallelism.</p>
+<h3 id="where-gpu-hours-actually-go">Where GPU hours actually go</h3>
+<p>The infographic shows a training loop (load model, distribute across cores, matrix multiply, backpropagate, update weights), yet most GPU hours now go to inference. Weights are loaded into HBM once, sharded by tensor, pipeline or expert parallelism. Each prompt is then prefilled with large, compute-bound matrix multiplies, and the resulting keys and values are stored in the KV cache in HBM. Decode follows token by token, batching many users together to raise arithmetic intensity, while activations travel over NVLink and finished tokens return to the CPU. In training, decode and the exchange of activations give way to a backward pass and an all-reduce of gradients.</p>
+<p>Production servers either interleave the phases with continuous or chunked batching, or disaggregate them onto separate GPU pools and transfer the KV cache between them. The Rubin plus LPX pairing extends the second pattern (Section 11).</p>
+<p>Production inference often runs far below peak because decode is memory bound, so measure achieved bandwidth and batch size before adding GPUs. Better batching, speculative decoding or FP8 weights frequently buy more than another rack.</p>
+<h3 id="cuda-rocm-and-the-cost-of-switching">CUDA, ROCm and the cost of switching</h3>
+<p>CUDA's advantage is not the language. It is cuDNN, cuBLAS, NCCL, TensorRT-LLM and the expectation that new kernels appear on Nvidia first <a class="cite" href="#ref-55">[55]</a>. AMD's ROCm has closed much of the gap for mainstream models: in MLPerf Inference v6.1, Crusoe and AMD ran 512 MI355X GPUs over RoCE Ethernet at 5.75 million tokens per second on gpt-oss-120b <a class="cite" href="#ref-34">[34]</a>. The infographic's "Leads to faster ecosystem" is best read as "broadest software ecosystem".</p>
+<p>That ecosystem is a switching cost, not a law of nature. PyTorch, JAX and vLLM now target GPUs, TPUs and Trainium, and our view is that buyers should negotiate as if they could move. The GPU still offers the highest general-purpose AI throughput, the broadest software, submissions across the full MLPerf Training suite <a class="cite" href="#ref-33">[33]</a> and availability in every cloud. Its costs are 700 to 1,400 W per device <a class="cite" href="#ref-5">[5]</a>, scarce packaging and HBM <a class="cite" href="#ref-41">[41]</a>, and single-user decode bounded by HBM reads, which is why small models at low volume, strict single-stream latency targets and on-device workloads are better served elsewhere.</p>
+<h3 id="the-gpu-generations-side-by-side">The GPU generations side by side</h3>
 <div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -518,61 +414,34 @@ footer a{color:#8DB6F2}
 </tbody>
 </table></div>
 <p>Table note: TF = TFLOPS, PF = PFLOPS; dense unless noted. B200 and B300 rows are the Grace-paired (GB200, GB300) configurations; the HGX B200 board is specified at 1,000 W with about 4.5 PF dense FP8 and 9 PF dense FP4 per GPU <a class="cite" href="#ref-20">[20]</a>.</p>
-<h3 id="strengths-limits-and-when-not-to-use-it_1">Strengths, limits and when not to use it</h3>
-<ul>
-<li><strong>Strengths:</strong> highest general-purpose AI throughput; the broadest software; submitted across the full MLPerf Training suite <a class="cite" href="#ref-33">[33]</a>; available in every cloud.</li>
-<li><strong>Limits:</strong> 700 to 1,400 W per device <a class="cite" href="#ref-5">[5]</a>; scarce packaging and HBM <a class="cite" href="#ref-41">[41]</a>; single-user decode bounded by HBM reads.</li>
-<li><strong>When not to use it:</strong> small models at low volume; strict single-stream latency targets; on-device workloads.</li>
-</ul>
-<aside class="note prac"><span class="nl">In practice</span><p>Production inference often runs far below peak because decode is memory bound. Measure achieved bandwidth and batch size before adding GPUs; better batching, speculative decoding or FP8 weights frequently buy more than another rack.</p>
-<p><strong>For the executive:</strong> CUDA is a switching cost, not a law of nature. PyTorch, JAX and vLLM now target GPUs, TPUs and Trainium. Negotiate as a buyer who could move.</p></aside>
-<h2 id="9-tpu-the-systolic-array">9. TPU: the systolic array</h2>
-<p>Google designed the TPU because running neural-network inference on CPUs at its scale threatened to become prohibitively expensive. The first TPU, deployed in 2015, was 15x to 30x faster than contemporary CPUs and GPUs on Google's inference workloads, with 30x to 80x better performance per watt <a class="cite" href="#ref-23">[23]</a>. Its core, the <em>systolic array</em>, is old, simple and efficient for matrix multiplication because it reuses every operand many times.</p>
+<h2 id="9-tpu-an-old-idea-scaled-to-a-superpod">9. TPU: an old idea, scaled to a superpod</h2>
+<p>Google designed the TPU because running neural-network inference on CPUs at its scale threatened to become prohibitively expensive. The first TPU, deployed in 2015, was 15x to 30x faster than contemporary CPUs and GPUs on Google's inference workloads, with 30x to 80x better performance per watt <a class="cite" href="#ref-23">[23]</a>. Its core, the <em>systolic array</em>, is an old idea: simple, and efficient for matrix multiplication because it reuses every operand many times.</p>
 <figure id="fig-bloco-tpu"><img src="img/bloco-tpu.jpg" alt="The TPU and its weight-stationary systolic array: weights preloaded in a grid of MAC cells, a new skewed activation vector entering from the left each cycle, partial sums flowing down and every column delivering one result per cycle in steady state, alongside the VPU, SparseCore, HBM and ICI links (bidirectional, in bytes per second), and the 64-chip cube joined by optical circuit switches into 9,216-chip Ironwood superpods." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> The TPU and its weight-stationary systolic array: weights preloaded in a grid of MAC cells, a new skewed activation vector entering from the left each cycle, partial sums flowing down and every column delivering one result per cycle in steady state, alongside the VPU, SparseCore, HBM and ICI links (bidirectional, in bytes per second), and the 64-chip cube joined by optical circuit switches into 9,216-chip Ironwood superpods.</figcaption></figure>
 
-<h3 id="how-a-systolic-array-computes-step-by-step">How a systolic array computes, step by step</h3>
-<p>Picture a grid of N by N multiply-accumulate (MAC) cells, like a chessboard of calculators. Each cell holds one weight and talks only to its neighbors. TPUs use the <em>weight-stationary</em> form:</p>
+<h3 id="how-a-systolic-array-computes">How a systolic array computes</h3>
+<p>Picture an N by N grid of multiply-accumulate (MAC) cells, a chessboard of calculators. Each cell holds one weight and talks only to its neighbors. TPUs use the <em>weight-stationary</em> form:</p>
 <ol>
-<li><strong>Load weights.</strong> A tile of the weight matrix is preloaded, one value per cell.</li>
-<li><strong>Stream activations.</strong> Each cycle a new activation vector enters from the left edge, one element per row, with row i delayed by i cycles so that values meet the right weights.</li>
-<li><strong>Multiply and pass.</strong> Every cell multiplies the activation arriving from its left by its stored weight, adds the partial sum arriving from above, and passes the activation right and the new partial sum down.</li>
-<li><strong>Collect.</strong> Completed dot products leave the bottom of each column into accumulators; in steady state every column delivers one result per cycle, staggered by one cycle from column to column.</li>
-<li><strong>Repeat.</strong> The next tile streams in while the last drains.</li>
+<li>A tile of the weight matrix is preloaded, one value per cell.</li>
+<li>Each cycle a new activation vector enters from the left edge, one element per row, with row i delayed by i cycles so that values meet the right weights.</li>
+<li>Every cell multiplies the activation arriving from its left by its stored weight, adds the partial sum arriving from above, and passes the activation right and the new partial sum down.</li>
+<li>Completed dot products leave the bottom of each column into accumulators; in steady state every column delivers one result per cycle, staggered by one cycle from column to column.</li>
+<li>The next tile streams in while the last drains.</li>
 </ol>
-<p>Data pulses through the array in rhythm, as blood through the heart. Once the pipeline is full, all N² cells work every cycle and the array emits N results per cycle. Each activation read from memory is reused N times as it crosses a row, and each weight for every activation that passes, so reuse is built into the wiring rather than into large caches.</p>
-<p>Real arrays are large. TPU v1 used one 256 by 256 array of 8-bit MACs <a class="cite" href="#ref-23">[23]</a>; v2 through v5p use 128 by 128 MXUs, and Trillium (v6e) and Ironwood use 256 by 256 <a class="cite" href="#ref-24">[24]</a>.</p>
-<aside class="note math"><span class="nl">Quick math</span><p>A 128 by 128 array, as in v4 and v5p, fires 16,384 MACs per cycle while only 128 new activations enter, so each operand fetched feeds 128 multiplications. A 256 by 256 array, as in Trillium and Ironwood, fires 65,536 MACs per cycle with 256-fold reuse (our arithmetic). The price is fill and drain time of roughly 2N cycles (illustrative), so small or irregular matrices use the array poorly, more so as N grows.</p></aside>
-<h3 id="anatomy-of-a-tpu-chip">Anatomy of a TPU chip</h3>
-<ul>
-<li><strong>MXU (Matrix Multiply Unit):</strong> the systolic arrays that deliver most FLOPS.</li>
-<li><strong>VPU (Vector Processing Unit):</strong> element-wise work such as activations, normalization and softmax.</li>
-<li><strong>SparseCore:</strong> embedding units that accelerated embedding-heavy models 5x to 7x in TPU v4 <a class="cite" href="#ref-23">[23]</a>.</li>
-<li><strong>HBM:</strong> from 95 GiB (102 GB) on v5p <a class="cite" href="#ref-24">[24]</a> to 192 GB at 7.37 TB/s on Ironwood <a class="cite" href="#ref-8">[8]</a> and 288 GB on TPU 8i <a class="cite" href="#ref-10">[10]</a>.</li>
-<li><strong>ICI (Inter-Chip Interconnect):</strong> direct chip-to-chip links, 1.2 TB/s bidirectional per Ironwood chip <a class="cite" href="#ref-8">[8]</a>.</li>
-</ul>
-<h3 id="superpods-torus-and-optical-switching">Superpods, torus and optical switching</h3>
-<p>Rather than switching every chip through a central fabric, TPUs connect to neighbors in a torus. In Ironwood, 64 chips form a cube in a 3D torus; <em>optical circuit switches</em> (OCS) connect cubes into superpods of up to 9,216 chips and route around failed cubes by swapping in spares <a class="cite" href="#ref-8">[8]</a>. In TPU v4, the OCS represented under 5% of system cost and under 3% of power <a class="cite" href="#ref-23">[23]</a>.</p>
-<p>Neighbor links are short, cheap and need no switch silicon, and the regular traffic of training (all-reduce, pipeline transfers) maps naturally onto rings. The cost is distance, so the compiler places communicating shards near each other, and the optical switches give each job a slice of the shape it needs.</p>
-<aside class="note math"><span class="nl">Quick math</span><p>9,216 Ironwood chips at 4,614 TFLOPS FP8 equal 42.5 exaFLOPS, with 9,216 x 192 GB = 1.77 PB of shared HBM <a class="cite" href="#ref-8">[8]</a>, enough for the weights and KV cache of the largest public models many times over.</p></aside>
-<h3 id="software-xla-jax-and-pytorch">Software: XLA, JAX and PyTorch</h3>
-<p>TPUs run programs compiled by XLA, which fuses operations and maps them onto MXUs. JAX is first-class; PyTorch runs through PyTorch/XLA and native support in preview; vLLM TPU serves both <a class="cite" href="#ref-8">[8]</a>. "More limited framework support" is outdated: narrower than CUDA, but no longer TensorFlow-only.</p>
+<p>Data pulses through the array as blood through the heart. Once the pipeline is full, all N² cells work every cycle and the array emits N results per cycle. Each activation read from memory is reused N times as it crosses a row, and each weight for every activation that passes, so reuse is built into the wiring rather than into large caches.</p>
+<p>Real arrays are large. TPU v1 used one 256 by 256 array of 8-bit MACs <a class="cite" href="#ref-23">[23]</a>; v2 through v5p use 128 by 128 MXUs, and Trillium (v6e) and Ironwood use 256 by 256 <a class="cite" href="#ref-24">[24]</a>. A 128 by 128 array, as in v4 and v5p, fires 16,384 MACs per cycle while only 128 new activations enter, so each operand fetched feeds 128 multiplications; a 256 by 256 array, as in Trillium and Ironwood, fires 65,536 MACs per cycle with 256-fold reuse (our arithmetic). The price is fill and drain time of roughly 2N cycles (illustrative), so small or irregular matrices use the array poorly, and more so as N grows.</p>
+<p>The systolic arrays, which Google calls MXUs (Matrix Multiply Units), deliver most of a TPU's FLOPS. A Vector Processing Unit (VPU) handles element-wise work such as activations, normalization and softmax. SparseCore, a set of embedding units, accelerated embedding-heavy models 5x to 7x in TPU v4 <a class="cite" href="#ref-23">[23]</a>. HBM capacity has grown from 95 GiB (102 GB) on v5p <a class="cite" href="#ref-24">[24]</a> to 192 GB at 7.37 TB/s on Ironwood <a class="cite" href="#ref-8">[8]</a> and 288 GB on TPU 8i <a class="cite" href="#ref-10">[10]</a>. Chips talk to each other directly over ICI (Inter-Chip Interconnect), at 1.2 TB/s bidirectional per Ironwood chip <a class="cite" href="#ref-8">[8]</a>.</p>
+<h3 id="torus-cubes-optical-switches-and-compilers">Torus, cubes, optical switches and compilers</h3>
+<p>Rather than switching every chip through a central fabric, TPUs connect to their neighbors in a torus. In Ironwood, 64 chips form a cube in a 3D torus, and <em>optical circuit switches</em> (OCS) connect cubes into superpods of up to 9,216 chips, routing around failed cubes by swapping in spares <a class="cite" href="#ref-8">[8]</a>. In TPU v4, the OCS represented under 5% of system cost and under 3% of power <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>Neighbor links are short, cheap and need no switch silicon; the regular traffic of training (all-reduce, pipeline transfers) maps naturally onto rings. The cost is distance, so the compiler places communicating shards near each other, and the optical switches give each job a slice of the shape it needs. The result is large: 9,216 Ironwood chips at 4,614 TFLOPS FP8 equal 42.5 exaFLOPS, with 9,216 x 192 GB = 1.77 PB of shared HBM <a class="cite" href="#ref-8">[8]</a>, enough for the weights and KV cache of the largest public models many times over.</p>
+<p>TPUs run programs compiled by XLA, which fuses operations and maps them onto MXUs. JAX is first-class; PyTorch runs through PyTorch/XLA and native support in preview; vLLM TPU serves both <a class="cite" href="#ref-8">[8]</a>. The infographic's "More limited framework support" is outdated: TPU software is narrower than CUDA's, but no longer TensorFlow-only.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>The decisive TPU question is software. Teams on JAX or vLLM can trial TPUs in days; teams with years of hand-written CUDA kernels should budget a porting project.</p></aside>
 <h3 id="tpu-8t-and-8i-training-and-inference-diverge">TPU 8t and 8i: training and inference diverge</h3>
-<p>In April 2026 Google split the line <a class="cite" href="#ref-10">[10]</a>:</p>
-<ul>
-<li><strong>TPU 8t</strong> for training: 9,600-chip superpods, about 2 PB of shared HBM, 121 exaFLOPS per superpod, interchip bandwidth "double the previous generation", and near-linear scaling claimed to 1 million chips (vendor claims).</li>
-<li><strong>TPU 8i</strong> for inference: 288 GB of HBM plus 384 MB of on-chip SRAM, 19.2 Tb/s of ICI (2.4 TB/s, 2x Ironwood) and a new "Boardfly" topology.</li>
-</ul>
-<p>Both claim up to 2x performance per watt over Ironwood and use Axion Arm hosts. Per-chip figures are not disclosed; 121 exaFLOPS over 9,600 chips implies about 12.6 PFLOPS per chip at an unstated precision, and 2 PB over 9,600 chips about 208 GB of HBM per chip (our arithmetic). Google describes the 8i's SRAM as three times the previous generation's, implying about 128 MB on Ironwood (our arithmetic): a direct response to the memory wall.</p>
-<h3 id="the-corrected-five-step-flow_2">The corrected five-step flow</h3>
-<p>The infographic's flow (load model, systolic array processing, matrix ops on chip, "Pool scales out", trained model) describes training only, and "pool" should read <em>pod</em>: TPUs scale up inside a superpod over ICI and OCS, and scale out across superpods over Google's data-center network. In practice:</p>
-<ol>
-<li><strong>Compile</strong> the model graph with XLA into a static program for the slice.</li>
-<li><strong>Shard</strong> weights and data across chips over ICI.</li>
-<li><strong>Stream</strong> tiles through the MXUs; VPU and SparseCore handle the rest.</li>
-<li><strong>Exchange</strong> partial results over the torus; OCS reconfigures topology and isolates failures.</li>
-<li><strong>Checkpoint or serve</strong>: write checkpoints in training, or return tokens through the host in inference.</li>
-</ol>
-<h3 id="reference-numbers_2">Reference numbers</h3>
+<p>In April 2026 Google split the line in two <a class="cite" href="#ref-10">[10]</a>. TPU 8t is the training chip, built into 9,600-chip superpods with about 2 PB of shared HBM and 121 exaFLOPS per superpod, interchip bandwidth "double the previous generation" and near-linear scaling claimed to 1 million chips (vendor claims). TPU 8i is the inference chip: 288 GB of HBM plus 384 MB of on-chip SRAM, 19.2 Tb/s of ICI (2.4 TB/s, 2x Ironwood) and a new "Boardfly" topology. Both claim up to 2x performance per watt over Ironwood and use Axion Arm hosts.</p>
+<p>Per-chip figures are not disclosed; 121 exaFLOPS over 9,600 chips implies about 12.6 PFLOPS per chip at an unstated precision, and 2 PB over 9,600 chips about 208 GB of HBM per chip (our arithmetic). The detail we find most telling is the SRAM. Google describes the 8i's SRAM as three times the previous generation's, implying about 128 MB on Ironwood (our arithmetic), and that is a direct response to the memory wall of Section 2.</p>
+<h3 id="what-a-tpu-job-really-looks-like">What a TPU job really looks like</h3>
+<p>Real TPU work differs from the infographic's flow (load model, systolic array processing, matrix ops on chip, "Pool scales out", trained model), which describes training only; "pool" should read <em>pod</em>, since TPUs scale up inside a superpod over ICI and OCS and scale out across superpods over Google's data-center network. XLA first compiles the model graph into a static program for the slice. Weights and data are sharded over ICI, tiles stream through the MXUs while the VPU and SparseCore handle the rest, and partial results cross the torus while the OCS reconfigures topology and isolates failures. Training writes checkpoints; inference returns tokens through the host.</p>
+<p>TPUs are highly efficient on large dense tensor work, offer superpods with a shared memory pool and scale through a mature compiler. They are available mainly through Google Cloud and direct agreements, compilation favors static shapes, and custom kernels are harder to write than in CUDA, so small models, highly dynamic control flow and code bound to CUDA-only libraries belong elsewhere. Even a buyer who never runs on TPUs can gain from them: Anthropic's expansion (Section 5) shows that a second source of frontier-scale compute exists, which can strengthen a negotiating position.</p>
+<h3 id="five-tpu-generations-compared">Five TPU generations compared</h3>
 <div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -640,136 +509,44 @@ footer a{color:#8DB6F2}
 </tbody>
 </table></div>
 <p>Table note: ICI figures are bidirectional per chip, in bytes per second; Google quotes v5p HBM in GiB.</p>
-<h3 id="strengths-limits-and-when-not-to-use-it_2">Strengths, limits and when not to use it</h3>
-<ul>
-<li><strong>Strengths:</strong> high efficiency on large dense tensor work; superpods with a shared memory pool; mature compiler-driven scaling.</li>
-<li><strong>Limits:</strong> available mainly through Google Cloud and direct agreements; compilation favors static shapes; custom kernels are harder to write than in CUDA.</li>
-<li><strong>When not to use it:</strong> small models, highly dynamic control flow, or code bound to CUDA-only libraries.</li>
-</ul>
-<aside class="note prac"><span class="nl">In practice</span><p>The decisive TPU question is software. Teams on JAX or vLLM can trial TPUs in days; teams with years of hand-written CUDA kernels should budget a porting project.</p>
-<p><strong>For the executive:</strong> Anthropic's TPU expansion (Section 5) shows that a second source of frontier-scale compute exists. Even if you never run on TPUs, that option can strengthen a buyer's negotiating position.</p></aside>
-<h2 id="10-npu-ai-in-your-pocket">10. NPU: AI in your pocket</h2>
-<p>An NPU is a small accelerator inside a phone, laptop or embedded chip that runs neural networks at very low power. Its economics differ from every other processor here: it is already paid for, it consumes milliwatts to a few watts (order of magnitude), and local execution means no cloud bill, no network round trip and no data leaving the device.</p>
+<h2 id="10-npu-the-accelerator-someone-else-already-paid-for">10. NPU: the accelerator someone else already paid for</h2>
+<p>An NPU is a small accelerator inside a phone, laptop or embedded chip that runs neural networks at very low power. Its economics are unique: it is already paid for, it consumes milliwatts to a few watts (order of magnitude), and local execution means no cloud bill, no network round trip and no data leaving the device. On-device AI moves inference cost from the operator's cloud bill to its customers' hardware, which can matter more than any data-center efficiency gain.</p>
 <figure id="fig-bloco-npu"><img src="img/bloco-npu.jpg" alt="An NPU inside a client SoC: MAC arrays and local SRAM sharing LPDDR memory with CPU and GPU, quantized INT8, INT4 or lower-precision inference, the corrected five-step on-device flow with cloud fallback, and NPU TOPS by vendor against the 40 TOPS Copilot+ floor." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> An NPU inside a client SoC: MAC arrays and local SRAM sharing LPDDR memory with CPU and GPU, quantized INT8, INT4 or lower-precision inference, the corrected five-step on-device flow with cloud fallback, and NPU TOPS by vendor against the 40 TOPS Copilot+ floor.</figcaption></figure>
 
-<h3 id="anatomy_1">Anatomy</h3>
-<ul>
-<li><strong>MAC arrays.</strong> Grids of integer and low-precision floating-point MAC units, conceptually close to a small systolic array.</li>
-<li><strong>Local SRAM.</strong> A few megabytes of scratchpad (typical; vendors rarely publish NPU SRAM sizes) hold the current layer's data; a compiler schedules tiles to minimize trips to main memory.</li>
-<li><strong>DMA engines and a control core</strong> move tensors and sequence layers.</li>
-<li><strong>SoC integration.</strong> The NPU shares LPDDR memory with the CPU and GPU; Apple's M5 exposes 153 GB/s of unified memory <a class="cite" href="#ref-25">[25]</a>, an order of magnitude below one HBM stack.</li>
-</ul>
-<h3 id="quantization-the-npus-main-lever">Quantization: the NPU's main lever</h3>
-<p>INT8 is standard, INT4 common, and the newest parts support FP8 or lower. Apple's on-device foundation model, about 3 billion parameters, uses 2-bit quantization-aware training and KV-cache sharing that cuts KV memory by 37.5% <a class="cite" href="#ref-25">[25]</a>.</p>
+<h3 id="small-arrays-shared-memory">Small arrays, shared memory</h3>
+<p>Inside, an NPU is a grid of integer and low-precision floating-point MAC units, conceptually close to a small systolic array. A few megabytes of local SRAM scratchpad (typical; vendors rarely publish NPU SRAM sizes) hold the current layer's data, and a compiler schedules tiles to minimize trips to main memory. DMA engines and a control core move tensors and sequence the layers.</p>
+<p>The binding constraint is integration: the NPU shares LPDDR memory with the CPU and GPU; Apple's M5 exposes 153 GB/s of unified memory <a class="cite" href="#ref-25">[25]</a>, an order of magnitude below one HBM stack.</p>
+<h3 id="quantization-as-the-main-lever">Quantization as the main lever</h3>
+<p>With so little bandwidth, the model must shrink. INT8 is standard, INT4 common, and the newest parts support FP8 or lower. Apple's on-device foundation model, about 3 billion parameters, uses 2-bit quantization-aware training and KV-cache sharing that cuts KV memory by 37.5% <a class="cite" href="#ref-25">[25]</a>.</p>
 <aside class="note math"><span class="nl">Quick math</span><p>3 billion parameters at 2 bits occupy about 0.75 GB. At 153 GB/s <a class="cite" href="#ref-25">[25]</a>, one read takes about 5 ms, an upper bound near 200 tokens per second at batch 1 (estimate, ignoring KV cache and contention). A 70-billion-parameter model at 4 bits (about 35 GB) would cap near 4 tokens per second and would not fit most devices.</p></aside>
-<h3 id="tops-versus-useful-tops">TOPS versus useful TOPS</h3>
-<aside class="note math"><span class="nl">Quick math</span><p>At 2-bit weights, one byte holds four weights and drives about 8 operations. At 153 GB/s, decode sustains roughly 1.2 TOPS (estimate), a few percent of a 40 TOPS rating. The rest serves compute-bound work: vision, speech, prefill and image generation.</p></aside>
-<h3 id="software-and-the-soc">Software and the SoC</h3>
-<p>Software is the NPU's weakest link: each vendor ships its own compiler and runtime, and models must be converted, quantized and validated per target. Operating-system layers such as Apple's Foundation Models framework <a class="cite" href="#ref-25">[25]</a> hide that fragmentation from developers. Apple stopped quoting a single Neural Engine TOPS figure with M5, spreading AI work across the Neural Engine and GPU <a class="cite" href="#ref-25">[25]</a>, and Windows AI Foundry also targets CPUs and GPUs <a class="cite" href="#ref-2">[2]</a>. The NPU is one engine in a heterogeneous SoC.</p>
-<h3 id="the-corrected-five-step-flow_3">The corrected five-step flow</h3>
-<p>The infographic's flow ends in "Instant output"; no processor answers without delay. In practice:</p>
-<ol>
-<li><strong>Capture</strong> input (voice, camera frame, text) on the device.</li>
-<li><strong>Route</strong>: the OS runtime picks the NPU, GPU, CPU or a cloud model.</li>
-<li><strong>Run quantized inference</strong>, tiling layers through local SRAM.</li>
-<li><strong>Return results</strong> in milliseconds for small vision and speech models, in seconds for longer LLM answers.</li>
-<li><strong>Escalate</strong> to a server model when needed, as Apple does with Private Cloud Compute <a class="cite" href="#ref-25">[25]</a>.</li>
-</ol>
-<h3 id="reference-numbers_3">Reference numbers</h3>
-<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
-<thead>
-<tr>
-<th style="text-align: left;">NPU</th>
-<th style="text-align: left;">Year</th>
-<th style="text-align: left;">NPU TOPS</th>
-<th style="text-align: left;">Notes</th>
-<th style="text-align: left;">Ref</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;">Apple M4 Neural Engine</td>
-<td style="text-align: left;">2024</td>
-<td style="text-align: left;">38</td>
-<td style="text-align: left;">"60x faster" than A11's Neural Engine (vendor)</td>
-<td style="text-align: left;"><a class="cite" href="#ref-25">[25]</a></td>
-</tr>
-<tr>
-<td style="text-align: left;">Copilot+ PC minimum</td>
-<td style="text-align: left;">2024 onward</td>
-<td style="text-align: left;">40</td>
-<td style="text-align: left;">Microsoft requirement</td>
-<td style="text-align: left;"><a class="cite" href="#ref-2">[2]</a></td>
-</tr>
-<tr>
-<td style="text-align: left;">Intel Core Ultra Series 3</td>
-<td style="text-align: left;">2026</td>
-<td style="text-align: left;">50</td>
-<td style="text-align: left;">Panther Lake</td>
-<td style="text-align: left;"><a class="cite" href="#ref-2">[2]</a></td>
-</tr>
-<tr>
-<td style="text-align: left;">AMD Ryzen AI 400</td>
-<td style="text-align: left;">2026</td>
-<td style="text-align: left;">60</td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"><a class="cite" href="#ref-2">[2]</a></td>
-</tr>
-<tr>
-<td style="text-align: left;">Qualcomm Snapdragon X2 Elite</td>
-<td style="text-align: left;">2026</td>
-<td style="text-align: left;">80</td>
-<td style="text-align: left;"></td>
-<td style="text-align: left;"><a class="cite" href="#ref-2">[2]</a></td>
-</tr>
-</tbody>
-</table></div>
-<h3 id="strengths-limits-and-when-not-to-use-it_3">Strengths, limits and when not to use it</h3>
-<ul>
-<li><strong>Strengths:</strong> very low power; no network latency; data stays local; zero marginal cost per query.</li>
-<li><strong>Limits:</strong> model size capped by device memory; shared bandwidth; fragmented toolchains; client NPUs are inference-focused.</li>
-<li><strong>When not to use it:</strong> frontier-scale models; large context windows; workloads needing central audit trails.</li>
-</ul>
-<aside class="note prac"><span class="nl">In practice</span><p>"Mostly inference only" holds for client NPUs. Huawei also calls its data-center Ascend parts NPUs and targets the 950DT at training (vendor roadmap) <a class="cite" href="#ref-45">[45]</a>.</p>
-<p><strong>For the executive:</strong> on-device AI moves inference cost from your cloud bill to your customers' hardware, which can matter more than any data-center efficiency gain.</p></aside>
-<h2 id="11-lpu-deterministic-inference">11. LPU: deterministic inference</h2>
-<p>The LPU addresses the memory wall directly. If decode is slow because weights must be read from external memory for every token, keep the weights on the chip, in SRAM far faster than HBM, and let a compiler schedule every data movement in advance. The result is very fast, very predictable token generation, paid for with large numbers of chips.</p>
+<p>The same arithmetic separates rated TOPS from useful TOPS. At 2-bit weights, one byte holds four weights and drives about 8 operations, so at 153 GB/s decode sustains roughly 1.2 TOPS (estimate), a few percent of a 40 TOPS rating. The rest serves compute-bound work: vision, speech, prefill and image generation.</p>
+<h3 id="the-tops-race-and-its-limits">The TOPS race and its limits</h3>
+<p>Ratings have climbed fast. Apple's M4 Neural Engine (2024) reached 38 TOPS, "60x faster" than A11's Neural Engine (vendor) <a class="cite" href="#ref-25">[25]</a>. Microsoft set a minimum of 40 NPU TOPS for Copilot+ PCs from 2024 onward, and the 2026 generation goes beyond it: Intel's Core Ultra Series 3 (Panther Lake) offers 50 TOPS, AMD's Ryzen AI 400 60 and Qualcomm's Snapdragon X2 Elite 80 <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>Software, not silicon, is the NPU's weakest link. Each vendor ships its own compiler and runtime, and models must be converted, quantized and validated per target. Operating-system layers such as Apple's Foundation Models framework <a class="cite" href="#ref-25">[25]</a> hide that fragmentation from developers. Apple stopped quoting a single Neural Engine TOPS figure with M5, spreading AI work across the Neural Engine and GPU <a class="cite" href="#ref-25">[25]</a>, and Windows AI Foundry also targets CPUs and GPUs <a class="cite" href="#ref-2">[2]</a>. The NPU is one engine in a heterogeneous SoC.</p>
+<h3 id="fast-but-never-instant">Fast, but never instant</h3>
+<p>"Instant output", where the infographic's NPU flow ends, is the one promise no processor can keep. The device captures voice, a camera frame or text; the operating system's runtime chooses the NPU, GPU, CPU or a cloud model; and quantized inference tiles layers through local SRAM. Results take milliseconds for small vision and speech models and seconds for longer LLM answers, and requests beyond the local model escalate to a server, as Apple does with Private Cloud Compute <a class="cite" href="#ref-25">[25]</a>.</p>
+<p>An NPU draws very little power, adds no network latency, keeps data on the device and costs nothing extra per query. In return, device memory caps model size, the NPU shares bandwidth with the CPU and GPU, and every vendor's toolchain differs, so frontier-scale models, large context windows and workloads needing central audit trails belong elsewhere. The infographic's "Mostly inference only" holds for client NPUs, although Huawei also calls its data-center Ascend parts NPUs and targets the 950DT at training (vendor roadmap) <a class="cite" href="#ref-45">[45]</a>.</p>
+<h2 id="11-lpu-putting-the-weights-on-the-chip">11. LPU: putting the weights on the chip</h2>
+<p>The LPU attacks the memory wall head on. If decode is slow because weights must be read from external memory for every token, the remedy is to keep them on the chip, in SRAM far faster than HBM, and to let a compiler schedule every data movement in advance. The result is very fast, very predictable token generation, paid for in chip count.</p>
 <figure id="fig-bloco-lpu"><img src="img/bloco-lpu.jpg" alt="The LPU (Groq Tensor Streaming Processor): mirror-symmetric functional slices (MXM, SXM, MEM, VXM, MEM, SXM, MXM), on-chip SRAM in place of external memory, compiler-scheduled data streams, and the chip-to-chip pipeline that spreads one large model across hundreds of chips, compared with Cerebras WSE-3 and the Groq 3 LPX rack." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> The LPU (Groq Tensor Streaming Processor): mirror-symmetric functional slices (MXM, SXM, MEM, VXM, MEM, SXM, MXM), on-chip SRAM in place of external memory, compiler-scheduled data streams, and the chip-to-chip pipeline that spreads one large model across hundreds of chips, compared with Cerebras WSE-3 and the Groq 3 LPX rack.</figcaption></figure>
 
-<h3 id="anatomy-of-the-tensor-streaming-processor">Anatomy of the Tensor Streaming Processor</h3>
-<p>Groq's first chip, described at ISCA 2020, is a 14 nm, 25 x 29 mm die with 26.8 billion transistors, 220 MiB (about 230 MB) of on-chip SRAM and 55 TiB/s of on-chip memory bandwidth, delivering 820 TeraOps per second <a class="cite" href="#ref-18">[18]</a>.</p>
-<p>Instead of cores that each contain a bit of everything, the chip is divided into <em>functional slices</em> that run across the die: matrix units (MXM), switch or data-reshaping units (SXM), memory slices (MEM) and a vector unit (VXM). The floorplan is mirror-symmetric: matrix units at the outer edges, then switch units, then memory, with the vector unit at the center. Data streams horizontally between slices while instructions flow vertically, so each slice operates on the data passing it at a known moment <a class="cite" href="#ref-18">[18]</a>.</p>
-<h3 id="no-caches-no-arbiters-the-compiler-is-the-scheduler">No caches, no arbiters: the compiler is the scheduler</h3>
+<h3 id="no-caches-no-arbiters-weights-on-chip">No caches, no arbiters, weights on chip</h3>
+<p>Groq's first chip, described at ISCA 2020, is a 14 nm, 25 x 29 mm die with 26.8 billion transistors, 220 MiB (about 230 MB) of on-chip SRAM and 55 TiB/s of on-chip memory bandwidth, delivering 820 TeraOps per second <a class="cite" href="#ref-18">[18]</a>. Instead of cores that each contain a bit of everything, the Tensor Streaming Processor is divided into <em>functional slices</em> that run across the die: matrix units (MXM), switch or data-reshaping units (SXM), memory slices (MEM) and a vector unit (VXM). The floorplan is mirror-symmetric, with matrix units at the outer edges, then switch units, then memory, and the vector unit at the center. Data streams horizontally between slices while instructions flow vertically, so each slice operates on the data passing it at a known moment <a class="cite" href="#ref-18">[18]</a>.</p>
 <p>The TSP has no caches, no branch predictors and no hardware arbiters. The compiler knows the latency of every operation and data movement and schedules them statically, cycle by cycle; the ISCA paper calls execution "deterministic and precisely predictable from run-to-run", with ResNet-50 at batch 1 running 20,400 images per second under 49 microseconds of latency <a class="cite" href="#ref-18">[18]</a>.</p>
-<aside class="note warn"><span class="nl">Caution</span><p>Determinism describes the chip, not the service. End-to-end latency includes the network, queueing and load; in the service test of Section 4, Groq's TTFT trailed Cerebras. Read "deterministic" as "compiler-scheduled, with very low jitter inside the hardware".</p></aside>
-<h3 id="why-sram-helps-decode">Why SRAM helps decode</h3>
-<p>In a GPU, every decode step streams the weights from HBM, across the package, into the compute dies; the cost per token is paid at external-memory bandwidth, and the hardware must absorb cache misses and contention. When the weights already sit in on-chip SRAM beside the functional units, that round trip disappears: the bytes for each token are served at on-chip bandwidth, on a timetable fixed in advance. Mainstream inference chips are moving the same way: Ironwood carries on the order of 128 MB of SRAM and TPU 8i 384 MB (Section 9).</p>
-<aside class="note math"><span class="nl">Quick math</span><p>The TSP's 55 TiB/s (about 60 TB/s) of SRAM bandwidth <a class="cite" href="#ref-18">[18]</a> is about 18x an H100's 3.35 TB/s of HBM <a class="cite" href="#ref-5">[5]</a>. Because decode is bound by bytes per token, per-chip token speed scales with that ratio, provided the weights fit. A 70-billion-parameter model spans hundreds of TSPs, so per-user speed depends on the aggregate SRAM bandwidth of the pipeline and on chip-to-chip latency, not only on this ratio.</p></aside>
-<h3 id="the-catch-capacity">The catch: capacity</h3>
+<p>That determinism describes the chip, not the service. End-to-end latency includes the network, queueing and load, and in the service test of Section 4 Groq's TTFT trailed Cerebras. "Deterministic" is best read as "compiler-scheduled, with very low jitter inside the hardware".</p>
+<p>In a GPU, every decode step streams the weights from HBM, across the package, into the compute dies. The cost per token is paid at external-memory bandwidth, and the hardware must absorb cache misses and contention. When the weights already sit in on-chip SRAM beside the functional units, that round trip disappears: the bytes for each token are served at on-chip bandwidth, on a timetable fixed in advance. The TSP's 55 TiB/s (about 60 TB/s) of SRAM bandwidth <a class="cite" href="#ref-18">[18]</a> is about 18x an H100's 3.35 TB/s of HBM <a class="cite" href="#ref-5">[5]</a>, and because decode is bound by bytes per token, per-chip token speed scales with that ratio, provided the weights fit.</p>
+<p>A 70-billion-parameter model spans hundreds of TSPs, however, so per-user speed depends on the aggregate SRAM bandwidth of the pipeline and on chip-to-chip latency, not only on this ratio. Mainstream inference chips are also adding on-chip SRAM: Ironwood carries on the order of 128 MB and TPU 8i 384 MB (Section 9).</p>
+<h3 id="the-catch-is-capacity">The catch is capacity</h3>
 <p>The weights of a production LLM rarely fit on one chip.</p>
 <aside class="note math"><span class="nl">Quick math</span><p>A 70-billion-parameter model at 8 bits needs about 70 GB. At 220 MiB (about 230 MB) per first-generation chip <a class="cite" href="#ref-18">[18]</a>, that is roughly 300 chips for the weights alone, before KV cache (order of magnitude). A single B200 holds the same weights in its 192 GB of HBM <a class="cite" href="#ref-5">[5]</a>.</p></aside>
-<p>The infographic's "Often requires multiple linked chips" is accurate and understated. Hundreds of chips must act as one compiler-scheduled pipeline, and cost per token depends on keeping all of them busy. The KV cache, which grows with users and context (Section 2), competes for the same scarce SRAM, one reason newer SRAM-first designs add a larger, slower memory tier.</p>
+<p>The infographic's "Often requires multiple linked chips" is accurate and understated. Hundreds of chips must act as one compiler-scheduled pipeline, and cost per token depends on keeping them all busy. The KV cache, which grows with users and context (Section 2), competes for the same scarce SRAM, one reason newer SRAM-first designs add a larger, slower memory tier.</p>
 <h3 id="groq-3-lpx-the-lpu-inside-the-nvidia-platform">Groq 3 LPX: the LPU inside the Nvidia platform</h3>
-<p>In December 2025 Nvidia agreed a non-exclusive license to Groq technology and hired founder Jonathan Ross and president Sunny Madra, in a deal reported by CNBC at about USD 20 billion; the companies did not disclose terms <a class="cite" href="#ref-11">[11]</a>. Nvidia's nine-month cash flow shows a USD 2.944 billion payment to Groq, classified under financing activities <a class="cite" href="#ref-7">[7]</a>. In March 2026 Nvidia introduced the Groq 3 LPU and the LPX rack <a class="cite" href="#ref-12">[12]</a>:</p>
-<ul>
-<li>500 MB of SRAM per LPU at 150 TB/s, with 2.5 TB/s of scale-up bandwidth per chip.</li>
-<li>256 LPUs per rack with 128 GB of SRAM, 640 TB/s of chip-to-chip bandwidth and 12 TB of DDR5.</li>
-<li>40 PB/s of SRAM bandwidth per rack, Nvidia's rounded figure (256 x 150 TB/s = 38.4 PB/s, our arithmetic).</li>
-<li>A decode accelerator beside Vera Rubin: "GPUs handle HBM, LPUs handle SRAM, and they jointly compute every layer for each output token" <a class="cite" href="#ref-12">[12]</a>, with up to 35x higher throughput per megawatt for trillion-parameter models (vendor claim).</li>
-</ul>
-<aside class="note math"><span class="nl">Quick math</span><p>A trillion-parameter model at 4 bits occupies about 500 GB, about four LPX racks of SRAM (estimate). Nvidia does not publish how GPUs and LPUs partition each layer. One plausible split (our interpretation) keeps attention and the KV cache in GPU HBM and streams the remaining weights from LPU SRAM.</p></aside>
-<h3 id="cerebras-the-wafer-scale-alternative">Cerebras: the wafer-scale alternative</h3>
-<p>Cerebras takes the SRAM-first idea to its extreme: a whole wafer as one chip. The WSE-3 carries 44 GB of SRAM with 21 PB/s of memory bandwidth and 125 PFLOPS of peak FP16 with sparsity <a class="cite" href="#ref-16">[16]</a>. Fewer, larger devices reduce chip-to-chip hops; in the test of Section 4, Cerebras posted the lowest TTFT.</p>
-<h3 id="the-corrected-five-step-flow_4">The corrected five-step flow</h3>
-<p>The infographic's flow (prompt input, weights loaded in on-chip SRAM, deterministic execution, high tokens per second, fast response) omits where weights come from and where latency returns. In practice:</p>
-<ol>
-<li><strong>Compile</strong> the model into a static schedule spanning all chips.</li>
-<li><strong>Distribute</strong> weights across the SRAM of many chips once, at deployment.</li>
-<li><strong>Stream</strong> each token's activations through the chip pipeline on a fixed timetable.</li>
-<li><strong>Generate</strong> tokens at high per-user speed (241 tokens per second on Llama 2 70B in the first independent test, February 2024 <a class="cite" href="#ref-26">[26]</a>).</li>
-<li><strong>Return</strong> tokens through the host and network, where variable latency reappears.</li>
-</ol>
-<h3 id="reference-numbers_4">Reference numbers</h3>
+<p>In December 2025 Nvidia agreed a non-exclusive license to Groq technology and hired founder Jonathan Ross and president Sunny Madra, in a deal reported by CNBC at about USD 20 billion; the companies did not disclose terms <a class="cite" href="#ref-11">[11]</a>. Nvidia's nine-month cash flow shows a USD 2.944 billion payment to Groq, classified under financing activities <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>In March 2026 Nvidia introduced the Groq 3 LPU and the LPX rack <a class="cite" href="#ref-12">[12]</a>. Each LPU carries 500 MB of SRAM at 150 TB/s, with 2.5 TB/s of scale-up bandwidth per chip. A rack holds 256 LPUs with 128 GB of SRAM, 640 TB/s of chip-to-chip bandwidth and 12 TB of DDR5, and Nvidia rounds its SRAM bandwidth to 40 PB/s per rack (256 x 150 TB/s = 38.4 PB/s, our arithmetic). It positions the rack as a decode accelerator beside Vera Rubin: "GPUs handle HBM, LPUs handle SRAM, and they jointly compute every layer for each output token" <a class="cite" href="#ref-12">[12]</a>, with up to 35x higher throughput per megawatt for trillion-parameter models (vendor claim).</p>
+<p>A trillion-parameter model at 4 bits occupies about 500 GB, about four LPX racks of SRAM (estimate). Nvidia does not publish how GPUs and LPUs partition each layer. One plausible split, in our interpretation, keeps attention and the KV cache in GPU HBM and streams the remaining weights from LPU SRAM.</p>
+<h3 id="cerebras-and-the-wafer-scale-extreme">Cerebras and the wafer-scale extreme</h3>
+<p>Cerebras takes the SRAM-first idea to its extreme by making a whole wafer one chip. The WSE-3 carries 44 GB of SRAM with 21 PB/s of memory bandwidth and 125 PFLOPS of peak FP16 with sparsity <a class="cite" href="#ref-16">[16]</a>. Fewer, larger devices reduce chip-to-chip hops, and in the test of Section 4 Cerebras posted the lowest TTFT.</p>
+<h3 id="the-sram-first-chips-compared">The SRAM-first chips compared</h3>
 <div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -818,46 +595,25 @@ footer a{color:#8DB6F2}
 </tr>
 </tbody>
 </table></div>
-<h3 id="strengths-limits-and-when-not-to-use-it_4">Strengths, limits and when not to use it</h3>
-<ul>
-<li><strong>Strengths:</strong> very high tokens per second per user; low, predictable on-chip latency.</li>
-<li><strong>Limits:</strong> inference only in practice; many chips per model; static compilation; a far smaller ecosystem than CUDA's.</li>
-<li><strong>When not to use it:</strong> training; low-volume serving where hundreds of chips sit idle; frequently changing or very large models.</li>
-</ul>
-<aside class="note exec"><span class="nl">For the executive</span><p>An LPU pays off when latency per user has a price (voice agents, real-time copilots, agentic loops) and volume keeps the chips busy. Otherwise a well-batched GPU usually costs less per token.</p></aside>
-<h2 id="12-dpu-the-infrastructure-processor">12. DPU: the infrastructure processor</h2>
-<p>In a cloud data center, a large share of CPU cycles once went to infrastructure chores: virtual networking, storage protocols, encryption, firewalls. A DPU moves those chores onto the network card, where dedicated engines do them faster and isolated from the customer's workload. In an AI factory it also moves storage and ingress data into accelerator memory without host copies.</p>
+<h3 id="when-the-speed-is-worth-the-chips">When the speed is worth the chips</h3>
+<p>Deployment adds two things the infographic's LPU flow (prompt input, weights loaded in on-chip SRAM, deterministic execution, high tokens per second, fast response) leaves out: where the weights come from and where latency returns. The model is compiled into a static schedule spanning all chips, and its weights are spread across their SRAM once, at deployment. Each token's activations then stream through the pipeline on a fixed timetable, reaching high per-user speed (241 tokens per second on Llama 2 70B in the first independent test, February 2024 <a class="cite" href="#ref-26">[26]</a>), before returning through the host and network, where variable latency reappears.</p>
+<p>The LPU therefore trades breadth for speed. It is inference only in practice, needs many chips per model, depends on static compilation and has a far smaller ecosystem than CUDA's, which makes training, low-volume serving where hundreds of chips would sit idle, and frequently changing or very large models poor fits. We think it pays off when latency per user has a price (voice agents, real-time copilots, agentic loops) and volume keeps the chips busy. Otherwise a well-batched GPU usually costs less per token.</p>
+<h2 id="12-dpu-the-processor-that-guards-the-others">12. DPU: the processor that guards the others</h2>
+<p>In a cloud data center, a large share of CPU cycles once went to infrastructure chores: virtual networking, storage protocols, encryption, firewalls. A DPU moves those chores onto the network card, where dedicated engines do them faster and isolated from the customer's workload. In an AI factory it has a second job, moving storage and ingress data into accelerator memory without host copies.</p>
 <figure id="fig-bloco-dpu"><img src="img/bloco-dpu.jpg" alt="Block diagram of a DPU: Arm control-plane cores, inline crypto offload and packet-processing engines, high-speed Ethernet or InfiniBand ports and a PCIe switch, offloading networking, RDMA, NVMe over Fabrics and isolation from the host CPU and moving storage and ingress data into GPU memory, contrasted with the ConnectX-9 SuperNIC that carries east-west GPU traffic." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Block diagram of a DPU: Arm control-plane cores, inline crypto offload and packet-processing engines, high-speed Ethernet or InfiniBand ports and a PCIe switch, offloading networking, RDMA, NVMe over Fabrics and isolation from the host CPU and moving storage and ingress data into GPU memory, contrasted with the ConnectX-9 SuperNIC that carries east-west GPU traffic.</figcaption></figure>
 
-<h3 id="anatomy_2">Anatomy</h3>
-<ul>
-<li><strong>Arm cores</strong> run a control plane independent of the host: 8 or 16 Arm A78 cores on BlueField-3 <a class="cite" href="#ref-27">[27]</a>; a 64-core Grace CPU with 128 GB at 250 GB/s on BlueField-4 <a class="cite" href="#ref-6">[6]</a>.</li>
-<li><strong>Hardware engines</strong> for inline IPsec, TLS and MACsec crypto offload <a class="cite" href="#ref-27">[27]</a>, plus packet processing; AMD's Pensando Salina 400 uses 232 programmable P4 engines <a class="cite" href="#ref-28">[28]</a>.</li>
-<li><strong>Ethernet or InfiniBand ports:</strong> 400 Gb/s on BlueField-3 <a class="cite" href="#ref-27">[27]</a>, 800 Gb/s on BlueField-4 <a class="cite" href="#ref-6">[6]</a>, 2 x 400 Gb/s on Salina <a class="cite" href="#ref-28">[28]</a>.</li>
-<li><strong>PCIe switch</strong>, so the DPU can present virtual devices to the host or reach GPUs directly.</li>
-</ul>
-<h3 id="what-it-offloads">What it offloads</h3>
-<ul>
-<li><strong>Networking:</strong> virtual switches, overlays and firewall rules in hardware.</li>
-<li><strong>RDMA and storage:</strong> remote direct memory access without CPU copies, NVMe over Fabrics, and GPUDirect RDMA and GPUDirect Storage into GPU memory <a class="cite" href="#ref-27">[27]</a>.</li>
-<li><strong>Security and isolation:</strong> the infrastructure runs on the DPU, outside the tenant's reach.</li>
-</ul>
+<h3 id="a-packet-every-17-nanoseconds">A packet every 1.7 nanoseconds</h3>
+<p>Line rates explain why the DPU exists.</p>
 <aside class="note math"><span class="nl">Quick math</span><p>At 400 Gb/s, minimum-size Ethernet frames (64 bytes, 84 bytes on the wire with preamble and inter-frame gap) arrive at about 595 million packets per second, one every 1.7 ns (our arithmetic). No general-purpose core inspects packets at that rate, so DPUs process the data path in pipelines and keep Arm cores for control.</p></aside>
+<p>That division of labor defines the hardware. Arm cores run a control plane independent of the host: 8 or 16 Arm A78 cores on BlueField-3 <a class="cite" href="#ref-27">[27]</a>, and a 64-core Grace CPU with 128 GB at 250 GB/s on BlueField-4 <a class="cite" href="#ref-6">[6]</a>. Hardware engines perform inline IPsec, TLS and MACsec crypto offload <a class="cite" href="#ref-27">[27]</a> as well as packet processing; AMD's Pensando Salina 400 uses 232 programmable P4 engines <a class="cite" href="#ref-28">[28]</a>. Ports run Ethernet or InfiniBand at 400 Gb/s on BlueField-3 <a class="cite" href="#ref-27">[27]</a>, 800 Gb/s on BlueField-4 <a class="cite" href="#ref-6">[6]</a> and 2 x 400 Gb/s on Salina <a class="cite" href="#ref-28">[28]</a>. A PCIe switch lets the DPU present virtual devices to the host or reach GPUs directly.</p>
+<p>On those engines, virtual switches, overlays and firewall rules move into hardware. RDMA and storage traffic, meaning remote direct memory access without CPU copies, NVMe over Fabrics, and GPUDirect RDMA and GPUDirect Storage into GPU memory <a class="cite" href="#ref-27">[27]</a>, bypass the host. And security and isolation improve, because the infrastructure runs on the DPU, outside the tenant's reach.</p>
 <h3 id="dpu-or-supernic">DPU or SuperNIC?</h3>
 <p>Nvidia's Rubin platform contains both a DPU (BlueField-4) and a SuperNIC (ConnectX-9), and the two are easily conflated. In Nvidia's Vera Rubin NVL72 reference architecture, each compute tray carries four ConnectX-9 modules that connect the GPUs to the compute network, two SuperNICs per GPU <a class="cite" href="#ref-56">[56]</a>, for 1.6 Tb/s of scale-out bandwidth per GPU <a class="cite" href="#ref-6">[6]</a>. That east-west fabric carries GPU-to-GPU RDMA for collectives, pipeline transfers and expert routing. BlueField-4, at 800 Gb/s, serves the host side: host-based networking such as VXLAN termination, in-band management and KV-cache offload to network-attached storage <a class="cite" href="#ref-56">[56]</a>.</p>
 <p>A SuperNIC is optimized for one job, moving RDMA traffic between accelerators at line rate with congestion control tuned for collectives. A DPU adds general-purpose cores, a separate trust domain and storage and security engines, which north-south traffic, storage and tenant isolation need. The training fabric therefore does not run through the DPU; GPUDirect through a DPU matters mainly for storage and ingress.</p>
 <h3 id="at-hyperscale-nitro-bluefield-4-stx-and-mount-evans">At hyperscale: Nitro, BlueField-4 STX and Mount Evans</h3>
-<p>AWS's Nitro System moved virtualization functions to dedicated Nitro Cards and a minimal KVM-based hypervisor, starting with C5 instances in 2017 <a class="cite" href="#ref-4">[4]</a>. The sixth generation (June 2026) adds a "Nitro Isolation Engine", a Rust separation kernel formally verified in Isabelle/HOL with 330,000 lines of machine-checked proof <a class="cite" href="#ref-3">[3]</a>; every Trainium, Graviton and GPU instance runs on Nitro. Nvidia extends the DPU into storage with a BlueField-4 "STX" storage rack <a class="cite" href="#ref-6">[6]</a>, and Intel's IPU E2100, first built for Google as "Mount Evans", reached the open market in 2024 with 200 Gb/s and 16 Neoverse N1 cores <a class="cite" href="#ref-29">[29]</a>.</p>
-<h3 id="the-corrected-five-step-flow_5">The corrected five-step flow</h3>
-<p>The infographic's flow (traffic arrives, DPU intercepts, security, storage routing, CPU and GPU freed) is sound. Two refinements: data is placed directly in host or GPU memory (step 4), and the control plane runs isolated from the tenant (step 5).</p>
-<ol>
-<li><strong>Receive</strong> traffic at line rate.</li>
-<li><strong>Classify and enforce</strong> policy in hardware: tenant, firewall, quality of service.</li>
-<li><strong>Decrypt or encrypt</strong> inline (IPsec, kTLS or MACsec offload) and terminate storage protocols.</li>
-<li><strong>Place data directly</strong> in host or GPU memory (GPUDirect Storage or RDMA), bypassing host CPU copies.</li>
-<li><strong>Report telemetry</strong> to the control plane on the DPU's own cores, isolated from tenants.</li>
-</ol>
-<h3 id="reference-numbers_5">Reference numbers</h3>
+<p>AWS showed what a DPU can become. Its Nitro System moved virtualization functions to dedicated Nitro Cards and a minimal KVM-based hypervisor, starting with C5 instances in 2017 <a class="cite" href="#ref-4">[4]</a>. The sixth generation (June 2026) adds a "Nitro Isolation Engine", a Rust separation kernel formally verified in Isabelle/HOL with 330,000 lines of machine-checked proof <a class="cite" href="#ref-3">[3]</a>, and every Trainium, Graviton and GPU instance runs on Nitro. Nvidia extends the DPU into storage with a BlueField-4 "STX" storage rack <a class="cite" href="#ref-6">[6]</a>, and Intel's IPU E2100, first built for Google as "Mount Evans", reached the open market in 2024 with 200 Gb/s and 16 Neoverse N1 cores <a class="cite" href="#ref-29">[29]</a>.</p>
+<p>For the DPU, the infographic's flow (traffic arrives, DPU intercepts, security, storage routing, CPU and GPU freed) is sound, but its last two steps need sharpening. Traffic is received at line rate, classified and policed in hardware by tenant, firewall rule and quality of service; encryption happens inline (IPsec, kTLS or MACsec offload) and storage protocols terminate on the card. "Storage routing" really means placing data directly in host or GPU memory through GPUDirect Storage or RDMA, bypassing host CPU copies, and the CPU and GPU are "freed" because telemetry and control run on the DPU's own cores, isolated from tenants.</p>
+<h3 id="infrastructure-processors-and-the-supernic-at-a-glance">Infrastructure processors and the SuperNIC at a glance</h3>
 <div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -906,54 +662,44 @@ footer a{color:#8DB6F2}
 </tr>
 </tbody>
 </table></div>
-<h3 id="strengths-limits-and-when-not-to-use-it_5">Strengths, limits and when not to use it</h3>
-<ul>
-<li><strong>Strengths:</strong> frees host cores; enforces isolation outside the tenant's control; standard in large clouds.</li>
-<li><strong>Limits:</strong> separate software stacks (DOCA, P4, vendor SDKs); harder debugging; value appears at scale or with many tenants.</li>
-<li><strong>When not to use it:</strong> a small single-tenant cluster, where a conventional NIC suffices.</li>
-</ul>
-<p>The infographic calls the DPU a "niche infrastructure use case". It is core infrastructure: in AWS's fleet through Nitro <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a>, in Google's through Mount Evans <a class="cite" href="#ref-29">[29]</a>, and in Nvidia's Rubin platform as one of its seven chips, counting the Groq 3 LPU added in March 2026 <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-12">[12]</a>.</p>
-<aside class="note exec"><span class="nl">For the executive</span><p>The DPU rarely appears in AI budgets, yet it determines how many tenants can share a cluster safely and how fast storage reaches the GPUs.</p></aside>
-<h2 id="13-interconnect-and-the-ai-factory">13. Interconnect and the AI factory</h2>
-<p>No single chip trains a frontier model or serves millions of users. The factory is the network: thousands of processors joined by several layers of links, each with its own latency, bandwidth and reach.</p>
+<p>We disagree with the infographic's label of "niche infrastructure use case". The DPU is core infrastructure: in AWS's fleet through Nitro <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a>, in Google's through Mount Evans <a class="cite" href="#ref-29">[29]</a>, and in Nvidia's Rubin platform as one of its seven chips, counting the Groq 3 LPU added in March 2026 <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-12">[12]</a>. It frees host cores and enforces isolation outside the tenant's control, at the cost of separate software stacks (DOCA, P4, vendor SDKs) and harder debugging; its value appears at scale or with many tenants, and a small single-tenant cluster is well served by a conventional NIC. It rarely appears in AI budgets, yet it determines how many tenants can share a cluster safely and how fast storage reaches the GPUs.</p>
+<h2 id="13-interconnect-the-factory-is-the-network">13. Interconnect: the factory is the network</h2>
+<p>No single chip trains a frontier model or serves millions of users. The factory is the network, thousands of processors joined by several layers of links, each with its own latency, bandwidth and reach.</p>
 <figure id="fig-fabrica"><img src="img/fabrica.jpg" alt="The AI factory: scale-up (NVLink, ICI, LPX, UALink), scale-out (InfiniBand, Spectrum-X, Ultra Ethernet) and memory (CXL, NVLink-C2C) fabrics, the power cost of optics, and the path of one request through NPU, DPU, CPU, GPU prefill and LPU decode, where the GPU and LPU partition is our interpretation because Nvidia does not publish it." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> The AI factory: scale-up (NVLink, ICI, LPX, UALink), scale-out (InfiniBand, Spectrum-X, Ultra Ethernet) and memory (CXL, NVLink-C2C) fabrics, the power cost of optics, and the path of one request through NPU, DPU, CPU, GPU prefill and LPU decode, where the GPU and LPU partition is our interpretation because Nvidia does not publish it.</figcaption></figure>
 
 <h3 id="three-layers-of-fabric">Three layers of fabric</h3>
-<ul>
-<li><strong>Scale-up (inside a rack or superpod).</strong> Memory-semantic and very fast: NVLink 5 at 1.8 TB/s per GPU across 72 GPUs <a class="cite" href="#ref-5">[5]</a>; NVLink 6 at 3.0 to 3.6 TB/s <a class="cite" href="#ref-6">[6]</a>; ICI at 1.2 TB/s per Ironwood chip across 9,216 chips <a class="cite" href="#ref-8">[8]</a>; 640 TB/s across a 256-LPU LPX rack <a class="cite" href="#ref-12">[12]</a>. The open UALink 200G 1.0 (April 2025) specifies 200 Gb/s per lane and up to 1,024 accelerators per pod with load/store semantics <a class="cite" href="#ref-54">[54]</a>.</li>
-<li><strong>Scale-out (between racks).</strong> Packet networks with RDMA: InfiniBand and Spectrum-X Ethernet, with ConnectX-9 SuperNICs at 1.6 Tb/s per GPU and Spectrum-6 switches at 102.4 Tb/s with co-packaged optics <a class="cite" href="#ref-6">[6]</a>. Ultra Ethernet 1.0 (June 2025) brings RDMA-class transport to standard Ethernet, designed to scale to millions of endpoints <a class="cite" href="#ref-54">[54]</a>.</li>
-<li><strong>Memory and I/O.</strong> CXL 4.0 (November 2025) doubles the rate to 128 GT/s for coherent memory pooling <a class="cite" href="#ref-54">[54]</a>; NVLink-C2C at 1.8 TB/s makes Vera's LPDDR5X a memory tier for Rubin <a class="cite" href="#ref-6">[6]</a>.</li>
-</ul>
-<p>Interconnect is also a business: Nvidia's networking revenue was above USD 21 billion in Q3 FY2027, per CFO commentary; analysts estimate the split at about USD 9.3 billion InfiniBand, USD 6.6 billion Ethernet and USD 5.4 billion NVSwitch <a class="cite" href="#ref-17">[17]</a>.</p>
-<h3 id="fabric-cost-and-power">Fabric cost and power</h3>
-<p>The fabric competes with the accelerators for power and capital. Inside a rack, scale-up links can stay electrical; copper needs no lasers but reaches only short distances at these signaling rates, one reason scale-up domains stop near the rack boundary. Between racks, every hop crosses optics. Nvidia puts a pluggable optical transceiver at about 30 W per interface, against as low as 9 W with co-packaged optics, a claimed 3.5x gain in power efficiency (vendor claim) <a class="cite" href="#ref-57">[57]</a>.</p>
+<p>Scale-up links, inside a rack or superpod, are memory-semantic and very fast. NVLink 5 runs at 1.8 TB/s per GPU across 72 GPUs <a class="cite" href="#ref-5">[5]</a> and NVLink 6 at 3.0 to 3.6 TB/s <a class="cite" href="#ref-6">[6]</a>; ICI reaches 1.2 TB/s per Ironwood chip across 9,216 chips <a class="cite" href="#ref-8">[8]</a>; and a 256-LPU LPX rack carries 640 TB/s <a class="cite" href="#ref-12">[12]</a>. The open alternative, UALink 200G 1.0 (April 2025), specifies 200 Gb/s per lane and up to 1,024 accelerators per pod with load/store semantics <a class="cite" href="#ref-54">[54]</a>.</p>
+<p>Between racks, scale-out uses packet networks with RDMA: InfiniBand and Spectrum-X Ethernet, with ConnectX-9 SuperNICs at 1.6 Tb/s per GPU and Spectrum-6 switches at 102.4 Tb/s with co-packaged optics <a class="cite" href="#ref-6">[6]</a>. Ultra Ethernet 1.0 (June 2025) brings RDMA-class transport to standard Ethernet and is designed to scale to millions of endpoints <a class="cite" href="#ref-54">[54]</a>. A third layer joins memory and I/O: CXL 4.0 (November 2025) doubles the rate to 128 GT/s for coherent memory pooling <a class="cite" href="#ref-54">[54]</a>, and NVLink-C2C at 1.8 TB/s makes Vera's LPDDR5X a memory tier for Rubin <a class="cite" href="#ref-6">[6]</a>.</p>
+<p>Interconnect is a business too: Nvidia's networking revenue was above USD 21 billion in Q3 FY2027, per CFO commentary, and analysts estimate the split at about USD 9.3 billion InfiniBand, USD 6.6 billion Ethernet and USD 5.4 billion NVSwitch <a class="cite" href="#ref-17">[17]</a>.</p>
+<h3 id="what-the-fabric-costs-in-watts">What the fabric costs in watts</h3>
+<p>The fabric competes with the accelerators for power and capital. Inside a rack, scale-up links can stay electrical; copper needs no lasers but reaches only short distances at these signaling rates, which is one reason scale-up domains stop near the rack boundary. Between racks, every hop crosses optics. Nvidia puts a pluggable optical transceiver at about 30 W per interface, against as low as 9 W with co-packaged optics, a claimed 3.5x gain in power efficiency (vendor claim) <a class="cite" href="#ref-57">[57]</a>.</p>
 <aside class="note math"><span class="nl">Quick math</span><p>In a non-blocking three-tier fat tree, one GPU's scale-out port can traverse about six optical transceivers (both ends of the NIC-to-leaf, leaf-to-spine and spine-to-core links). At 30 W each, that is about 180 W per port, a material fraction of a 1,000 to 1,400 W accelerator; at 9 W each, about 54 W (our arithmetic, illustrative topology).</p></aside>
-<p>Google's optical circuit switches show a second lever: in TPU v4 they cost under 5% of system cost and under 3% of power while making topology reconfigurable <a class="cite" href="#ref-23">[23]</a>. Fewer tiers, co-packaged optics and optical switching all target the same line item: watts and dollars spent moving bytes rather than computing on them.</p>
+<p>Google's optical circuit switches show a second lever. In TPU v4 they cost under 5% of system cost and under 3% of power while making topology reconfigurable <a class="cite" href="#ref-23">[23]</a>. Fewer tiers, co-packaged optics and optical switching all target the same line item: watts and dollars spent moving bytes rather than computing on them.</p>
 <h3 id="one-request-through-six-processors">One request through six processors</h3>
 <p>Follow a single prompt to a hosted model in a rack that pairs Rubin GPUs with Groq 3 LPX, as Nvidia now positions them <a class="cite" href="#ref-12">[12]</a>:</p>
 <ol>
-<li><strong>NPU (device).</strong> The phone decides whether a local model can answer; if not, it sends the request.</li>
-<li><strong>DPU (ingress).</strong> After the front-end tier terminates the client's TLS session, BlueField applies tenant policy, offloads encryption on the internal path and places the payload in host memory.</li>
-<li><strong>CPU (host).</strong> Vera tokenizes, retrieves context, selects a model replica and forms a batch.</li>
-<li><strong>GPU (prefill).</strong> Rubin GPUs process the prompt and build the KV cache in HBM.</li>
-<li><strong>LPU (decode).</strong> LPX chips generate tokens jointly with the GPUs; Nvidia does not publish the partition <a class="cite" href="#ref-12">[12]</a>.</li>
-<li><strong>Return path.</strong> The CPU detokenizes and filters; the response leaves through the DPU and the front-end tier.</li>
+<li>On the device, the phone's NPU decides whether a local model can answer; if not, it sends the request.</li>
+<li>At ingress, after the front-end tier terminates the client's TLS session, a BlueField DPU applies tenant policy, offloads encryption on the internal path and places the payload in host memory.</li>
+<li>On the host, the Vera CPU tokenizes, retrieves context, selects a model replica and forms a batch.</li>
+<li>In prefill, Rubin GPUs process the prompt and build the KV cache in HBM.</li>
+<li>In decode, LPX chips generate tokens jointly with the GPUs; Nvidia does not publish the partition <a class="cite" href="#ref-12">[12]</a>.</li>
+<li>On the return path, the CPU detokenizes and filters, and the response leaves through the DPU and the front-end tier.</li>
 </ol>
-<p>On Google's stack, Axion hosts and TPU 8i chips take the CPU and accelerator roles <a class="cite" href="#ref-10">[10]</a>; on AWS, Nitro and Trainium <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-13">[13]</a>.</p>
-<aside class="note prac"><span class="nl">In practice</span><p>The slowest link sets throughput. A request that waits on retrieval, a congested network or an undersized host gains nothing from a faster accelerator: Amdahl's law again.</p></aside>
-<h2 id="14-a-revised-decision-guide">14. A revised decision guide</h2>
+<p>On Google's stack, Axion hosts and TPU 8i chips take the CPU and accelerator roles <a class="cite" href="#ref-10">[10]</a>; on AWS, Nitro and Trainium <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-13">[13]</a>. The slowest link sets throughput: a request that waits on retrieval, a congested network or an undersized host gains nothing from a faster accelerator, which is Amdahl's law again.</p>
+<h2 id="14-choosing-among-them-a-revised-decision-guide">14. Choosing among them: a revised decision guide</h2>
 <p>The infographic's advice (choose on workload, latency, parallelism, power, cost and scale) is sound, but its one-line mapping hides the questions that decide a purchase.</p>
 <figure id="fig-decisao"><img src="img/decisao.jpg" alt="Revised decision guide: a five-question decision tree (on-device, infrastructure, small model, training, LLM serving), a comparison of the six classes by workload, latency, parallelism, power, cost and scale, and the illustrative cost-per-token formula." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 13.</b> Revised decision guide: a five-question decision tree (on-device, infrastructure, small model, training, LLM serving), a comparison of the six classes by workload, latency, parallelism, power, cost and scale, and the illustrative cost-per-token formula.</figcaption></figure>
 
-<h3 id="the-decision-tree">The decision tree</h3>
+<h3 id="five-questions-that-narrow-the-field">Five questions that narrow the field</h3>
+<p>We ask them in order, because each answer narrows the next:</p>
 <ol>
-<li><strong>Must the model run on the user's device</strong> (privacy, offline use, zero marginal cost)? Use an NPU, with cloud fallback.</li>
-<li><strong>Is the task infrastructure</strong> (network, storage, security, multi-tenancy)? Use a DPU.</li>
-<li><strong>Is it a small model or classical machine learning at low volume?</strong> Start on CPUs: AMX or AVX-512 on x86, SVE2 with BF16 and INT8 matrix instructions on Arm.</li>
-<li><strong>Is it training or fine-tuning at scale?</strong> Use GPUs by default; consider TPUs or Trainium if your code is framework-level (JAX, PyTorch/XLA) and you can commit to one cloud.</li>
-<li><strong>Is it LLM serving?</strong> If per-user latency has a price and volume is high and stable, evaluate SRAM-first chips or LPU-plus-GPU racks; otherwise well-batched GPUs or TPUs usually win on cost per token.</li>
+<li>Must the model run on the user's device, for privacy, offline use or zero marginal cost? Then use an NPU, with cloud fallback.</li>
+<li>Is the task infrastructure, meaning network, storage, security or multi-tenancy? Then use a DPU.</li>
+<li>Is it a small model or classical machine learning at low volume? Then start on CPUs: AMX or AVX-512 on x86, SVE2 with BF16 and INT8 matrix instructions on Arm.</li>
+<li>Is it training or fine-tuning at scale? Then use GPUs by default, and consider TPUs or Trainium if your code is framework-level (JAX, PyTorch/XLA) and you can commit to one cloud.</li>
+<li>Is it LLM serving? If per-user latency has a price and volume is high and stable, evaluate SRAM-first chips or LPU-plus-GPU racks; otherwise well-batched GPUs or TPUs usually win on cost per token.</li>
 </ol>
-<h3 id="the-decision-table">The decision table</h3>
+<p>The table condenses Part B; read its "Avoid when" row first.</p>
 <div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
 <thead>
 <tr>
@@ -1032,100 +778,42 @@ footer a{color:#8DB6F2}
 </tr>
 </tbody>
 </table></div>
-<h3 id="a-worked-example">A worked example</h3>
-<p>Consider a chat assistant built on a 70-billion-parameter model at FP8, about 70 GB of weights (Section 2):</p>
-<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
-<thead>
-<tr>
-<th style="text-align: left;">Platform</th>
-<th style="text-align: left;">Fits?</th>
-<th style="text-align: left;">Chips needed</th>
-<th style="text-align: left;">Cost driver</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td style="text-align: left;">B200 GPU</td>
-<td style="text-align: left;">Yes, in 192 GB of HBM with room for KV cache <a class="cite" href="#ref-5">[5]</a></td>
-<td style="text-align: left;">1 per replica</td>
-<td style="text-align: left;">Batching hundreds of users</td>
-</tr>
-<tr>
-<td style="text-align: left;">First-generation LPU</td>
-<td style="text-align: left;">Only across many chips</td>
-<td style="text-align: left;">About 300 (Section 11)</td>
-<td style="text-align: left;">Keeping the pipeline full</td>
-</tr>
-<tr>
-<td style="text-align: left;">Phone NPU</td>
-<td style="text-align: left;">No; a 3-billion-parameter model at 2 bits does <a class="cite" href="#ref-25">[25]</a></td>
-<td style="text-align: left;">1 device, smaller model</td>
-<td style="text-align: left;">Quality of the small model</td>
-</tr>
-<tr>
-<td style="text-align: left;">Server CPU</td>
-<td style="text-align: left;">Yes, in DDR5</td>
-<td style="text-align: left;">1 socket</td>
-<td style="text-align: left;">About 14 to 23 tokens per second per stream at 1.0 to 1.6 TB/s (estimate, Section 7)</td>
-</tr>
-</tbody>
-</table></div>
+<h3 id="one-model-four-cost-structures">One model, four cost structures</h3>
+<p>Consider a chat assistant built on a 70-billion-parameter model at FP8, about 70 GB of weights (Section 2).</p>
+<p>On a B200 GPU the model fits in 192 GB of HBM with room for KV cache <a class="cite" href="#ref-5">[5]</a>: 1 chip per replica, with batching hundreds of users as the cost driver. First-generation LPUs hold it only across about 300 chips (Section 11), so the economics turn on keeping the pipeline full. A phone NPU cannot hold it at all, although a 3-billion-parameter model at 2 bits fits <a class="cite" href="#ref-25">[25]</a>; there 1 device runs a smaller model, and that model's quality becomes the question. A server CPU holds it in DDR5 on 1 socket but, at 1.0 to 1.6 TB/s, delivers only about 14 to 23 tokens per second per stream (estimate, Section 7).</p>
 <p>The same model thus has four very different cost structures, and the cheapest answer depends on traffic shape more than on peak FLOPS.</p>
 <h3 id="cost-per-token-an-illustrative-model">Cost per token: an illustrative model</h3>
-<aside class="note math"><span class="nl">Quick math</span><p>For one accelerator system over one year (illustrative),</p>
-<p>Cost per million tokens = (K / L + P x PUE x c x 8,760 + O) / (R x U x 8,760 x 3,600 / 1,000,000)</p>
-<p>where K is accelerator and system capex, L the useful life in years, P the average IT power in kW, PUE the facility's power usage effectiveness, c the energy price per kWh, O annual hosting, network, software and staff opex, R the sustainable token rate per second at the target latency, and U the achieved utilization (0 to 1). No prices are assumed.</p></aside>
-<ul>
-<li><strong>Utilization dominates.</strong> U divides every cost term, so halving it doubles cost per token whatever the hardware.</li>
-<li><strong>Useful life is a judgment call.</strong> With an annual product cadence, depreciation assumptions are debated; shortening L from 6 to 4 years raises the capex term by half.</li>
-<li><strong>Performance per watt converts to opex.</strong> At fixed P, a chip with twice the tokens per joule doubles R and halves energy cost per token at a given electricity price.</li>
-<li><strong>R is not a constant.</strong> It rises with batch size until the latency target or KV-cache capacity binds (Section 2), so a decode-optimized chip with a higher K can win under tight latency targets and lose under loose ones.</li>
-</ul>
-<aside class="note exec"><span class="nl">For the executive</span><p>Two numbers decide most choices: cost per million useful tokens at your real batch size and utilization, and the engineering months needed to port and operate. Ask every vendor for both, measured on your workload.</p></aside>
+<aside class="note math"><span class="nl">Quick math</span><p>For one accelerator system over one year (illustrative),</p><p>Cost per million tokens = (K / L + P x PUE x c x 8,760 + O) / (R x U x 8,760 x 3,600 / 1,000,000)</p><p>where K is accelerator and system capex, L the useful life in years, P the average IT power in kW, PUE the facility's power usage effectiveness, c the energy price per kWh, O annual hosting, network, software and staff opex, R the sustainable token rate per second at the target latency, and U the achieved utilization (0 to 1). No prices are assumed.</p></aside>
+<p>Utilization dominates the result. U divides every cost term, so halving it doubles cost per token whatever the hardware. Useful life is a judgment call: with an annual product cadence, depreciation assumptions are debated, and shortening L from 6 to 4 years raises the capex term by half. Performance per watt converts directly to opex, because at fixed P a chip with twice the tokens per joule doubles R and halves energy cost per token at a given electricity price.</p>
+<p>The subtle term is R, which is not a constant. It rises with batch size until the latency target or KV-cache capacity binds (Section 2), so a decode-optimized chip with a higher K can win under tight latency targets and lose under loose ones. For an executive, two numbers decide most choices: cost per million useful tokens at the real batch size and utilization, and the engineering months needed to port and operate. Every vendor should be asked for both, measured on the actual workload.</p>
 <div class="part" id="part-c-three-success-cases"><b>Part C</b><span>Three success cases</span></div>
-<h2 id="15-success-cases">15. Success cases</h2>
-<p>The three cases cover the three dominant non-CPU accelerator classes in production (GPU, TPU and LPU) across three kinds of buyer: a financial institution, a hyperscaler and an inference service. Each follows the same structure: Context, Architecture, Results and Lessons; the finance case adds its regulatory drivers.</p>
+
+<h2 id="15-three-deployments-that-worked">15. Three deployments that worked</h2>
+<p>The three cases cover the three dominant non-CPU accelerator classes in production (GPU, TPU and LPU) across three kinds of buyer: a financial institution, a hyperscaler and an inference service.</p>
 <h3 id="151-financial-markets-gpus-for-risk-and-derivatives-pricing">15.1 Financial markets: GPUs for risk and derivatives pricing</h3>
-<p><strong>Context.</strong> Banks value large derivatives portfolios under thousands of market scenarios to compute risk sensitivities (Greeks) and valuation adjustments such as XVA. Independent Monte Carlo paths suit GPU throughput.</p>
-<p><strong>Architecture.</strong> A CPU host loads trades and market data; GPUs run path generation, pricing and adjoint algorithmic differentiation (AAD), which computes all sensitivities at a small multiple of the cost of one valuation (typical AAD cost ratio); the CPU aggregates and reports.</p>
+<p>Banks value large derivatives portfolios under thousands of market scenarios to compute risk sensitivities (Greeks) and valuation adjustments such as XVA. Independent Monte Carlo paths suit GPU throughput. In a typical architecture, a CPU host loads trades and market data; GPUs run path generation, pricing and adjoint algorithmic differentiation (AAD), which computes all sensitivities at a small multiple of the cost of one valuation (typical AAD cost ratio); and the CPU aggregates and reports.</p>
 <figure id="fig-case-financas"><img src="img/case-financas.jpg" alt="Case 1, financial markets: CPU host and GPU Monte Carlo with adjoint algorithmic differentiation for derivatives risk and XVA, the STAC-audited STAC-A2 benchmark on 8 H100 GPUs, published results from Scotiabank and Murex, and the regulatory drivers (FRTB, SR 26-2 model risk guidance, DORA and CMN 4,893)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 14.</b> Case 1, financial markets: CPU host and GPU Monte Carlo with adjoint algorithmic differentiation for derivatives risk and XVA, the STAC-audited STAC-A2 benchmark on 8 H100 GPUs, published results from Scotiabank and Murex, and the regulatory drivers (FRTB, SR 26-2 model risk guidance, DORA and CMN 4,893).</figcaption></figure>
 
-<p><strong>Results.</strong></p>
-<ul>
-<li><strong>STAC-A2 (STAC-audited).</strong> A Dell PowerEdge XE9680 with 8 H100 GPUs priced 561 options per second on the STAC-A2.β2.HPORTFOLIO.SPEED metric, and reached 364,945 options per kWh; Dell and STAC described it as the highest result publicly reported as of November 2023 <a class="cite" href="#ref-36">[36]</a>. STAC-A2 (Heston-model Monte Carlo Greeks for a path-dependent, multi-asset option with early exercise) is a benchmark, not a bank's production workload, and is not directly comparable with the XVA figures below.</li>
-<li><strong>Scotiabank (figures as reported by Risk.net in February 2021).</strong> Running AAD on GPUs in Azure since 2019, the bank reported GPUs 10x to 50x faster than CPUs and an XVA run of about 20 seconds on a normal day <a class="cite" href="#ref-49">[49]</a>.</li>
-<li><strong>Murex MX.3 on Grace Hopper.</strong> About 7x faster XVA and about 4x lower energy than CPU systems (vendor claim, 2024) <a class="cite" href="#ref-50">[50]</a>.</li>
-</ul>
-<p><strong>Regulatory drivers.</strong> Regulation drives much of this compute. Under the Basel market-risk standard (the Fundamental Review of the Trading Book), banks compute sensitivities under the standardized approach and, under internal models, expected shortfall over many full revaluations <a class="cite" href="#ref-58">[58]</a>; CVA capital adds counterparty-exposure simulation.</p>
-<p>Pricing models, AAD code and neural-network surrogates, such as Scotiabank's work with Riskfuel <a class="cite" href="#ref-49">[49]</a>, are models subject to model risk management: independent validation, monitoring and documentation. In the United States the reference is now the interagency guidance issued on 17 April 2026 (SR 26-2), which supersedes SR 11-7 and SR 21-8 <a class="cite" href="#ref-59">[59]</a>; generative models fall under the same governance where they meet its definition of a model. Risk in public cloud also brings in operational-resilience and outsourcing rules such as the EU's DORA <a class="cite" href="#ref-60">[60]</a> and, in Brazil, CMN Resolution 4,893/2021 on cloud contracting <a class="cite" href="#ref-61">[61]</a>.</p>
-<p><strong>Lessons.</strong> AAD and GPU parallelism multiply, and energy per option is now a reported metric. Accelerator options in finance now include TPUs; at least one large market maker is a named TPU customer <a class="cite" href="#ref-10">[10]</a>. For the most latency-critical order paths, firms typically use FPGAs or tuned CPUs with kernel-bypass networking; GPUs and TPUs serve risk, research and model training. Vendors now target microsecond-scale inference for market data: Nvidia reports single-digit-microsecond p99 latency on a GH200 in the STAC-audited STAC-ML Markets (Inference) benchmark <a class="cite" href="#ref-62">[62]</a>.</p>
+<p>The audited evidence comes from STAC-A2. A Dell PowerEdge XE9680 with 8 H100 GPUs priced 561 options per second on the STAC-A2.β2.HPORTFOLIO.SPEED metric and reached 364,945 options per kWh; Dell and STAC described it as the highest result publicly reported as of November 2023 <a class="cite" href="#ref-36">[36]</a>. STAC-A2 (Heston-model Monte Carlo Greeks for a path-dependent, multi-asset option with early exercise) is a benchmark, not a bank's production workload, and it is not directly comparable with the XVA figures that follow.</p>
+<p>The remaining evidence is self-reported, by a bank and by a vendor. According to Risk.net in February 2021, Scotiabank had been running AAD on GPUs in Azure since 2019 and reported GPUs 10x to 50x faster than CPUs, with an XVA run of about 20 seconds on a normal day <a class="cite" href="#ref-49">[49]</a>. Murex reports about 7x faster XVA and about 4x lower energy than CPU systems for MX.3 on Grace Hopper (vendor claim, 2024) <a class="cite" href="#ref-50">[50]</a>.</p>
+<p>Regulation drives much of this compute. Under the Basel market-risk standard (the Fundamental Review of the Trading Book), banks compute sensitivities under the standardized approach and, under internal models, expected shortfall over many full revaluations <a class="cite" href="#ref-58">[58]</a>; CVA capital adds counterparty-exposure simulation. The models themselves are regulated too. Pricing models, AAD code and neural-network surrogates, such as Scotiabank's work with Riskfuel <a class="cite" href="#ref-49">[49]</a>, are models subject to model risk management: independent validation, monitoring and documentation. In the United States the reference is now the interagency guidance issued on 17 April 2026 (SR 26-2), which supersedes SR 11-7 and SR 21-8 <a class="cite" href="#ref-59">[59]</a>; generative models fall under the same governance where they meet its definition of a model. Running risk in public cloud also brings in operational-resilience and outsourcing rules such as the EU's DORA <a class="cite" href="#ref-60">[60]</a> and, in Brazil, CMN Resolution 4,893/2021 on cloud contracting <a class="cite" href="#ref-61">[61]</a>.</p>
+<p>AAD and GPU parallelism multiply, and energy per option is now a reported metric. Accelerator options in finance also include TPUs; at least one large market maker is a named TPU customer <a class="cite" href="#ref-10">[10]</a>. For the most latency-critical order paths, firms typically use FPGAs or tuned CPUs with kernel-bypass networking, while GPUs and TPUs serve risk, research and model training. Vendors now target microsecond-scale inference for market data: Nvidia reports single-digit-microsecond p99 latency on a GH200 in the STAC-audited STAC-ML Markets (Inference) benchmark <a class="cite" href="#ref-62">[62]</a>.</p>
 <aside class="note warn"><span class="nl">Caution</span><p>We found no audited STAC-A2 result on Blackwell, and no public source on GPU use at B3, Brazil's exchange.</p></aside>
 <h3 id="152-google-training-gemini-on-tpu-superpods-then-selling-the-capacity">15.2 Google: training Gemini on TPU superpods, then selling the capacity</h3>
-<p><strong>Context.</strong> Google trains Gemini on its own chips, co-designing silicon, compiler and model.</p>
-<p><strong>Architecture.</strong> Gemini 2.0 was trained on Trillium <a class="cite" href="#ref-24">[24]</a>. Ironwood is described as the hardware behind Gemini "from massive-scale training to inference", with JAX, XLA, Pathways, MaxText and vLLM TPU <a class="cite" href="#ref-8">[8]</a>. Cubes of 64 chips are joined by optical circuit switches into 9,216-chip superpods; failed cubes are swapped out by reconfiguring optics <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>Google trains Gemini on its own chips, co-designing silicon, compiler and model. Gemini 2.0 was trained on Trillium <a class="cite" href="#ref-24">[24]</a>. Ironwood is described as the hardware behind Gemini "from massive-scale training to inference", with JAX, XLA, Pathways, MaxText and vLLM TPU <a class="cite" href="#ref-8">[8]</a>. Cubes of 64 chips are joined by optical circuit switches into 9,216-chip superpods, and failed cubes are swapped out by reconfiguring optics <a class="cite" href="#ref-8">[8]</a>.</p>
 <figure id="fig-case-tpu"><img src="img/case-tpu.jpg" alt="Case 2, Google: Gemini trained on TPUs, from Trillium to Ironwood superpods of 9,216 chips joined by optical circuit switches, and the commercialization of TPU capacity to Anthropic, Meta (reported) and Citadel Securities." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 15.</b> Case 2, Google: Gemini trained on TPUs, from Trillium to Ironwood superpods of 9,216 chips joined by optical circuit switches, and the commercialization of TPU capacity to Anthropic, Meta (reported) and Citadel Securities.</figcaption></figure>
 
-<p><strong>Results.</strong></p>
-<ul>
-<li>Ironwood: superpod figures as in Section 9, with 10x the peak of v5p (vendor) <a class="cite" href="#ref-8">[8]</a>; Trillium: 4.7x peak per chip versus v5e and scale-out beyond 100,000 chips <a class="cite" href="#ref-24">[24]</a>.</li>
-<li>Commercialization: Anthropic and Meta (Section 5); Broadcom lists Anthropic among buyers of TPU systems <a class="cite" href="#ref-39">[39]</a>; Citadel Securities on TPU 8 <a class="cite" href="#ref-10">[10]</a>.</li>
-</ul>
-<p><strong>Lessons.</strong> Owning the full stack produced a credible alternative to the GPU. A captive chip becomes a product once its software is portable enough for outsiders.</p>
+<p>Ironwood delivers the superpod figures given in Section 9, with 10x the peak of v5p (vendor) <a class="cite" href="#ref-8">[8]</a>, while Trillium offered 4.7x peak per chip versus v5e and scale-out beyond 100,000 chips <a class="cite" href="#ref-24">[24]</a>. Commercially, beyond the Anthropic agreement and the reported Meta rental of Section 5, Broadcom lists Anthropic among buyers of TPU systems <a class="cite" href="#ref-39">[39]</a>, and Citadel Securities is named on TPU 8 <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>Our reading is that owning the full stack produced a credible alternative to the GPU, and that a captive chip becomes a product once its software is portable enough for outsiders.</p>
 <h3 id="153-real-time-inference-on-the-groq-lpu">15.3 Real-time inference on the Groq LPU</h3>
-<p><strong>Context.</strong> Interactive users perceive per-token speed, which GroqCloud was built to sell.</p>
-<p><strong>Architecture.</strong> Models are compiled into static schedules across hundreds of SRAM-only TSP chips linked by a compiler-scheduled network <a class="cite" href="#ref-18">[18]</a>; a conventional front end handles the API.</p>
+<p>Interactive users perceive per-token speed, which GroqCloud was built to sell. Models are compiled into static schedules across hundreds of SRAM-only TSP chips linked by a compiler-scheduled network <a class="cite" href="#ref-18">[18]</a>, while a conventional front end handles the API.</p>
 <figure id="fig-case-lpu"><img src="img/case-lpu.jpg" alt="Case 3, real-time inference on Groq LPUs: SRAM-only chips in a compiler-scheduled pipeline behind GroqCloud, from 241 tokens per second in 2024 to 13 data centers in 2026, and the Nvidia license, in a deal reported at about USD 20 billion, that brought the design into the Groq 3 LPX rack." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 16.</b> Case 3, real-time inference on Groq LPUs: SRAM-only chips in a compiler-scheduled pipeline behind GroqCloud, from 241 tokens per second in 2024 to 13 data centers in 2026, and the Nvidia license, in a deal reported at about USD 20 billion, that brought the design into the Groq 3 LPX rack.</figcaption></figure>
 
-<p><strong>Results.</strong></p>
-<ul>
-<li>In the first independent LLM benchmark (Artificial Analysis, February 2024), GroqCloud served Llama 2 Chat 70B at 241 tokens per second, more than twice other providers <a class="cite" href="#ref-26">[26]</a>.</li>
-<li>By June 2026, GroqCloud ran across 13 data centers for 5 million developers and targeted 200 MW by 2027 (company figures) <a class="cite" href="#ref-40">[40]</a>; Bell Canada chose Groq as exclusive inference provider, starting with a 7 MW site in Kamloops <a class="cite" href="#ref-52">[52]</a>.</li>
-<li>Nvidia licensed the technology in December 2025 (Section 11) and ships it as the Groq 3 LPX <a class="cite" href="#ref-12">[12]</a>.</li>
-</ul>
-<p><strong>Lessons.</strong> SRAM-first designs led early independent per-user speed tests <a class="cite" href="#ref-26">[26]</a>, and Nvidia licensed the technology in a deal reported at about USD 20 billion <a class="cite" href="#ref-11">[11]</a>. Service latency still depends on the whole stack: in the test of Section 4, Groq's TTFT trailed Cerebras.</p>
+<p>In the first independent LLM benchmark (Artificial Analysis, February 2024), GroqCloud served Llama 2 Chat 70B at 241 tokens per second, more than twice other providers <a class="cite" href="#ref-26">[26]</a>. By June 2026 GroqCloud ran across 13 data centers for 5 million developers and targeted 200 MW by 2027 (company figures) <a class="cite" href="#ref-40">[40]</a>, and Bell Canada chose Groq as exclusive inference provider, starting with a 7 MW site in Kamloops <a class="cite" href="#ref-52">[52]</a>. Nvidia had licensed the technology in December 2025 (Section 11) and ships it as the Groq 3 LPX <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>SRAM-first designs led early independent per-user speed tests <a class="cite" href="#ref-26">[26]</a> and drew a license deal reported at about USD 20 billion <a class="cite" href="#ref-11">[11]</a>. Yet service latency still depends on the whole stack: in the test of Section 4, Groq's TTFT trailed Cerebras.</p>
 <h2 id="16-conclusion-no-single-winner">16. Conclusion: no single winner</h2>
-<p>The infographic's six panels describe six real roles; the corrections above sharpen them. The CPU orchestrates and serves as a memory tier; the GPU remains the general-purpose engine; the TPU has become a merchant alternative; the NPU moves inference onto devices; the LPU buys per-user speed with chip count; the DPU makes multi-tenant factories secure.</p>
-<p>Three measures decide among them: cost per useful token at real batch sizes and utilization, performance per watt under real power limits, and software maturity measured in engineering months. Peak TOPS, on its own, decides little. Each class also has a clear "not worth it" zone, set out in the "Avoid when" row of Section 14; buying inside that zone is the most common way to overpay for AI silicon.</p>
+<p>The infographic's six panels describe six real roles; the corrections above sharpen them. The CPU orchestrates and serves as a memory tier; the GPU remains the general-purpose engine; the TPU has become a merchant alternative; the NPU moves inference onto devices; the LPU buys per-user speed with chip count; and the DPU makes multi-tenant factories secure.</p>
+<p>Three measures decide among them: cost per useful token at real batch sizes and utilization, performance per watt under real power limits, and software maturity measured in engineering months. Peak TOPS, on its own, decides little. Each class also has a clear "not worth it" zone, set out in the "Avoid when" row of Section 14, and buying inside that zone is the most common way to overpay for AI silicon.</p>
 <p>As of December 2026, racks increasingly mix several classes behind one fabric, and competition is moving from the chip to the system: interconnect, memory hierarchy and scheduling software.</p>
 <p class="disclaimer"><strong>Disclaimer.</strong> This article is for information only and is not investment advice.</p>
 </article>
