@@ -86,6 +86,21 @@ if (fs.existsSync('./img')) {
 if (fs.existsSync('./blog')) {
     fs.cpSync('./blog', path.join(distDir, 'blog'), { recursive: true });
     console.log(`${colors.green}✓${colors.reset} Seção blog/ copiada`);
+
+    // Barra de navegação fixa (Home / Articles / título) em todas as páginas de artigo.
+    // Fonte única: tools/site-nav.js (também usada pelo server.js no preview local).
+    const { injectSiteNav, isArticlePage } = require('./tools/site-nav');
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
+        const p = path.join(dir, e.name);
+        return e.isDirectory() ? walk(p) : [p];
+    });
+    let navCount = 0;
+    walk(path.join(distDir, 'blog')).filter(isArticlePage).forEach((file) => {
+        const html = fs.readFileSync(file, 'utf8');
+        const out = injectSiteNav(html);
+        if (out !== html) { fs.writeFileSync(file, out); navCount++; }
+    });
+    console.log(`${colors.green}✓${colors.reset} Navegação do site aplicada a ${navCount} artigo(s)`);
 }
 
 // server.js NÃO é copiado: o servidor HTTPS local é apenas para desenvolvimento.

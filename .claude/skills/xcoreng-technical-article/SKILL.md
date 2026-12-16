@@ -93,10 +93,16 @@ Web page (`template.html` + `build.py`, or the site template in `.copilot/ARTICL
 - Print CSS for A4 PDF (hide toc and copy buttons, keep hero colors with print-color-adjust, expand toggles).
 - Mobile: check at 390px width; tables scroll, no horizontal page overflow.
 
+Site navigation and article list (owned by the Site Navigation agent, spec in `.claude/agents/site-navigation.md`):
+- Every article page gets the sticky xCoreng site bar: logo to Home, breadcrumb Home / Articles / article title (`aria-current="page"`), an "All articles" button, a Home link on mobile, a skip link to `#main` and a thin reading-progress line. The bar is injected at build time by `tools/site-nav.js` (used by `build.js` and `server.js`); never hand-write it in an article and never add a hero link row. The article only needs a good `<title>` (it becomes the breadcrumb) and one `<main>`.
+- The section menu (`nav.toc`) stays sticky at 900px and wider; the shared CSS offsets it below the bar and sets `scroll-padding-top` so anchor jumps land below both.
+- The article list `blog/articles/index.html` is paginated by `blog/pagination.js`: `data-page-size="6"` on `ul.article-list`, newest card first, Previous / numbered pages / Next with `aria-current="page"`, a "Showing X–Y of N articles" live status, `?page=N` in the URL with back/forward support. Without JavaScript all cards stay listed. Adding an article means adding its card at the top of the list; never edit the pagination by hand.
+
 ## 6. Build and verify
 - `node --check` + `render.sh` for every figure and the cover; inspect each PNG.
 - Build the page and check word count, figures, refs, notes.
 - Headless screenshots of the page (top, middle, blocks, author, toggles closed and open) in light and dark, desktop and 390px.
+- Site navigation check on the built `dist/`: the new article shows the sticky bar (`grep -c data-xc-sitebar` = 1), Tab order is skip link, logo, breadcrumb, All articles, section menu; an anchor jump is not hidden under the bar; the list page shows the new card first and the pager count is right.
 - PDF: Chrome `--print-to-pdf` (A4); check the first pages and that glossary/references print expanded.
 - Dash grep = 0 in MD, HTML and post text.
 - After deploy, run the article URL through LinkedIn Post Inspector (https://www.linkedin.com/post-inspector/) and confirm the large card with the cover.

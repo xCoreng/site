@@ -2,6 +2,7 @@ const https = require('https');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
+const { injectSiteNav, isArticlePage } = require('./tools/site-nav');
 
 const HTTP_PORT = 3000;
 const HTTPS_PORT = 3443;
@@ -66,6 +67,11 @@ const requestHandler = (req, res) => {
             }
         } else {
             res.writeHead(200, { 'Content-Type': contentType });
+            // Preview local igual à produção: injeta a barra de navegação nos artigos.
+            if (isArticlePage(filePath)) {
+                res.end(injectSiteNav(content.toString('utf8')), 'utf-8');
+                return;
+            }
             res.end(content, 'utf-8');
         }
     });

@@ -7,7 +7,8 @@
 ## Where an article lives
 - Path: `/blog/articles/{GUID}/{short-slug}/index.html` (new GUID per article, short semantic slug, e.g. `hft-on-fpga`).
 - Images sit next to it in `img/`; reference them with relative paths (`img/cover.jpg`).
-- Add a card for the article to `blog/articles/index.html`.
+- Add a card for the article to `blog/articles/index.html`. Put it first in `ul.article-list` (newest first); `blog/pagination.js` paginates the list automatically (`data-page-size`, 6 per page).
+- Do not hand-write site navigation in the article: `build.js` injects the sticky site bar (Home / Articles / title, skip link) from `tools/site-nav.js`. See `.claude/agents/site-navigation.md`.
 - Keep the article's own design. Add only the site links (Home, Articles) and the meta tags below.
 
 ## End-of-article structure
