@@ -10,6 +10,7 @@ End-to-end workflow for every xCoreng Technologies article, so all papers share 
 Reusable toolkit: versioned in the site repository xCoreng/site at `.claude/skills/xcoreng-technical-article/toolkit/` (next to this SKILL.md) and mirrored in project files at `/mnt/project-files/artigo-hft-fpga/toolkit/` (template.html, build.py, render.sh, agente-escritor.md, fig/lib.js, fig/icons.js, fig/head.html, fig/fonts, fig/tiles.png, and 11 example figure scripts). The site's article template and conventions are in the repo at `.copilot/ARTICLES.md`. Copy the toolkit to a fresh working folder and adapt paths; never rebuild the look from scratch.
 
 ## 0. Absolute rules
+- Never write an executive summary section (or any equivalent summary section) in an article; the lead paragraph opens the article and the numbered sections follow (Alexandre, 17 Dec 2026).
 - Never use the em dash or en dash in any text (article, captions, figures, post, replies). Use commas, parentheses or periods. Grep the final HTML/MD for both characters before publishing: the count must be 0.
 - Article language: formal technical English (technology + financial markets register), unless Alexandre asks otherwise. Talk to Alexandre in Portuguese.
 - Never infer pronouns for Alexandre; repeat the name instead.
@@ -53,7 +54,7 @@ Web-search to verify and enrich every technical and regulatory claim, following 
 ## 4. Article structure (in this order)
 1. Title + subtitle ("X: Y" form).
 2. Header byline with Alexandre's photo (see section 8), date, reading time.
-3. Lead paragraph (rendered large).
+3. Lead paragraph (rendered large). No executive summary: never add an "Executive summary" section (or any equivalent summary section such as "Summary" or "Key takeaways"), and no table of contents entry for one. The lead paragraph is the only introduction; the first numbered section follows it directly.
 4. Sections as H2; a "journey" or core section split into numbered blocks (H3), each with 4 bold items (What it does / Key detail / Latency or cost / Pitfall) rendered as a 2x2 card grid.
 5. Callouts as blockquotes starting with `**In practice:**`, `**Caution:**`, `**For the executive:**`, `**Quick math:**`.
 6. Figures inserted with markers `{{FIG:id}}`; captions in `figure-captions.md` as `id: Figure N. caption`.
