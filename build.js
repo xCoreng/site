@@ -84,6 +84,14 @@ if (fs.existsSync('./img')) {
 
 // Copiar seção de artigos (blog/) mantendo a estrutura de pastas
 if (fs.existsSync('./blog')) {
+    // Regras de layout dos artigos (menu de seções etc.): falha o build se alguma for quebrada.
+    const { checkAll } = require('./tools/check-articles');
+    const failedArticles = checkAll('./blog');
+    if (failedArticles) {
+        console.error(`✗ ${failedArticles} artigo(s) fora das regras de layout (ver acima)`);
+        process.exit(1);
+    }
+
     fs.cpSync('./blog', path.join(distDir, 'blog'), { recursive: true });
     console.log(`${colors.green}✓${colors.reset} Seção blog/ copiada`);
 
