@@ -18,6 +18,11 @@ function isArticlePage(filePath) {
     return ARTICLE_PATH.test(filePath);
 }
 
+// Article pages carry the reading column (<article>); the list page does not.
+function isArticleHtml(html) {
+    return /<article\b/i.test(html);
+}
+
 function articleTitle(html) {
     const m = html.match(/<title>([\s\S]*?)<\/title>/i);
     const raw = m ? m[1].replace(/\s+/g, ' ').trim() : 'Article';
@@ -52,7 +57,10 @@ function injectSiteNav(html) {
     if (html.includes(MARKER)) return html;
     if (!/<body[^>]*>/i.test(html)) return html;
 
+    // article-layout.css carries the reading width and section menu rules for every article,
+    // so a page built from an older template still gets the current layout.
     const head = '<link rel="stylesheet" href="/blog/site-nav.css">' +
+        (isArticleHtml(html) ? '<link rel="stylesheet" href="/blog/article-layout.css">' : '') +
         '<script src="/blog/site-nav.js" defer></script>';
     let out = /<\/head>/i.test(html)
         ? html.replace(/<\/head>/i, head + '</head>')
