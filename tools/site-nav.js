@@ -54,7 +54,9 @@ function barMarkup(title, target) {
 
 // Returns the page with the site bar, its stylesheet and script; unchanged if already present.
 function injectSiteNav(html) {
-    if (html.includes(MARKER)) return html;
+    // Look for the bar itself (an element carrying the attribute), not just the text: a page
+    // script may mention the marker, as the zoom fallback in newer articles does.
+    if (new RegExp('<[a-z][^>]*\\s' + MARKER + '[\\s>=]', 'i').test(html)) return html;
     if (!/<body[^>]*>/i.test(html)) return html;
 
     // article-layout.css carries the reading width and section menu rules for every article,
