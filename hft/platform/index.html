@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The xCoreng HFT signal and execution platform | xCoreng</title>
+<meta name="description" content="The HFT platform xCoreng is building: market data from any source, Renko and time candles identical to Profit in isolated threads, 84 indicators and the xCTL language, one order manager with inline risk, a neutral gateway with routes to any exchange, and the Exchange SIM.">
+<meta name="theme-color" content="#070D24">
+<link rel="canonical" href="https://xcoreng.com/hft/platform/">
+<link rel="icon" type="image/png" href="/img/Logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/css/xcoreng.css">
+<link rel="stylesheet" href="/blog/site-nav.css">
+<link rel="stylesheet" href="/hft/hft.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng">
+<meta property="og:url" content="https://xcoreng.com/hft/platform/">
+<meta property="og:title" content="The xCoreng HFT signal and execution platform | xCoreng">
+<meta property="og:description" content="The HFT platform xCoreng is building: market data from any source, Renko and time candles identical to Profit in isolated threads, 84 indicators and the xCTL language, one order manager with inline risk, a neutral gateway with routes to any exchange, and the Exchange SIM.">
+<meta property="og:image" content="https://xcoreng.com/img/Logo.png">
+<meta name="twitter:card" content="summary">
+</head>
+<body>
+<a class="xc-skip" href="#main">Skip to content</a>
+<header class="xc-sitebar">
+<div class="xc-sitebar-in">
+<a class="xc-brand" href="/" aria-label="xCoreng home"><img src="/img/Logo.png" alt="" width="26" height="27"><span>xCoreng</span></a>
+<nav class="xc-crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/hft/">HFT</a></li><li><span aria-current="page">The xCoreng platform</span></li></ol></nav>
+<nav class="xc-links" aria-label="Site"><a href="/">Home</a><a href="/hft/">HFT</a><a href="/blog/articles/">Articles</a></nav>
+</div>
+</header>
+<header class="h-hero">
+<div class="hw">
+<div>
+<p class="h-eyebrow">HFT guide · 04 · The xCoreng platform</p>
+<h1>The xCoreng <em>HFT platform</em></h1>
+<p class="h-lead">Market data from any source becomes Renko bricks and time candles, each computed in its own thread; indicators and consolidated signals become orders through a single order manager with inline risk; a neutral gateway delivers them over the configured route. In this phase no order reaches a real exchange: everything is tested, calibrated and homologated in the Exchange SIM.</p>
+<div class="h-meta"><span>In development and consolidation</span><span>C++20</span><span>Docker</span><span>Exchange SIM first</span></div>
+</div>
+
+</div>
+</header>
+<nav class="h-tabs" aria-label="HFT guide"><ol><li><a href="/hft/"><b>01</b>What is HFT</a></li><li><a href="/hft/how-it-works/"><b>02</b>How it works</a></li><li><a href="/hft/strategies/"><b>03</b>Strategies and uses</a></li><li><a href="/hft/platform/" aria-current="page"><b>04</b>The xCoreng platform</a></li><li><a href="/hft/glossary/"><b>05</b>Glossary</a></li></ol></nav>
+<div class="h-body">
+<aside class="h-toc" aria-label="On this page"><p>On this page</p><ol><li><a href="#status">Where it stands</a></li><li><a href="#stages">Five stages, always in the same order</a></li><li><a href="#architecture">Architecture: from source to order</a></li><li><a href="#series">Series and Renko, identical to the trader's charts</a></li><li><a href="#signals">Indicators, footprint and the xCTL language</a></li><li><a href="#orders">One order manager, one gateway, any route</a></li><li><a href="#risk">Risk inline and a three-layer kill switch</a></li><li><a href="#sim">The Exchange SIM</a></li><li><a href="#access">Access levels</a></li><li><a href="#data">Services, data, audit and observability</a></li><li><a href="#ai">AI agents on the cold path</a></li><li><a href="#screens">Screens: 16 screens in 12 tabs</a></li><li><a href="#team">An agent team behind the project</a></li><li><a href="#roadmap">Roadmap</a></li></ol></aside>
+<main class="h-main" id="main">
+<section id="status">
+<h2><span class="xc-num">1</span>Where it stands</h2>
+<p>The platform is being built and consolidated in phases, each ending with something testable. Today the gateway talks only to the Exchange SIM. What is already done and validated:</p>
+<div class="stats">
+  <div class="stat"><b><i>235/235</i></b><span>Renko bricks identical to Profit, WINFUT 15R, 18 Dec 2026</span></div>
+  <div class="stat"><b><i>7,920</i></b><span>of 7,921 time candles identical to Profit exports, five instruments</span></div>
+  <div class="stat"><b><i>4.7M</i></b><span>trades in the session used to derive and check the Renko rule</span></div>
+  <div class="stat"><b><i>4,272</i></b><span>candles from 12 threads equal, field by field, to a single-thread run</span></div>
+</div>
+<div class="call mint"><p><strong>The thesis in one line:</strong> one event contract for any source, a deterministic engine per instrument, Renko computed in memory from the live flow, risk inside the order path and one order contract for any route. Latency comes from where the server is, not from the code; the code only must not waste it.</p></div>
+</section>
+
+<section id="stages">
+<h2><span class="xc-num">2</span>Five stages, always in the same order</h2>
+<p>Everything is keyed by (exchange, instrument), and every step runs in the same order for every event.</p>
+<ol class="flow" style="--n:5">
+  <li><b>Acquisition</b><span>full book and every trade from any source, translated to one MarketEvent</span></li>
+  <li><b>Series</b><span>Renko and time candles per instrument from a mapping table, one thread each</span></li>
+  <li><b>Signals</b><span>indicators on bricks, candles, book and trades; deterministic consolidated signal</span></li>
+  <li class="hot"><b>Order manager</b><span>one standard OrderCommand, inline risk before every send</span></li>
+  <li class="sim"><b>Gateway and routes</b><span>one active route per instrument; today the Exchange SIM</span></li>
+</ol>
+</section>
+
+<section id="architecture">
+<h2><span class="xc-num">3</span>Architecture: from source to order</h2>
+<p>Sources arrive through independent adapters and converge in a single translation stage. From there, the in-memory flow feeds the per-instrument engine. Decisions become orders in the order manager, which speaks one standard, and go to a neutral gateway that picks the route; one adapter per route does the protocol translation.</p>
+<div class="arch" role="img" aria-label="Architecture: sources (B3 PUMA UMDF, Profit DLL, Cedro, Binance, external signals) feed acquisition adapters, then Process and Translate, then the instrument engine (sequence guard, MBO book, series, indicators, models, consolidator, order manager with inline risk), then the order gateway, then routes, with Exchange SIM active today and real routes later.">
+  <div class="col"><p>Sources</p>
+    <div class="n">B3 · PUMA<small>Binary UMDF, MBO</small></div>
+    <div class="n">B3 · Profit DLL<small>Windows bridge</small></div>
+    <div class="n">B3 · Cedro<small>data feed</small></div>
+    <div class="n">Binance<small>open API</small></div>
+    <div class="n">External signals<small>NDJSON over TCP</small></div>
+  </div>
+  <div class="col"><p>Acquisition</p>
+    <div class="n">Data receive<small>one adapter per source</small></div>
+    <div class="n">Process &amp; Translate<small>validate · fixed point · (exchange, asset)</small></div>
+    <div class="n">MarketEvent<small>one contract, fixed size</small></div>
+  </div>
+  <div class="col"><p>Instrument engine</p>
+    <div class="n">Sequence guard<small>stale · gap</small></div>
+    <div class="n">Book<small>MBO / L1</small></div>
+    <div class="n">Series processors<small>Renko + candles, 1 thread each</small></div>
+    <div class="n">Indicators and models<small>O(1) per event, votes with TTL</small></div>
+    <div class="n">Consolidator<small>hysteresis</small></div>
+    <div class="n hot">Order manager<small>inline risk</small></div>
+  </div>
+  <div class="col"><p>Gateway</p>
+    <div class="n">Order gateway<small>routes · ids · states</small></div>
+    <div class="n">Throttle<small>reserved quota for cancels</small></div>
+    <div class="n">Reconciliation<small>stop on divergence</small></div>
+  </div>
+  <div class="col"><p>Routes</p>
+    <div class="n on">Exchange SIM<small>active today</small></div>
+    <div class="n off">B3 · PUMA<small>EntryPoint</small></div>
+    <div class="n off">B3 · Profit DLL<small>bridge</small></div>
+    <div class="n off">B3 · Cedro</div>
+    <div class="n off">Binance<small>testnet</small></div>
+    <div class="n off">Nasdaq<small>OUCH</small></div>
+  </div>
+</div>
+<div class="arch-cold"><p>Off the critical path</p><span>Data Consolidated journal</span><span>Renko Data</span><span>Order journal</span><span>Metrics and latency</span><span>Catalog per session</span><span>SIM journal</span></div>
+<h3>Any source, one contract</h3>
+<p>A source is accepted only if it delivers, for an instrument on an exchange, the full order book and every trade with the aggressor side, plus gap detection and recovery. B3 can be read through PUMA (Binary UMDF), the Nelogica Profit DLL or Cedro; Binance through its open API; and recorded journals for replay. None of that changes the strategy, the Renko or the risk: only the adapter changes. Two sources for the same instrument are never mixed in the same book.</p>
+<h3>Rules for the critical path</h3>
+<ul class="dots">
+<li>One process, one thread per core, lock-free SPSC queues between stages; no syscalls or allocation after warm-up.</li>
+<li>Prices and quantities are 64-bit fixed-point integers; events are fixed size and trivially copyable.</li>
+<li>The clock is the event time, so the same input file always produces the same bricks, signals and orders.</li>
+<li>Back-pressure instead of dropping data: a full queue makes the producer wait, and every drop is counted and alerted.</li>
+<li>DDD, Clean Architecture and CQRS in full on the cold path; simple structs and a single owner per state on the hot path.</li>
+</ul>
+</section>
+
+<section id="series">
+<h2><span class="xc-num">4</span>Series and Renko, identical to the trader's charts</h2>
+<p>Each timeframe of each instrument on each exchange is computed by its own <strong>series processor</strong> in its own thread: B3 · WINFUT · 1 min, B3 · WINFUT · 5 min, B3 · WINFUT · 15R, B3 · DOLFUT · 1 min and so on. The processor owns its builder, its indicators and its queues; nothing mutable is shared, so one instrument or timeframe never waits for another.</p>
+<ol class="flow" style="--n:4">
+  <li><b>Feed thread</b><span>copies each 88-byte trade to every subscribed series</span></li>
+  <li><b>Series processors</b><span>Renko or candle builder plus its indicators, one thread each</span></li>
+  <li><b>Sequences</b><span>each brick and candle carries the first and last trade it contains</span></li>
+  <li><b>Decision thread</b><span>aligns a 1 min candle and a 15R brick exactly</span></li>
+</ol>
+<p>A mapping table lists, per (exchange, instrument), every Renko and time candle to compute (1 to 60 minutes and daily). Fast series that feed decisions get dedicated cores with busy polling; slow context series share cores. The Renko rule was derived from a full session's times and trades and checked against the Profit 15R chart of the same day: <strong>235 of 235 bricks identical</strong> in direction and order. WDO 4R, BITFUT 16R, PETR4 4R and WSFUT 16R were checked too. Time candles follow Profit's rules (start on multiples of the interval, no empty candles, closing auction folded into the last continuous candle) and matched <strong>7,920 of 7,921</strong> candles across WINFUT, DOLFUT, PETR4, BITFUT and WSPFUT.</p>
+</section>
+
+<section id="signals">
+<h2><span class="xc-num">5</span>Indicators, footprint and the xCTL language</h2>
+<div class="stats">
+  <div class="stat"><b><i>84</i></b><span>indicators in the catalog</span></div>
+  <div class="stat"><b>50</b><span>technical indicators</span></div>
+  <div class="stat"><b>24</b><span>flow, levels and market indicators</span></div>
+  <div class="stat"><b>10</b><span>footprint and order flow indicators</span></div>
+</div>
+<p>Indicators are computed incrementally, bar by bar, in the thread of the series that feeds them, configured per (exchange, instrument, interval, type). Footprint and order flow use only trade-by-trade data with the aggressor side; a footprint intelligence engine votes in the consolidator but never sends orders by itself.</p>
+<p>Custom indicators and strategies are written in <strong>xCTL</strong>, the platform's own language, compiled to WebAssembly by a compiler written in Rust and run in a sandbox inside the series thread, with a fuel limit per bar and no access to network, files or wall clock. A script with a bug cannot bring a series down, and the same script gives the same result in replay and live. A visual strategy builder generates xCTL that can be edited by hand.</p>
+<p>Any series in the mapping table can generate orders. The chain is always the same, each object in its own bounded context:</p>
+<div class="chain" aria-label="Signal to order chain"><span>Signal</span><i>&rarr;</i><span>OrderIntent</span><i>&rarr;</i><span>Risk inline</span><i>&rarr;</i><span>OrderCommand</span><i>&rarr;</i><span>Gateway</span><i>&rarr;</i><span>ExecutionEvent</span></div>
+<p>A signal has no quantity and no account, so indicators and xCTL scripts are reused in backtest, screens and several accounts. Positions are kept per (account, portfolio, instrument), as on B3.</p>
+</section>
+
+<section id="orders">
+<h2><span class="xc-num">6</span>One order manager, one gateway, any route</h2>
+<p>Orders cross three layers, always in this order: <strong>order manager &rarr; order gateway &rarr; exchange route</strong>. The strategy talks only to the order manager, in one standard (OrderCommand out, ExecutionEvent back). The gateway keeps what is common to every venue: client order ids, a canonical state machine with FIX semantics, idempotency, instrument filters, throttle and reconciliation. Each route has an adapter that only translates protocol, session, ids, types and codes.</p>
+<div class="tw"><table class="xc-table">
+<thead><tr><th>Route</th><th>Exchange</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>Exchange SIM</td><td>Simulated B3 (b3-puma profile)</td><td>Active, the default venue until homologation</td></tr>
+<tr><td>PUMA · Binary EntryPoint</td><td>B3</td><td>Planned, after B3 certification</td></tr>
+<tr><td>Profit DLL bridge</td><td>B3</td><td>Planned, Windows bridge process</td></tr>
+<tr><td>Cedro</td><td>B3</td><td>Planned</td></tr>
+<tr><td>Binance</td><td>Binance Spot or USDⓈ-M</td><td>Planned, testnet first</td></tr>
+<tr><td>Nasdaq · OUCH</td><td>Nasdaq</td><td>Planned</td></tr>
+</tbody></table></div>
+<p>Changing route means changing the adapter and the catalog, never the strategy or the risk. A route table links each instrument to one active route at a time, so a route switch cannot duplicate orders. Denied (a local decision: risk, filter or throttle) is kept apart from Rejected (the venue's answer). An order whose confirmation does not arrive becomes Uncertain and is never resent blindly; the gateway asks the venue and reconciles.</p>
+</section>
+
+<section id="risk">
+<h2><span class="xc-num">7</span>Risk inline and a three-layer kill switch</h2>
+<p>Every new order or change is checked in the order manager shard that owns the account and instrument, before the gateway:</p>
+<ul class="chips"><li>max order size</li><li>max position per portfolio and account</li><li>no crossing with another portfolio</li><li>price band vs last or mid</li><li>orders per second</li><li>open orders</li><li>max daily loss, realized + open</li></ul>
+<div class="cards">
+  <div class="card warn"><span class="tag">Layer 1</span><h3>Manual</h3><p>A person stops everything. Only a human action releases it.</p></div>
+  <div class="card amber"><span class="tag">Layer 2</span><h3>Automatic, in the platform</h3><p>Limits breached trigger the gateway's cancel-all and block new orders.</p></div>
+  <div class="card amber"><span class="tag">Layer 3</span><h3>At the venue</h3><p>Where the venue offers it: Cancel on Disconnect on B3, countdownCancelAll on Binance USDⓈ-M.</p></div>
+</div>
+<p>Cancels and mass cancels skip the risk checks and have reserved throughput: reducing exposure is never blocked. Positions are reconciled at start and continuously; if they diverge, the platform stops and does not send automatic orders to "fix" them. The correction is human.</p>
+</section>
+
+<section id="sim">
+<h2><span class="xc-num">8</span>The Exchange SIM</h2>
+<p>The Exchange SIM is a simulated venue, part of the platform, that emulates PUMA/B3 to test, calibrate, validate and homologate the system without connecting to B3. It speaks the same order contract and the same market data contract as real venues, so for the strategy, the risk and the gateway there is no difference. It does not replace B3 certification; it reduces the risk of getting there.</p>
+<div class="cards">
+  <div class="card mint"><span class="tag">Mode 1 · default</span><h3>Replay with shadow book</h3><p>Trades and book come from recorded sessions of WIN, WDO, BITFUT, PETR4 and WSFUT; own orders sit in a shadow book with an estimated queue. Valid for small sizes, since the market does not react.</p></div>
+  <div class="card mint"><span class="tag">Mode 2</span><h3>Full matching</h3><p>A real price-time book fed by synthetic agents, test tools or a chaos script, to test protocol, states, rejections, Cancel on Disconnect, auctions, throttle and races.</p></div>
+  <div class="card"><span class="tag">Rules</span><h3>One deterministic core</h3><p>Venue profiles by configuration (b3-puma first; binance-spot, binance-usdm and nasdaq later), simulated clock, latencies as distributions and seeded randomness: bit-for-bit reproducible.</p></div>
+</div>
+<h3>The homologation ladder</h3>
+<p>No step is skipped except the optional third-party testnet. Each step has a test suite that must pass in full; a failing test blocks promotion. Steps 1 to 4 happen entirely in the Exchange SIM.</p>
+<ol class="steps" aria-label="Homologation ladder, seven steps">
+  <li class="sim" style="--k:0"><em>01 · SIM</em><b>Replay</b><span>identical hash of bricks, signals and orders; Renko equal to Profit</span></li>
+  <li class="sim" style="--k:1"><em>02 · SIM</em><b>SIM replay mode</b><span>recorded sessions end to end; calibration report reviewed</span></li>
+  <li class="sim" style="--k:2"><em>03 · SIM</em><b>Matching and chaos</b><span>conformance suite green in CI; kill switch and restart tested</span></li>
+  <li class="sim" style="--k:3"><em>04 · SIM</em><b>Live shadow</b><span>real feed, orders only to the SIM, no state divergence</span></li>
+  <li class="opt" style="--k:4"><em>05 · optional</em><b>Testnet</b><span>Binance adapter meets real filters and limits</span></li>
+  <li class="real" style="--k:5"><em>06 · B3</em><b>Certification</b><span>official script approved through a DMA broker</span></li>
+  <li class="prod" style="--k:6"><em>07 · live</em><b>Minimum production</b><span>reduced limits, drop copy, daily real vs SIM within tolerance</span></li>
+</ol>
+</section>
+
+<section id="access">
+<h2><span class="xc-num">9</span>Access levels</h2>
+<p>The first decision of any HFT design is the point of access to the exchange. The same code serves every level; adapters and host tuning change.</p>
+<div class="tw"><table class="xc-table">
+<thead><tr><th>Level</th><th>Where it runs</th><th>Data</th><th>Orders</th><th>What is realistic</th></tr></thead>
+<tbody>
+<tr><td>SIM · current</td><td>Operator PC or test server, in Docker</td><td>Recorded journal or live feed in shadow</td><td>Only to the Exchange SIM</td><td>Test, calibrate, validate and homologate; no real orders</td></tr>
+<tr><td>A · Co-location</td><td>B3 data center, Santana de Parnaíba</td><td>Binary UMDF, market by order</td><td>Binary EntryPoint via broker DMA</td><td>True HFT; microsecond tick-to-trade is the target to measure</td></tr>
+<tr><td>B · Near the exchange</td><td>Server in São Paulo</td><td>Binary UMDF via vendor or broker</td><td>Broker API or DMA</td><td>Low latency; competitive automated scalping for part of the strategies</td></tr>
+<tr><td>C · Home / Profit</td><td>Operator PC</td><td>Profit, vendor feed</td><td>Profit or API over the internet</td><td>Not HFT; development, validation and semi-automatic scalping</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="data">
+<h2><span class="xc-num">10</span>Services, data, audit and observability</h2>
+<p>The critical path stays in one process, the engine, because splitting it into microservices would put the network between the trade and the order. Everything else runs as separate services, linked to the engine only through the journal and a command gateway, coordinated by an orchestrator. None of them is on the path of automatic orders, and none of them going down stops the engine.</p>
+<div class="cards">
+  <div class="card"><span class="tag">Truth</span><h3>Journal</h3><p>Append-only, ordered, one file per session: the source of truth for events, orders, executions and positions, and the base of replay.</p></div>
+  <div class="card"><span class="tag">ClickHouse</span><h3>General use</h3><p>Historical trades and books, candles and bricks, orders, news, backtests, audit batches and logs, partitioned by session.</p></div>
+  <div class="card"><span class="tag">Redis</span><h3>Coordinate, never decide</h3><p>Caches, streams for observers, leases with fencing tokens, idempotency keys. Never the truth for positions or orders.</p></div>
+  <div class="card"><span class="tag">Neo4j</span><h3>Relations and lineage</h3><p>Why did this order leave? Lineage from indicator and script version to signal, intent, order, execution and position.</p></div>
+  <div class="card"><span class="tag">Audit</span><h3>Merkle-chained batches</h3><p>Asynchronous: each batch has a Merkle root and the previous batch's hash; the day's root goes to the journal. Changing an old event breaks every later root.</p></div>
+  <div class="card"><span class="tag">Grafana</span><h3>Observability</h3><p>OpenTelemetry traces in Tempo, metrics in Prometheus, logs in ClickHouse. In the engine, only per-thread counters exported by a cold thread.</p></div>
+</div>
+<p>Deployment is Docker: a multi-stage image that compiles and runs every test, a runtime stage with only the binary and a non-root user, and a compose file with the platform, the exchange-sim container, the cold-path services, the databases and the observability stack. Docker makes builds reproducible; performance comes from the tuned host.</p>
+</section>
+
+<section id="ai">
+<h2><span class="xc-num">11</span>AI agents on the cold path</h2>
+<p>AI agents work where there is reading, synthesis or drafting, always off the critical path. They use read-only tools over ClickHouse, Neo4j and the query API, produce reports and drafts, and record what they consulted and proposed. <strong>No agent sends an order, activates a strategy, changes a risk limit or touches production configuration;</strong> what an agent proposes goes through a person.</p>
+<div class="tw"><table class="xc-table">
+<thead><tr><th>Flow</th><th>What it does</th><th>Output</th></tr></thead>
+<tbody>
+<tr><td>News</td><td>Summarizes each news cluster, extracts companies and instruments, suggests impact next to the rule-based level</td><td>Summary and suggestion</td></tr>
+<tr><td>Pre-open</td><td>Joins the day's calendar, high-impact news, global markets and series levels</td><td>Bulletin before the open</td></tr>
+<tr><td>Session review</td><td>Explains results per series, strategy and portfolio; compares real with the SIM; flags slippage and anomalies</td><td>Daily report</td></tr>
+<tr><td>Strategy research</td><td>Drafts xCTL from a description, asks for a backtest, summarizes the result</td><td>Draft and report; activation stays human</td></tr>
+<tr><td>Data quality</td><td>Looks for feed gaps, candles diverging from Profit and late sources</td><td>Issue list</td></tr>
+<tr><td>Operations and audit</td><td>Correlates alerts, logs and traces; checks daily that the batch chain matches the journal</td><td>Incident summary, compliance report</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="screens">
+<h2><span class="xc-num">12</span>Screens: 16 screens in 12 tabs</h2>
+<p>A desktop client in three modes (Trading, Advanced 3D analysis and Quant lab), in a separate process so that no screen, not even 3D, can delay the critical path. Manual orders go through the same order manager and risk as automatic ones. The proposed stack is Tauri (Rust) with WebGPU, with WebGL2 as fallback. Tabs can be detached to other monitors, dark mode by default.</p>
+<ul class="chips" aria-label="The 12 tabs">
+<li>01 Trading</li><li>02 Charts</li><li>03 Footprint and order flow</li><li>04 Indicators</li><li>05 Strategies</li><li>06 Backtest</li><li>07 Risk</li><li>08 Market data</li><li>09 News and alerts</li><li>10 Workspace</li><li>11 3D views</li><li>12 Settings</li>
+</ul>
+<p>Among the 3D screens: liquidity surface over time, 3D volume profile, 3D book depth and implied volatility surface from the options input. Options enter through the same event contract, with Black-Scholes and Black 76 for own Greeks.</p>
+</section>
+
+<section id="team">
+<h2><span class="xc-num">13</span>An agent team behind the project</h2>
+<p>The project itself is run by a team of specialized AI agents coordinated by an agentic project manager: a trade systems architect, a researcher, a senior UX/UI specialist for financial markets, a UX and business-rules tester, a trader, an indicators specialist and a final QA reviewer. Twenty fictional client personas, each specialized in a market (NYSE, Nasdaq, CME, Eurex, LSE, Xetra, Euronext, SIX, HKEX, JPX, forex, energy, crypto and B3, among others), use the platform in the Exchange SIM and send prioritized suggestions. Agents specify, review and test; decisions on the backlog are human, and clients and the trader never send real orders.</p>
+</section>
+
+<section id="roadmap">
+<h2><span class="xc-num">14</span>Roadmap</h2>
+<p>The plan starts from what exists and puts the gateway and the Exchange SIM before any real connection. Phases follow dependencies, not dates.</p>
+<div class="tw"><table class="xc-table">
+<thead><tr><th>Phase</th><th>Delivers</th><th>Ready when</th></tr></thead>
+<tbody>
+<tr><td>F0 · done</td><td>Time candles and Renko rule validated against Profit; series processors, fan-out and mapping in C++20; SPSC queue; Docker build with tests</td><td>Validated and tested</td></tr>
+<tr><td>F1 · Journal, replay, engine</td><td>Binary journal, sources with capabilities, Binance open API, isolated series, engine per instrument</td><td>Deterministic replay</td></tr>
+<tr><td>F2 · Orders and risk</td><td>Order manager shards, gateway, canonical state machine, inline risk, kill switch layers 1 and 2</td><td>State-machine property tests</td></tr>
+<tr><td>F3 to F6 · Exchange SIM</td><td>Matching core, replay and calibration, PUMA rules, chaos and conformance, container and live shadow</td><td>Homologation steps 2 to 4</td></tr>
+<tr><td>F7 · UMDF and MBO</td><td>Binary UMDF decoder, market-by-order book, exact FIFO queue in the SIM</td><td>Book equals the official snapshot</td></tr>
+<tr><td>F8 · Alternative routes</td><td>Binance testnet, Profit DLL bridge, Cedro</td><td>Step 5, optional</td></tr>
+<tr><td>F9 to F11 · B3 and production</td><td>EntryPoint adapter and certification, host tuning and measured tick-to-trade, minimum production</td><td>Steps 6 and 7</td></tr>
+<tr><td>F12 · Indicators and footprint</td><td>The 84 indicators and the footprint intelligence engine, each checked against an independent reference</td><td>Matches references and Profit</td></tr>
+</tbody></table></div>
+<div class="call"><p>Want to follow the project, test it in the Exchange SIM or discuss a desk? Write to <a href="mailto:abrandaol@xcoreng.com">abrandaol@xcoreng.com</a>.</p></div>
+</section>
+</main>
+</div>
+<nav class="pn" aria-label="HFT guide pages"><a class="prev" href="/hft/strategies/"><small>Previous</small><b>&larr; Strategies and uses</b></a><a class="next" href="/hft/glossary/"><small>Next</small><b>Glossary &rarr;</b></a></nav>
+<section class="cta" aria-label="Contact">
+<div class="hw">
+<div><h2>Building or running a trading desk?</h2><p>Talk to xCoreng about the platform, the Exchange SIM or low-latency architecture.</p></div>
+<div class="btns"><a class="xc-btn xc-btn-primary" href="mailto:abrandaol@xcoreng.com">abrandaol@xcoreng.com</a><a class="xc-btn xc-btn-ghost" href="/#platform">See the platform</a></div>
+</div>
+</section>
+<footer class="h-foot"><div class="hw"><img src="/img/Logo.png" alt="" width="22" height="23"><p>&copy; 2026 xCoreng. Be Better Than Yesterday.</p></div></footer>
+<script>
+/* highlight the on-page index entry for the section in view */
+(() => {
+  const links = [...document.querySelectorAll('.h-toc a')];
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); map.get(e.target.id)?.classList.add('on'); }
+  }), { rootMargin: '-30% 0px -60% 0px' });
+  map.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+})();
+</script>
+</body>
+</html>
