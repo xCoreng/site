@@ -111,6 +111,12 @@ if (fs.existsSync('./blog')) {
     console.log(`${colors.green}✓${colors.reset} Navegação do site aplicada a ${navCount} artigo(s)`);
 }
 
+// Guia de HFT (hft/): páginas estáticas com estilo próprio, copiadas como estão
+if (fs.existsSync('./hft')) {
+    fs.cpSync('./hft', path.join(distDir, 'hft'), { recursive: true });
+    console.log(`${colors.green}✓${colors.reset} Seção hft/ copiada`);
+}
+
 // server.js NÃO é copiado: o servidor HTTPS local é apenas para desenvolvimento.
 // Produção é publicada como site estático no GitHub Pages (.github/workflows/pages.yml).
 

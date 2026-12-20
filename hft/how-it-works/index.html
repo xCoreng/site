@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>How high-frequency trading works | xCoreng</title>
+<meta name="description" content="Inside an HFT system: market data feeds, the order book at L1, L2 and L3, the tick-to-trade path, co-location, kernel bypass and FPGAs, inline risk, kill switches and simulation.">
+<meta name="theme-color" content="#070D24">
+<link rel="canonical" href="https://xcoreng.com/hft/how-it-works/">
+<link rel="icon" type="image/png" href="/img/Logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="/css/xcoreng.css">
+<link rel="stylesheet" href="/blog/site-nav.css">
+<link rel="stylesheet" href="/hft/hft.css">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng">
+<meta property="og:url" content="https://xcoreng.com/hft/how-it-works/">
+<meta property="og:title" content="How high-frequency trading works | xCoreng">
+<meta property="og:description" content="Inside an HFT system: market data feeds, the order book at L1, L2 and L3, the tick-to-trade path, co-location, kernel bypass and FPGAs, inline risk, kill switches and simulation.">
+<meta property="og:image" content="https://xcoreng.com/img/Logo.png">
+<meta name="twitter:card" content="summary">
+</head>
+<body>
+<a class="xc-skip" href="#main">Skip to content</a>
+<header class="xc-sitebar">
+<div class="xc-sitebar-in">
+<a class="xc-brand" href="/" aria-label="xCoreng home"><img src="/img/Logo.png" alt="" width="26" height="27"><span>xCoreng</span></a>
+<nav class="xc-crumbs" aria-label="Breadcrumb"><ol><li><a href="/">Home</a></li><li><a href="/hft/">HFT</a></li><li><span aria-current="page">How it works</span></li></ol></nav>
+<nav class="xc-links" aria-label="Site"><a href="/">Home</a><a href="/hft/">HFT</a><a href="/blog/articles/">Articles</a></nav>
+</div>
+</header>
+<header class="h-hero">
+<div class="hw">
+<div>
+<p class="h-eyebrow">HFT guide · 02 · How it works</p>
+<h1>Inside an <em>HFT system</em>, from packet to order</h1>
+<p class="h-lead">Every HFT system, whatever its strategy, runs the same loop: receive market data, rebuild the order book, compute signals, decide, check risk and send an order, then process the exchange's answer. This page walks through each stage and the engineering that makes it fast and safe.</p>
+<div class="h-meta"><span>Market data</span><span>Order book</span><span>Tick-to-trade</span><span>Infrastructure</span><span>Risk</span><span>Testing</span></div>
+</div>
+
+</div>
+</header>
+<nav class="h-tabs" aria-label="HFT guide"><ol><li><a href="/hft/"><b>01</b>What is HFT</a></li><li><a href="/hft/how-it-works/" aria-current="page"><b>02</b>How it works</a></li><li><a href="/hft/strategies/"><b>03</b>Strategies and uses</a></li><li><a href="/hft/platform/"><b>04</b>The xCoreng platform</a></li><li><a href="/hft/glossary/"><b>05</b>Glossary</a></li></ol></nav>
+<div class="h-body">
+<aside class="h-toc" aria-label="On this page"><p>On this page</p><ol><li><a href="#loop">The loop</a></li><li><a href="#market-data">Market data</a></li><li><a href="#order-book">The order book: L1, L2 and L3</a></li><li><a href="#tick-to-trade">Tick-to-trade, measured</a></li><li><a href="#infrastructure">Infrastructure: where the microseconds come from</a></li><li><a href="#risk">Risk inside the order path</a></li><li><a href="#testing">Testing before trading</a></li></ol></aside>
+<main class="h-main" id="main">
+<section id="loop">
+<h2><span class="xc-num">1</span>The loop</h2>
+<p>The whole system is a pipeline. Each stage has one job, and the critical path, the part between a market event and the order it causes, is kept as short as possible: no disk, no network hops inside the box, no locks and no memory allocation once the session has started.</p>
+<ol class="flow" style="--n:6">
+  <li><b>Receive</b><span>market data packets from the exchange feed</span></li>
+  <li><b>Normalize</b><span>decode, validate, convert to one internal format</span></li>
+  <li><b>Book</b><span>rebuild the order book, level or order by order</span></li>
+  <li><b>Signal</b><span>indicators, models and a decision</span></li>
+  <li class="hot"><b>Risk</b><span>pre-trade checks inline, before every order</span></li>
+  <li class="sim"><b>Send</b><span>encode and route to the venue, then handle the reply</span></li>
+</ol>
+<p>Everything else, such as writing data to disk, dashboards, reports, research and AI assistants, runs beside the critical path, fed by queues that can never slow it down.</p>
+</section>
+
+<section id="market-data">
+<h2><span class="xc-num">2</span>Market data</h2>
+<p>Exchanges publish two streams that an HFT system needs: <strong>every trade</strong> (price, quantity, time and which side was the aggressor) and <strong>every change to the order book</strong>. Professional feeds are binary and sent by multicast UDP, so that every subscriber receives the same packet at the same time. B3 publishes its UMDF feed in SBE (Simple Binary Encoding), Nasdaq uses ITCH, CME uses MDP 3.0, and crypto exchanges such as Binance publish JSON or SBE over WebSocket.</p>
+<div class="cards">
+  <div class="card"><span class="tag">Sequence</span><h3>Gap detection</h3><p>Every message carries a sequence number. A missing number means a lost packet, and a book built over a gap is wrong.</p></div>
+  <div class="card"><span class="tag">Recovery</span><h3>Snapshot and replay</h3><p>After a gap the instrument stops trading, the system loads a snapshot and replays increments until it is consistent again.</p></div>
+  <div class="card"><span class="tag">Time</span><h3>Hardware timestamps</h3><p>Packets are timestamped by the network card, synchronized by PTP, so that latency and ordering can be measured and audited.</p></div>
+</div>
+<div class="call amber"><p>A wrong order book is worse than no order book. Robust systems apply back-pressure instead of silently dropping messages, and stop an instrument rather than trade on a book they cannot trust.</p></div>
+</section>
+
+<section id="order-book">
+<h2><span class="xc-num">3</span>The order book: L1, L2 and L3</h2>
+<p>The order book lists every resting buy order (bids) and sell order (asks). The best bid and best ask form the top of the book; the gap between them is the spread. How much of the book you see depends on the feed level.</p>
+<div class="book">
+  <div class="dom" role="img" aria-label="Example order book with five ask levels above and five bid levels below the mid price. Illustrative values.">
+    <div class="h"><span>Price</span><span>Side</span><span>Qty</span></div>
+    <div class="r ask"><i style="--q:46%"></i><span class="p">128,275</span><span>ask</span><span>184</span></div>
+    <div class="r ask"><i style="--q:62%"></i><span class="p">128,270</span><span>ask</span><span>251</span></div>
+    <div class="r ask"><i style="--q:38%"></i><span class="p">128,265</span><span>ask</span><span>152</span></div>
+    <div class="r ask flash"><i style="--q:74%"></i><span class="p">128,260</span><span>ask</span><span>297</span></div>
+    <div class="r ask"><i style="--q:28%"></i><span class="p">128,255</span><span>ask</span><span>112</span></div>
+    <div class="mid">spread 5 pts · mid 128,252.5</div>
+    <div class="r bid"><i style="--q:34%"></i><span class="p">128,250</span><span>bid</span><span>138</span></div>
+    <div class="r bid flash"><i style="--q:81%"></i><span class="p">128,245</span><span>bid</span><span>326</span></div>
+    <div class="r bid"><i style="--q:52%"></i><span class="p">128,240</span><span>bid</span><span>209</span></div>
+    <div class="r bid"><i style="--q:44%"></i><span class="p">128,235</span><span>bid</span><span>176</span></div>
+    <div class="r bid"><i style="--q:66%"></i><span class="p">128,230</span><span>bid</span><span>264</span></div>
+  </div>
+  <div>
+    <div class="tw"><table class="xc-table" style="min-width:0">
+      <thead><tr><th>Level</th><th>What you see</th></tr></thead>
+      <tbody>
+      <tr><td>L1 · top of book</td><td>Best bid and best ask with their quantities, and the last trade</td></tr>
+      <tr><td>L2 · by price level</td><td>Several price levels on each side, with the total quantity at each price</td></tr>
+      <tr><td>L3 · by order (MBO)</td><td>Every individual order and its position in the queue at its price</td></tr>
+      </tbody></table></div>
+    <p>Exchanges match orders by <strong>price-time priority</strong>: better prices first, and at the same price, whoever arrived first. That is why queue position matters so much to market makers and scalpers, and why serious HFT needs L3, market by order.</p>
+  </div>
+</div>
+<p>From the book and the trades, systems derive the signals they trade on: imbalance between bid and ask quantity, aggression balance (who is crossing the spread), volume at each price, absorption and exhaustion. Trade-by-trade data is also what builds Renko bricks and time candles that match the charts a trader looks at.</p>
+</section>
+
+<section id="tick-to-trade">
+<h2><span class="xc-num">4</span>Tick-to-trade, measured</h2>
+<p>Latency is measured at fixed points on the path. Tick-to-trade is the time from t0, the market data packet at the network card, to t5, the order packet leaving the network card. The intermediate points show where the time goes.</p>
+<div class="tline" role="img" aria-label="Six timestamps along the path: t0 packet in, t1 decoded, t2 book updated, t3 decision, t4 risk passed, t5 order out.">
+  <div><b>t0</b><span>packet arrives at the network card</span></div>
+  <div><b>t1</b><span>message decoded and normalized</span></div>
+  <div><b>t2</b><span>order book and series updated</span></div>
+  <div><b>t3</b><span>signal and decision</span></div>
+  <div><b>t4</b><span>pre-trade risk passed</span></div>
+  <div><b>t5</b><span>order packet leaves</span></div>
+</div>
+<p>Each stage is reported as a distribution (p50, p99, p99.9 and maximum), not as an average, because the rare slow event is the one that loses money. Targets are agreed and published only after they are measured on the real host.</p>
+</section>
+
+<section id="infrastructure">
+<h2><span class="xc-num">5</span>Infrastructure: where the microseconds come from</h2>
+<div class="cards">
+  <div class="card acc"><span class="tag">Location</span><h3>Co-location</h3><p>Servers in the exchange's own data center, connected by a short cross-connect. The single biggest latency decision.</p></div>
+  <div class="card acc"><span class="tag">Links</span><h3>Microwave and fiber</h3><p>Between distant venues, microwave links beat fiber because signals travel faster through air than through glass.</p></div>
+  <div class="card acc"><span class="tag">Network</span><h3>Kernel bypass</h3><p>Network cards and libraries that deliver packets straight to user space, skipping the operating system's network stack.</p></div>
+  <div class="card acc"><span class="tag">CPU</span><h3>Pinned threads</h3><p>One thread per core, isolated cores, busy polling, no locks: lock-free single-producer single-consumer queues between stages.</p></div>
+  <div class="card acc"><span class="tag">Hardware</span><h3>FPGAs</h3><p>Programmable chips that parse the feed, update the book and even fire orders in hardware, in hundreds of nanoseconds.</p></div>
+  <div class="card acc"><span class="tag">Memory</span><h3>No allocation</h3><p>Fixed-size, trivially copyable messages and fixed-point prices: no garbage collector, no heap allocation, no surprises.</p></div>
+</div>
+<p>xCoreng has written about the hardware side in its article <a href="/blog/articles/c2c9b9c6-6a78-405e-9c44-e363056ef0cd/hft-on-fpga/">HFT on FPGA</a>.</p>
+</section>
+
+<section id="risk">
+<h2><span class="xc-num">6</span>Risk inside the order path</h2>
+<p>Because nobody approves individual orders, controls must be code that runs before each order, every time. Typical pre-trade checks:</p>
+<div class="tw"><table class="xc-table">
+<thead><tr><th>Check</th><th>What it prevents</th></tr></thead>
+<tbody>
+<tr><td>Maximum order size</td><td>A "fat finger" order many times larger than intended</td></tr>
+<tr><td>Maximum position per account and instrument</td><td>Exposure growing beyond what the desk can carry</td></tr>
+<tr><td>Price band against last or mid</td><td>Orders far away from the market, from a bad price or a bug</td></tr>
+<tr><td>Orders per second and open orders</td><td>Runaway loops flooding the exchange</td></tr>
+<tr><td>Self-trade prevention</td><td>Buying from yourself across accounts or portfolios</td></tr>
+<tr><td>Maximum daily loss, realized plus open</td><td>A bad day becoming a catastrophic day</td></tr>
+</tbody></table></div>
+<p>Two rules matter as much as the checks. <strong>Cancels are never blocked:</strong> reducing exposure must always get through, so cancels skip the risk checks and have reserved throughput. And there is a <strong>kill switch</strong>, ideally in several independent layers (manual, automatic in the gateway and at the exchange through cancel on disconnect), any one of which can stop trading alone.</p>
+</section>
+
+<section id="testing">
+<h2><span class="xc-num">7</span>Testing before trading</h2>
+<p>An HFT system is tested far more than it is run. The standard toolkit:</p>
+<ul class="dots">
+<li><strong>Deterministic replay:</strong> the system's clock is the time of the event, so a recorded session replayed twice gives exactly the same bricks, signals and orders. Backtest, debugging and audit use the production code.</li>
+<li><strong>Exchange simulator:</strong> a simulated venue that speaks the same protocol and rules as the real one, with matching, queues, rejections, throttles and disconnects.</li>
+<li><strong>Chaos tests:</strong> dropped packets, sequence gaps, session drops and restarts in the middle of the session, to prove the system recovers and reconciles.</li>
+<li><strong>Shadow mode:</strong> live market data, orders sent only to the simulator, results compared with what actually happened.</li>
+<li><strong>Certification:</strong> the exchange's own test script, passed through a broker, before the first real order.</li>
+</ul>
+<p>The xCoreng platform is built around exactly this sequence, with its own <a href="/hft/platform/#sim">Exchange SIM</a> and a seven-step homologation ladder.</p>
+</section>
+</main>
+</div>
+<nav class="pn" aria-label="HFT guide pages"><a class="prev" href="/hft/"><small>Previous</small><b>&larr; What is HFT</b></a><a class="next" href="/hft/strategies/"><small>Next</small><b>Strategies and uses &rarr;</b></a></nav>
+<section class="cta" aria-label="Contact">
+<div class="hw">
+<div><h2>Building or running a trading desk?</h2><p>Talk to xCoreng about the platform, the Exchange SIM or low-latency architecture.</p></div>
+<div class="btns"><a class="xc-btn xc-btn-primary" href="mailto:abrandaol@xcoreng.com">abrandaol@xcoreng.com</a><a class="xc-btn xc-btn-ghost" href="/#platform">See the platform</a></div>
+</div>
+</section>
+<footer class="h-foot"><div class="hw"><img src="/img/Logo.png" alt="" width="22" height="23"><p>&copy; 2026 xCoreng. Be Better Than Yesterday.</p></div></footer>
+<script>
+/* highlight the on-page index entry for the section in view */
+(() => {
+  const links = [...document.querySelectorAll('.h-toc a')];
+  if (!links.length || !('IntersectionObserver' in window)) return;
+  const map = new Map(links.map(a => [a.getAttribute('href').slice(1), a]));
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { links.forEach(a => a.classList.remove('on')); map.get(e.target.id)?.classList.add('on'); }
+  }), { rootMargin: '-30% 0px -60% 0px' });
+  map.forEach((_, id) => { const s = document.getElementById(id); if (s) io.observe(s); });
+})();
+</script>
+</body>
+</html>
