@@ -3,6 +3,10 @@
 `css/xcoreng.css` é a folha de estilo padrão de todo o xcoreng.com. Ela foi extraída do artigo
 [HFT on FPGA](../blog/articles/c2c9b9c6-6a78-405e-9c44-e363056ef0cd/hft-on-fpga/), que é a referência visual da casa.
 
+A definição completa (princípios, todos os componentes, gráficos, texto, acessibilidade, uso em outras stacks) está na skill
+[xcoreng-design-system](../.claude/skills/xcoreng-design-system/references/design-system.md), que pode ser copiada para outros projetos.
+Depois de mudar `css/xcoreng.css` ou o logo, rode `node tools/sync-design-skill.js`.
+
 ## Como usar
 
 ```html
@@ -30,7 +34,7 @@ Regras:
 | `--acc` | #2443A8 | #4FD8FF | ação primária, links |
 | `--acc2` | #3B6CE0 | #8DB6F2 | ação secundária, hover |
 | `--tint` | #EEF3FF | #0F1D55 | fundos suaves |
-| `--mint` / `--bid` | #0E8A5F | #3DDC97 | positivo, compra |
+| `--mint` / `--bid` | #0B7A53 | #3DDC97 | positivo, compra |
 | `--warn` / `--ask` | #C0392B | #FF8A8A | alerta, venda |
 | `--amber` / `--caution` | #9A6500 | #FFC857 | atenção, decisão humana |
 
