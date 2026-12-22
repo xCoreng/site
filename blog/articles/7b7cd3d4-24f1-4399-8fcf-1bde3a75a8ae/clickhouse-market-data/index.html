@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tick Data at Wire Speed: ClickHouse as the Analytics Plane for Real-Time Market Data</title>
+<meta name="description" content="An xCoreng Technologies paper on ClickHouse as the analytics plane for real-time market data: tick schemas, sort keys, codecs, table engines, ingestion, materialized views with -State and -Merge, ASOF JOIN, VWAP and TWAP, spreads, order flow imbalance, transaction cost analysis and pipeline observability, with a live Binance BTCUSDT lab, Rust ingester code and a trading dashboard.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="An xCoreng Technologies paper on ClickHouse as the analytics plane for real-time market data: tick schemas, sort keys, codecs, table engines, ingestion, materialized views with -State and -Merge, ASOF JOIN, VWAP and TWAP, spreads, order flow imbalance, transaction cost analysis and pipeline observability, with a live Binance BTCUSDT lab, Rust ingester code and a trading dashboard. Includes 14 figures, 16 code listings (Rust, SQL, TOML), 0 tables, a live Binance BTCUSDT lab with measured results, a Rust ingester, a Power BI kit, a TCA example, a global regulation view, a decision guide and 92 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/7b7cd3d4-24f1-4399-8fcf-1bde3a75a8ae/clickhouse-market-data/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Tick Data at Wire Speed: ClickHouse as the Analytics Plane for Real-Time Market Data">
+<meta property="og:description" content="An xCoreng Technologies paper on ClickHouse as the analytics plane for real-time market data: tick schemas, sort keys, codecs, table engines, ingestion, materialized views with -State and -Merge, ASOF JOIN, VWAP and TWAP, spreads, order flow imbalance, transaction cost analysis and pipeline observability, with a live Binance BTCUSDT lab, Rust ingester code and a trading dashboard.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/7b7cd3d4-24f1-4399-8fcf-1bde3a75a8ae/clickhouse-market-data/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/7b7cd3d4-24f1-4399-8fcf-1bde3a75a8ae/clickhouse-market-data/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/7b7cd3d4-24f1-4399-8fcf-1bde3a75a8ae/clickhouse-market-data/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Tick Data at Wire Speed: ClickHouse as the Analytics Plane for Real-Time Market Data">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tick Data at Wire Speed: ClickHouse as the Analytics Plane for Real-Time Market Data">
+<meta name="twitter:description" content="An xCoreng Technologies paper on ClickHouse as the analytics plane for real-time market data: tick schemas, sort keys, codecs, table engines, ingestion, materialized views with -State and -Merge, ASOF JOIN, VWAP and TWAP, spreads, order flow imbalance, transaction cost analysis and pipeline observability, with a live Binance BTCUSDT lab, Rust ingester code and a trading dashboard.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/7b7cd3d4-24f1-4399-8fcf-1bde3a75a8ae/clickhouse-market-data/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of glossy stacked column blocks on a MergeTree base, with cyan and green data beams of BTCUSDT ticks flowing into a glowing core, beside the title Tick Data at Wire Speed, the subtitle ClickHouse as the analytics plane for real-time market data and the tags MergeTree, Materialized views, ASOF JOIN and Rust, and four stat panels: 123.4 million real Binance spot BTCUSDT trades from 1 to 20 Dec 2026, 9.36 GB of CSV stored in 604 MiB, hourly candles over 20 days in 18 ms instead of 1,892 ms with rollups, and 11 of 384 granules read for a five-minute window" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Tick Data at Wire Speed<span class="sub">ClickHouse as the Analytics Plane for Real-Time Market Data</span></h1>
+      <p>How to design schemas, materialized views, ASOF joins, transaction cost analysis and order book analytics for trading desks on a columnar database, with every query in this article executed in a local lab on live and historical Binance BTCUSDT data.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 54 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-billions-of-ticks-and-questions-that-cannot-wait">Scale</a><a href="#2-off-the-hot-path-where-clickhouse-sits-in-a-trading-stack">Hot path</a><a href="#3-what-an-event-is-the-market-data-model">Data model</a><a href="#4-schema-and-storage-design">Schema</a><a href="#6-ingestion-from-the-feed-to-a-committed-row">Ingestion</a><a href="#7-rollups-maintained-at-insert-time">Rollups</a><a href="#8-quant-query-patterns-and-one-instructive-failure">Queries</a><a href="#9-end-to-end-example-live-binance-btcusdt-into-clickhouse-and-a-trading-dashboard">Binance lab</a><a href="#10-transaction-cost-analysis-where-tick-data-becomes-money">TCA</a><a href="#13-production-notes-edge-cases-and-when-not-to-use-clickhouse">Production</a><a href="#14-brazil-and-the-global-view">Global view</a></div></nav>
+<main>
+<article>
+<p class="lead">OPRA's March 2026 capacity notice projected that the US options feed alone would carry about 16.1 billion messages a day in July 2026, with peaks of about 1.8 million messages per 100 ms <a class="cite" href="#ref-1">[1]</a>. Every desk that touches market data ends up asking the same questions: what was the best quote when this order filled, what did execution cost against arrival, how fast is the book moving, and is the pipeline itself keeping up. A columnar database with the right sort key, per-column codecs, incremental aggregation and ASOF JOIN answers most of them in milliseconds, provided the design respects market microstructure: out-of-order prints, corrections, auctions, halts and extended hours. This article shows how to build that analytics plane on ClickHouse, why it is not and should not be the hot path where orders are decided, and what we learned running every query on 123.4 million real Binance BTCUSDT trades and a live feed ingested by a small Rust service.</p>
+<h2 id="1-billions-of-ticks-and-questions-that-cannot-wait">1. Billions of ticks, and questions that cannot wait</h2>
+<p>A trading desk runs two kinds of computation. The first decides orders, in memory, in C++, Rust or FPGA logic, within microseconds or less. The second explains what happened: the spread a client paid, the book when a fill arrived, candles for a dashboard, a check for lost sequence numbers, six months of routing for a regulator. That second kind absorbs much of a desk's data engineering effort, and it is our subject.</p>
+<p>The economics are simple. If "what was our slippage on yesterday's VWAP orders" takes half a day of extracts, the desk stops asking and pays in execution quality nobody measures. If the answer comes back in under a second, it becomes a dashboard tile, and execution quality becomes a managed number.</p>
+<figure id="fig-scale"><img src="img/scale.jpg" alt="Market data volumes that shape the design: OPRA&#x27;s March 2026 notice projected about 16.1 billion messages per day for July 2026, a peak of about 1.8 million messages per 100 ms and about 18.9 billion messages per day by January 2028; a full-feed vendor reports bursts above 50 Gbps (vendor claim); and in our lab Binance spot BTCUSDT alone printed 123,362,500 trades (9.36 GB, or 8.72 GiB, of CSV) from 1 to 20 December 2026." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Market data volumes that shape the design: OPRA&#x27;s March 2026 notice projected about 16.1 billion messages per day for July 2026, a peak of about 1.8 million messages per 100 ms and about 18.9 billion messages per day by January 2028 <a class="cite" href="#ref-1">[1]</a>; a full-feed vendor reports bursts above 50 Gbps (vendor claim) <a class="cite" href="#ref-2">[2]</a>; and in our lab Binance spot BTCUSDT alone printed 123,362,500 trades (9.36 GB, or 8.72 GiB, of CSV) from 1 to 20 December 2026.</figcaption></figure>
+
+<p>Volumes explain why generic tools strain. In a March 2026 notice, the Options Price Reporting Authority (OPRA) projected about 16.1 billion messages per day for July 2026, a peak of about 1.8 million messages per 100 ms, and about 18.9 billion messages per day by January 2028 <a class="cite" href="#ref-1">[1]</a>. A vendor that processes the full feed reports more than 200 billion regional quotes and NBBO updates per day across 96 inbound channels, with bursts above 50 Gbps lasting 1 to 10 ms (vendor claim) <a class="cite" href="#ref-2">[2]</a>. Even one crypto pair is not small: in our lab, Binance spot BTCUSDT printed 123,362,500 trades in the first 20 days of December 2026, 9,362,167,931 bytes of CSV (9.36 GB, or 8.72 GiB) before any quotes.</p>
+<p>Our thesis is that a columnar store answers most market analytics in milliseconds when four choices are right: a sort key that matches the questions (symbol, then time), codecs that fit each column, aggregates maintained at insert time, and trade-to-quote alignment with ASOF JOIN and explicit control of staleness. ClickHouse is an open-source, column-oriented SQL database that its vendor describes as having monthly releases and public, reproducible benchmarks <a class="cite" href="#ref-3">[3]</a>, and its vendor lists capital-markets users including Deutsche Bank, D. E. Shaw and Jump Trading (vendor claim) <a class="cite" href="#ref-4">[4]</a>. None of that helps unless the design respects how markets behave.</p>
+<p>The article draws on a library curated by the author: the ClickHouse product pages <a class="cite" href="#ref-3">[3]</a> <a class="cite" href="#ref-5">[5]</a> <a class="cite" href="#ref-6">[6]</a> and financial services page <a class="cite" href="#ref-4">[4]</a>, the StockHouse demo <a class="cite" href="#ref-7">[7]</a>, the Massive (formerly Polygon.io) walkthrough <a class="cite" href="#ref-8">[8]</a>, the "Replacing the HDB" study <a class="cite" href="#ref-9">[9]</a>, the Coinhall case study <a class="cite" href="#ref-10">[10]</a>, a OneUptime guide <a class="cite" href="#ref-11">[11]</a>, a load-test repository <a class="cite" href="#ref-12">[12]</a> and the observability pages <a class="cite" href="#ref-13">[13]</a>. A few contain errors that matter for money, and we correct them where they arise.</p>
+<p>Every lab number comes from one Docker container running ClickHouse 26.11.26.6 on a single-node cloud virtual machine with 4 vCPU and 15 GiB of RAM, each timing the median of 5 runs after a warm-up with the query cache off. The Kafka path test in section 6 added a single Redpanda container on the same Docker network, and its timing comes from one run. These are relative effects on one small machine, not a product benchmark. The complete lab is a download on this article's page, <a href="clickhouse-market-data-lab.zip"><code>clickhouse-market-data-lab.zip</code></a>: schemas in <code>sql/</code>, queries in <code>queries/</code>, the Rust ingester in <code>binance-ingest/</code>, the Python depth collector <code>l2_collect.py</code>, the HTML dashboard in <code>dashboard/</code> and a Power BI kit in <code>dashboard/powerbi/</code> (documented, not executed). Code excerpts name their file in that archive.</p>
+<h2 id="2-off-the-hot-path-where-clickhouse-sits-in-a-trading-stack">2. Off the hot path: where ClickHouse sits in a trading stack</h2>
+<p>The most important design decision is where not to use the database. The hot path holds the book, positions and limits in memory and reacts to each packet without SQL. ClickHouse belongs on the analytics plane, which receives a copy of the same events a few hundred milliseconds later and answers people, research code and regulators.</p>
+<figure id="fig-stack"><img src="img/stack.jpg" alt="The hot path decides orders in memory or hardware within nanoseconds to microseconds; the ClickHouse analytics plane receives the same events hundreds of milliseconds later (in our lab, 03:04 to 03:14 UTC on 21 December 2026, exact quantiles: 82 ms p50 feed delay and 261 ms p50 insert delay) and answers queries in milliseconds." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The hot path decides orders in memory or hardware within nanoseconds to microseconds <a class="cite" href="#ref-14">[14]</a>; the ClickHouse analytics plane receives the same events hundreds of milliseconds later (in our lab, 03:04 to 03:14 UTC on 21 December 2026, exact quantiles: 82 ms p50 feed delay and 261 ms p50 insert delay) and answers queries in milliseconds.</figcaption></figure>
+
+<p>The companion article "HFT on FPGA: Anatomy of an Order in Nanoseconds" follows the hot path from network card to order gateway, where budgets are counted in nanoseconds <a class="cite" href="#ref-14">[14]</a>. The analytics plane lives on another scale. In our lab, a live Binance trade reached a committed row within hundreds of milliseconds (section 9 breaks the latency down), and queries over ten minutes of live data returned in 5 to 44 ms. That is ample for a dashboard, a TCA report or a surveillance alert, and orders of magnitude too slow to decide an order.</p>
+<p>kdb+ practitioners will recognise the tiers. A tickerplant captures the feed, logs it and publishes to subscribers; a real-time database (RDB) holds the day in memory; at end of day it writes to a historical database (HDB) on disk, partitioned by date with one file per column; and the log allows recovery by replay <a class="cite" href="#ref-15">[15]</a>. ClickHouse maps naturally onto the HDB tier and, with incremental materialized views, onto much of what desks use the RDB for.</p>
+<p>The ClickHouse post "Replacing the HDB" argues for starting with the historical tier, without naming any incumbent, and calls it "the lowest-risk place to try a new database" <a class="cite" href="#ref-9">[9]</a>. Its January 2024 dataset of five perpetual futures, 373.5 million trades and nearly 2 billion quotes, shrank from 191 GiB of CSV to 10 GiB on disk, about 19x, and a VWAP query ran in 0.126 s <a class="cite" href="#ref-9">[9]</a>. The post gives two different monthly storage costs, so we quote neither. Our lab, with a similar schema, compressed 9.36 GB (8.72 GiB) of BTCUSDT trade CSV into 603.87 MiB, about 14.8x.</p>
+<p>Production users draw the same line. QRT, a London-headquartered quantitative manager, runs its research data platform and near real-time risk and P&amp;L on ClickHouse Cloud, with logs, metrics and traces on the same backend (vendor case study) <a class="cite" href="#ref-16">[16]</a>. Coinhall, which ingests swap data from 23 blockchains, reports 20 ms candlestick queries against 400 ms or more on alternatives and a $50 a month self-hosted node with 4 vCPU and 16 GB of RAM (vendor claims) <a class="cite" href="#ref-10">[10]</a>. Neither touches the order path, and none of the 92 references in this article supports putting ClickHouse there.</p>
+<figure id="fig-refarch"><img src="img/refarch.jpg" alt="Reference architecture: feed handlers publish to a durable log, ClickHouse ingests raw tables, materialized views maintain aggregates at insert time, and dashboards, TCA, research, surveillance and monitoring read views; the tiers map onto the kdb+ tickerplant, RDB and HDB." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Reference architecture: feed handlers publish to a durable log, ClickHouse ingests raw tables, materialized views maintain aggregates at insert time, and dashboards, TCA, research, surveillance and monitoring read views; the tiers map onto the kdb+ tickerplant, RDB and HDB <a class="cite" href="#ref-15">[15]</a>.</figcaption></figure>
+
+<p>The reference architecture fits in a paragraph. Feed handlers normalise exchange messages and publish them to a durable log such as Kafka or Redpanda; ClickHouse consumes the log into raw tables; materialized views maintain rollups at insert time; and dashboards, notebooks, TCA jobs, surveillance rules and monitoring read views and aggregates rather than raw ticks. The durable log plays the part of the tickerplant log: if the database falls behind or is rebuilt, it replays.</p>
+<h2 id="3-what-an-event-is-the-market-data-model">3. What an event is: the market data model</h2>
+<p>Most analytic mistakes in production trace back to a misunderstanding of what an event is: which events exist, how they are ordered and which clock stamped them.</p>
+<figure id="fig-datamodel"><img src="img/datamodel.jpg" alt="The market data model: trades, L1, L2 and L3 events, reference and session data, and the four timestamps (exchange, consolidator or SIP, receive, insert); Binance bookTicker carries no exchange timestamp, which our lab shows to matter." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> The market data model: trades, L1, L2 and L3 events, reference and session data, and the four timestamps (exchange, consolidator or SIP, receive, insert); Binance bookTicker carries no exchange timestamp <a class="cite" href="#ref-17">[17]</a>, which our lab shows to matter.</figcaption></figure>
+
+<p>Trades carry price, size, often an aggressor side, an identifier and condition codes for auctions, corrections and off-exchange prints. Binance's trade stream carries event time, symbol, trade ID, price, quantity, trade time and a flag <code>m</code> stating whether the buyer was the maker <a class="cite" href="#ref-17">[17]</a>; when true, the seller was the aggressor. Equity feeds rarely say who initiated a trade, which is why Lee and Ready infer direction from trades and quotes, noting that "quotes may be recorded ahead of trades that triggered them" <a class="cite" href="#ref-18">[18]</a>, a warning that reappears in section 8.</p>
+<p>Level 1 (L1) is the best bid and offer with sizes. Level 2 (L2, market by price) adds depth by level, as snapshots or increments. Level 3 (L3, market by order) carries every order add, modify, cancel and execution, which allows queue position reconstruction. Tokyo's FLEX feeds are aggregated by price level, with a market-by-order service announced <a class="cite" href="#ref-19">[19]</a>; B3's Binary UMDF publishes increments on redundant multicast channels with snapshot recovery <a class="cite" href="#ref-20">[20]</a>. Reference data (instruments, tick sizes, corporate actions) and session data (calendars, phases, halts) complete the model and are the tables most often forgotten.</p>
+<p>Each event can carry four timestamps: when the matching engine produced it (exchange), when an intermediary such as the SIP in US equities published it (consolidator), when our feed handler read it (receive) and when the row became visible (insert). Research and TCA need the exchange clock; latency monitoring needs the differences. Our trade table stores Binance trade time, event time, local receive time in microseconds and insert time. The bookTicker stream carries no exchange timestamp, so our quotes have only a receive time. That omission produced the most instructive failure in the lab.</p>
+<p>Sequence numbers close the model. Most feeds number messages per channel, so a gap means a lost packet. Binance trade IDs are consecutive per symbol, so a gap check is one query; equities and futures need it per channel and session, with the sequence number stored in the table. For the theory behind these objects, see Harris <a class="cite" href="#ref-21">[21]</a>, O'Hara <a class="cite" href="#ref-22">[22]</a> <a class="cite" href="#ref-23">[23]</a>, Hasbrouck <a class="cite" href="#ref-24">[24]</a>, Lehalle and Laruelle <a class="cite" href="#ref-25">[25]</a>, Cartea, Jaimungal and Penalva <a class="cite" href="#ref-26">[26]</a> and Aldridge <a class="cite" href="#ref-27">[27]</a>.</p>
+<h2 id="4-schema-and-storage-design">4. Schema and storage design</h2>
+<p>A tick store is a storage problem disguised as a query problem. The sort key decides how little data a query touches; types and codecs decide how small that data is. Changing either on billions of rows means rewriting the table.</p>
+<h3 id="sort-key-and-the-sparse-index">Sort key and the sparse index</h3>
+<p>ClickHouse stores a table as parts sorted by the <code>ORDER BY</code> key, with a sparse primary index holding one mark per granule of rows, 8,192 rows by default <a class="cite" href="#ref-28">[28]</a>. A query that filters on a prefix of the key skips every granule whose range cannot match, and the documentation recommends ordering key columns by ascending cardinality <a class="cite" href="#ref-28">[28]</a>. For market data that yields the canonical key: symbol, then time, then a tie-breaker such as trade ID. Our historical table:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 13 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> binance.trades_hist
+(
+    symbol          LowCardinality(String),
+    trade_id        UInt64                <span class="k">CODEC</span>(Delta, ZSTD(<span class="n">1</span>)),
+    price           Decimal64(<span class="n">8</span>)          <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    qty             Decimal64(<span class="n">8</span>)          <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    quote_qty       Decimal128(<span class="n">8</span>)         <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    trade_time      DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>)  <span class="k">CODEC</span>(DoubleDelta, ZSTD(<span class="n">1</span>)),
+    is_buyer_maker  Bool
+)
+<span class="k">ENGINE</span> = MergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toDate(trade_time)
+<span class="k">ORDER</span> <span class="k">BY</span> (symbol, trade_time, trade_id);</code></pre></div>
+<figure id="fig-sparseindex"><img src="img/sparseindex.jpg" alt="How the sort key (symbol, trade_time, trade_id) prunes data: for a five-minute window on 20 December 2026 in the 20-day table, partition pruning kept 1 of 20 parts (384 of 15,071 granules) and the sparse primary index then read 11 of those 384 granules of 8,192 rows, for 85,327 matching rows (our lab; granule definition)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> How the sort key (symbol, trade_time, trade_id) prunes data: for a five-minute window on 20 December 2026 in the 20-day table, partition pruning kept 1 of 20 parts (384 of 15,071 granules) and the sparse primary index then read 11 of those 384 granules of 8,192 rows, for 85,327 matching rows (our lab; granule definition <a class="cite" href="#ref-28">[28]</a>).</figcaption></figure>
+
+<p><code>EXPLAIN indexes = 1</code> shows the effect. For a five-minute window at 14:00 UTC on 20 December 2026, on the 20-day table, partition pruning kept 1 of 20 daily parts (384 of 15,071 granules) and the primary key then selected 11 of those 384 granules, about 90,000 rows read out of 3.1 million for that day, of which 85,327 matched (in our lab). Ten minutes of one-minute candles from raw ticks then read 139,264 rows in 28 ms.</p>
+<p>The Massive walkthrough, written by Lionel Palacin of ClickHouse, orders its tables by <code>(sym, t - (t % 60000))</code>, symbol then a one-minute bucket <a class="cite" href="#ref-8">[8]</a>. That suits minute dashboards but leaves rows within each minute unordered by time, which weakens pruning for tick-level ranges and ASOF joins. It deserves a benchmark against a desk's own queries before anyone copies it. In our lab, a plain <code>(symbol, time, id)</code> key served both.</p>
+<h3 id="partitions-are-for-data-management-not-speed">Partitions are for data management, not speed</h3>
+<p>Partitioning is "primarily a data management feature" <a class="cite" href="#ref-29">[29]</a>. Keep partition cardinality under 1,000 to 10,000 to avoid the <code>Too many parts</code> error, and rarely go finer than monthly <a class="cite" href="#ref-30">[30]</a> <a class="cite" href="#ref-29">[29]</a>. We partitioned by day because archives arrive daily, and on the live <code>binance.trades</code> table of section 9 a 90-day TTL keeps about 90 partitions; a desk with years of history should partition by month and let the sort key do the pruning.</p>
+<h3 id="types-symbols-timestamps-and-prices">Types: symbols, timestamps and prices</h3>
+<p><code>LowCardinality(String)</code> dictionary-encodes a column and mostly helps below about 10,000 distinct values <a class="cite" href="#ref-31">[31]</a>, which covers symbols, venues, sides and condition codes. In our lab the symbol column took 583.5 KiB this way against 5.58 MiB as <code>String</code>.</p>
+<p><code>DateTime64(precision, timezone)</code> stores Int64 ticks since the epoch, with the time zone in column metadata rather than in rows <a class="cite" href="#ref-32">[32]</a>. Store UTC and convert at presentation. Binance's spot archives use microseconds from 1 January 2025 <a class="cite" href="#ref-33">[33]</a>, while the live stream stays in milliseconds unless the connection requests <code>timeUnit=MICROSECOND</code> <a class="cite" href="#ref-17">[17]</a> <a class="cite" href="#ref-34">[34]</a>, so our historical table uses <code>DateTime64(6)</code> and the live one <code>DateTime64(3)</code>, and backfills must branch on date or magnitude.</p>
+<p><code>Decimal(P, S)</code> is exact for addition, subtraction and multiplication, while division discards low-order digits <a class="cite" href="#ref-35">[35]</a>. The OneUptime guide promises decimal handling and then stores prices as <code>Float64</code> <a class="cite" href="#ref-11">[11]</a>. Binary floats cannot represent most decimal prices exactly, so notional sums drift and reconciliation with the venue fails at the last digit. <code>Decimal64(8)</code> and integers scaled by 10^8 are physically the same thing, and our Rust ingester parses Binance's decimal strings straight into scaled integers so that no value passes through a float.</p>
+<p>Decimal arithmetic has its own trap, which we hit. ClickHouse keeps the operand width, so <code>Decimal64(8)</code> times <code>Decimal64(8)</code> is typed <code>Decimal(18, 16)</code> and overflows once the product exceeds about 922 (the Int64 range at scale 16), far below any BTCUSDT notional: 47,000 times 2 raised <code>DECIMAL_OVERFLOW</code> in our lab. Cast both factors to <code>Decimal128</code> first (scale 16, 22 integer digits), as our schemas do. A third factor raises the scale to 24, which <code>Decimal64</code> cannot hold (<code>ARGUMENT_OUT_OF_BOUND</code> in our lab) and which leaves only 14 integer digits in <code>Decimal128</code>. We keep stored values Decimal, sum exactly and convert to Float64 only for ratios such as VWAP, spreads in basis points and returns; variance and standard deviation return Float64 anyway <a class="cite" href="#ref-35">[35]</a>. For missing values, a documented sentinel (zero size for an empty level, a condition code for a cancelled trade) is usually clearer and cheaper than <code>Nullable</code>.</p>
+<h3 id="codecs-and-what-they-bought-us">Codecs, and what they bought us</h3>
+<p><code>Delta</code> is a preparation codec that must be chained with a general codec such as ZSTD; <code>DoubleDelta</code> suits "monotonic sequences with a constant stride, such as time series data"; Gorilla and FPC target slowly changing floats <a class="cite" href="#ref-36">[36]</a>. The current documentation recommends ZSTD(3) as a balance and states that recent versions compress MergeTree data with ZSTD(3) by default, writing parts under 100 MiB with LZ4 <a class="cite" href="#ref-36">[36]</a>. Defaults have changed across versions, so check the one in production. In our lab the size-aware default left 17 of the 20 daily parts in LZ4 and recompressed 3 with ZSTD(3), so "server default" below means mostly LZ4; daily partitions of this size sit near the threshold.</p>
+<figure id="fig-compression"><img src="img/compression.jpg" alt="Measured storage of 123.4 million BTCUSDT trades: 603.87 MiB tuned (Decimal, LowCardinality, Delta and DoubleDelta with ZSTD), 1.02 GiB with server default compression (17 of 20 daily parts LZ4, 3 recompressed with ZSTD(3)), 1.12 GiB with Float64 and String; trade_id compresses 20.5x tuned against 2.6x with server default compression (our lab, ClickHouse 26.11, after OPTIMIZE FINAL)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Measured storage of 123.4 million BTCUSDT trades: 603.87 MiB tuned (Decimal, LowCardinality, Delta and DoubleDelta with ZSTD), 1.02 GiB with server default compression (17 of 20 daily parts LZ4, 3 recompressed with ZSTD(3)), 1.12 GiB with Float64 and String; trade_id compresses 20.5x tuned against 2.6x with server default compression (our lab, ClickHouse 26.11, after OPTIMIZE FINAL).</figcaption></figure>
+
+<p>We loaded the same 123.4 million trades into three variants and ran <code>OPTIMIZE FINAL</code> (in our lab). The tuned table above took 603.87 MiB, the same types with server default compression 1.02 GiB, and Float64 prices and sizes with a <code>String</code> symbol 1.12 GiB. Per column, from <code>system.columns</code>, trade IDs compressed 20.5x with <code>Delta</code> plus ZSTD (45.84 MiB) against 2.6x by default (355.44 MiB); prices 8.6x against 6.3x; exchange time 10.9x against 10.0x. Notional converted to Float64 compressed only 2.7x against 7.9x as Decimal, because the binary representation of a decimal value fills the low-order mantissa bits with noise that general codecs cannot exploit.</p>
+<p>At 603.87 MiB for 123.4 million trades, about 5.1 bytes per trade, a billion trades of the same shape need roughly 5 GB before replication. That is our arithmetic for one symbol and one venue format, not a forecast for other instruments.</p>
+<h2 id="5-choosing-a-table-engine">5. Choosing a table engine</h2>
+<p>The table engine decides what happens to rows after they land: whether duplicates disappear, aggregates combine or a cancelled state removes an earlier one. Each engine trades exactness at read time against background work, and none guarantees when that work happens.</p>
+<p><code>MergeTree</code> is the base, with sorted, immutable parts merged in the background, partitions, TTL and storage policies <a class="cite" href="#ref-30">[30]</a>. Published historical archives belong here.</p>
+<p><code>ReplacingMergeTree</code> keeps one row per sort key, optionally the one with the highest <code>ver</code>, with an optional <code>is_deleted</code> flag <a class="cite" href="#ref-37">[37]</a>. It suits a live feed that may redeliver messages after a reconnect, and our live trade table uses it. The documentation is explicit about the limits: "Data deduplication occurs only during a merge", merges run "at an unknown time", and the engine "does not guarantee the absence of duplicates" <a class="cite" href="#ref-37">[37]</a>. Exact queries use <code>FINAL</code>, which deduplicates at query time at a cost on every query, or aggregate with <code>argMax</code> by version; scheduled <code>OPTIMIZE ... FINAL</code> "will read and write a large amount of data" <a class="cite" href="#ref-37">[37]</a> and belongs on closed partitions only.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Materialized views fire on the inserted block, before any merge. A redelivered trade will eventually vanish from a <code>ReplacingMergeTree</code> raw table, but every rollup fed by a view has already counted it twice. When aggregates must be exact, deduplicate before the insert.</p></aside>
+<p><code>AggregatingMergeTree</code> stores partial aggregate states, written with <code>-State</code> combinators and read with <code>-Merge</code> and <code>GROUP BY</code>, because merging is never guaranteed to be complete <a class="cite" href="#ref-38">[38]</a>. <code>SimpleAggregateFunction</code> columns hold plain values for functions such as <code>max</code>, <code>min</code> and <code>sum</code>, need no combinators and perform better for those functions <a class="cite" href="#ref-39">[39]</a>.</p>
+<p><code>CollapsingMergeTree(Sign)</code> keeps state rows (<code>Sign = 1</code>) and cancel rows (<code>Sign = -1</code>) and removes matching pairs with the same sort key during merges <a class="cite" href="#ref-40">[40]</a>. It fits order book or open-order state: each change writes a cancel row repeating the previous state's key, then a new state row. Reads aggregate with the sign, for example <code>sum(size * Sign)</code> with <code>HAVING sum(Sign) &gt; 0</code>, rather than trusting merges; <code>min</code> and <code>max</code> cannot be computed over collapsed history, and <code>FINAL</code> is not recommended for millions of rows <a class="cite" href="#ref-40">[40]</a>. The writer must remember prior state, and an inconsistent history yields results such as negative sizes <a class="cite" href="#ref-40">[40]</a>. We did not execute this engine in our lab, and we prefer to keep the book as snapshots or an event log, reserving collapsing tables for slowly changing state such as open orders.</p>
+<p>Projections add a hidden copy with another sort order or a pre-aggregation that the analyzer uses automatically, at the price of writing data twice and losing lightweight updates and deletes <a class="cite" href="#ref-41">[41]</a>.</p>
+<h2 id="6-ingestion-from-the-feed-to-a-committed-row">6. Ingestion: from the feed to a committed row</h2>
+<p>Ingestion sets two numbers the business cares about: how stale the analytics plane is, and whether every tick arrived exactly once. Each insert becomes a new part, so thousands of tiny inserts per second overwhelm merges, and the documentation advises against sending many small batches in synchronous mode <a class="cite" href="#ref-42">[42]</a>.</p>
+<h3 id="three-ways-in">Three ways in</h3>
+<p>The first pattern is a durable log. Feed handlers publish to Kafka or Redpanda, and ClickHouse consumes through a Kafka engine table, a target table and a materialized view between them; the required settings are broker list, topic list, consumer group and format <a class="cite" href="#ref-43">[43]</a>. We ran this path in our lab with a single Redpanda node (v26.3.2) next to ClickHouse, writing to a copy of the live table (<code>sql/kafka_redpanda.sql</code>):</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 18 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- executed in our lab (sql/kafka_redpanda.sql, target table binance.trades_kafka)</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> binance.trades_queue
+(
+    symbol String, trade_id UInt64, price Decimal64(<span class="n">8</span>), qty Decimal64(<span class="n">8</span>),
+    is_buyer_maker Bool, trade_time DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>),
+    event_time DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>), recv_time DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>)
+)
+<span class="k">ENGINE</span> = Kafka
+<span class="k">SETTINGS</span> kafka_broker_list = <span class="s">'redpanda:9092'</span>,
+         kafka_topic_list  = <span class="s">'md.trades'</span>,
+         kafka_group_name  = <span class="s">'clickhouse-trades'</span>,
+         kafka_format      = <span class="s">'JSONEachRow'</span>,
+         kafka_handle_error_mode = <span class="s">'stream'</span>;
+
+<span class="k">CREATE</span> <span class="k">MATERIALIZED</span> <span class="k">VIEW</span> binance.trades_queue_mv <span class="k">TO</span> binance.trades_kafka <span class="k">AS</span>
+<span class="k">SELECT</span> symbol, trade_id, price, qty, is_buyer_maker, trade_time, event_time, recv_time
+<span class="k">FROM</span> binance.trades_queue
+<span class="k">WHERE</span> length(_error) = <span class="n">0</span>;</code></pre></div>
+<p>We exported the 174,033 BTCUSDT trades that the section 9 ingester stored between 03:03 and 03:40 UTC on 21 December 2026 and produced them to the topic as JSON, together with three malformed messages. The consumer read all 174,036 messages. All 174,033 valid rows were in the target table within about 3.2 s of the producer starting (polled once per second), identical to the source by a hash over trade ID, price and quantity, and the three malformed messages were dropped (<code>outputs/17_kafka_path.txt</code>, in our lab). That is a correctness check on one partition, not a throughput benchmark. <code>kafka_handle_error_mode</code> diverts malformed messages (<code>stream</code>, as above, or <code>dead_letter_queue</code>) instead of stalling. Offsets committed before data reaches disk can lose rows if the page cache is lost, and the documentation makes no exactly-once statement <a class="cite" href="#ref-43">[43]</a>, so topic retention should cover a day of replay. On ClickHouse Cloud the documentation recommends ClickPipes instead, a managed connector for Kafka-compatible brokers, Kinesis, object storage and database change data capture <a class="cite" href="#ref-43">[43]</a>; we describe it from the documentation only.</p>
+<p>The second pattern, used in our lab, writes directly from a feed client that batches on its own side, removing a moving part and giving up the replay buffer. StockHouse has this shape, with a Go service writing through the native protocol, which "sends data in the database's binary columnar format"; its claims of millions of rows per second and millisecond dashboard updates come without a published benchmark (vendor claims) <a class="cite" href="#ref-7">[7]</a>. The Massive walkthrough batches synchronous inserts at 1,000 rows or two seconds, with at most four concurrent inserts <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>The third pattern, asynchronous inserts, hands batching to the server, which buffers small inserts and flushes at 10 MiB, 200 ms or 450 queries by default (100 MiB and 1,000 ms on Cloud) <a class="cite" href="#ref-42">[42]</a>. The documentation's "strong recommendation is to use async_insert=1,wait_for_async_insert=1", and it calls <code>wait_for_async_insert=0</code> "very risky" because the client is told data is safe before it is <a class="cite" href="#ref-42">[42]</a>. Async inserts suit many small producers; a single feed client does better batching for itself.</p>
+<h3 id="duplicates-late-ticks-and-gaps">Duplicates, late ticks and gaps</h3>
+<p>Retries create duplicates. ClickHouse can deduplicate a retried block by its hash, and replicated tables do so by default, but a plain non-replicated <code>MergeTree</code> "deduplicates nothing" until <code>non_replicated_deduplication_window</code> is positive; <code>insert_deduplication_token</code> lets the client name a batch <a class="cite" href="#ref-44">[44]</a>. Since 26.2, <code>deduplicate_insert</code> governs both synchronous and asynchronous inserts, and async deduplication works per user query rather than per flushed batch <a class="cite" href="#ref-42">[42]</a>. A retry must resend the same rows with the same settings <a class="cite" href="#ref-44">[44]</a>.</p>
+<p>Late ticks are less dangerous than they look. Parts are sorted on write and mergeable aggregates stay correct: a late trade in a closed one-second bucket adds a partial row, and <code>argMaxMerge</code> over (trade time, trade ID) still finds the true last trade. What breaks is logic that equates the last row inserted with the last event, or a view that snapshots "the last minute" by wall clock.</p>
+<p>Gaps need a query, not a hope:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 8 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">SELECT</span>
+    count()                       <span class="k">AS</span> rows_stored,
+    uniqExact(trade_id)           <span class="k">AS</span> distinct_trades,
+    rows_stored - distinct_trades <span class="k">AS</span> duplicates,
+    max(trade_id) - min(trade_id) + <span class="n">1</span> - distinct_trades <span class="k">AS</span> id_gaps
+<span class="k">FROM</span> binance.trades
+<span class="k">WHERE</span> symbol = <span class="s">'BTCUSDT'</span>
+  <span class="k">AND</span> trade_time &gt;= {<span class="k">from</span>:DateTime64(<span class="n">3</span>)} <span class="k">AND</span> trade_time &lt; {<span class="k">to</span>:DateTime64(<span class="n">3</span>)};</code></pre></div>
+<p>For 03:04 to 03:14 UTC on 21 December 2026 it returned 33,974 rows and distinct trades, zero duplicates and zero gaps (in our lab). On venues with per-channel sequence numbers, run it on the sequence column grouped by channel, and page someone on any non-zero result.</p>
+<h2 id="7-rollups-maintained-at-insert-time">7. Rollups maintained at insert time</h2>
+<p>Most screens on a trading floor show aggregates. Recomputing them from ticks on every refresh costs compute in proportion to history; maintaining them as data arrives costs almost nothing per row. Incremental materialized views do the latter, and we think they are the largest single lever on dashboard cost.</p>
+<figure id="fig-mvpipeline"><img src="img/mvpipeline.jpg" alt="Incremental rollups: the materialized view writes -State partials on each insert, background merges combine them, reads finish with -Merge; history is backfilled with an explicit INSERT ... SELECT (7.3 s for 123.4 million trades), and hourly candles over 20 days fall from 1,892 ms on raw ticks to 18 ms on the aggregate (our lab)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Incremental rollups: the materialized view writes -State partials on each insert <a class="cite" href="#ref-45">[45]</a>, background merges combine them <a class="cite" href="#ref-38">[38]</a>, reads finish with -Merge; history is backfilled with an explicit INSERT ... SELECT (7.3 s for 123.4 million trades), and hourly candles over 20 days fall from 1,892 ms on raw ticks to 18 ms on the aggregate (our lab).</figcaption></figure>
+
+<p>An incremental materialized view is, in the documentation's words, "just a trigger that runs a query on blocks of data" at insert time <a class="cite" href="#ref-45">[45]</a>. It writes partial results to a target table, usually an <code>AggregatingMergeTree</code>; background merges combine partial rows with the same key <a class="cite" href="#ref-38">[38]</a>, and reads finish the aggregation with <code>-Merge</code> functions. Our one-minute candle table and its view:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 23 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> binance.ohlcv_1m_hist
+(
+    symbol   LowCardinality(String),
+    <span class="k">minute</span>   DateTime(<span class="s">'UTC'</span>),
+    open     AggregateFunction(argMin, Decimal64(<span class="n">8</span>), Tuple(DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>), UInt64)),
+    high     SimpleAggregateFunction(max, Decimal64(<span class="n">8</span>)),
+    low      SimpleAggregateFunction(min, Decimal64(<span class="n">8</span>)),
+    close    AggregateFunction(argMax, Decimal64(<span class="n">8</span>), Tuple(DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>), UInt64)),
+    volume   SimpleAggregateFunction(sum, Decimal128(<span class="n">8</span>)),
+    notional SimpleAggregateFunction(sum, Decimal128(<span class="n">8</span>)),
+    trades   SimpleAggregateFunction(sum, UInt64)
+)
+<span class="k">ENGINE</span> = AggregatingMergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toYYYYMM(<span class="k">minute</span>)
+<span class="k">ORDER</span> <span class="k">BY</span> (symbol, <span class="k">minute</span>);
+
+<span class="k">CREATE</span> <span class="k">MATERIALIZED</span> <span class="k">VIEW</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> binance.ohlcv_1m_hist_mv <span class="k">TO</span> binance.ohlcv_1m_hist <span class="k">AS</span>
+<span class="k">SELECT</span> symbol, toStartOfMinute(trade_time) <span class="k">AS</span> <span class="k">minute</span>,
+       argMinState(price, (trade_time, trade_id)) <span class="k">AS</span> open, max(price) <span class="k">AS</span> high, min(price) <span class="k">AS</span> low,
+       argMaxState(price, (trade_time, trade_id)) <span class="k">AS</span> close,
+       sum(toDecimal128(qty, <span class="n">8</span>)) <span class="k">AS</span> volume, sum(quote_qty) <span class="k">AS</span> notional, count() <span class="k">AS</span> trades
+<span class="k">FROM</span> binance.trades_hist
+<span class="k">GROUP</span> <span class="k">BY</span> symbol, <span class="k">minute</span>;</code></pre></div>
+<p>Open and close order by the tuple of trade time and trade ID because, when several rows share the maximum, "which of the associated arg is returned is not deterministic" <a class="cite" href="#ref-46">[46]</a>, and identical millisecond timestamps are common. Our live one-second table in section 9 uses the same tuple tie-breaker.</p>
+<h3 id="backfill-versus-live">Backfill versus live</h3>
+<p>A view sees only inserts made after it exists <a class="cite" href="#ref-47">[47]</a>. <code>POPULATE</code> can miss or duplicate rows inserted while it runs for some sources and is not supported in ClickHouse Cloud <a class="cite" href="#ref-47">[47]</a>, and the Massive walkthrough warns that its view "does not automatically backfill existing rows" <a class="cite" href="#ref-8">[8]</a>. The safer order is to create the view first, so that live inserts are captured, and then backfill history with a bounded <code>INSERT ... SELECT</code>:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 8 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">INSERT</span> <span class="k">INTO</span> binance.ohlcv_1m_hist
+<span class="k">SELECT</span> symbol, toStartOfMinute(trade_time) <span class="k">AS</span> <span class="k">minute</span>,
+       argMinState(price, (trade_time, trade_id)), max(price), min(price),
+       argMaxState(price, (trade_time, trade_id)),
+       sum(toDecimal128(qty, <span class="n">8</span>)), sum(quote_qty), count()
+<span class="k">FROM</span> binance.trades_hist
+<span class="k">WHERE</span> trade_time &gt;= <span class="s">'2026-12-01 00:00:00'</span> <span class="k">AND</span> trade_time &lt; <span class="s">'2026-12-21 00:00:00'</span>
+<span class="k">GROUP</span> <span class="k">BY</span> symbol, <span class="k">minute</span>;</code></pre></div>
+<p>In our lab this read 123.4 million trades and wrote 28,800 one-minute rows in 7.3 s, and an equality test between hourly candles from raw ticks and from the aggregate, over all 480 hours, returned 1. The read side:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 13 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">SELECT</span>
+    toStartOfHour(<span class="k">minute</span>)                 <span class="k">AS</span> <span class="k">hour</span>,
+    argMinMerge(open)                     <span class="k">AS</span> open_px,
+    max(high)                             <span class="k">AS</span> high_px,
+    min(low)                              <span class="k">AS</span> low_px,
+    argMaxMerge(close)                    <span class="k">AS</span> close_px,
+    sum(volume)                           <span class="k">AS</span> volume_btc,
+    sum(notional) / nullIf(sum(volume), <span class="n">0</span>) <span class="k">AS</span> vwap
+<span class="k">FROM</span> binance.ohlcv_1m_hist
+<span class="k">WHERE</span> symbol = <span class="s">'BTCUSDT'</span>
+  <span class="k">AND</span> <span class="k">minute</span> &gt;= <span class="s">'2026-12-01 00:00:00'</span> <span class="k">AND</span> <span class="k">minute</span> &lt; <span class="s">'2026-12-21 00:00:00'</span>
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="k">hour</span>
+<span class="k">ORDER</span> <span class="k">BY</span> <span class="k">hour</span>;</code></pre></div>
+<p>Over 20 days, hourly OHLCV from raw ticks read all 123.4 million rows in a median of 1,892 ms; from the one-minute aggregate it read 28,800 rows in 18 ms (in our lab). The gap grows linearly with history. One error cost us a few minutes and will cost others the same: <code>sum(volume) AS volume</code> over an <code>AggregatingMergeTree</code> column fails with <code>ILLEGAL_AGGREGATION</code>, because the alias shadows the stored column. Results need new names, as above.</p>
+<h3 id="refreshable-views-and-cascades">Refreshable views and cascades</h3>
+<p>Aggregates that cannot be maintained incrementally, such as joins or whole-day rankings, fit refreshable materialized views, which rerun their full query on a schedule such as <code>REFRESH EVERY 1 MINUTE</code> and support <code>APPEND</code> for snapshots <a class="cite" href="#ref-48">[48]</a>. <code>DEPENDS ON</code> makes a view wait for its dependencies <a class="cite" href="#ref-47">[47]</a>, and without Keeper coordination all views may refresh at once after a restart <a class="cite" href="#ref-48">[48]</a>. Release 26.11 restricted incremental refreshable views to MergeTree sources <a class="cite" href="#ref-49">[49]</a>. A per-symbol daily board refreshed every minute from the one-minute table is a typical use; we did not run it. Cascades of incremental views also work, but each level multiplies insert work and failure points, so we stop at two.</p>
+<h2 id="8-quant-query-patterns-and-one-instructive-failure">8. Quant query patterns, and one instructive failure</h2>
+<p>Every query in this toolbox ran in our lab, and every one is bounded by symbol and time window, because on a shared tick store a query without both is a denial of service against colleagues.</p>
+<h3 id="candles-vwap-and-twap">Candles, VWAP and TWAP</h3>
+<p>One-minute candles from ticks use the same tie-breakers as the view, plus <code>sum(quote_qty) / nullIf(sum(qty), 0)</code> for VWAP; ten minutes ran in 28 ms. The first minute of that output, 14:00 UTC on 20 December 2026, was also the largest in our sample: on Binance spot BTCUSDT it opened at 47,083.00 USDT, traded as low as 45,900.00, closed at 46,426.93 and printed 835.98 BTC in 34,512 trades, and the 14:00 hour carried 2,307.5 BTC, the most of that day. The division guard matters. The OneUptime guide computes VWAP as <code>sum(last_price * volume) / sum(volume)</code> with none <a class="cite" href="#ref-11">[11]</a>, which breaks on a zero-volume bucket such as a halted minute.</p>
+<p>VWAP and TWAP diverge when volume clusters. Our hourly query computes VWAP from notional and TWAP as the average last price over seconds with trades (142 ms for a day). On 20 December the two differed by up to about 0.47%, at 22:00 UTC, when VWAP was 45,976.25 USDT against a TWAP of 46,194.70 USDT on Binance spot BTCUSDT: that hour's 1,003.8 BTC concentrated at prices below the time average.</p>
+<h3 id="realized-volatility-from-log-returns">Realized volatility from log returns</h3>
+<p>Volatility is measured on returns, not on price levels. The OneUptime guide computes <code>stddevPop(close)</code> over 20 rows <a class="cite" href="#ref-11">[11]</a>, a figure in dollars that rises with the price level and is not what a risk manager calls volatility. Realized volatility is the square root of the sum of squared log returns:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 27 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">WITH</span> bars <span class="k">AS</span>
+(
+    <span class="k">SELECT</span>
+        toStartOfMinute(trade_time)                   <span class="k">AS</span> <span class="k">minute</span>,
+        toFloat64(argMax(price, (trade_time, trade_id))) <span class="k">AS</span> close
+    <span class="k">FROM</span> binance.trades_hist
+    <span class="k">WHERE</span> symbol = <span class="s">'BTCUSDT'</span>
+      <span class="k">AND</span> trade_time &gt;= <span class="s">'2026-12-19 00:00:00'</span> <span class="k">AND</span> trade_time &lt; <span class="s">'2026-12-21 00:00:00'</span>
+    <span class="k">GROUP</span> <span class="k">BY</span> <span class="k">minute</span>
+),
+rets <span class="k">AS</span>
+(
+    <span class="k">SELECT</span>
+        <span class="k">minute</span>,
+        log(close / lagInFrame(close) <span class="k">OVER</span> (<span class="k">ORDER</span> <span class="k">BY</span> <span class="k">minute</span> <span class="k">ROWS</span> <span class="k">BETWEEN</span> <span class="n">1</span> <span class="k">PRECEDING</span> <span class="k">AND</span> <span class="k">CURRENT</span> <span class="k">ROW</span>)) <span class="k">AS</span> r,
+        row_number() <span class="k">OVER</span> (<span class="k">ORDER</span> <span class="k">BY</span> <span class="k">minute</span>) <span class="k">AS</span> rn
+    <span class="k">FROM</span> bars
+)
+<span class="k">SELECT</span>
+    toDate(<span class="k">minute</span>)                                      <span class="k">AS</span> <span class="k">day</span>,
+    count()                                             <span class="k">AS</span> minutes,
+    round(sqrt(sum(r * r)) * <span class="n">100</span>, <span class="n">3</span>)                    <span class="k">AS</span> realized_vol_pct_day,
+    round(sqrt(sum(r * r) * <span class="n">365</span>) * <span class="n">100</span>, <span class="n">1</span>)              <span class="k">AS</span> annualized_pct_24x7
+<span class="k">FROM</span> rets
+<span class="k">WHERE</span> rn &gt; <span class="n">1</span>
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="k">day</span>
+<span class="k">ORDER</span> <span class="k">BY</span> <span class="k">day</span>;</code></pre></div>
+<p>On Binance spot BTCUSDT, by UTC day, it was 2.785% for 19 December 2026 (53.2% annualized over 365 days, since crypto trades daily) and 3.495% for 20 December (66.8%), in 248 ms (in our lab). <code>lagInFrame</code> respects the window frame, so the frame must include the previous row <a class="cite" href="#ref-50">[50]</a>; the first row has no predecessor, hence <code>rn &gt; 1</code>. The same guide labels <code>exponentialMovingAverage(10)(close, toUInt32(minute))</code> as <code>ema_20</code>, but the parameter is a half-life in the units of the time argument, not a row count <a class="cite" href="#ref-11">[11]</a>.</p>
+<h3 id="distributions-and-quantiles">Distributions and quantiles</h3>
+<p>On 20 December the median BTCUSDT trade was 0.00011 BTC on both sides; the 99th percentile was 0.0895 BTC for seller-initiated and 0.11 BTC for buyer-initiated trades, with 1,676,667 against 1,462,911 trades (in our lab, 45 ms with <code>quantilesExact</code>). The default <code>quantile</code> uses reservoir sampling of up to 8,192 values and is non-deterministic, so use <code>quantileExact</code> for anything reported <a class="cite" href="#ref-51">[51]</a>, as every percentile in this article does.</p>
+<figure id="fig-asof"><img src="img/asof.jpg" alt="ASOF JOIN attaches to each trade the latest quote at or before it; on the local receive clock the measured effective spread came out at -0.21 bps and turned positive only when the quote clock was lagged (+0.26 bps at 5 ms to +1.58 bps at 250 ms), while the quoted spread was one tick (about 0.002 bps) in 95% of updates: the lagged values measure mid movement, not cost, and no value here is a spread estimate (our lab)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> ASOF JOIN attaches to each trade the latest quote at or before it <a class="cite" href="#ref-52">[52]</a>; on the local receive clock the measured effective spread came out at -0.21 bps and turned positive only when the quote clock was lagged (+0.26 bps at 5 ms to +1.58 bps at 250 ms), while the quoted spread was one tick (about 0.002 bps) in 95% of updates: the lagged values measure mid movement, not cost, and no value here is a spread estimate (our lab).</figcaption></figure>
+
+<h3 id="asof-join-and-the-clock-alignment-trap">ASOF JOIN and the clock-alignment trap</h3>
+<p>ASOF JOIN, the core of trade-to-quote analysis, matches each left row with the closest right row that satisfies one inequality after any number of equality conditions; "equal timestamp values are the closest if available", and only the hash and full sorting merge algorithms support it <a class="cite" href="#ref-52">[52]</a>. Release 26.11 builds runtime filters on its equality keys <a class="cite" href="#ref-49">[49]</a>.</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 16 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- excerpt: inner query of queries/07_asof_effective_spread.sql</span>
+<span class="k">SELECT</span>
+    toFloat64(t.qty)                                                         <span class="k">AS</span> qty,
+    (q.ask_price + q.bid_price) / <span class="n">2</span>                                          <span class="k">AS</span> mid,
+    toFloat64((q.ask_price - q.bid_price) / mid) * <span class="n">1e4</span>                        <span class="k">AS</span> spread_bps,
+    <span class="c">-- side: +1 buyer-initiated, -1 seller-initiated</span>
+    <span class="k">if</span>(t.is_buyer_maker, -<span class="n">1</span>, <span class="n">1</span>)                                              <span class="k">AS</span> side,
+    <span class="n">2</span> * side * toFloat64((t.price - mid) / mid) * <span class="n">1e4</span>                         <span class="k">AS</span> eff_spread_bps,
+    side * toFloat64((t.price - mid) / mid) * <span class="n">1e4</span>                             <span class="k">AS</span> slip_bps,
+    dateDiff(<span class="s">'microsecond'</span>, q.recv_time, t.recv_time) / <span class="n">1000</span>                 <span class="k">AS</span> quote_age_ms
+<span class="k">FROM</span> binance.trades <span class="k">AS</span> t
+<span class="k">ASOF</span> <span class="k">INNER</span> <span class="k">JOIN</span> binance.book_ticker <span class="k">AS</span> q
+    <span class="k">ON</span> q.symbol = t.symbol <span class="k">AND</span> t.recv_time &gt;= q.recv_time
+<span class="k">WHERE</span> t.symbol = <span class="s">'BTCUSDT'</span>
+  <span class="k">AND</span> t.recv_time &gt;= {<span class="k">from</span>:DateTime64(<span class="n">6</span>)} <span class="k">AND</span> t.recv_time &lt; {<span class="k">to</span>:DateTime64(<span class="n">6</span>)}
+  <span class="k">AND</span> q.recv_time &gt;= {<span class="k">from</span>:DateTime64(<span class="n">6</span>)} - <span class="k">INTERVAL</span> <span class="n">1</span> <span class="k">MINUTE</span> <span class="k">AND</span> q.recv_time &lt; {<span class="k">to</span>:DateTime64(<span class="n">6</span>)}</code></pre></div>
+<p>The bound on the quote side keeps the right table from being read in full. The query matched 33,974 trades in 22 ms, with an average quote age of 3.4 ms and an exact 99th percentile of 62.8 ms (in our lab). The average effective spread came out negative, at -0.21 bps.</p>
+<p>Taken literally, buyers paid below the mid and sellers sold above it, which did not happen. Shifting the quote clock back made the measure positive and growing: the lagged variant (<code>queries/07b_asof_lag_sweep.sql</code>) gave +0.26 bps at 5 ms, +0.45 bps at 20 ms, +0.74 bps at 50 ms, +0.96 bps at 100 ms and +1.58 bps at 250 ms (in our lab). None of these is a spread either. The quoted spread was one tick (0.01 USDT, about 0.002 bps) in 95% of the 108,310 book updates in the same 03:04 to 03:14 UTC window (<code>queries/07c_spread_ticks.sql</code>) and averaged about 0.1 bps per matched trade, because trades cluster in the brief moments when the book is wider, so anything above that measures how far the mid moved between the lagged quote and the trade, not a cost. The cause is the missing timestamp from section 3. The bookTicker feed has no exchange time and arrives on its own stream, so on the receive clock the "prevailing" quote had often already been updated by the very trade being measured. The join is correct; the time base is not causal. This is Lee and Ready's warning <a class="cite" href="#ref-18">[18]</a> in modern form: TCA needs exchange timestamps on both trades and quotes from the same clock, as consolidated and direct equity feeds provide.</p>
+<p>ClickHouse ASOF has no tolerance clause, so a quote of any age matches. QuestDB, by contrast, offers a <code>TOLERANCE</code> that "rejects matches older than the given interval" <a class="cite" href="#ref-53">[53]</a>. Compute quote age as above and flag or filter stale matches.</p>
+<p>Markouts, the aggressor-signed mid move after each trade, show whether flow was informed. Chaining three ASOF joins (arrival mid, mid at 1 s, mid at 10 s) read 475,303 rows in 44 ms and gave +1.15 bps at 1 s and +0.96 bps at 10 s (in our lab): in that ten-minute window, prices tended to continue in the aggressor's direction. The arrival mid still comes from the receive clock, so part of each trade's move may already sit in it and these markouts are, if anything, understated; at one and ten seconds that error is small relative to the horizon.</p>
+<figure id="fig-ofi"><img src="img/ofi.jpg" alt="Order book imbalance and order flow imbalance (OFI): on live BTCUSDT data the correlation between 10-second OFI and mid-price change was 0.50 over 60 buckets, and the bid share of five-level depth, bid5 / (bid5 + ask5) with 0.5 balanced, moved between 0.09 and 0.51 within ten seconds (our lab, small sample)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Order book imbalance and order flow imbalance (OFI) <a class="cite" href="#ref-54">[54]</a>: on live BTCUSDT data the correlation between 10-second OFI and mid-price change was 0.50 over 60 buckets, and the bid share of five-level depth, bid5 / (bid5 + ask5) with 0.5 balanced, moved between 0.09 and 0.51 within ten seconds (our lab, small sample).</figcaption></figure>
+
+<h3 id="order-book-imbalance-and-order-flow-imbalance">Order book imbalance and order flow imbalance</h3>
+<p>Cont, Kukanov and Stoikov showed that over short intervals "price changes are mainly driven by the order flow imbalance (OFI)", with a linear relation whose slope is inversely proportional to depth <a class="cite" href="#ref-54">[54]</a>. OFI sums, per top-of-book update, the bid-side contribution (the new bid size if the bid rose or held, minus the old bid size if it fell or held) less the matching ask-side contribution (the new ask size if the ask fell or held, minus the old ask size if it rose or held):</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 36 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- excerpt: queries/09_ofi.sql</span>
+<span class="k">WITH</span> l1 <span class="k">AS</span>
+(
+    <span class="k">SELECT</span>
+        recv_time,
+        toFloat64(bid_price) <span class="k">AS</span> b,  toFloat64(bid_qty) <span class="k">AS</span> bq,
+        toFloat64(ask_price) <span class="k">AS</span> a,  toFloat64(ask_qty) <span class="k">AS</span> aq,
+        lagInFrame(toFloat64(bid_price)) <span class="k">OVER</span> w <span class="k">AS</span> pb, lagInFrame(toFloat64(bid_qty)) <span class="k">OVER</span> w <span class="k">AS</span> pbq,
+        lagInFrame(toFloat64(ask_price)) <span class="k">OVER</span> w <span class="k">AS</span> pa, lagInFrame(toFloat64(ask_qty)) <span class="k">OVER</span> w <span class="k">AS</span> paq,
+        row_number() <span class="k">OVER</span> w <span class="k">AS</span> rn
+    <span class="k">FROM</span> binance.book_ticker
+    <span class="k">WHERE</span> symbol = <span class="s">'BTCUSDT'</span>
+      <span class="k">AND</span> recv_time &gt;= {<span class="k">from</span>:DateTime64(<span class="n">6</span>)} <span class="k">AND</span> recv_time &lt; {<span class="k">to</span>:DateTime64(<span class="n">6</span>)}
+    WINDOW w <span class="k">AS</span> (<span class="k">ORDER</span> <span class="k">BY</span> recv_time, update_id <span class="k">ROWS</span> <span class="k">BETWEEN</span> <span class="n">1</span> <span class="k">PRECEDING</span> <span class="k">AND</span> <span class="k">CURRENT</span> <span class="k">ROW</span>)
+),
+e <span class="k">AS</span>
+(
+    <span class="k">SELECT</span>
+        toStartOfInterval(recv_time, <span class="k">INTERVAL</span> <span class="n">10</span> <span class="k">SECOND</span>) <span class="k">AS</span> bucket,
+        (<span class="k">if</span>(b &gt;= pb, bq, <span class="n">0</span>) - <span class="k">if</span>(b &lt;= pb, pbq, <span class="n">0</span>))
+      - (<span class="k">if</span>(a &lt;= pa, aq, <span class="n">0</span>) - <span class="k">if</span>(a &gt;= pa, paq, <span class="n">0</span>))    <span class="k">AS</span> e_n,
+        (a + b) / <span class="n">2</span>                                    <span class="k">AS</span> mid,
+        recv_time
+    <span class="k">FROM</span> l1
+    <span class="k">WHERE</span> rn &gt; <span class="n">1</span>
+)
+<span class="k">SELECT</span>
+    corr(ofi, dmid)                         <span class="k">AS</span> corr_ofi_vs_mid_change,
+    count()                                 <span class="k">AS</span> buckets
+<span class="k">FROM</span>
+(
+    <span class="k">SELECT</span> bucket, sum(e_n) <span class="k">AS</span> ofi,
+           argMax(mid, recv_time) - argMin(mid, recv_time) <span class="k">AS</span> dmid
+    <span class="k">FROM</span> e
+    <span class="k">GROUP</span> <span class="k">BY</span> bucket
+);</code></pre></div>
+<p>Over ten minutes in 10-second buckets, the correlation between OFI and the mid change was 0.50 across 60 buckets (in our lab, 20 ms). Sixty observations illustrate the method, not a market property. The bucket's <code>argMin</code> and <code>argMax</code> on receive time alone can tie; production code should use <code>(recv_time, update_id)</code>, as the window ordering does. Because OFI uses only quotes, the trade-quote clock problem does not touch it.</p>
+<p>Depth imbalance needs L2. From top-20 snapshots every 100 ms, collected by a small Python script (<code>l2_collect.py</code>) alongside the Rust ingester and stored as parallel Decimal arrays, our lab computed five-level imbalance and the size-weighted mid (often called micro-price) per second. Between 03:22:12 and 03:22:21 UTC on 21 December 2026, the spread stayed at one tick (0.01 USDT); the bid share of five-level depth, bid5 / (bid5 + ask5), where 0.5 is balanced, moved between 0.09 and 0.51, so the book went from heavily offered to balanced; and the size-weighted mid went from 45,800.11 to 45,791.57 USDT.</p>
+<h3 id="order-lifecycle-with-windowfunnel">Order lifecycle with windowFunnel</h3>
+<p><code>windowFunnel(window)(timestamp, cond1, cond2, ...)</code> returns how many consecutive conditions each group reached within a window <a class="cite" href="#ref-55">[55]</a>, which maps onto an order lifecycle. On 10,000 synthetic orders with a 50 ms window over NEW, ACK and FILL, 5,895 reached FILL, 3,909 stopped at ACK and 196 at NEW (in our lab, synthetic data).</p>
+<h2 id="9-end-to-end-example-live-binance-btcusdt-into-clickhouse-and-a-trading-dashboard">9. End-to-end example: live Binance BTCUSDT into ClickHouse and a trading dashboard</h2>
+<p>Everything so far fits into one small system anyone can run. A Rust service writes Binance's public BTCUSDT trades and best bid and offer updates into ClickHouse; materialized views maintain one-second bars; a few views expose what a dashboard needs; and a BI tool reads only those views. The shape scales by adding feed handlers and a durable log in front.</p>
+<figure id="fig-binance"><img src="img/binance.jpg" alt="The end-to-end example: Binance public market data WebSocket to a Rust ingester with scaled-integer decimals and 500 ms batching, ClickHouse raw tables, a one-second AggregatingMergeTree, three bounded views, and Power BI in DirectQuery through the official connector (documented) or the lab&#x27;s HTML dashboard." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> The end-to-end example: Binance public market data WebSocket <a class="cite" href="#ref-56">[56]</a> to a Rust ingester with scaled-integer decimals and 500 ms batching, ClickHouse raw tables, a one-second AggregatingMergeTree, three bounded views, and Power BI in DirectQuery through the official connector (documented <a class="cite" href="#ref-58">[58]</a>) or the lab&#x27;s HTML dashboard.</figcaption></figure>
+
+<h3 id="the-feed">The feed</h3>
+<p>Binance publishes market-data-only endpoints that "do not require any authentication (i.e. The API key is not necessary)", including the WebSocket host <code>data-stream.binance.vision</code> <a class="cite" href="#ref-56">[56]</a>. One combined stream carries <code>btcusdt@trade</code> and <code>btcusdt@bookTicker</code>. The documented limits shape the client: a connection "is only valid for 24 hours", the server pings every 20 seconds and drops clients that do not answer within a minute, and an IP may open 300 connections per 5 minutes <a class="cite" href="#ref-17">[17]</a>. Binance's SBE (Simple Binary Encoding) streams offer microsecond timestamps and faster depth but require an Ed25519 API key <a class="cite" href="#ref-57">[57]</a>, and their diff depth cadence moved from 50 ms to 10 ms during 2026 <a class="cite" href="#ref-34">[34]</a>. JSON suits a public example; production research is better served by the binary streams and the daily archives <a class="cite" href="#ref-33">[33]</a>.</p>
+<p>On the historical side, the example loaded the 20 daily BTCUSDT archives for 1 to 20 December 2026, after verifying their SHA-256 checksums as the archive documentation provides <a class="cite" href="#ref-33">[33]</a>, with a single <code>INSERT ... SELECT FROM file(...)</code> that read the 123.4 million trades in 26.4 s, about 4.7 million rows per second on our 4 vCPU machine (in our lab). Archived files "may be updated at a later date" <a class="cite" href="#ref-33">[33]</a>, so keep the load idempotent.</p>
+<h3 id="the-rust-ingester">The Rust ingester</h3>
+<p>The ingester is about 240 lines of Rust plus tests, built on <code>tokio</code>, <code>tokio-tungstenite</code> and the <code>clickhouse</code> crate with its batching <code>inserter</code>, and the full code is in <code>binance-ingest/</code> in the lab download. Its manifest:</p>
+<div class="code" role="group" aria-label="TOML listing"><div class="codebar"><span class="cl"><b>TOML</b><span class="cf"> · 13 lines</span></span><span class="cr"><i>TOML</i><button type="button" class="copy" aria-label="Copy TOML code">Copy</button></span></div><pre tabindex="0"><code class="language-toml"><span class="p">[package]</span>
+<span class="p">name</span> = <span class="s">"binance-ingest"</span>
+<span class="p">version</span> = <span class="s">"0.1.0"</span>
+<span class="p">edition</span> = <span class="s">"2024"</span>
+
+<span class="p">[dependencies]</span>
+<span class="p">clickhouse</span> = { version = <span class="s">"0.15"</span>, features = [<span class="s">"inserter"</span>] }
+<span class="p">tokio</span> = { version = <span class="s">"1"</span>, features = [<span class="s">"full"</span>] }
+<span class="p">tokio-tungstenite</span> = { version = <span class="s">"0.30"</span>, features = [<span class="s">"native-tls"</span>] }
+<span class="p">futures-util</span> = <span class="s">"0.3"</span>
+<span class="p">serde</span> = { version = <span class="s">"1"</span>, features = [<span class="s">"derive"</span>] }
+<span class="p">serde_json</span> = { version = <span class="s">"1"</span>, features = [<span class="s">"raw_value"</span>] }
+<span class="p">anyhow</span> = <span class="s">"1"</span></code></pre></div>
+<p>The first excerpt defines the rows and the price parser; prices and sizes travel from JSON string to <code>Decimal64(8)</code> as integers scaled by 10^8:</p>
+<div class="code" role="group" aria-label="Rust listing"><div class="codebar"><span class="cl"><b>Rust</b><span class="cf"> · 45 lines</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy Rust code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// excerpt: binance-ingest/src/main.rs</span>
+<span class="k">const</span> WS_URL: &amp;<span class="t">str</span> =
+    <span class="s">"wss://data-stream.binance.vision/stream?streams=btcusdt@trade/btcusdt@bookTicker"</span>;
+<span class="k">const</span> SCALE: <span class="t">i64</span> = <span class="n">100_000_000</span>; <span class="c">// 8 decimal places, matches Decimal64(8)</span>
+
+<span class="c">/// One row of `binance.trades`. Prices and sizes travel as scaled integers,</span>
+<span class="c">/// so no value ever passes through a float.</span>
+<span class="p">#[derive(Debug, Row, Serialize)]</span>
+<span class="k">struct</span> <span class="f">TradeRow</span> {
+    symbol: <span class="t">String</span>,
+    trade_id: <span class="t">u64</span>,
+    price: <span class="t">i64</span>,           <span class="c">// Decimal64(8)</span>
+    qty: <span class="t">i64</span>,             <span class="c">// Decimal64(8)</span>
+    is_buyer_maker: <span class="t">bool</span>,
+    trade_time: <span class="t">i64</span>,      <span class="c">// DateTime64(3, 'UTC'), exchange time in ms</span>
+    event_time: <span class="t">i64</span>,      <span class="c">// DateTime64(3, 'UTC'), Binance event time in ms</span>
+    recv_time: <span class="t">i64</span>,       <span class="c">// DateTime64(6, 'UTC'), local receive time in us</span>
+}
+
+<span class="c">/// One row of `binance.book_ticker` (best bid and offer).</span>
+<span class="p">#[derive(Debug, Row, Serialize)]</span>
+<span class="k">struct</span> <span class="f">QuoteRow</span> {
+    symbol: <span class="t">String</span>,
+    update_id: <span class="t">u64</span>,
+    bid_price: <span class="t">i64</span>,
+    bid_qty: <span class="t">i64</span>,
+    ask_price: <span class="t">i64</span>,
+    ask_qty: <span class="t">i64</span>,
+    recv_time: <span class="t">i64</span>, <span class="c">// the bookTicker payload carries no exchange timestamp</span>
+}
+
+<span class="c">/// Parses a decimal string such as "97123.45000000" into an integer scaled by 1e8.</span>
+<span class="k">fn</span> <span class="f">to_scaled</span>(s: &amp;<span class="t">str</span>) -&gt; <span class="t">Result</span>&lt;<span class="t">i64</span>&gt; {
+    <span class="k">let</span> (int_part, frac_part) = s.<span class="f">split_once</span>(<span class="s">'.'</span>).<span class="f">unwrap_or</span>((s, <span class="s">""</span>));
+    <span class="k">if</span> frac_part.<span class="f">len</span>() &gt; <span class="n">8</span> {
+        <span class="f">bail!</span>(<span class="s">"more than 8 decimal places: {s}"</span>);
+    }
+    <span class="k">let</span> int: <span class="t">i64</span> = int_part.<span class="f">parse</span>().<span class="f">with_context</span>(|| <span class="f">format!</span>(<span class="s">"bad number {s}"</span>))?;
+    <span class="k">let</span> frac: <span class="t">i64</span> = <span class="k">if</span> frac_part.<span class="f">is_empty</span>() {
+        <span class="n">0</span>
+    } <span class="k">else</span> {
+        <span class="f">format!</span>(<span class="s">"{frac_part:0&lt;8}"</span>).<span class="f">parse</span>()?
+    };
+    <span class="t">Ok</span>(int * SCALE + frac)
+}</code></pre></div>
+<p><code>to_scaled</code> assumes Binance's unsigned values: reused elsewhere, it should reject a leading minus sign ("-0.5" parses as +0.5) and use <code>checked_mul</code>. The reader task (in the full source) stamps each message with the local receive time in microseconds the moment it is read, and it reconnects with exponential backoff capped at 30 seconds, because Binance closes every connection after 24 hours and reconnects are routine. The writer holds one batching inserter per table, flushing at 10,000 rows or every 500 ms. A bounded channel applies back-pressure if ClickHouse slows down, and a 100 ms timer lets time-based flushes happen in a quiet market:</p>
+<div class="code" role="group" aria-label="Rust listing"><div class="codebar"><span class="cl"><b>Rust</b><span class="cf"> · 45 lines</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy Rust code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// excerpt: binance-ingest/src/main.rs</span>
+<span class="p">#[tokio::main]</span>
+<span class="k">async</span> <span class="k">fn</span> <span class="f">main</span>() -&gt; <span class="t">Result</span>&lt;()&gt; {
+    <span class="k">let</span> client = Client::<span class="f">default</span>()
+        .<span class="f">with_url</span>(std::env::<span class="f">var</span>(<span class="s">"CH_URL"</span>).<span class="f">unwrap_or_else</span>(|_| <span class="s">"http://localhost:8123"</span>.<span class="f">into</span>()))
+        .<span class="f">with_user</span>(std::env::<span class="f">var</span>(<span class="s">"CH_USER"</span>).<span class="f">unwrap_or_else</span>(|_| <span class="s">"default"</span>.<span class="f">into</span>()))
+        .<span class="f">with_password</span>(std::env::<span class="f">var</span>(<span class="s">"CH_PASSWORD"</span>).<span class="f">unwrap_or_default</span>())
+        .<span class="f">with_database</span>(<span class="s">"binance"</span>);
+
+    <span class="c">// Flush at 10,000 rows or every 500 ms, whichever comes first.</span>
+    <span class="k">let</span> <span class="k">mut</span> trades = client
+        .inserter::&lt;TradeRow&gt;(<span class="s">"trades"</span>)
+        .<span class="f">with_max_rows</span>(<span class="n">10_000</span>)
+        .<span class="f">with_period</span>(<span class="t">Some</span>(<span class="t">Duration</span>::<span class="f">from_millis</span>(<span class="n">500</span>)));
+    <span class="k">let</span> <span class="k">mut</span> quotes = client
+        .inserter::&lt;QuoteRow&gt;(<span class="s">"book_ticker"</span>)
+        .<span class="f">with_max_rows</span>(<span class="n">10_000</span>)
+        .<span class="f">with_period</span>(<span class="t">Some</span>(<span class="t">Duration</span>::<span class="f">from_millis</span>(<span class="n">500</span>)));
+
+    <span class="c">// A bounded channel applies back-pressure instead of growing memory</span>
+    <span class="c">// if ClickHouse slows down.</span>
+    <span class="k">let</span> (tx, <span class="k">mut</span> rx) = mpsc::channel::&lt;Event&gt;(<span class="n">100_000</span>);
+    tokio::<span class="f">spawn</span>(<span class="f">read_feed</span>(tx));
+
+    <span class="k">let</span> <span class="k">mut</span> tick = tokio::time::<span class="f">interval</span>(<span class="t">Duration</span>::<span class="f">from_millis</span>(<span class="n">100</span>));
+    <span class="k">loop</span> {
+        tokio::<span class="f">select!</span> {
+            ev = rx.<span class="f">recv</span>() =&gt; <span class="k">match</span> ev {
+                <span class="t">Some</span>(Event::<span class="f">Trade</span>(row)) =&gt; trades.<span class="f">write</span>(&amp;row).<span class="k">await</span>?,
+                <span class="t">Some</span>(Event::<span class="f">Quote</span>(row)) =&gt; quotes.<span class="f">write</span>(&amp;row).<span class="k">await</span>?,
+                <span class="t">None</span> =&gt; <span class="k">break</span>,
+            },
+            <span class="c">// Lets time-based flushes happen even when the feed is quiet.</span>
+            _ = tick.<span class="f">tick</span>() =&gt; {}
+        }
+        <span class="k">let</span> t = trades.<span class="f">commit</span>().<span class="k">await</span>?;
+        <span class="k">let</span> q = quotes.<span class="f">commit</span>().<span class="k">await</span>?;
+        <span class="k">if</span> t.rows &gt; <span class="n">0</span> || q.rows &gt; <span class="n">0</span> {
+            <span class="f">eprintln!</span>(<span class="s">"flushed trades={} quotes={}"</span>, t.rows, q.rows);
+        }
+    }
+    trades.<span class="f">end</span>().<span class="k">await</span>?;
+    quotes.<span class="f">end</span>().<span class="k">await</span>?;
+    <span class="t">Ok</span>(())
+}</code></pre></div>
+<p>The full source adds envelope parsing, an HTTP CONNECT tunnel for networks behind an HTTPS proxy (the WebSocket client must speak HTTP/1.1 through it; ours used native TLS over the tunnel), unit tests for exact decimal parsing and message shapes, and an ignored integration test against a local server. It is not durable: a failed commit can lose a batch and a reconnect leaves a hole the stream cannot replay; the gap query of section 6 detects both, and the REST API or the daily archives fill them.</p>
+<h3 id="tables-and-views">Tables and views</h3>
+<p>The live tables mirror section 4, with the receive and insert timestamps added and a retention TTL:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 33 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- excerpt: sql/binance_schema.sql</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> binance.trades
+(
+    symbol          LowCardinality(String),
+    trade_id        UInt64                    <span class="k">CODEC</span>(Delta, ZSTD(<span class="n">1</span>)),
+    price           Decimal64(<span class="n">8</span>)              <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    qty             Decimal64(<span class="n">8</span>)              <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    is_buyer_maker  Bool,
+    trade_time      DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>)      <span class="k">CODEC</span>(DoubleDelta, ZSTD(<span class="n">1</span>)),
+    event_time      DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>)      <span class="k">CODEC</span>(DoubleDelta, ZSTD(<span class="n">1</span>)),
+    recv_time       DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>)      <span class="k">CODEC</span>(DoubleDelta, ZSTD(<span class="n">1</span>)),
+    inserted_at     DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>)      <span class="k">DEFAULT</span> now64(<span class="n">6</span>) <span class="k">CODEC</span>(DoubleDelta, ZSTD(<span class="n">1</span>))
+)
+<span class="k">ENGINE</span> = ReplacingMergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toDate(trade_time)
+<span class="k">ORDER</span> <span class="k">BY</span> (symbol, trade_time, trade_id)
+<span class="k">TTL</span> toDateTime(trade_time) + <span class="k">INTERVAL</span> <span class="n">90</span> <span class="k">DAY</span>;
+
+<span class="c">-- Best bid / offer updates (bookTicker stream has no exchange timestamp).</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> binance.book_ticker
+(
+    symbol     LowCardinality(String),
+    update_id  UInt64                <span class="k">CODEC</span>(Delta, ZSTD(<span class="n">1</span>)),
+    bid_price  Decimal64(<span class="n">8</span>)          <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    bid_qty    Decimal64(<span class="n">8</span>)          <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    ask_price  Decimal64(<span class="n">8</span>)          <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    ask_qty    Decimal64(<span class="n">8</span>)          <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    recv_time  DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>)  <span class="k">CODEC</span>(DoubleDelta, ZSTD(<span class="n">1</span>))
+)
+<span class="k">ENGINE</span> = MergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toDate(recv_time)
+<span class="k">ORDER</span> <span class="k">BY</span> (symbol, recv_time)
+<span class="k">TTL</span> toDateTime(recv_time) + <span class="k">INTERVAL</span> <span class="n">30</span> <span class="k">DAY</span>;</code></pre></div>
+<p>A materialized view fills a one-second <code>AggregatingMergeTree</code> table (open, high, low, close, volume, notional, taker-buy volume) with the pattern of section 7, including the <code>(trade_time, trade_id)</code> tie-breaker for open and close. Notional is computed as <code>Decimal128(8)</code> times <code>Decimal128(8)</code> and stored at scale 16, the cast described in section 4:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 32 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- excerpt: sql/binance_schema.sql</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> binance.ohlcv_1s
+(
+    symbol    LowCardinality(String),
+    bucket    DateTime(<span class="s">'UTC'</span>),
+    open      AggregateFunction(argMin, Decimal64(<span class="n">8</span>), Tuple(DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>), UInt64)),
+    high      SimpleAggregateFunction(max, Decimal64(<span class="n">8</span>)),
+    low       SimpleAggregateFunction(min, Decimal64(<span class="n">8</span>)),
+    close     AggregateFunction(argMax, Decimal64(<span class="n">8</span>), Tuple(DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>), UInt64)),
+    volume    SimpleAggregateFunction(sum, Decimal128(<span class="n">8</span>)),
+    notional  SimpleAggregateFunction(sum, Decimal128(<span class="n">16</span>)),
+    buy_vol   SimpleAggregateFunction(sum, Decimal128(<span class="n">8</span>)),
+    trades    SimpleAggregateFunction(sum, UInt64)
+)
+<span class="k">ENGINE</span> = AggregatingMergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toDate(bucket)
+<span class="k">ORDER</span> <span class="k">BY</span> (symbol, bucket);
+
+<span class="k">CREATE</span> <span class="k">MATERIALIZED</span> <span class="k">VIEW</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> binance.ohlcv_1s_mv <span class="k">TO</span> binance.ohlcv_1s <span class="k">AS</span>
+<span class="k">SELECT</span>
+    symbol,
+    toStartOfSecond(trade_time)                     <span class="k">AS</span> bucket,
+    argMinState(price, (trade_time, trade_id))      <span class="k">AS</span> open,
+    max(price)                                      <span class="k">AS</span> high,
+    min(price)                                      <span class="k">AS</span> low,
+    argMaxState(price, (trade_time, trade_id))      <span class="k">AS</span> close,
+    sum(toDecimal128(qty, <span class="n">8</span>))                       <span class="k">AS</span> volume,
+    sum(toDecimal128(price, <span class="n">8</span>) * toDecimal128(qty, <span class="n">8</span>)) <span class="k">AS</span> notional,
+    sumIf(toDecimal128(qty, <span class="n">8</span>), <span class="k">NOT</span> is_buyer_maker) <span class="k">AS</span> buy_vol,
+    count()                                         <span class="k">AS</span> trades
+<span class="k">FROM</span> binance.trades
+<span class="k">GROUP</span> <span class="k">BY</span> symbol, bucket;</code></pre></div>
+<p>Three views, each bounded to a recent window, serve the dashboard layer and the Power BI kit. They return ratios as <code>Float64</code> and counts as <code>Int64</code>, for the Power BI reasons given below:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 38 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- excerpt: sql/binance_schema.sql</span>
+<span class="k">CREATE</span> <span class="k">OR</span> REPLACE <span class="k">VIEW</span> binance.v_candles_1m <span class="k">AS</span>
+<span class="k">SELECT</span>
+    symbol,
+    toStartOfMinute(bucket)                                       <span class="k">AS</span> <span class="k">minute</span>,
+    toFloat64(argMinMerge(open))                                  <span class="k">AS</span> open_price,
+    toFloat64(max(high))                                          <span class="k">AS</span> high_price,
+    toFloat64(min(low))                                           <span class="k">AS</span> low_price,
+    toFloat64(argMaxMerge(close))                                 <span class="k">AS</span> close_price,
+    toFloat64(sum(volume))                                        <span class="k">AS</span> base_volume,
+    toFloat64(sum(notional)) / nullIf(toFloat64(sum(volume)), <span class="n">0</span>)  <span class="k">AS</span> vwap,
+    toFloat64(sum(buy_vol)) / nullIf(toFloat64(sum(volume)), <span class="n">0</span>)   <span class="k">AS</span> taker_buy_ratio,
+    toInt64(sum(trades))                                          <span class="k">AS</span> trade_count
+<span class="k">FROM</span> binance.ohlcv_1s
+<span class="k">WHERE</span> bucket &gt;= now() - <span class="k">INTERVAL</span> <span class="n">24</span> <span class="k">HOUR</span>
+<span class="k">GROUP</span> <span class="k">BY</span> symbol, <span class="k">minute</span>;
+
+<span class="c">-- Spread in bps and top-of-book imbalance in [-1, +1] (bid heavy is positive).</span>
+<span class="k">CREATE</span> <span class="k">OR</span> REPLACE <span class="k">VIEW</span> binance.v_spread_1m <span class="k">AS</span>
+<span class="k">SELECT</span>
+    symbol,
+    toStartOfMinute(recv_time)                                                <span class="k">AS</span> <span class="k">minute</span>,
+    avg(toFloat64(ask_price - bid_price) / toFloat64((ask_price + bid_price) / <span class="n">2</span>)) * <span class="n">10000</span> <span class="k">AS</span> avg_spread_bps,
+    avg(toFloat64(bid_qty - ask_qty) / toFloat64(bid_qty + ask_qty))          <span class="k">AS</span> avg_l1_imbalance,
+    toInt64(count())                                                          <span class="k">AS</span> updates
+<span class="k">FROM</span> binance.book_ticker
+<span class="k">WHERE</span> recv_time &gt;= now() - <span class="k">INTERVAL</span> <span class="n">24</span> <span class="k">HOUR</span>
+<span class="k">GROUP</span> <span class="k">BY</span> symbol, <span class="k">minute</span>;
+
+<span class="k">CREATE</span> <span class="k">OR</span> REPLACE <span class="k">VIEW</span> binance.v_ingest_lag <span class="k">AS</span>
+<span class="k">SELECT</span>
+    toStartOfMinute(recv_time)                                            <span class="k">AS</span> <span class="k">minute</span>,
+    quantileExact(<span class="n">0.5</span>)(dateDiff(<span class="s">'millisecond'</span>, trade_time, recv_time))    <span class="k">AS</span> p50_feed_ms,
+    quantileExact(<span class="n">0.99</span>)(dateDiff(<span class="s">'millisecond'</span>, trade_time, recv_time))   <span class="k">AS</span> p99_feed_ms,
+    quantileExact(<span class="n">0.99</span>)(dateDiff(<span class="s">'millisecond'</span>, recv_time, inserted_at))  <span class="k">AS</span> p99_insert_ms
+<span class="k">FROM</span> binance.trades
+<span class="k">WHERE</span> trade_time &gt;= now() - <span class="k">INTERVAL</span> <span class="n">1</span> <span class="k">HOUR</span>
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="k">minute</span>;</code></pre></div>
+<p>Views are the contract between data team and dashboard: they keep logic such as the VWAP guard in one place, bound every query in time and let tables change underneath without breaking a report.</p>
+<h3 id="power-bi-and-the-dashboard">Power BI and the dashboard</h3>
+<p>Power BI Desktop ships a "ClickHouse" connector in Get Data from version 2.137.751.0, which requires the ClickHouse ODBC driver. The documentation advises "selecting DirectQuery for querying ClickHouse directly", Import only for "a small amount of data", and an on-premises data gateway for the Power BI Service <a class="cite" href="#ref-58">[58]</a>. Power BI's largest integer is Int64, so <code>UInt64</code> columns must be cast <a class="cite" href="#ref-58">[58]</a>. Our views cast <code>trade_count</code> and <code>updates</code> to <code>Int64</code> and return VWAP and the taker-buy share as <code>Float64</code>, so DirectQuery needs no Power Query step. For large datasets the documentation suggests one materialized view per visual and checking <code>query_log</code> for the generated SQL <a class="cite" href="#ref-58">[58]</a>. The kit in <code>dashboard/powerbi/</code> adds connection steps, a dark trading theme and DAX measures for last price, window VWAP, volume, trades, buyer share and freshness. This path is documented, not executed in our lab: we did not run Power BI.</p>
+<figure id="fig-dashboard"><img src="img/dashboard.jpg" alt="HTML dashboard built in our lab (not a Power BI report), Binance spot BTCUSDT, 03:04 to 03:39 UTC on 21 December 2026: candles with VWAP, volume by taker side, spread and L1 imbalance read the views Power BI would read (v_candles_1m, v_spread_1m); the latency panel computes the v_ingest_lag quantiles directly on binance.trades for the fixed window; the KPI tiles read binance.trades and the 20-day panel reads binance.ohlcv_1m_hist. The window differs from the 10-minute latency figures in the text." loading="lazy" width="3200" height="1920"><figcaption><b>Figure 11.</b> HTML dashboard built in our lab (not a Power BI report), Binance spot BTCUSDT, 03:04 to 03:39 UTC on 21 December 2026: candles with VWAP, volume by taker side, spread and L1 imbalance read the views Power BI would read (v_candles_1m, v_spread_1m); the latency panel computes the v_ingest_lag quantiles directly on binance.trades for the fixed window; the KPI tiles read binance.trades and the 20-day panel reads binance.ohlcv_1m_hist. The window differs from the 10-minute latency figures in the text.</figcaption></figure>
+
+<p>The screenshot is not a Power BI report but the lab's HTML dashboard (<code>dashboard/</code>), covering 03:04 to 03:39 UTC on 21 December 2026. The candle, volume, spread and imbalance panels read <code>v_candles_1m</code> and <code>v_spread_1m</code>; the latency panel runs the same exact quantiles as <code>v_ingest_lag</code> directly on <code>binance.trades</code> for the fixed window; the KPI tiles read <code>binance.trades</code> and the 20-day panel reads <code>binance.ohlcv_1m_hist</code>. Its L1 imbalance is (bid size minus ask size) / (bid size plus ask size), from -1 to +1 with zero balanced, unlike the bid share of section 8.</p>
+<p>The latency figures below come from query 10 over a shorter window, 03:04 to 03:14 UTC. Binance trade time to local receipt was 82 ms at the median and 223 ms at the 99th percentile, and receipt to committed row was 261 ms at the median and 530 ms at the 99th percentile (in our lab, exact quantiles; the query took 5 ms). Over the longer screenshot window the per-minute insert p99 in the panel ranged from 495 to 599 ms; the windows differ, so the numbers should not be compared directly. Insert lag is mostly our 500 ms flush period, a deliberate trade: a shorter period lowers lag and raises the number of parts to merge.</p>
+<h2 id="10-transaction-cost-analysis-where-tick-data-becomes-money">10. Transaction cost analysis: where tick data becomes money</h2>
+<p>Commissions appear on an invoice; spread, market impact and timing costs do not, and measuring them with market data is the job of transaction cost analysis (TCA). Best-execution rules in the United States and Europe also require firms to be able to demonstrate how they sought the best result for clients, so TCA is both a performance tool and a regulatory record, and both uses need every order, every fill and the market around them, aligned in time.</p>
+<h3 id="implementation-shortfall-arrival-price-and-vwap">Implementation shortfall, arrival price and VWAP</h3>
+<p>Implementation shortfall, introduced by Perold in 1988, compares a paper portfolio traded instantly at decision prices with the portfolio actually executed <a class="cite" href="#ref-59">[59]</a>. In its common form it compares the average fill with the arrival price and is signed so that positive means cost. Almgren and Chriss framed execution as a trade-off between impact, which argues for trading slowly, and volatility risk, which argues for speed, with an efficient frontier of strategies having "the lowest expected execution cost for a given level of uncertainty" <a class="cite" href="#ref-60">[60]</a>; Kissell covers impact models and the comparison of algorithms and brokers <a class="cite" href="#ref-61">[61]</a>. VWAP is easy to track by trading in proportion to volume, and a large order's own fills move the benchmark, so it says little about impact; that is why desks report arrival-price shortfall as well.</p>
+<figure id="fig-tca"><img src="img/tca.jpg" alt="Implementation shortfall decomposition on a simulated 25 BTC buy from 14:00:00 UTC on 20 December 2026: arrival 47,083.00 USDT, average fill 46,579.41 USDT, shortfall -107.0 bps, 3.7 bps better than interval VWAP; delay cost runs from decision to arrival; the gain is timing luck, not skill (simulation on real Binance spot BTCUSDT prints, our lab; concept)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> Implementation shortfall decomposition on a simulated 25 BTC buy from 14:00:00 UTC on 20 December 2026: arrival 47,083.00 USDT, average fill 46,579.41 USDT, shortfall -107.0 bps, 3.7 bps better than interval VWAP; delay cost runs from decision to arrival; the gain is timing luck, not skill (simulation on real Binance spot BTCUSDT prints, our lab; concept <a class="cite" href="#ref-59">[59]</a>).</figcaption></figure>
+
+<p>To show the mechanics we ran a simulation on real prints, not a trade, using a hypothetical order to buy 25 BTC on Binance spot BTCUSDT from 14:00:00 UTC on 20 December 2026, filled passively by participating in 10% of every seller-initiated print, at its price, until complete, with arrival price equal to the last trade before 14:00:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 31 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- excerpt: queries/15_tca_shortfall.sql (simulation on real prints)</span>
+<span class="k">WITH</span>
+    toDateTime64(<span class="s">'2026-12-20 14:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>) <span class="k">AS</span> start_ts,
+    fills <span class="k">AS</span>
+    (
+        <span class="k">SELECT</span> trade_time, px, fill_qty
+        <span class="k">FROM</span>
+        (
+            <span class="k">SELECT</span> trade_time, toFloat64(price) <span class="k">AS</span> px, toFloat64(qty) * <span class="n">0.1</span> <span class="k">AS</span> fill_qty,
+                   sum(toFloat64(qty) * <span class="n">0.1</span>) <span class="k">OVER</span> (<span class="k">ORDER</span> <span class="k">BY</span> trade_time, trade_id) <span class="k">AS</span> cum_qty
+            <span class="k">FROM</span> binance.trades_hist
+            <span class="k">WHERE</span> symbol = <span class="s">'BTCUSDT'</span>
+              <span class="k">AND</span> trade_time &gt;= start_ts <span class="k">AND</span> trade_time &lt; start_ts + <span class="k">INTERVAL</span> <span class="n">2</span> <span class="k">HOUR</span>
+              <span class="k">AND</span> is_buyer_maker
+        )
+        <span class="k">WHERE</span> cum_qty - fill_qty &lt; <span class="n">25</span>
+    ),
+    summary <span class="k">AS</span>
+    (
+        <span class="k">SELECT</span> min(trade_time) <span class="k">AS</span> first_fill, max(trade_time) <span class="k">AS</span> last_fill,
+               sum(fill_qty) <span class="k">AS</span> filled_btc, sum(fill_qty * px) / sum(fill_qty) <span class="k">AS</span> avg_fill_px
+        <span class="k">FROM</span> fills
+    ),
+    arrival <span class="k">AS</span>
+    (
+        <span class="k">SELECT</span> toFloat64(argMax(price, (trade_time, trade_id))) <span class="k">AS</span> arrival_px
+        <span class="k">FROM</span> binance.trades_hist
+        <span class="k">WHERE</span> symbol = <span class="s">'BTCUSDT'</span>
+          <span class="k">AND</span> trade_time &gt;= start_ts - <span class="k">INTERVAL</span> <span class="n">1</span> <span class="k">MINUTE</span> <span class="k">AND</span> trade_time &lt; start_ts
+    ),
+    <span class="c">-- (the market CTE with the interval VWAP and the final SELECT continue in the full file)</span></code></pre></div>
+<p>The full lab query adds the interval VWAP. Against an arrival price of 47,083.00 USDT, the simulated order filled 25.008 BTC between 14:00:00.121 and 14:00:22.683 UTC, in 22.6 seconds, at an average of 46,579.41 USDT: a shortfall of -107.0 bps, a large gain, and 3.7 bps better than the interval VWAP of 46,596.68 USDT (simulation on real prints, in our lab).</p>
+<p>The lesson is not that the strategy was good. The price traded as much as 2.5% below arrival within that first minute, and a buy order that started at the top collected the fall. Shortfall mixes timing luck, impact and spread, and the headline rewards luck. The simulation is also optimistic, since it assumes our resting bid captured 10% of every sell-initiated print with no queue position, no impact and no fees. A real pipeline decomposes shortfall into delay cost (decision to arrival), execution cost (spread and impact) and opportunity cost on any unfilled remainder, compares each with a pre-trade estimate, and adds the markouts of section 8, because a passive fill followed by an adverse move is cheap at the print and expensive a second later. Our simulated bid, filled only by aggressive sellers during a fall, is the textbook case and would show strongly negative markouts.</p>
+<h3 id="what-regulators-ask-for">What regulators ask for</h3>
+<p>In the United States, Regulation NMS (2005) set the Order Protection, Access and Sub-Penny rules and the market data rules <a class="cite" href="#ref-62">[62]</a>. The 2024 Rule 605 amendments extended execution reporting to broker-dealers with 100,000 or more customer accounts, added the ratio of average effective to average quoted spread, and set realized spread horizons "from less than 100 microseconds to 5 minutes after the time of order receipt" <a class="cite" href="#ref-63">[63]</a>, a database requirement written into a rule. The SEC later moved the compliance date for amended Rules 600 and 605 from 14 December 2025 to 1 August 2026 <a class="cite" href="#ref-64">[64]</a>; we did not verify whether compliance began on that date. Rule 606, amended in 2018, gives customers, on request, six-month reports on not-held order routing, execution, fees and rebates by venue <a class="cite" href="#ref-65">[65]</a>. All are aggregations an analytics plane computes well, given the clock caveats of section 8.</p>
+<p>In the European Union, venue reports under RTS 27 were suspended by the 2021 amending directive, and in 2024 ESMA told supervisors not to prioritise firms' RTS 28 reports because the amended directive deletes the underlying article; the best execution duty remains <a class="cite" href="#ref-66">[66]</a> <a class="cite" href="#ref-67">[67]</a>. The United Kingdom removed both reports from 1 December 2021 <a class="cite" href="#ref-68">[68]</a>. The reports went away and the duty stayed, so firms still need TCA evidence, now on their own terms. In Brazil, CVM Resolution 35 of 2021 sets the rules for intermediaries in regulated securities markets <a class="cite" href="#ref-69">[69]</a>; we could not verify the current wording of its best execution provisions and do not paraphrase them.</p>
+<h2 id="11-hft-analytics-replay-and-backtesting">11. HFT analytics, replay and backtesting</h2>
+<p>A team that cannot replay yesterday exactly cannot trust today's backtest. Replay, book reconstruction and latency analysis are offline workloads that inform the hot path without sitting in it.</p>
+<p>Replay feeds events to a strategy in the order it would have seen them; a key of symbol, exchange time and sequence makes that order deterministic within a symbol. Replaying several symbols or venues means merging streams on a common clock, and that choice decides what the backtest assumes about latency. Budish, Cramton and Shim showed that at high frequency correlations between closely related instruments "completely break down" <a class="cite" href="#ref-70">[70]</a>, so a cross-instrument replay on a coarse clock can let a strategy react to a lead-lag move it could not have seen in time.</p>
+<p>Book reconstruction follows the venue's recovery rules: start from a snapshot, apply increments in sequence, discard those older than the snapshot and resynchronise on any gap, as with B3's Binary UMDF Feed A and Feed B channels and snapshot recovery <a class="cite" href="#ref-20">[20]</a>. In ClickHouse, snapshots and increments are separate tables ordered by symbol and sequence, and the reconstruction runs in a client that reads them in order.</p>
+<p>Look-ahead bias is the costliest bug in research, and the database helps cause it. Adjustment factors are applied cumulatively before each ex-date to smooth a series across splits <a class="cite" href="#ref-71">[71]</a>, which is right for charts and wrong for a backtest trading on the day's unadjusted price. The fix, unadjusted prices with separate factors, appears in section 13. Bailey and co-authors add that "the higher the number of configurations tried, the greater is the probability that the backtest is overfit", and that researchers rarely report that number <a class="cite" href="#ref-72">[72]</a>; a table of every backtest run and its parameters is a cheap remedy, and López de Prado covers the methodology <a class="cite" href="#ref-73">[73]</a>.</p>
+<p>Tick-to-trade latency, from the triggering packet to the order leaving the gateway, comes from logs rather than market data; the companion FPGA article covers the hot-path side <a class="cite" href="#ref-14">[14]</a>. Capture timestamps and gateway logs land in ClickHouse, where <code>quantilesExact</code> and <code>windowFunnel</code> give latency distributions per venue, strategy and release.</p>
+<p>All of this needs synchronised clocks. In the United States, Rule 613 for the Consolidated Audit Trail requires timestamps "in millisecond or finer increments" <a class="cite" href="#ref-74">[74]</a>, and FINRA Rule 6820 requires business clocks within 50 ms of NIST time, one second for manual events <a class="cite" href="#ref-75">[75]</a>. In the European Union, RTS 25 (Delegated Regulation 2017/574) required venues with gateway-to-gateway latency of 1 ms or less, and members using high-frequency algorithmic trading, to stay within 100 microseconds of UTC at 1 microsecond granularity <a class="cite" href="#ref-76">[76]</a>; it is no longer in force since 1 March 2026, and the requirement now sits under MiFIR Article 22c and Delegated Regulation (EU) 2025/1155 <a class="cite" href="#ref-76">[76]</a> <a class="cite" href="#ref-77">[77]</a>, whose tolerance values we did not verify. Canada's CIRO limits system clock drift to 50 ms from UTC <a class="cite" href="#ref-78">[78]</a>. A tick store should record which clock stamped each column.</p>
+<h2 id="12-watching-the-pipeline-itself">12. Watching the pipeline itself</h2>
+<p>An analytics plane that is silently three minutes behind is worse than one that is down, because people act on it. ClickHouse keeps the evidence in its own system tables.</p>
+<p><code>system.query_log</code> records every query's duration, rows and bytes read and memory, with start, finish and exception states; <code>SYSTEM FLUSH LOGS</code> forces entries to disk <a class="cite" href="#ref-79">[79]</a>. Every timing in this article came from it, and it also shows what SQL Power BI generated <a class="cite" href="#ref-58">[58]</a>. <code>system.parts</code> has one row per part with rows, marks, bytes and partition <a class="cite" href="#ref-79">[79]</a>; a rising count of active parts is the earliest warning that inserts are too small, long before <code>Too many parts</code> <a class="cite" href="#ref-29">[29]</a>. Ingest lag belongs beside market data: the <code>v_ingest_lag</code> view in section 9 computes it per minute. Alert on the 99th percentile, because a feed handler that stalls for two seconds once a minute barely moves the mean.</p>
+<p>Infrastructure telemetry can share the engine. ClickStack combines a UI, ClickHouse and a preconfigured OpenTelemetry collector, open source, self-managed or on ClickHouse Cloud, with managed prices of $0.20 per uncompressed GB of logs and traces and $0.10 per million metric data points (vendor pricing, subject to change) <a class="cite" href="#ref-13">[13]</a>. For a trading firm, the benefit is joining a gateway latency spike with the market data burst that caused it.</p>
+<h2 id="13-production-notes-edge-cases-and-when-not-to-use-clickhouse">13. Production notes, edge cases and when not to use ClickHouse</h2>
+<p>Most failures of market data platforms are calendar failures, reference data failures and assumptions about time that broke on the first holiday, halt or daylight saving change. What follows is what we would check in a design review.</p>
+<figure id="fig-session"><img src="img/session.jpg" alt="Session edge cases by venue: SGX random auction ends, US equities (all NMS venues) market-wide circuit breakers and LULD pauses, B3 circuit breakers and B3 hours that shift with US daylight saving, against 24x7 crypto with no sessions." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 13.</b> Session edge cases by venue: SGX random auction ends <a class="cite" href="#ref-80">[80]</a>, US equities (all NMS venues) market-wide circuit breakers and LULD pauses <a class="cite" href="#ref-81">[81]</a>, B3 circuit breakers <a class="cite" href="#ref-82">[82]</a> and B3 hours that shift with US daylight saving <a class="cite" href="#ref-86">[86]</a>, against 24x7 crypto with no sessions.</figcaption></figure>
+
+<h3 id="sessions-auctions-and-halts">Sessions, auctions and halts</h3>
+<p>Auction prints are not continuous trading, and most benchmarks must treat them separately. Their timing is not always fixed: Singapore's pre-open ends at a random time between 08:58 and 08:59 and its pre-close between 17:04 and 17:05, followed by trade-at-close from 17:06 to 17:16 <a class="cite" href="#ref-80">[80]</a>, and Tokyo added a closing auction and 30 minutes of trading with arrowhead4.0 in November 2024 <a class="cite" href="#ref-19">[19]</a>. Key auction handling on phase or condition flags from the feed, never on clock times hard-coded in a view.</p>
+<p>Halts create holes that look like outages. US market-wide circuit breakers halt trading for 15 minutes on S&amp;P 500 declines of 7% or 13% before 3:25 p.m. and for the day at 20%, and limit up, limit down bands pause a stock for five minutes if it does not return within 15 seconds <a class="cite" href="#ref-81">[81]</a>. B3 interrupts trading for 30 minutes when the Ibovespa falls 10%, one hour at 15% and for a period it announces at 20% <a class="cite" href="#ref-82">[82]</a>; on 26 October 2026 it triggered the first such interruption since the pandemic, according to a Banco do Brasil news report <a class="cite" href="#ref-83">[83]</a>. A bar table must distinguish "halted" from "feed broken" through a session events table. Extended hours bring thinner liquidity, wider spreads and prices that may not reflect the regular session <a class="cite" href="#ref-84">[84]</a>, so VWAP, closes and volatility need a session flag. Crypto has no sessions, so our volatility annualizes over 365 days; mixing that with trading-day equities in one risk report is a classic error.</p>
+<h3 id="calendars-time-zones-and-corporate-actions">Calendars, time zones and corporate actions</h3>
+<p>Store UTC, convert at the edge and keep a calendar per venue. US daylight saving starts on the second Sunday of March and ends on the first Sunday of November <a class="cite" href="#ref-85">[85]</a>, Europe changes on other dates, and some venues follow foreign clocks. B3 is the clearest case: Brazil has no daylight saving time, yet from 9 March 2026 B3 equities traded 10:00 to 16:55 local time with a closing call to 17:00, and from 3 November 2026, after the US change, trading runs to 17:55 with the call to 18:00 <a class="cite" href="#ref-86">[86]</a>. A view that fixes the B3 session in UTC or local hours is wrong for part of every year. For splits, dividends and ticker changes, keep an identifier that survives renames, store unadjusted prices with separate factors <a class="cite" href="#ref-71">[71]</a>, and state the as-of date of every adjusted view.</p>
+<h3 id="retention-tiering-replication-and-cost">Retention, tiering, replication and cost</h3>
+<p>TTL rules delete or move aging data with <code>DELETE</code>, <code>TO DISK</code> and <code>TO VOLUME</code>, and storage policies move parts between volumes such as SSD and HDD <a class="cite" href="#ref-30">[30]</a>; expiry happens only during merges, and a <code>GROUP BY</code> TTL can roll data up instead of deleting it <a class="cite" href="#ref-87">[87]</a>. TTL tiering is not supported in ClickHouse Cloud <a class="cite" href="#ref-87">[87]</a>, whose services the vendor says are replicated across availability zones (vendor claim) <a class="cite" href="#ref-5">[5]</a>; self-managed clusters use replicated tables, which also deduplicate inserts by default <a class="cite" href="#ref-44">[44]</a>. Quotes, depth and unbounded queries drive cost more than trades do. The Cloud trial offers $300 of credits for 30 days (vendor offer) <a class="cite" href="#ref-5">[5]</a>, and Coinhall's $50 a month node <a class="cite" href="#ref-10">[10]</a> is a useful lower bound for a small, well-designed workload (vendor claim). Our 603.87 MiB for 20 days of BTCUSDT trades makes the point: the bill follows the schema.</p>
+<h3 id="correcting-the-curated-examples">Correcting the curated examples</h3>
+<p>Three curated sources are often copied. Beyond the Decimal, EMA, volatility and VWAP issues of sections 4 and 8, the OneUptime guide's "realized P&amp;L" query subtracts buy notional from sell notional <a class="cite" href="#ref-11">[11]</a>. That is net cash flow; realized P&amp;L requires lot matching (FIFO, LIFO or average cost), with the open position valued separately. The Massive walkthrough's Float64 prices and minute-bucket key <a class="cite" href="#ref-8">[8]</a> are fine for a demo and worth revisiting for a tick store. The skosachiov "high-frequency-trading" repository is a small Python, Kafka and ClickHouse load-test template with a 1 ms generator, an experimental LIVE VIEW and no throughput figures <a class="cite" href="#ref-12">[12]</a>: useful for learning the Kafka engine, not evidence about HFT performance.</p>
+<h3 id="when-clickhouse-is-not-the-right-choice">When ClickHouse is not the right choice</h3>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="Decision guide: in-memory or FPGA for the hot path, kdb+ where it already runs well, ClickHouse for a shared, high-volume analytics plane, TimescaleDB for PostgreSQL-centred metrics, ArcticDB for Python-first dataframe research, and PostgreSQL when the data is small." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 14.</b> Decision guide: in-memory or FPGA for the hot path <a class="cite" href="#ref-14">[14]</a>, kdb+ where it already runs well <a class="cite" href="#ref-15">[15]</a>, ClickHouse for a shared, high-volume analytics plane <a class="cite" href="#ref-9">[9]</a>, TimescaleDB for PostgreSQL-centred metrics <a class="cite" href="#ref-88">[88]</a>, ArcticDB for Python-first dataframe research <a class="cite" href="#ref-89">[89]</a>, and PostgreSQL when the data is small.</figcaption></figure>
+
+<p>The hot path comes first: anything that decides an order belongs in memory or in hardware <a class="cite" href="#ref-14">[14]</a>, and none of our sources suggests otherwise. A desk that runs kdb+ well gains little by migrating its real-time tier; "Replacing the HDB" argues precisely that the historical tier is the low-risk place to start <a class="cite" href="#ref-9">[9]</a>. A team centred on PostgreSQL with mostly time-bucketed metrics may prefer TimescaleDB, whose continuous aggregates refresh in the background and can combine materialized and recent raw data <a class="cite" href="#ref-88">[88]</a>. A Python-first research group without concurrent dashboard users may prefer ArcticDB on object storage <a class="cite" href="#ref-89">[89]</a>, although its Business Source License 1.1 requires a paid licence for production use <a class="cite" href="#ref-89">[89]</a>. Teams comparing vendors on tick analytics can use the STAC-M3 benchmark <a class="cite" href="#ref-90">[90]</a>; we quote no results and did not run it.</p>
+<p>ClickHouse is also the wrong choice when the data is small (end-of-day positions fit in PostgreSQL, and a second database adds operations work the speed does not repay) and when the team will not commit to bounded queries, deliberate sort keys, mergeable aggregates and explicit time semantics. Without that discipline, any columnar store becomes an expensive way to scan everything. The case is strongest when many users query billions of events at once and rollups must be fresh within a second, which is why the vendor lists quantitative research, real-time P&amp;L, portfolio analytics and trade surveillance as capital-markets use cases (vendor claim) <a class="cite" href="#ref-4">[4]</a>.</p>
+<h2 id="14-brazil-and-the-global-view">14. Brazil and the global view</h2>
+<p>Market structure differs by region in ways that change the schema, not just the symbols. A design built for 24x7 crypto needs additions for equity markets, and those additions differ from city to city.</p>
+<p>In Brazil, B3 market data arrives through Binary UMDF, which encodes messages in SBE alongside the older FIX/FAST format, with lower latency than FIX/FAST, redundant Feed A and Feed B incremental channels and snapshot recovery <a class="cite" href="#ref-20">[20]</a>. A B3 analytics plane therefore needs a feed handler that arbitrates the two feeds before writing, a sequence column per channel and a snapshot table. Session times move with US daylight saving <a class="cite" href="#ref-86">[86]</a>, circuit breakers act on the Ibovespa at 10%, 15% and 20% and do not apply in the last 30 minutes of the session <a class="cite" href="#ref-82">[82]</a>, and CVM Resolution 35 governs intermediaries <a class="cite" href="#ref-69">[69]</a>. For desks trading the mini index and mini dollar futures intraday, the schema in this article applies directly once session phases and auction flags become first-class columns.</p>
+<p>The United States has the most fragmented equity market and the most prescriptive reporting. Consolidated and direct feeds coexist, so every quote needs a source column, and Rule 605's realized spread horizons below 100 microseconds <a class="cite" href="#ref-63">[63]</a> require at least microsecond timestamps (<code>DateTime64(6)</code>), and nanoseconds where a direct feed provides them. Options dominate message traffic (the OPRA projection of section 1 <a class="cite" href="#ref-1">[1]</a>), and most firms keep filtered or derived options data in the analytics plane and leave raw capture to specialised systems.</p>
+<p>Europe has many venues, clock rules that moved from RTS 25 to MiFIR Article 22c in 2026 <a class="cite" href="#ref-76">[76]</a> <a class="cite" href="#ref-77">[77]</a>, and consolidated tapes on the way: ESMA selected EuroCTP for shares and ETFs in December 2025 and authorised fairCT as the bond tape provider on 15 December 2026, with a transition period to 10 April 2027 <a class="cite" href="#ref-91">[91]</a>. A tape is a new feed to ingest and a new TCA benchmark.</p>
+<p>In Asia, Tokyo's arrowhead4.0 changed the closing session <a class="cite" href="#ref-19">[19]</a>, Hong Kong's OTP-C serves more than 14,000 stock counters with OMD-C market data and a volatility control mechanism with a five-minute cooling-off period <a class="cite" href="#ref-92">[92]</a>, and Singapore's random auction ends <a class="cite" href="#ref-80">[80]</a> make flag-based session handling mandatory. In Oceania, we could not verify the current clock tolerances in Australia's market integrity rules and do not state them; they should be checked before anyone designs timestamps for ASX data.</p>
+<p>Crypto venues trade 24x7 without equity-style auctions or market-wide circuit breakers, although venues do pause for maintenance. They publish an explicit aggressor flag <a class="cite" href="#ref-17">[17]</a> and offer free feeds and archives <a class="cite" href="#ref-56">[56]</a> <a class="cite" href="#ref-33">[33]</a>. They also change formats with little notice, as Binance's changes to archive timestamps and SBE depth cadence show (sections 4 and 9) <a class="cite" href="#ref-33">[33]</a> <a class="cite" href="#ref-34">[34]</a>, so schema versioning and ingestion tests matter more, not less.</p>
+<h2 id="15-conclusion-an-analytics-plane-not-a-hot-path">15. Conclusion: an analytics plane, not a hot path</h2>
+<p>The argument of this article comes down to four design choices. Sort the data by symbol and then time, so that a bounded question touches a few granules instead of a day. Give each column the type and codec its values deserve, so that history stays small and money stays exact. Maintain the aggregates people look at when the data is inserted, not when they refresh a screen. Align trades with quotes through ASOF JOIN, and measure the staleness of every match instead of trusting it.</p>
+<p>The lab supports those choices and nothing beyond them. It ran on one small node with one symbol from one venue, and its timings show relative effects only. We did not run Power BI or CollapsingMergeTree, which are described from the documentation, and the Kafka path ran only as a one-partition correctness check. The most useful result was a failure: on a receive clock that is not causal, the effective spread came out negative, and no amount of SQL repairs a time base.</p>
+<p>ClickHouse does not belong on the order path, which lives in memory or in hardware. It is also the wrong tool when the data fits comfortably in PostgreSQL, or when a team will not commit to bounded queries, deliberate sort keys and explicit time semantics.</p>
+<p>For a quant developer, the next step is to rerun the ASOF and markout queries on a feed with exchange timestamps on both trades and quotes, and compare. For a data engineer, it is to put the duplicate and gap query and the ingest lag view on an alerting schedule before adding a second feed. For a CTO, it is to start where "Replacing the HDB" starts, with the historical tier, and to judge it by the questions the desk can now answer and their cost.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is for information only. It is not legal, regulatory, compliance, procurement or investment advice, and nothing in it is a recommendation to buy or sell any asset. Product features, versions, prices and regulatory texts are stated as read on 21 December 2026 and change often; readers should consult the primary sources and their own advisers before acting. Lab figures come from a single small ClickHouse 26.11.26.6 node in Docker with 4 vCPU and 15 GiB of RAM; they illustrate relative effects and are not a benchmark of ClickHouse or of any other product. Market prices quoted are Binance spot BTCUSDT prints from the stated UTC windows, taken from Binance's public feed and archives; they are historical observations, not quotes. The TCA example is a simulation on historical prints, and the order lifecycle example uses synthetic data. The Power BI kit and ClickPipes, labelled as documented and not executed, follow vendor documentation and have not been tested by us. Mention of a vendor, product, exchange or institution is not an endorsement.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with 30 years of experience in software engineering, trading and financial technology, market data infrastructure, data engineering and low-latency systems. At xCoreng, Alexandre Brandão Lustosa concentrates on market data platforms and their economics, tick stores and analytics for trading desks, execution and transaction cost analysis, and market microstructure across the United States, Europe, Asia, Oceania and Brazil.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">17 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>AggregatingMergeTree</strong>: a ClickHouse table engine that stores partial aggregate states and combines rows with the same sort key during background merges.</p><p><strong>Arrival price</strong>: the market price when an order reaches the trading desk; the reference for implementation shortfall.</p><p><strong>ASOF JOIN</strong>: a join that matches each row with the closest preceding (or following) row on the other side after equality conditions, used to attach the prevailing quote to each trade.</p><p><strong>Effective spread</strong>: twice the signed difference between a trade price and the prevailing mid-price; the cost a liquidity taker actually paid.</p><p><strong>Granule</strong>: the smallest block of rows ClickHouse reads, 8,192 rows by default, with one sparse index mark per granule.</p><p><strong>HDB and RDB</strong>: in kdb+ architecture, the on-disk historical database and the in-memory real-time database for the current day.</p><p><strong>Implementation shortfall</strong>: the difference between a paper portfolio traded at decision prices and the portfolio actually executed, usually expressed in basis points against the arrival price.</p><p><strong>L1, L2, L3</strong>: top of book; depth by price level; individual orders (market by order).</p><p><strong>Markout</strong>: the signed mid-price change at a fixed horizon after a trade, used to measure adverse selection.</p><p><strong>Micro-price (size-weighted mid)</strong>: a top-of-book price estimate that weights bid and ask by the size on the opposite side; Stoikov's micro-price is a different, adjusted estimator.</p><p><strong>OFI (order flow imbalance)</strong>: the sum over an interval of signed top-of-book events: when the best bid rises the full new bid size counts, when it falls the full previous size counts negatively, and an unchanged price contributes only the size change (symmetrically for the ask); linearly related to short-horizon price changes.</p><p><strong>Realized volatility</strong>: the square root of the sum of squared log returns over a period.</p><p><strong>ReplacingMergeTree</strong>: a ClickHouse engine that removes rows with duplicate sort keys during merges, without a guarantee of when.</p><p><strong>SIP</strong>: the securities information processor that publishes the consolidated quote and trade feed in US equities.</p><p><strong>TCA</strong>: transaction cost analysis, the measurement of execution costs against benchmarks.</p><p><strong>TWAP and VWAP</strong>: time-weighted and volume-weighted average prices over an interval.</p><p><strong>UMDF</strong>: B3's Unified Market Data Feed.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">92 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Options Price Reporting Authority. <i>Capacity Test Reminder</i>. OPRA (25 Mar 2026). <a href="https://cdn.opraplan.com/documents/notices/OPRA_Capacity_Test%20Reminder_041126.pdf" rel="noopener">https://cdn.opraplan.com/documents/notices/OPRA_Capacity_Test%20Reminder_041126.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Gemignani, R. <i>Beyond 40 Gbps: Processing OPRA in real-time</i>. Databento blog (5 Sep 2025). <a href="https://databento.com/blog/beyond-40-gbps-processing-opra-in-real-time" rel="noopener">https://databento.com/blog/beyond-40-gbps-processing-opra-in-real-time</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>ClickHouse. <i>ClickHouse</i> (product page). ClickHouse (undated, accessed 21 Dec 2026). <a href="https://clickhouse.com/clickhouse" rel="noopener">https://clickhouse.com/clickhouse</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>ClickHouse. <i>ClickHouse for Financial Services</i>. ClickHouse (undated, accessed 21 Dec 2026). <a href="https://clickhouse.com/industries/financial-services" rel="noopener">https://clickhouse.com/industries/financial-services</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>ClickHouse. <i>ClickHouse Cloud</i> (campaign page). ClickHouse (undated, accessed 21 Dec 2026). <a href="https://clickhouse.com/campaigns/clickhouse-cloud" rel="noopener">https://clickhouse.com/campaigns/clickhouse-cloud</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>ClickHouse. <i>ClickHouse: Feito para cargas de trabalho com uso intensivo de dados</i> (Portuguese-language site). ClickHouse (accessed 21 Dec 2026). <a href="https://clickhouse.com/pt-BR" rel="noopener">https://clickhouse.com/pt-BR</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Palacin, L. <i>Building StockHouse</i>. ClickHouse blog (13 Nov 2025). <a href="https://clickhouse.com/blog/building-stockhouse" rel="noopener">https://clickhouse.com/blog/building-stockhouse</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Palacin, L. <i>Build a real-time market data app with ClickHouse and Polygon.io</i> (data source now Massive, formerly Polygon.io). ClickHouse blog (4 Sep 2026). <a href="https://clickhouse.com/blog/build-a-real-time-market-data-app-with-clickhouse-and-polygonio" rel="noopener">https://clickhouse.com/blog/build-a-real-time-market-data-app-with-clickhouse-and-polygonio</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Needham, M. <i>Replacing the HDB: ClickHouse for historical ticker data</i>. ClickHouse blog (15 Jul 2026). <a href="https://clickhouse.com/blog/historical-ticker-data" rel="noopener">https://clickhouse.com/blog/historical-ticker-data</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>ClickHouse. <i>Trade secrets: How Coinhall uses ClickHouse to power its blockchain data platform</i>. ClickHouse blog (14 Aug 2024). <a href="https://clickhouse.com/blog/trade-secrets-how-coinhall-uses-clickhouse-to-power-its-blockchain-data-platform" rel="noopener">https://clickhouse.com/blog/trade-secrets-how-coinhall-uses-clickhouse-to-power-its-blockchain-data-platform</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Dhandala, N. <i>How to Use ClickHouse for Financial Data Analysis</i>. OneUptime blog (31 Mar 2026, updated 17 Apr 2026). <a href="https://oneuptime.com/blog/post/2026-03-31-clickhouse-financial-data-analysis/view" rel="noopener">https://oneuptime.com/blog/post/2026-03-31-clickhouse-financial-data-analysis/view</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>skosachiov. <i>high-frequency-trading</i> (repository). GitHub (accessed 21 Dec 2026). <a href="https://github.com/skosachiov/high-frequency-trading" rel="noopener">https://github.com/skosachiov/high-frequency-trading</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>ClickHouse. <i>ClickStack</i> documentation and <i>Observability</i> use-case page. ClickHouse (undated, accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/use-cases/observability/clickstack" rel="noopener">https://clickhouse.com/docs/use-cases/observability/clickstack</a> and <a href="https://clickhouse.com/use-cases/observability" rel="noopener">https://clickhouse.com/use-cases/observability</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Lustosa, A. B. <i>HFT on FPGA: Anatomy of an Order in Nanoseconds</i>. xCoreng Technologies (2026). <a href="https://xcoreng.com/blog/articles/c2c9b9c6-6a78-405e-9c44-e363056ef0cd/hft-on-fpga/" rel="noopener">https://xcoreng.com/blog/articles/c2c9b9c6-6a78-405e-9c44-e363056ef0cd/hft-on-fpga/</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>KX. <i>Architecture of kdb+ systems</i>. KX (accessed 21 Dec 2026). <a href="https://code.kx.com/q/architecture" rel="noopener">https://code.kx.com/q/architecture</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>ClickHouse. <i>How QRT powers real-time research and risk management at petabyte scale</i>. ClickHouse blog (9 Jun 2026). <a href="https://clickhouse.com/blog/qrt" rel="noopener">https://clickhouse.com/blog/qrt</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Binance. <i>WebSocket Streams</i> (Spot API). Binance developers (accessed 21 Dec 2026). <a href="https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams" rel="noopener">https://developers.binance.com/docs/binance-spot-api-docs/web-socket-streams</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Lee, C. M. C.; Ready, M. J. <i>Inferring Trade Direction from Intraday Data</i>. Journal of Finance 46(2), 733 to 746 (Jun 1991). <a href="https://ideas.repec.org/a/bla/jfinan/v46y1991i2p733-46.html" rel="noopener">https://ideas.repec.org/a/bla/jfinan/v46y1991i2p733-46.html</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Japan Exchange Group. <i>arrowhead4.0 launch</i> (news release) and <i>Equities trading system</i>. JPX (5 Nov 2024). <a href="https://www.jpx.co.jp/english/corporate/news/news-releases/1030/20241105-01.html" rel="noopener">https://www.jpx.co.jp/english/corporate/news/news-releases/1030/20241105-01.html</a> and <a href="https://www.jpx.co.jp/english/systems/equities-trading/01-02.html" rel="noopener">https://www.jpx.co.jp/english/systems/equities-trading/01-02.html</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>B3. <i>Binary UMDF</i> (PUMA Trading System, for developers and vendors). B3 (accessed 21 Dec 2026). <a href="https://b3.com.br/en_us/solutions/platforms/puma-trading-system/for-developers-and-vendors/binary-umdf" rel="noopener">https://b3.com.br/en_us/solutions/platforms/puma-trading-system/for-developers-and-vendors/binary-umdf</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Harris, L. <i>Trading and Exchanges: Market Microstructure for Practitioners</i>. Oxford University Press (2002; often cited as 2003). <a href="https://ideas.repec.org/b/oxp/obooks/9780195144703.html" rel="noopener">https://ideas.repec.org/b/oxp/obooks/9780195144703.html</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>O'Hara, M. <i>Market Microstructure Theory</i>. Blackwell, Wiley (Feb 1995). <a href="https://www.wiley-vch.de/en/areas-interest/finance-economics-law/market-microstructure-theory-978-1-55786-443-7" rel="noopener">https://www.wiley-vch.de/en/areas-interest/finance-economics-law/market-microstructure-theory-978-1-55786-443-7</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>O'Hara, M. <i>High frequency market microstructure</i>. Journal of Financial Economics 116(2), 257 to 270 (2015). <a href="https://ideas.repec.org/a/eee/jfinec/v116y2015i2p257-270.html" rel="noopener">https://ideas.repec.org/a/eee/jfinec/v116y2015i2p257-270.html</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Hasbrouck, J. <i>Empirical Market Microstructure: The Institutions, Economics, and Econometrics of Securities Trading</i>. Oxford University Press (2007). <a href="https://econpapers.repec.org/RePEc:oxp:obooks:9780195301649" rel="noopener">https://econpapers.repec.org/RePEc:oxp:obooks:9780195301649</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Lehalle, C.-A.; Laruelle, S. <i>Market Microstructure in Practice</i>, 2nd edition. World Scientific (accessed 21 Dec 2026). <a href="https://worldscientific.com/worldscibooks/10.1142/10739" rel="noopener">https://worldscientific.com/worldscibooks/10.1142/10739</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Cartea, A.; Jaimungal, S.; Penalva, J. <i>Algorithmic and High-Frequency Trading</i>. Cambridge University Press (6 Aug 2015). <a href="https://blackwells.co.uk/bookshop/product/Algorithmic-and-High-Frequency-Trading-by-lvaro-Cartea-Sebastian-Jaimungal-Jos-Penalva/9781107091146" rel="noopener">https://blackwells.co.uk/bookshop/product/Algorithmic-and-High-Frequency-Trading-by-lvaro-Cartea-Sebastian-Jaimungal-Jos-Penalva/9781107091146</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Aldridge, I. <i>High-Frequency Trading: A Practical Guide to Algorithmic Strategies and Trading Systems</i>. Wiley (Dec 2009). <a href="https://oreilly.com/library/view/high-frequency-trading-a/9780470563762" rel="noopener">https://oreilly.com/library/view/high-frequency-trading-a/9780470563762</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>ClickHouse. <i>A practical introduction to primary indexes in ClickHouse</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/guides/best-practices/sparse-primary-indexes" rel="noopener">https://clickhouse.com/docs/guides/best-practices/sparse-primary-indexes</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>ClickHouse. <i>Table partitions</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/partitions" rel="noopener">https://clickhouse.com/docs/partitions</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>ClickHouse. <i>MergeTree table engine</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>ClickHouse. <i>LowCardinality(T)</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/data-types/lowcardinality" rel="noopener">https://clickhouse.com/docs/sql-reference/data-types/lowcardinality</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>ClickHouse. <i>DateTime64</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/data-types/datetime64" rel="noopener">https://clickhouse.com/docs/sql-reference/data-types/datetime64</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Binance. <i>binance-public-data</i> (README). GitHub (accessed 21 Dec 2026). <a href="https://github.com/binance/binance-public-data/" rel="noopener">https://github.com/binance/binance-public-data/</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Binance. <i>Spot API CHANGELOG</i>. Binance developers (last updated 3 Dec 2026). <a href="https://developers.binance.com/en/dev-docs/products/spot/CHANGELOG" rel="noopener">https://developers.binance.com/en/dev-docs/products/spot/CHANGELOG</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>ClickHouse. <i>Decimal(P, S)</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/data-types/decimal" rel="noopener">https://clickhouse.com/docs/sql-reference/data-types/decimal</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>ClickHouse. <i>Column compression codecs</i> and <i>CREATE TABLE</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/reference/statements/create/table/codec" rel="noopener">https://clickhouse.com/docs/reference/statements/create/table/codec</a> and <a href="https://clickhouse.com/docs/sql-reference/statements/create/table" rel="noopener">https://clickhouse.com/docs/sql-reference/statements/create/table</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>ClickHouse. <i>ReplacingMergeTree</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>ClickHouse. <i>AggregatingMergeTree</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/aggregatingmergetree" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/aggregatingmergetree</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>ClickHouse. <i>SimpleAggregateFunction</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/data-types/simpleaggregatefunction" rel="noopener">https://clickhouse.com/docs/sql-reference/data-types/simpleaggregatefunction</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>ClickHouse. <i>CollapsingMergeTree</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/collapsingmergetree" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/collapsingmergetree</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>ClickHouse. <i>Projections</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/data-modeling/projections" rel="noopener">https://clickhouse.com/docs/data-modeling/projections</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>ClickHouse. <i>Asynchronous inserts</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/optimize/asynchronous-inserts" rel="noopener">https://clickhouse.com/docs/optimize/asynchronous-inserts</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>ClickHouse. <i>Kafka table engine</i> and <i>ClickPipes</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/engines/table-engines/integrations/kafka" rel="noopener">https://clickhouse.com/docs/engines/table-engines/integrations/kafka</a> and <a href="https://clickhouse.com/docs/integrations/clickpipes" rel="noopener">https://clickhouse.com/docs/integrations/clickpipes</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>ClickHouse. <i>Deduplicating inserts on retries</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/guides/developer/deduplicating-inserts-on-retries" rel="noopener">https://clickhouse.com/docs/guides/developer/deduplicating-inserts-on-retries</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>ClickHouse. <i>Incremental materialized view</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/materialized-view/incremental-materialized-view" rel="noopener">https://clickhouse.com/docs/materialized-view/incremental-materialized-view</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>ClickHouse. <i>argMax</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax" rel="noopener">https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/argmax</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>ClickHouse. <i>CREATE VIEW</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/statements/create/view" rel="noopener">https://clickhouse.com/docs/sql-reference/statements/create/view</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>ClickHouse. <i>Refreshable materialized view</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/materialized-view/refreshable-materialized-view" rel="noopener">https://clickhouse.com/docs/materialized-view/refreshable-materialized-view</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>ClickHouse. <i>2026 Changelog</i> (open source releases). ClickHouse docs (release 26.11, 24 Nov 2026). <a href="https://clickhouse.com/docs/resources/changelogs/oss/2026.md" rel="noopener">https://clickhouse.com/docs/resources/changelogs/oss/2026.md</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>ClickHouse. <i>Window functions</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/window-functions" rel="noopener">https://clickhouse.com/docs/sql-reference/window-functions</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>ClickHouse. <i>quantile</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/quantile" rel="noopener">https://clickhouse.com/docs/sql-reference/aggregate-functions/reference/quantile</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>ClickHouse. <i>JOIN clause</i> (ASOF JOIN). ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/statements/select/join" rel="noopener">https://clickhouse.com/docs/sql-reference/statements/select/join</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>QuestDB. <i>ASOF JOIN</i>. QuestDB docs (accessed 21 Dec 2026). <a href="https://questdb.com/docs/query/sql/asof-join/" rel="noopener">https://questdb.com/docs/query/sql/asof-join/</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>Cont, R.; Kukanov, A.; Stoikov, S. <i>The Price Impact of Order Book Events</i>. Journal of Financial Econometrics 12(1), 47 to 88 (2014). <a href="https://ideas.repec.org/a/oup/jfinec/v12y2014i1p47-88..html" rel="noopener">https://ideas.repec.org/a/oup/jfinec/v12y2014i1p47-88..html</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>ClickHouse. <i>Parametric aggregate functions</i> (windowFunnel). ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/parametric-functions" rel="noopener">https://clickhouse.com/docs/sql-reference/aggregate-functions/parametric-functions</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>Binance. <i>Market Data Only URLs</i> (FAQ). Binance developers (accessed 21 Dec 2026). <a href="https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only" rel="noopener">https://developers.binance.com/docs/binance-spot-api-docs/faqs/market_data_only</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>Binance. <i>SBE Market Data Streams</i> (Spot API). Binance developers (accessed 21 Dec 2026). <a href="https://developers.binance.com/en/dev-docs/products/spot/sbe-market-data-streams" rel="noopener">https://developers.binance.com/en/dev-docs/products/spot/sbe-market-data-streams</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>ClickHouse. <i>Connecting ClickHouse to Power BI</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/integrations/powerbi" rel="noopener">https://clickhouse.com/docs/integrations/powerbi</a></span></li><li id="ref-59"><span class="rn">[59]</span><span>Perold, A. F. <i>The Implementation Shortfall: Paper Versus Reality</i>. Journal of Portfolio Management 14(3) (Spring 1988). <a href="https://www.proquest.com/docview/195579087" rel="noopener">https://www.proquest.com/docview/195579087</a></span></li><li id="ref-60"><span class="rn">[60]</span><span>Almgren, R.; Chriss, N. <i>Optimal execution of portfolio transactions</i>. Journal of Risk 3(2), 5 to 39 (Winter 2000 issue, published 2001). <a href="https://www.risk.net/journal-risk/2161150/optimal-execution-portfolio-transactions" rel="noopener">https://www.risk.net/journal-risk/2161150/optimal-execution-portfolio-transactions</a></span></li><li id="ref-61"><span class="rn">[61]</span><span>Kissell, R. <i>The Science of Algorithmic Trading and Portfolio Management</i>. Elsevier (1 Oct 2013). <a href="https://shop.elsevier.com/books/the-science-of-algorithmic-trading-and-portfolio-management/kissell/9780124016897" rel="noopener">https://shop.elsevier.com/books/the-science-of-algorithmic-trading-and-portfolio-management/kissell/9780124016897</a></span></li><li id="ref-62"><span class="rn">[62]</span><span>U.S. Securities and Exchange Commission. <i>Regulation NMS</i>, Release 34-51808. SEC (9 Jun 2005). <a href="https://www.sec.gov/rules-regulations/2005/06/regulation-nms" rel="noopener">https://www.sec.gov/rules-regulations/2005/06/regulation-nms</a></span></li><li id="ref-63"><span class="rn">[63]</span><span>U.S. Securities and Exchange Commission. <i>SEC Adopts Amendments to Modernize Disclosure of Order Execution Information</i> (press release 2024-32 and fact sheet). SEC (6 Mar 2024). <a href="https://www.sec.gov/news/press-release/2024-32" rel="noopener">https://www.sec.gov/news/press-release/2024-32</a> and <a href="https://www.sec.gov/files/34-99679-fact-sheet.pdf" rel="noopener">https://www.sec.gov/files/34-99679-fact-sheet.pdf</a></span></li><li id="ref-64"><span class="rn">[64]</span><span>U.S. Securities and Exchange Commission. <i>Extension of Compliance Date for Disclosure of Order Execution Information</i>, Release 34-104147. SEC (30 Sep 2025). <a href="https://sec.gov/files/rules/final/2025/34-104147.pdf" rel="noopener">https://sec.gov/files/rules/final/2025/34-104147.pdf</a></span></li><li id="ref-65"><span class="rn">[65]</span><span>U.S. Securities and Exchange Commission. <i>Rule 606 amendments on order handling disclosure</i> (press release 2018-253). SEC (2 Nov 2018). <a href="https://www.sec.gov/newsroom/press-releases/2018-253" rel="noopener">https://www.sec.gov/newsroom/press-releases/2018-253</a></span></li><li id="ref-66"><span class="rn">[66]</span><span>ESMA. <i>ESMA promotes coordinated action on the suspension of best execution reports</i>. ESMA (31 Mar 2021). <a href="https://www.esma.europa.eu/press-news/esma-news/esma-promotes-coordinated-action-suspension-best-execution-reports" rel="noopener">https://www.esma.europa.eu/press-news/esma-news/esma-promotes-coordinated-action-suspension-best-execution-reports</a></span></li><li id="ref-67"><span class="rn">[67]</span><span>DLA Piper. <i>ESMA publishes statement on reporting requirements under RTS 28 of MiFID II</i>. DLA Piper (Feb 2024). <a href="https://www.dlapiper.com/insights/publications/2024/02/esma-publishes-statement-on-reporting-requirements-under-rts-28-of-mifid-ii" rel="noopener">https://www.dlapiper.com/insights/publications/2024/02/esma-publishes-statement-on-reporting-requirements-under-rts-28-of-mifid-ii</a></span></li><li id="ref-68"><span class="rn">[68]</span><span>Financial Conduct Authority. <i>PS21/20: Changes to UK MiFID's conduct and organisational requirements</i>. FCA (30 Nov 2021). <a href="https://www.fca.org.uk/publications/policy-statements/ps21-20-changes-uk-mifids-conduct-and-organisational-requirements" rel="noopener">https://www.fca.org.uk/publications/policy-statements/ps21-20-changes-uk-mifids-conduct-and-organisational-requirements</a></span></li><li id="ref-69"><span class="rn">[69]</span><span>Comissão de Valores Mobiliários. <i>Resolução CVM 35</i>. CVM (26 May 2021). <a href="https://conteudo.cvm.gov.br/legislacao/resolucoes/resol035.html" rel="noopener">https://conteudo.cvm.gov.br/legislacao/resolucoes/resol035.html</a></span></li><li id="ref-70"><span class="rn">[70]</span><span>Budish, E.; Cramton, P.; Shim, J. <i>The High-Frequency Trading Arms Race: Frequent Batch Auctions as a Market Design Response</i>. Quarterly Journal of Economics 130(4), 1547 to 1621 (2015). <a href="https://ideas.repec.org/a/oup/qjecon/v130y2015i4p1547-1621.html" rel="noopener">https://ideas.repec.org/a/oup/qjecon/v130y2015i4p1547-1621.html</a></span></li><li id="ref-71"><span class="rn">[71]</span><span>Databento. <i>Applying adjustment factors</i>. Databento docs (accessed 21 Dec 2026). <a href="https://databento.com/docs/examples/adjustment-factors/applying-adjustment-factors?lang=python" rel="noopener">https://databento.com/docs/examples/adjustment-factors/applying-adjustment-factors?lang=python</a></span></li><li id="ref-72"><span class="rn">[72]</span><span>Bailey, D. H.; Borwein, J.; López de Prado, M.; Zhu, Q. J. <i>Pseudo-Mathematics and Financial Charlatanism: The Effects of Backtest Overfitting on Out-of-Sample Performance</i>. Notices of the AMS 61(5) (May 2014). <a href="https://scholarworks.wmich.edu/math_pubs/40/" rel="noopener">https://scholarworks.wmich.edu/math_pubs/40/</a></span></li><li id="ref-73"><span class="rn">[73]</span><span>López de Prado, M. <i>Advances in Financial Machine Learning</i>. Wiley (May 2018). <a href="https://www.wiley-vch.de/en/areas-interest/finance-economics-law/advances-in-financial-machine-learning-978-1-119-48208-6" rel="noopener">https://www.wiley-vch.de/en/areas-interest/finance-economics-law/advances-in-financial-machine-learning-978-1-119-48208-6</a></span></li><li id="ref-74"><span class="rn">[74]</span><span>U.S. Securities and Exchange Commission. <i>Rule 613 (Consolidated Audit Trail)</i>. SEC (accessed 21 Dec 2026). <a href="https://www.sec.gov/files/divisions/marketreg/rule613-info.htm" rel="noopener">https://www.sec.gov/files/divisions/marketreg/rule613-info.htm</a></span></li><li id="ref-75"><span class="rn">[75]</span><span>FINRA. <i>Rule 6820, Clock Synchronization</i>. FINRA (accessed 21 Dec 2026). <a href="https://www.finra.org/rules-guidance/rulebooks/finra-rules/6820" rel="noopener">https://www.finra.org/rules-guidance/rulebooks/finra-rules/6820</a></span></li><li id="ref-76"><span class="rn">[76]</span><span>European Commission. <i>Commission Delegated Regulation (EU) 2017/574</i> (RTS 25, clock synchronisation; no longer in force since 1 Mar 2026). EUR-Lex (7 Jun 2016). <a href="https://eur-lex.europa.eu/eli/reg_del/2017/574/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg_del/2017/574/oj/eng</a></span></li><li id="ref-77"><span class="rn">[77]</span><span>ESMA. <i>Interactive Single Rulebook, MiFIR Article 22c: Synchronisation of business clocks</i>. ESMA (accessed 21 Dec 2026). <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-22c-synchronisation-business-clocks" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-22c-synchronisation-business-clocks</a></span></li><li id="ref-78"><span class="rn">[78]</span><span>Canadian Investment Regulatory Organization. <i>Guidance on Time Synchronization</i>, GN-URPart10-25-0002. CIRO (19 Aug 2025). <a href="https://www.ciro.ca/node/30431" rel="noopener">https://www.ciro.ca/node/30431</a></span></li><li id="ref-79"><span class="rn">[79]</span><span>ClickHouse. <i>system.query_log</i> and <i>system.parts</i>. ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/operations/system-tables/query_log" rel="noopener">https://clickhouse.com/docs/operations/system-tables/query_log</a> and <a href="https://clickhouse.com/docs/operations/system-tables/parts" rel="noopener">https://clickhouse.com/docs/operations/system-tables/parts</a></span></li><li id="ref-80"><span class="rn">[80]</span><span>Singapore Exchange. <i>SGX-ST Rulebook, Regulatory Notice 8.2.1</i>. SGX (accessed 21 Dec 2026). <a href="https://rulebook.sgx.com/node/9044" rel="noopener">https://rulebook.sgx.com/node/9044</a></span></li><li id="ref-81"><span class="rn">[81]</span><span>SEC, Investor.gov. <i>Investor Bulletin: Measures to Address Market Volatility</i>. Investor.gov (accessed 21 Dec 2026). <a href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/measures" rel="noopener">https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/investor-bulletins/measures</a></span></li><li id="ref-82"><span class="rn">[82]</span><span>B3. <i>Circuit breaker</i>. B3 (accessed 21 Dec 2026). <a href="https://www.b3.com.br/en_us/news/circuit-breaker.htm" rel="noopener">https://www.b3.com.br/en_us/news/circuit-breaker.htm</a></span></li><li id="ref-83"><span class="rn">[83]</span><span>BB Investalk. <i>B3 aciona circuit break pela 1ª vez desde pandemia e suspende negociações à vista por 30 minutos</i>. Banco do Brasil (26 Oct 2026). <a href="https://investalk.bb.com.br/noticias/mercado/b3-aciona-circuit-break-pela-1-vez-desde-pandemia-e-suspende-negociacoes-a-vista-por-30-minutos" rel="noopener">https://investalk.bb.com.br/noticias/mercado/b3-aciona-circuit-break-pela-1-vez-desde-pandemia-e-suspende-negociacoes-a-vista-por-30-minutos</a></span></li><li id="ref-84"><span class="rn">[84]</span><span>SEC, Investor.gov. <i>Extended-Hours Trading: Investor Bulletin</i>. Investor.gov (7 Dec 2026). <a href="https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/extended-hours-trading-investor-bulletin" rel="noopener">https://www.investor.gov/introduction-investing/general-resources/news-alerts/alerts-bulletins/extended-hours-trading-investor-bulletin</a></span></li><li id="ref-85"><span class="rn">[85]</span><span>NIST. <i>Daylight Saving Time (DST)</i>. NIST (accessed 21 Dec 2026). <a href="https://www.nist.gov/pml/time-and-frequency-division/popular-links/daylight-saving-time-dst" rel="noopener">https://www.nist.gov/pml/time-and-frequency-division/popular-links/daylight-saving-time-dst</a></span></li><li id="ref-86"><span class="rn">[86]</span><span>B3. <i>Ofício Circular 005/2026-PRE, Novos horários de negociação</i> and <i>B3 ajusta horários de negociação de ações e derivativos acompanhando fim do horário de verão nos EUA</i>. B3 (24 Feb 2026 and 28 Oct 2026). <a href="https://www.b3.com.br/data/files/E3/B2/C2/12/BC09C910F37907C9AC094EA8/OC%20005-2026%20PRE%20NOVOS%20HORARIOS%20DE%20NEGOCIACAO_PT.pdf" rel="noopener">https://www.b3.com.br/data/files/E3/B2/C2/12/BC09C910F37907C9AC094EA8/OC%20005-2026%20PRE%20NOVOS%20HORARIOS%20DE%20NEGOCIACAO_PT.pdf</a> and <a href="https://www.b3.com.br/pt_br/noticias/b3-ajusta-horarios-de-negociacao-de-acoes-e-derivativos-acompanhando-fim-do-horario-de-verao-nos-eua.htm" rel="noopener">https://www.b3.com.br/pt_br/noticias/b3-ajusta-horarios-de-negociacao-de-acoes-e-derivativos-acompanhando-fim-do-horario-de-verao-nos-eua.htm</a></span></li><li id="ref-87"><span class="rn">[87]</span><span>ClickHouse. <i>TTL</i> (developer guide). ClickHouse docs (accessed 21 Dec 2026). <a href="https://clickhouse.com/docs/guides/developer/ttl" rel="noopener">https://clickhouse.com/docs/guides/developer/ttl</a></span></li><li id="ref-88"><span class="rn">[88]</span><span>Tiger Data. <i>About continuous aggregates</i>. Tiger Data docs (accessed 21 Dec 2026). <a href="https://www.tigerdata.com/docs/use-timescale/latest/continuous-aggregates/about-continuous-aggregates" rel="noopener">https://www.tigerdata.com/docs/use-timescale/latest/continuous-aggregates/about-continuous-aggregates</a></span></li><li id="ref-89"><span class="rn">[89]</span><span>Man Group. <i>ArcticDB</i> (README). GitHub (accessed 21 Dec 2026). <a href="https://github.com/man-group/arcticdb" rel="noopener">https://github.com/man-group/arcticdb</a></span></li><li id="ref-90"><span class="rn">[90]</span><span>STAC. <i>STAC-M3</i>. STAC (accessed 21 Dec 2026). <a href="https://docs.stacresearch.com/m3" rel="noopener">https://docs.stacresearch.com/m3</a></span></li><li id="ref-91"><span class="rn">[91]</span><span>ESMA. <i>Consolidated Tape Providers</i> and <i>ESMA authorises fairCT as the Consolidated Tape Provider for bonds</i>. ESMA (15 Dec 2026). <a href="https://www.esma.europa.eu/node/206377" rel="noopener">https://www.esma.europa.eu/node/206377</a> and <a href="https://www.esma.europa.eu/sites/default/files/2026-12/ESMA71-545613100-3084%5FESMA%5Fauthorises%5FfairCT%5Fas%5Fthe%5FConsolidated%5FTape%5FProvider%5Ffor%5Fbonds.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2026-12/ESMA71-545613100-3084%5FESMA%5Fauthorises%5FfairCT%5Fas%5Fthe%5FConsolidated%5FTape%5FProvider%5Ffor%5Fbonds.pdf</a></span></li><li id="ref-92"><span class="rn">[92]</span><span>HKEX. <i>Securities trading infrastructure: Overview</i>. HKEX (accessed 21 Dec 2026). <a href="https://www.hkex.com.hk/Services/Trading/Securities/Infrastructure/Overview?sc_lang=en" rel="noopener">https://www.hkex.com.hk/Services/Trading/Securities/Infrastructure/Overview?sc_lang=en</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Tick Data at Wire Speed · figures, lab and companion kit by xCoreng Technologies. Lab numbers come from a single small node; simulations are marked; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
