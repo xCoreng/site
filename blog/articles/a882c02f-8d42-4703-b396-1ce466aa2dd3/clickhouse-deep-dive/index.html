@@ -1,0 +1,1365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClickHouse Deep Dive: How a Columnar Engine Works, and How to Run It Well</title>
+<meta name="description" content="An xCoreng Technologies deep dive into ClickHouse for developers and technical leaders: storage format, sort keys, table engines, configuration, Docker, ingestion, materialized views, join and sketch algorithms, clusters, cloud options and costs, benchmarks and use cases, with a reproducible local lab.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="An xCoreng Technologies deep dive into ClickHouse for developers and technical leaders: storage format, sort keys, table engines, configuration, Docker, ingestion, materialized views, join and sketch algorithms, clusters, cloud options and costs, benchmarks and use cases, with a reproducible local lab. Includes 15 figures, 18 code listings (Shell, Python, Rust, SQL, XML, YAML), 11 tables, a downloadable Docker lab with measured results, Python and Rust clients, a cloud cost example, a decision guide and 78 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="ClickHouse Deep Dive: How a Columnar Engine Works, and How to Run It Well">
+<meta property="og:description" content="An xCoreng Technologies deep dive into ClickHouse for developers and technical leaders: storage format, sort keys, table engines, configuration, Docker, ingestion, materialized views, join and sketch algorithms, clusters, cloud options and costs, benchmarks and use cases, with a reproducible local lab.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="ClickHouse Deep Dive: How a Columnar Engine Works, and How to Run It Well">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ClickHouse Deep Dive: How a Columnar Engine Works, and How to Run It Well">
+<meta name="twitter:description" content="An xCoreng Technologies deep dive into ClickHouse for developers and technical leaders: storage format, sort keys, table engines, configuration, Docker, ingestion, materialized views, join and sketch algorithms, clusters, cloud options and costs, benchmarks and use cases, with a reproducible local lab.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+@media print{footer{display:none!important}td code{white-space:normal}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of small stacks of glossy blue column blocks linked by beams to a glowing core above one large merged part, beside the title ClickHouse Deep Dive, the subtitle How a Columnar Engine Works, and How to Run It Well, and four panels: 99,997,497 rows, 91 of 12,207 granules read, 43 queries on 4 vCPU in 40.4 seconds, best of two repeats, and a cluster of 2 shards and 3 Keepers" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>ClickHouse Deep Dive<span class="sub">How a Columnar Engine Works, and How to Run It Well</span></h1>
+      <p>A practitioner&#x27;s guide to the storage format, data models, algorithms, configuration, Docker and cloud deployment of ClickHouse, with the queries and Compose files executed in a local lab and the benchmarks read for what they do not say.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 60 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-why-a-column-store-exists">Columns</a><a href="#2-inside-the-server-parts-granules-and-merges">Inside</a><a href="#3-running-it-on-one-machine">Docker</a><a href="#4-configuration-that-survives-an-upgrade">Configuration</a><a href="#5-data-models-the-sort-key-is-the-design">Data models</a><a href="#6-getting-data-in">Ingestion</a><a href="#8-the-algorithms-behind-the-speed">Algorithms</a><a href="#10-in-the-cloud-three-ways-and-what-they-cost">Cloud</a><a href="#11-what-the-benchmarks-prove-and-what-they-do-not">Benchmarks</a><a href="#12-where-it-fits-and-where-it-does-not">Use cases</a><a href="#13-operating-it-what-to-watch-and-what-goes-wrong">Operations</a></div></nav>
+<main>
+<article>
+<p class="lead">ClickHouse can aggregate a hundred million rows on a four-core machine in a few seconds, and it can also bring a team to a halt because somebody inserted one row at a time or chose the wrong sort key. Both outcomes come from the same small set of design decisions: data stored by column, sorted on disk, written in immutable parts and merged later. This article explains those decisions from the inside, then uses them to answer the questions that developers and technical leaders face in practice: how to run the database on a laptop, in Docker, on a cluster and in the cloud, how to model data, which algorithm a query is using, what the benchmarks prove, and when to choose something else. The code ran on ClickHouse 26.12, and several defaults in that version contradict advice that is still widely repeated.</p>
+<h2 id="1-why-a-column-store-exists">1. Why a column store exists</h2>
+<p>Consider a table of web page views with 105 columns and 99,997,497 rows, which is the dataset behind the public ClickBench benchmark <a class="cite" href="#ref-1">[1]</a>. A product manager asks how many views each region produced. The answer needs one column. A database that stores each row together, as PostgreSQL or MySQL does, normally has to pass over the other 104 columns to reach it, because they sit next to it on the same pages. A database that stores each column in its own file opens one file and ignores the rest.</p>
+<figure id="fig-rowcolumn"><img src="img/rowcolumn.jpg" alt="The same table stored by row and by column. A query that groups by one of 105 columns must pass over the others in a row store and opens a single column in a column store. Column count and row count are those of the ClickBench table." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The same table stored by row and by column. A query that groups by one of 105 columns must pass over the others in a row store and opens a single column in a column store. Column count and row count are those of the ClickBench table <a class="cite" href="#ref-1">[1]</a>.</figcaption></figure>
+
+<p>Reading less is the first reason column stores exist, and the academic literature is precise about the others. C-Store, presented in 2005, combined sorted column projections with a small write-optimised store and a background process that moved data into a read-optimised one <a class="cite" href="#ref-2">[2]</a>. MonetDB/X100, from the same year, showed that processing values in small vectors instead of one row at a time could make analytical queries one to two orders of magnitude faster than earlier technology on a 100 GB workload from TPC-H, the standard decision-support benchmark <a class="cite" href="#ref-3">[3]</a>. Abadi, Madden and Hachem then separated the effects in 2008: compression was worth almost a factor of two on average and an order of magnitude on sorted data, while late materialization, the habit of assembling rows only at the last moment, was worth almost a factor of three <a class="cite" href="#ref-4">[4]</a>. ClickHouse is an engineering descendant of all three ideas.</p>
+<p>The project itself began with a practical need. A prototype was built at Yandex in 2009 for the web analytics product Metrica, the code was opened in June 2016, and the project became an independent company in September 2021 <a class="cite" href="#ref-5">[5]</a>. The licence is Apache 2.0 <a class="cite" href="#ref-6">[6]</a>. The authors describe the design in a peer-reviewed paper at VLDB 2024, which also states its limits: the system is optimised for append-only use, statements are generally not ACID (they do not offer the full set of guarantees, atomic, consistent, isolated and durable, expected of a transactional database), and replicas are eventually consistent by default, which means that a copy may briefly lag behind <a class="cite" href="#ref-7">[7]</a>. Because those limits decide whether ClickHouse belongs in a given architecture, we return to them in section 12.</p>
+<p>For a technical leader, the useful distinction is between two kinds of question. "What is the balance of account 4417?" touches one entity, must be correct to the last committed write, and belongs in a transactional database. "How did balances move by region and product over eighteen months?" touches a few columns of many rows, and that is what this engine was built for. Using one system for both is where most disappointing projects start.</p>
+<p>All measurements marked as ours come from Docker containers running ClickHouse 26.12.5.12 on one virtual machine with 4 vCPU and 15 GiB of RAM. They show relative effects on a small machine and are not a product benchmark. The complete lab is a download on this page, <a href="clickhouse-deep-dive-lab.zip"><code>clickhouse-deep-dive-lab.zip</code></a>, and code excerpts name their file in that archive. A companion article, <a href="https://xcoreng.com/blog/articles/7b7cd3d4-24f1-4399-8fcf-1bde3a75a8ae/clickhouse-market-data/">ClickHouse for Tick Data at Wire Speed</a>, applies the database to market data, so candles, VWAP and order books are left to it.</p>
+<p>Developers will get most from reading in order. Technical leaders who are short of time can read sections 10 to 12 and 14, and return to section 2 when a term needs explaining.</p>
+<h2 id="2-inside-the-server-parts-granules-and-merges">2. Inside the server: parts, granules and merges</h2>
+<p>A ClickHouse server is a single C++ binary with three layers. The query layer parses SQL, plans it and runs it. The storage layer reads and writes tables through pluggable engines. The integration layer reaches external systems such as Kafka, S3, PostgreSQL and Iceberg <a class="cite" href="#ref-7">[7]</a>. The same binary acts as server, client, local query tool and Keeper, the coordination service, which is why a laptop and a production cluster run the same code.</p>
+<figure id="fig-architecture"><img src="img/architecture.jpg" alt="The three layers of a ClickHouse server, query processing, storage and integration, with Keeper as a separate coordination service." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The three layers of a ClickHouse server, query processing, storage and integration, with Keeper as a separate coordination service <a class="cite" href="#ref-7">[7]</a>.</figcaption></figure>
+
+<p>The storage layer deserves the closest attention, because almost every performance question ends there. Tables in the MergeTree family are made of parts. A part is an immutable directory holding a slice of the table, sorted by the columns named in <code>ORDER BY</code>, with one file per column plus the index and metadata (parts below about 10 MB pack all columns into a single file). Every insert that reaches storage creates at least one new part, and background threads later merge small parts into larger ones, by default up to about 150 GB <a class="cite" href="#ref-7">[7]</a> <a class="cite" href="#ref-8">[8]</a>. Merging sorted files is cheap, so the engine accepts writes quickly and pays for order later.</p>
+<figure id="fig-part"><img src="img/part.jpg" alt="Anatomy of a part: compressed column files, marks and a sparse primary index with one entry per granule of 8,192 rows. Our ClickBench table of 99,997,497 rows needed 12,443 marks and about 170 KiB of index in memory." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Anatomy of a part: compressed column files, marks and a sparse primary index with one entry per granule of 8,192 rows. Our ClickBench table of 99,997,497 rows needed 12,443 marks and about 170 KiB of index in memory.</figcaption></figure>
+
+<p>Inside a part, rows are grouped into granules of 8,192 rows, the smallest unit the engine reads. Column values are packed into compressed blocks, and small mark files record where each granule starts inside those blocks. The primary index holds the sort key of the first row of each granule and nothing else, which is why it is called sparse. Our ClickBench table of 99,997,497 rows needed only 12,443 marks and about 170 KiB of primary index in memory. The count varies slightly with the number of parts, because the last granule of each part is usually incomplete; copies of the same rows stored as one part have 12,207 granules. That is a size that a B-tree with one entry per row could not match.</p>
+<p>The price of that economy surprises developers from the relational world: the primary key does not enforce uniqueness <a class="cite" href="#ref-9">[9]</a>. Two rows with the same key can coexist, without any error, for as long as nobody removes one of them.</p>
+<figure id="fig-insertmerge"><img src="img/insertmerge.jpg" alt="From insert to merge. Each insert that reaches storage writes at least one new immutable part, and background merges combine parts. Inserts slow down at 1,000 active parts in a partition and are refused at 3,000." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> From insert to merge. Each insert that reaches storage writes at least one new immutable part, and background merges combine parts. Inserts slow down at 1,000 active parts in a partition and are refused at 3,000 <a class="cite" href="#ref-8">[8]</a>.</figcaption></figure>
+
+<p>The write path resembles a log-structured merge-tree, the design by O'Neil and colleagues that defers and batches index changes <a class="cite" href="#ref-10">[10]</a>, although the storage engine has no in-memory table that absorbs individual rows. An insert that is not first grouped with others becomes a part on disk; section 6 describes the buffer that can group them. That is why ten thousand separate inserts of one row are far more expensive than one insert of ten thousand rows, and why a well-known failure in production carries the name "too many parts". The server starts to slow down inserts at 1,000 active parts in one partition, a group of parts managed together, and refuses them at 3,000 <a class="cite" href="#ref-8">[8]</a>. Section 6 measures the difference.</p>
+<h3 id="the-life-of-a-query">The life of a query</h3>
+<p>Writing is half of the picture. The read path explains most of what follows in this article, and one query is enough to see all of it. We asked how many views, and how many distinct users, one website had in one week. The site is a column called <code>CounterID</code>. The table is a copy of the page views that keeps eight of the 105 columns, sorted by site and day; section 5 compares it with other designs.</p>
+<p>First, the planner compares the filter with the primary index held in memory. <code>EXPLAIN</code> reported 91 granules selected out of 12,207, which means that more than 99% of the table was discarded before any data file was opened. Next, the reader used the mark files to find those 91 granules inside each compressed column and decompressed only the columns the query mentioned: site, time and user. The other five were never touched. Several threads then processed the blocks in parallel, each keeping a partial count and a partial sketch, a small summary from which the number of distinct users is estimated, and a final step merged the partial results. The whole query read 745,472 rows and 11.9 MB, and took 15 ms.</p>
+<p>When a query is slow, one of these steps has usually failed. The filter may not match the order of the table, so that nothing is discarded; the query may ask for every column; or the partial results may grow too large for memory. Sections 5, 7 and 8 take those failures in turn.</p>
+<h3 id="durability-in-plain-terms">Durability, in plain terms</h3>
+<p>By default the server does not follow an insert with fsync, the call that forces the operating system to put data on the disk, so rows that were just acknowledged can be lost if the machine loses power <a class="cite" href="#ref-7">[7]</a>. Replication is the usual answer, and a table that cannot tolerate that window can set <code>fsync_after_insert</code>, as the ClickBench schema itself does.</p>
+<h2 id="3-running-it-on-one-machine">3. Running it on one machine</h2>
+<p>A developer who has just received a Parquet file and wants to know what is inside does not need a server. <code>clickhouse-local</code> runs SQL directly over files, and it is the smallest of three ways to start. It also suits format conversion and testing a query in continuous integration.</p>
+<div class="code" role="group" aria-label="Shell listing"><div class="codebar"><span class="cl"><b>Shell</b><span class="cf"> · 6 lines</span></span><span class="cr"><i>Shell</i><button type="button" class="copy" aria-label="Copy Shell code">Copy</button></span></div><pre tabindex="0"><code class="language-bash"><span class="c"># clickhouse-local: query a Parquet file with no server</span>
+<span class="t">curl</span> <span class="p">-O</span> https://clickhouse-public-datasets.s3.amazonaws.com/hits_compatible/athena_partitioned/hits_0.parquet
+clickhouse <span class="k">local</span> <span class="p">--query</span> <span class="s">"
+  SELECT RegionID, count() AS views
+  FROM file('hits_0.parquet')
+  GROUP BY RegionID ORDER BY views DESC LIMIT 5"</span></code></pre></div>
+<p>Since version 26.11 this tool keeps its data in a directory under the home folder instead of a temporary one <a class="cite" href="#ref-11">[11]</a>, which is convenient on a laptop and a surprise in a build pipeline. Python users have a second option in chDB, the same engine loaded as a library inside the process <a class="cite" href="#ref-12">[12]</a>. The third way is a real server, and Docker is the fastest route to it.</p>
+<h3 id="a-docker-image-with-no-shell">A Docker image with no shell</h3>
+<p>Version 26.12 changed the official image. It is now built from an empty base, with no shell and no operating system tools, and the earlier variant remains available with the <code>-ubuntu</code> suffix <a class="cite" href="#ref-11">[11]</a>. Three habits break as a result: opening <code>bash</code> inside the container, health checks that call <code>curl</code> or <code>wget</code>, and initialisation scripts ending in <code>.sh</code>. The Compose file below avoids all three.</p>
+<div class="code" role="group" aria-label="local/compose.yaml listing"><div class="codebar"><span class="cl"><b>local/compose.yaml</b></span><span class="cr"><i>YAML</i><button type="button" class="copy" aria-label="Copy local/compose.yaml code">Copy</button></span></div><pre tabindex="0"><code class="language-yaml"><span class="c"># local/compose.yaml</span>
+<span class="p">services</span>:
+<span class="p">  clickhouse</span>:
+<span class="p">    image</span>: clickhouse/clickhouse-server:<span class="n">26.12</span>
+<span class="p">    environment</span>:
+<span class="p">      CLICKHOUSE_USER</span>: admin
+<span class="p">      CLICKHOUSE_PASSWORD</span>: ${CH_ADMIN_PASSWORD:?set CH_ADMIN_PASSWORD in .env}
+<span class="p">      CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT</span>: <span class="s">"1"</span>
+<span class="p">    ports</span>:
+      - <span class="s">"127.0.0.1:28123:8123"</span>   <span class="c"># HTTP, reachable from this machine only</span>
+      - <span class="s">"127.0.0.1:29000:9000"</span>   <span class="c"># native protocol</span>
+<span class="p">    volumes</span>:
+<span class="p">      - ch-data</span>:/var/lib/clickhouse
+      - ./config/config.d/lab.xml:/etc/clickhouse-server/config.d/lab.xml:ro
+      - ./config/users.d/lab.xml:/etc/clickhouse-server/users.d/lab.xml:ro
+      - ./init:/docker-entrypoint-initdb.d:ro
+<span class="p">    healthcheck</span>:
+      <span class="c"># exec form: the 26.12 image has no shell</span>
+<span class="p">      test</span>: [<span class="s">"CMD"</span>, <span class="s">"clickhouse-client"</span>, <span class="s">"--user"</span>, <span class="s">"admin"</span>, <span class="s">"--password"</span>, <span class="s">"${CH_ADMIN_PASSWORD}"</span>, <span class="s">"--query"</span>, <span class="s">"SELECT 1"</span>]
+<span class="p">      interval</span>: 5s
+<span class="p">      timeout</span>: 3s
+<span class="p">      retries</span>: <span class="n">12</span>
+<span class="p">volumes</span>:
+<span class="p">  ch-data</span>:</code></pre></div>
+<p>One detail in the volume list broke our first attempt. The image listens on the network only when access is protected, for example by a password; otherwise it accepts connections from inside the container alone <a class="cite" href="#ref-11">[11]</a>. That rule lives in a file that the image ships inside <code>config.d</code>. Our first version mounted a whole local directory over <code>config.d</code>, which hid that file. The container reported itself healthy, because its health check runs inside, while every connection from the host was reset.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Mount individual files into <code>config.d</code>, never the directory itself. Mounting the directory hides <code>docker_related_config.xml</code>, and the server then listens only on the loopback interface inside the container.</p></aside>
+<p>The ports are bound to <code>127.0.0.1</code> on purpose. In January 2025 Wiz researchers found a ClickHouse database belonging to DeepSeek open to the internet on ports 8123 and 9000 without authentication, with more than a million log lines that included chat history and API keys <a class="cite" href="#ref-13">[13]</a>. Nobody had to break in, because the database was already published.</p>
+<h3 id="first-tables-first-query">First tables, first query</h3>
+<p>Files placed in the initialisation directory run once, when the data volume is empty. Ours creates an events table, a daily aggregate and the materialized view that connects them, which is a query that runs on each new block of rows and stores its result. Sections 5 and 7 explain each choice.</p>
+<div class="code" role="group" aria-label="local/init/01-schema.sql listing"><div class="codebar"><span class="cl"><b>local/init/01-schema.sql</b></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy local/init/01-schema.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- local/init/01-schema.sql</span>
+<span class="k">CREATE</span> <span class="k">DATABASE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> shop;
+
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> shop.events
+(
+    tenant_id   UInt32,
+    event_type  LowCardinality(String),
+    ts          DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>),
+    user_id     UInt64,
+    amount      Decimal(<span class="n">18</span>, <span class="n">2</span>),
+    attrs       JSON(country LowCardinality(String), max_dynamic_paths = <span class="n">256</span>) <span class="k">DEFAULT</span> <span class="s">'{}'</span>
+)
+<span class="k">ENGINE</span> = MergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toYYYYMM(ts)
+<span class="k">ORDER</span> <span class="k">BY</span> (tenant_id, event_type, ts)
+<span class="k">TTL</span> toDateTime(ts) + <span class="k">INTERVAL</span> <span class="n">13</span> MONTH DELETE
+<span class="k">SETTINGS</span> non_replicated_deduplication_window = <span class="n">1000</span>;
+
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> shop.daily_revenue
+(
+    tenant_id UInt32,
+    <span class="k">day</span>       Date,
+    orders    SimpleAggregateFunction(sum, UInt64),
+    revenue   SimpleAggregateFunction(sum, Decimal(<span class="n">38</span>, <span class="n">2</span>)),
+    buyers    AggregateFunction(uniq, UInt64)
+)
+<span class="k">ENGINE</span> = AggregatingMergeTree
+<span class="k">ORDER</span> <span class="k">BY</span> (tenant_id, <span class="k">day</span>)
+<span class="k">SETTINGS</span> non_replicated_deduplication_window = <span class="n">1000</span>;
+
+<span class="k">CREATE</span> <span class="k">MATERIALIZED</span> <span class="k">VIEW</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> shop.daily_revenue_mv <span class="k">TO</span> shop.daily_revenue <span class="k">AS</span>
+<span class="k">SELECT</span> tenant_id, toDate(ts) <span class="k">AS</span> <span class="k">day</span>,
+       count() <span class="k">AS</span> orders,
+       sum(amount) <span class="k">AS</span> revenue,
+       uniqState(user_id) <span class="k">AS</span> buyers
+<span class="k">FROM</span> shop.events
+<span class="k">WHERE</span> event_type = <span class="s">'order'</span>
+<span class="k">GROUP</span> <span class="k">BY</span> tenant_id, <span class="k">day</span>;</code></pre></div>
+<p>Two commands bring it up and ask a question. The <code>--wait</code> flag returns only when the health check passes, which makes the same file usable in a test pipeline.</p>
+<div class="code" role="group" aria-label="Shell listing"><div class="codebar"><span class="cl"><b>Shell</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>Shell</i><button type="button" class="copy" aria-label="Copy Shell code">Copy</button></span></div><pre tabindex="0"><code class="language-bash"><span class="t">echo</span> <span class="s">'CH_ADMIN_PASSWORD=lab-only-change-me'</span> &gt; .env
+<span class="t">docker</span> compose up <span class="p">-d</span> <span class="p">--wait</span>
+<span class="t">docker</span> compose exec clickhouse clickhouse-client <span class="p">--user</span> admin \
+  <span class="p">--password</span> lab-only-change-me <span class="p">--query</span> <span class="s">"SELECT version()"</span></code></pre></div>
+<h3 id="the-same-engine-inside-a-test">The same engine inside a test</h3>
+<p>Because the Compose file reports its own health, a continuous integration job can start the database, apply the schema, load a small fixture and check results in seconds. We ran the schema, the access rules, the queries of section 7 and the Python client that way, on 26.12 and again on the long-term release 26.8. For unit tests of query logic, even the container is unnecessary, since chDB runs the engine inside the Python process.</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># chDB: the engine as a library, with no server</span>
+<span class="k">import</span> chdb
+
+<span class="t">print</span>(chdb.<span class="f">query</span>(<span class="s">"SELECT version(), sum(number) FROM numbers(10)"</span>, <span class="s">"CSV"</span>))</code></pre></div>
+<p>Volume and concurrency are what a laptop cannot reproduce. A query that scans everything still returns quickly over a million rows, which is how bad sort keys reach production. We recommend a second, larger test before release, with at least a hundred million generated rows and the real queries.</p>
+<h2 id="4-configuration-that-survives-an-upgrade">4. Configuration that survives an upgrade</h2>
+<p>Editing a file that the vendor also changes stores up trouble for the next upgrade. The server reads a main file, <code>config.xml</code>, and a users file, <code>users.xml</code>, and neither should be edited. Fragments placed in <code>config.d/</code> and <code>users.d/</code> are merged over them in alphabetical order, and can take values from environment variables <a class="cite" href="#ref-14">[14]</a>. This keeps local decisions in a few short files that can be reviewed and versioned, while the shipped defaults move forward with each release. ClickHouse Cloud has no <code>config.xml</code> at all, so everything there goes through SQL settings <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>Newcomers are often unsure which of the two directories a setting belongs in. Server-wide resources belong in <code>config.d</code>: memory ceilings, caches, disks, clusters, log retention. Settings that apply to a query belong in a profile under <code>users.d</code> or, better, in SQL.</p>
+<div class="code" role="group" aria-label="local/config/config.d/lab.xml listing"><div class="codebar"><span class="cl"><b>local/config/config.d/lab.xml</b></span><span class="cr"><i>XML</i><button type="button" class="copy" aria-label="Copy local/config/config.d/lab.xml code">Copy</button></span></div><pre tabindex="0"><code class="language-xml"><span class="c">&lt;!-- local/config/config.d/lab.xml --&gt;</span>
+<span class="p">&lt;clickhouse</span><span class="p">&gt;</span>
+  <span class="p">&lt;max_server_memory_usage_to_ram_ratio</span><span class="p">&gt;</span><span class="n">0.8</span><span class="p">&lt;/max_server_memory_usage_to_ram_ratio</span><span class="p">&gt;</span>
+  <span class="p">&lt;mark_cache_size</span><span class="p">&gt;</span><span class="n">1073741824</span><span class="p">&lt;/mark_cache_size</span><span class="p">&gt;</span>
+  <span class="p">&lt;query_log</span><span class="p">&gt;</span><span class="p">&lt;ttl</span><span class="p">&gt;</span>event_date + INTERVAL 14 DAY DELETE<span class="p">&lt;/ttl</span><span class="p">&gt;</span><span class="p">&lt;/query_log</span><span class="p">&gt;</span>
+  <span class="p">&lt;logger</span><span class="p">&gt;</span><span class="p">&lt;level</span><span class="p">&gt;</span>information<span class="p">&lt;/level</span><span class="p">&gt;</span><span class="p">&lt;/logger</span><span class="p">&gt;</span>
+<span class="p">&lt;/clickhouse</span><span class="p">&gt;</span></code></pre></div>
+<div class="code" role="group" aria-label="local/config/users.d/lab.xml listing"><div class="codebar"><span class="cl"><b>local/config/users.d/lab.xml</b></span><span class="cr"><i>XML</i><button type="button" class="copy" aria-label="Copy local/config/users.d/lab.xml code">Copy</button></span></div><pre tabindex="0"><code class="language-xml"><span class="c">&lt;!-- local/config/users.d/lab.xml --&gt;</span>
+<span class="p">&lt;clickhouse</span><span class="p">&gt;</span>
+  <span class="p">&lt;profiles</span><span class="p">&gt;</span>
+    <span class="p">&lt;default</span><span class="p">&gt;</span>
+      <span class="p">&lt;max_memory_usage</span><span class="p">&gt;</span><span class="n">4000000000</span><span class="p">&lt;/max_memory_usage</span><span class="p">&gt;</span>
+      <span class="p">&lt;max_bytes_before_external_group_by</span><span class="p">&gt;</span><span class="n">2000000000</span><span class="p">&lt;/max_bytes_before_external_group_by</span><span class="p">&gt;</span>
+      <span class="p">&lt;max_execution_time</span><span class="p">&gt;</span><span class="n">60</span><span class="p">&lt;/max_execution_time</span><span class="p">&gt;</span>
+    <span class="p">&lt;/default</span><span class="p">&gt;</span>
+  <span class="p">&lt;/profiles</span><span class="p">&gt;</span>
+<span class="p">&lt;/clickhouse</span><span class="p">&gt;</span></code></pre></div>
+<p>These values fit a small machine, but the memory settings deserve thought at any size. <code>max_server_memory_usage_to_ram_ratio</code> limits the whole process, <code>max_memory_usage</code> limits one query, and <code>max_bytes_before_external_group_by</code> sets a fixed point at which an aggregation spills to disk instead of failing, in addition to the default ratio of half the available memory. The query log is given an expiry date because, left alone, the system tables of a busy server can grow larger than the business data.</p>
+<p>The documentation recommends 32 GB of RAM or more for production and warns that less than 16 GB needs tuning <a class="cite" href="#ref-15">[15]</a>. Its sizing guide suggests about 4 GB of memory per core for general use and 8 GB per core for data warehousing, scaling a single server up before scaling out, because the open-source version does not automatically redistribute shards, the slices of a table held by different servers <a class="cite" href="#ref-16">[16]</a>.</p>
+<h3 id="users-limits-and-row-level-rules-in-sql">Users, limits and row-level rules in SQL</h3>
+<p>Access control follows a familiar model of users, roles, grants, quotas and profiles <a class="cite" href="#ref-17">[17]</a>. The example creates an analyst who can read two tables, sees only one tenant in each, cannot run a query for more than sixty seconds even on request, and has an hourly quota.</p>
+<div class="code" role="group" aria-label="local/access.sql listing"><div class="codebar"><span class="cl"><b>local/access.sql</b></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy local/access.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- local/access.sql</span>
+<span class="k">CREATE</span> <span class="k">SETTINGS</span> PROFILE <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> analyst_profile <span class="k">SETTINGS</span> readonly = <span class="n">2</span>, max_execution_time = <span class="n">30</span> MAX <span class="n">60</span>, max_memory_usage = <span class="s">'2G'</span> MAX <span class="s">'4G'</span>;
+<span class="k">CREATE</span> QUOTA <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> analyst_quota FOR <span class="k">INTERVAL</span> <span class="n">1</span> <span class="k">hour</span> MAX queries = <span class="n">1000</span>, read_rows = <span class="n">100000000000</span>;
+<span class="k">CREATE</span> ROLE <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> analyst <span class="k">SETTINGS</span> PROFILE <span class="s">'analyst_profile'</span>;
+GRANT <span class="k">SELECT</span> <span class="k">ON</span> shop.events <span class="k">TO</span> analyst;
+GRANT <span class="k">SELECT</span> <span class="k">ON</span> shop.daily_revenue <span class="k">TO</span> analyst;
+<span class="k">CREATE</span> USER <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> maria IDENTIFIED <span class="k">BY</span> <span class="s">'lab-only-change-me'</span> HOST ANY <span class="k">DEFAULT</span> ROLE analyst;
+<span class="k">ALTER</span> QUOTA analyst_quota <span class="k">TO</span> analyst;
+<span class="k">CREATE</span> <span class="k">ROW</span> POLICY <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> tenant_7 <span class="k">ON</span> shop.events, shop.daily_revenue FOR <span class="k">SELECT</span> <span class="k">USING</span> tenant_id = <span class="n">7</span> <span class="k">TO</span> analyst;
+<span class="k">CREATE</span> <span class="k">ROW</span> POLICY <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> admin_all <span class="k">ON</span> shop.events, shop.daily_revenue FOR <span class="k">SELECT</span> <span class="k">USING</span> <span class="n">1</span> <span class="k">TO</span> admin;</code></pre></div>
+<p>The rules held when we tested them. The analyst saw 100,000 of the 1,000,000 events and only the revenue of tenant 7, a <code>DROP TABLE</code> was refused for lack of privilege, and raising <code>max_execution_time</code> to 600 was refused because the profile caps it at 60. A row policy protects only the tables it names, so an aggregate fed by a materialized view needs its own policy; without one, the analyst would read the revenue of every tenant. The final statement is also easy to forget: by default a user to whom no policy applies sees every row, so we name the administrators explicitly instead of relying on that default.</p>
+<p>Larger installations can go further with workload scheduling, which divides disk throughput, CPU threads and query slots among named workloads <a class="cite" href="#ref-18">[18]</a>. A dashboard and a nightly report can then share a server without the second one starving the first.</p>
+<h3 id="hardening-is-a-version-number-first">Hardening is a version number first</h3>
+<p>On 30 October 2026 the project disclosed CVE-2026-116366, which let an unauthenticated user with network access run arbitrary code. The fixes are in 26.3.62.3, 26.8.36.3, 26.9.27.3 and 26.10.3.7 <a class="cite" href="#ref-19">[19]</a>, and the score is 9.5 on the CVSS 4.0 severity scale <a class="cite" href="#ref-20">[20]</a>. A strong password does not remove a flaw that is reached before authentication. The practical order of work is therefore to run a supported version, close the ports to everything but known clients, enable TLS, and only then refine roles.</p>
+<p>As of 23 December 2026 the project lists security support for 26.12, 26.11, 26.10 and the two long-term releases, 26.8 and 26.3 <a class="cite" href="#ref-21">[21]</a>. Long-term releases appear twice a year and are supported for one year <a class="cite" href="#ref-22">[22]</a>. Our recommendation for most companies is the newest long-term release in production, with the current monthly release in a test environment. The lab used 26.12 because it shows where the defaults are going.</p>
+<h2 id="5-data-models-the-sort-key-is-the-design">5. Data models: the sort key is the design</h2>
+<p>In a relational database, a schema can be normalised first and indexed later. Here the order is reversed, because the physical order of rows is the main index: it is chosen when the table is created, and changing it means rewriting the table. Design therefore starts from a list of queries, and the diagram of entities comes afterwards.</p>
+<figure id="fig-sortkey"><img src="img/sortkey.jpg" alt="Two sort keys, two questions, the same 99,997,497 rows. The site-first key reads 745,472 rows for the site question and 20,657,977 for the user question; the user-first key reads 99,997,497 and 8,192 (our lab)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Two sort keys, two questions, the same 99,997,497 rows. The site-first key reads 745,472 rows for the site question and 20,657,977 for the user question; the user-first key reads 99,997,497 and 8,192 (our lab).</figcaption></figure>
+
+<p>We loaded the same 99,997,497 rows into tables with eight columns that differ only in types, codecs (the encoding and compression of each column) and <code>ORDER BY</code>, merged each to a single part, and ran the same questions. The first counts views and distinct users of one website during one week. The second finds everything one user did.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Table design</th>
+<th>Size on disk</th>
+<th>One site, one week: rows read</th>
+<th>Time</th>
+<th>One user: rows read</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No sort key, wide nullable types</td>
+<td>2,277 MB</td>
+<td>99,997,497</td>
+<td>56 ms</td>
+<td>99,997,497</td>
+<td>164 ms</td>
+</tr>
+<tr>
+<td>No sort key, tight types</td>
+<td>2,160 MB</td>
+<td>99,997,497</td>
+<td>38 ms</td>
+<td>99,997,497</td>
+<td>151 ms</td>
+</tr>
+<tr>
+<td><code>ORDER BY (CounterID, toDate(EventTime), UserID, EventTime)</code></td>
+<td>2,127 MB</td>
+<td>745,472</td>
+<td>15 ms</td>
+<td>20,657,977</td>
+<td>45 ms</td>
+</tr>
+<tr>
+<td><code>ORDER BY (UserID, EventTime, CounterID)</code></td>
+<td>2,585 MB</td>
+<td>99,997,497</td>
+<td>471 ms</td>
+<td>8,192</td>
+<td>4 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>Times are the median of five warm runs. The site-first key answers the first question from 91 of 12,207 granules, and the user-first key answers the second from one. Each is poor at the other's question. Section 7 shows that an index or a projection can add a second path at a cost in storage and write work, but the main order remains the cheapest one, so the choice belongs to whoever knows which question is asked a thousand times a day.</p>
+<p>Two details in the table are easy to miss. The user-first table is also about 22% larger, because scattering each site's pages across the file separates similar URLs, and compression depends on similar neighbours. The tables without a key, for their part, did respectably on the first question because the source data already arrived grouped by site. An unsorted table inherits the order of its input, and would lose that advantage as soon as the input changed.</p>
+<p>The documentation advises ordering key columns from fewer distinct values to more <a class="cite" href="#ref-23">[23]</a>. We treat that as a tie-break, after a stronger rule: put first the columns that appear with equality in the queries that matter. The number of columns matters less than people fear, and three to five are usually enough.</p>
+<h3 id="a-worked-example-from-questions-to-a-schema">A worked example: from questions to a schema</h3>
+<p>The <code>shop.events</code> table in section 3 was designed from four questions, in this order. How much did one merchant sell today? Which events did that merchant's customers generate in the last hour? How many distinct buyers were there per day? And, once a month, what happened to one particular order?</p>
+<p>The first two always name a merchant, so <code>tenant_id</code> leads the key. They usually name a type of event, and there are few types, so <code>event_type</code> comes second and <code>ts</code> third. The third question is asked by every dashboard, so an aggregate maintained at insert time answers it. The fourth is rare, and we let it scan one merchant's data; adding an index for a monthly question would slow down every insert to save a few seconds.</p>
+<p>Money is stored as <code>Decimal(18, 2)</code>, never as a floating-point number, because sums of prices must be exact. The aggregate widens it to <code>Decimal(38, 2)</code>, a lesson that section 12 returns to with a real billing error. Time carries an explicit zone, since a table that stores local time without saying so becomes ambiguous twice a year in many countries. The retention rule deletes data after thirteen months, which keeps one full year available for comparison.</p>
+<p>The primary key also closes a door. We tried to change the order to <code>(event_type, tenant_id, ts)</code> later, and the server refused, because the existing primary key must remain a prefix of any new sort key. Adding a column, by contrast, was immediate: <code>ALTER TABLE ... ADD COLUMN</code> changes metadata, and old parts return the default value until they are rewritten. A team can therefore postpone decisions about columns, but should settle the sort key before loading data.</p>
+<h3 id="partitions-manage-data-they-do-not-speed-it-up">Partitions manage data, they do not speed it up</h3>
+<p><code>PARTITION BY</code> splits a table into groups of parts that never merge with each other. Its real use is retention and maintenance, since dropping a month is a metadata operation while deleting the same rows one by one is not. The documentation calls partitioning a data management technique and says that most tables do not need it <a class="cite" href="#ref-9">[9]</a>. Monthly partitions suit most event tables. A partition key with thousands of values, such as a customer identifier, produces thousands of small groups of parts and leads straight to the limits described in section 2.</p>
+<h3 id="types-and-codecs-be-strict-with-the-first-lazy-with-the-second">Types and codecs: be strict with the first, lazy with the second</h3>
+<p>Tight types help in two ways, on disk and in memory. In our test, replacing 64-bit nullable columns with the smallest type that fits, and dropping <code>Nullable</code>, cut the uncompressed data from 16.98 GB to 13.58 GB and the grouping query from 309 to 199 ms. Disk size fell by only 5%, because compression had already hidden most of the waste. <code>Nullable</code> keeps a second column of flags <a class="cite" href="#ref-24">[24]</a>; use it only when the absence of a value means something different from zero or an empty string. <code>LowCardinality(String)</code> replaces repeated text by a dictionary and pays off below about 10,000 distinct values <a class="cite" href="#ref-24">[24]</a>.</p>
+<p>The result for codecs was one we did not expect. We built a fifth table with the site-first key and a hand-written codec on every column, <code>ZSTD(1)</code> throughout and <code>Delta</code> on the timestamp, in the style that many guides recommend. It came out at 2,326 MB, 9% larger than the same table with no codec at all. The explanation is recent: since version 26.9 the server uses LZ4 for small parts and ZSTD at level 3 for large ones, and 26.12 chooses encodings adaptively <a class="cite" href="#ref-11">[11]</a>. The handwritten codecs switched off a better default.</p>
+<p>A second experiment looked for the cases where a human still wins. We stored 20 million points of a regular series, with one timestamp per second and a slowly moving measurement, using several codecs.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Codec</th>
+<th>Timestamp, ratio</th>
+<th>Measurement, ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LZ4</code></td>
+<td>1.0</td>
+<td>2.7</td>
+</tr>
+<tr>
+<td><code>ZSTD(3)</code></td>
+<td>1.5</td>
+<td>6.0</td>
+</tr>
+<tr>
+<td><code>Delta, ZSTD(3)</code></td>
+<td>913</td>
+<td>not tested</td>
+</tr>
+<tr>
+<td><code>DoubleDelta, ZSTD(3)</code></td>
+<td>877</td>
+<td>not tested</td>
+</tr>
+<tr>
+<td><code>Gorilla, ZSTD(3)</code></td>
+<td>not tested</td>
+<td>2.7</td>
+</tr>
+<tr>
+<td><code>ALP, ZSTD(3)</code></td>
+<td>not tested</td>
+<td>9.3</td>
+</tr>
+<tr>
+<td>No codec declared</td>
+<td>49</td>
+<td>9.3</td>
+</tr>
+</tbody>
+</table></div>
+<p>Storing the difference between neighbours turns a regular clock into a column of ones, which is why <code>Delta</code> wins by a wide margin. Gorilla was designed at Facebook for monitoring data in which many consecutive values repeat <a class="cite" href="#ref-25">[25]</a>, and it did poorly on a measurement that moves a little at every step. ALP, a newer codec for decimal numbers stored as floating point, did best, and the server found it without help. Our advice, then, is to leave the codec unset, look at each column in <code>system.parts_columns</code>, and override only the few where the numbers justify it, starting with regular timestamps.</p>
+<h3 id="choosing-an-engine-in-the-mergetree-family">Choosing an engine in the MergeTree family</h3>
+<p>Because rows are immutable, ClickHouse handles change at merge time. Each variant of <code>MergeTree</code> applies a different rule when parts are merged.</p>
+<figure id="fig-engines"><img src="img/engines.jpg" alt="The MergeTree family: what each engine does with rows that share a key when parts are merged, and what a query sees before the merge." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> The MergeTree family: what each engine does with rows that share a key when parts are merged, and what a query sees before the merge.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Engine</th>
+<th>Rule applied at merge</th>
+<th>Typical use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MergeTree</code></td>
+<td>Keep every row</td>
+<td>Events, logs, facts</td>
+</tr>
+<tr>
+<td><code>ReplacingMergeTree</code></td>
+<td>Keep the latest version per key</td>
+<td>Copies of tables that change, such as customers</td>
+</tr>
+<tr>
+<td><code>CoalescingMergeTree</code></td>
+<td>Keep the latest non-null value per column</td>
+<td>Partial updates from several sources</td>
+</tr>
+<tr>
+<td><code>SummingMergeTree</code></td>
+<td>Add numeric columns</td>
+<td>Simple counters</td>
+</tr>
+<tr>
+<td><code>AggregatingMergeTree</code></td>
+<td>Combine stored aggregation states</td>
+<td>Targets of materialized views</td>
+</tr>
+<tr>
+<td><code>CollapsingMergeTree</code></td>
+<td>Cancel pairs marked +1 and -1</td>
+<td>State changes where the writer knows the previous row</td>
+</tr>
+</tbody>
+</table></div>
+<p>The catch is timing. The rule runs when a merge happens, and nobody promises when that will be. A test with merges paused shows the effect. We inserted two customers into a <code>ReplacingMergeTree</code>, then a new version of the first and a deletion of the second. A plain query returned four rows and a sum of 61. The same query with <code>FINAL</code>, which applies the rule while reading, returned one row and the correct sum of 11. Every query on such a table must either use <code>FINAL</code> or aggregate by key and discard the keys whose latest version is marked as deleted, because the deletion marker can remain in the table even after a merge. A query that forgets still runs without an error and returns a plausible, wrong number.</p>
+<h3 id="wide-tables-joins-or-json">Wide tables, joins or JSON</h3>
+<p>Dimensional modelling keeps facts narrow and describes them through joins to dimension tables <a class="cite" href="#ref-26">[26]</a>. Column stores weaken the storage argument for that, since a repeated country name costs almost nothing after compression. We prefer to copy into the event the attributes that are true at the moment it happens, such as the plan a customer had when paying, because that is also the historically correct value. Attributes that must reflect today's state, such as the current account manager, stay in a dimension table or in a dictionary, a small lookup table held in memory that section 7 describes.</p>
+<p>For attributes that vary by event, the <code>JSON</code> type stores each path as its own typed column inside the part and has been production ready since version 25.3 <a class="cite" href="#ref-27">[27]</a>. Our schema declares <code>country</code> in advance, because every report uses it, and caps the number of dynamic paths at 256. Beyond the cap, extra paths go to a shared structure that is slower to read <a class="cite" href="#ref-27">[27]</a>. Fields used in the sort key or in most filters should still be ordinary columns.</p>
+<h2 id="6-getting-data-in">6. Getting data in</h2>
+<p>A service that sends one row per request looks harmless in a test and can bring a production table to a stop. The reason is the one given in section 2: an insert creates a part, so good ingestion means few, large parts. The documentation recommends batches of at least 1,000 rows and ideally between 10,000 and 100,000, with about one synchronous insert per second <a class="cite" href="#ref-28">[28]</a>.</p>
+<figure id="fig-ingest"><img src="img/ingest.jpg" alt="Ways into ClickHouse. In our lab, 1,600 one-row inserts created 1,600 parts synchronously and 65 asynchronously, while two runs of 64 batches, with 10,000 and 100,000 rows each, created 64 parts per run." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Ways into ClickHouse. In our lab, 1,600 one-row inserts created 1,600 parts synchronously and 65 asynchronously, while two runs of 64 batches, with 10,000 and 100,000 rows each, created 64 parts per run.</figcaption></figure>
+
+<p>To see the cost of ignoring that advice, we sent rows over HTTP to the same kind of table in four different ways.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Rows</th>
+<th>Time</th>
+<th>Rows per second</th>
+<th>Parts created</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 row per insert, synchronous, 32 connections</td>
+<td>1,600</td>
+<td>1.36 s</td>
+<td>1,177</td>
+<td>1,600</td>
+</tr>
+<tr>
+<td>1 row per insert, asynchronous, 32 connections</td>
+<td>1,600</td>
+<td>9.45 s</td>
+<td>169</td>
+<td>65</td>
+</tr>
+<tr>
+<td>10,000 rows per insert, 4 connections</td>
+<td>640,000</td>
+<td>0.23 s</td>
+<td>2,782,836</td>
+<td>64</td>
+</tr>
+<tr>
+<td>100,000 rows per insert, 4 connections</td>
+<td>6,400,000</td>
+<td>1.75 s</td>
+<td>3,652,170</td>
+<td>64</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are single runs on a table with one integer column, so the absolute speeds are flattering, and the last column deserves more attention than the speeds. Sixteen hundred tiny inserts created sixteen hundred parts, and a service doing that all day would reach the limit of 3,000 active parts as soon as merging fell behind. Batching created 64 parts for four thousand times as many rows. The asynchronous path is slower for each client, which waits for the shared buffer to be written, about 190 ms on average in this run. In exchange, the server created 65 parts instead of 1,600.</p>
+<h3 id="asynchronous-inserts-are-now-the-default">Asynchronous inserts are now the default</h3>
+<p>When many small clients cannot build batches themselves, the server can do it. With asynchronous inserts, rows wait in a memory buffer that is written as one part when it reaches 10 MiB, 450 queries or, by default, at most 200 milliseconds <a class="cite" href="#ref-28">[28]</a> <a class="cite" href="#ref-8">[8]</a>. This behaviour has been on by default since version 26.3 <a class="cite" href="#ref-11">[11]</a>, although parts of the official documentation still say that inserts are synchronous <a class="cite" href="#ref-28">[28]</a>.</p>
+<p>The companion setting is <code>wait_for_async_insert</code>, also on by default <a class="cite" href="#ref-8">[8]</a>. With it, the client receives its confirmation only after the buffer has been written. Turning it off returns an answer sooner and hides failures, since the server may accept rows it later cannot store, so we leave it on.</p>
+<h3 id="retries-duplicates-and-a-view-that-counted-twice">Retries, duplicates and a view that counted twice</h3>
+<p>Networks fail after the server has stored a batch and before the client hears about it. The client retries, and the batch arrives twice. ClickHouse can recognise a repeated insert by a hash of its content or by a token that the client supplies <a class="cite" href="#ref-29">[29]</a>. Tables with the <code>Replicated</code> prefix remember recent inserts by default. A plain <code>MergeTree</code> table remembers none until <code>non_replicated_deduplication_window</code> is set <a class="cite" href="#ref-29">[29]</a>.</p>
+<p>Materialized views complicate the picture, as we found in the lab. We sent one order twice with the same token. The events table held one row, as intended, and the daily revenue aggregate counted two orders. The source table had a deduplication window and the target of its materialized view did not, so the repeated block was ignored in one place and accepted in the other. After we set the window on both tables, a second pair of inserts gave one row and one order. The schema in section 3 carries the setting twice for that reason.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>On tables without replication, set the deduplication window on the source and on every table that a materialized view writes to. If one is missing, a retry can leave the detail right and the total wrong.</p></aside>
+<h3 id="two-clients">Two clients</h3>
+<p>The official Python client suits batch jobs and services with moderate volume. Each batch carries a token derived from the job, so that a retry of the same job is harmless.</p>
+<div class="code" role="group" aria-label="clients/load.py listing"><div class="codebar"><span class="cl"><b>clients/load.py</b></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy clients/load.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># clients/load.py</span>
+<span class="s">"""Insert a batch and run a parameterised query with the official Python client."""</span>
+<span class="k">import</span> os
+<span class="k">import</span> datetime <span class="k">as</span> dt
+<span class="k">from</span> decimal <span class="k">import</span> Decimal
+
+<span class="k">import</span> clickhouse_connect
+
+client = clickhouse_connect.<span class="f">get_client</span>(
+    host=<span class="s">"127.0.0.1"</span>, port=<span class="n">28123</span>,
+    username=<span class="s">"admin"</span>, password=os.environ[<span class="s">"CH_ADMIN_PASSWORD"</span>],
+)
+
+now = dt.datetime.<span class="f">now</span>(dt.timezone.utc)
+rows = [
+    (<span class="n">7</span>, <span class="s">"order"</span>, now, user_id, <span class="f">Decimal</span>(<span class="s">"19.90"</span>), {<span class="s">"country"</span>: <span class="s">"BR"</span>, <span class="s">"channel"</span>: <span class="s">"app"</span>})
+    <span class="k">for</span> user_id <span class="k">in</span> <span class="t">range</span>(<span class="n">50_000</span>)
+]
+client.<span class="f">insert</span>(
+    <span class="s">"shop.events"</span>, rows,
+    column_names=[<span class="s">"tenant_id"</span>, <span class="s">"event_type"</span>, <span class="s">"ts"</span>, <span class="s">"user_id"</span>, <span class="s">"amount"</span>, <span class="s">"attrs"</span>],
+    settings={<span class="s">"insert_deduplication_token"</span>: <span class="s">f"load-{now:%Y%m%dT%H%M%S}"</span>},
+)
+
+result = client.<span class="f">query</span>(
+    <span class="s">"""
+    SELECT day, sum(orders) AS orders, sum(revenue) AS revenue, uniqMerge(buyers) AS buyers
+    FROM shop.daily_revenue
+    WHERE tenant_id = {tenant:UInt32}
+    GROUP BY day ORDER BY day DESC LIMIT 3
+    """</span>,
+    parameters={<span class="s">"tenant"</span>: <span class="n">7</span>},
+)
+<span class="k">for</span> row <span class="k">in</span> result.<span class="f">named_results</span>():
+    <span class="t">print</span>(row)</code></pre></div>
+<p>The token here comes from the clock for brevity. A real job should build it from something stable, such as the file name or the first and last offsets of a Kafka batch, because a token computed again at retry time would differ and protect nothing.</p>
+<p>The official Rust client streams rows in a compact binary format and checks the structure against the table before sending <a class="cite" href="#ref-30">[30]</a>. That check caught a mistake of ours at once: the <code>attrs</code> column had no default, the Rust structure did not mention it, and the insert was refused with a message naming the column.</p>
+<div class="code" role="group" aria-label="clients/rust/src/main.rs listing"><div class="codebar"><span class="cl"><b>clients/rust/src/main.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy clients/rust/src/main.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// clients/rust/src/main.rs</span>
+<span class="k">use</span> clickhouse::{Client, Row};
+<span class="k">use</span> serde::{<span class="t">Deserialize</span>, <span class="t">Serialize</span>};
+<span class="k">use</span> time::OffsetDateTime;
+
+<span class="p">#[derive(Row, Serialize)]</span>
+<span class="k">struct</span> <span class="f">Event</span> {
+    tenant_id: <span class="t">u32</span>,
+    event_type: <span class="t">String</span>,
+    <span class="p">#[serde(with = "clickhouse::serde::time::datetime64::millis")]</span>
+    ts: OffsetDateTime,
+    user_id: <span class="t">u64</span>,
+    amount: <span class="t">i64</span>, <span class="c">// Decimal(18, 2) travels as a scaled 64-bit integer</span>
+}
+
+<span class="p">#[derive(Row, Deserialize)]</span>
+<span class="k">struct</span> <span class="f">TypeCount</span> {
+    event_type: <span class="t">String</span>,
+    events: <span class="t">u64</span>,
+}
+
+<span class="p">#[tokio::main]</span>
+<span class="k">async</span> <span class="k">fn</span> <span class="f">main</span>() -&gt; <span class="t">Result</span>&lt;(), <span class="t">Box</span>&lt;<span class="k">dyn</span> std::error::Error&gt;&gt; {
+    <span class="k">let</span> client = Client::<span class="f">default</span>()
+        .<span class="f">with_url</span>(<span class="s">"http://127.0.0.1:28123"</span>)
+        .<span class="f">with_user</span>(<span class="s">"admin"</span>)
+        .<span class="f">with_password</span>(std::env::<span class="f">var</span>(<span class="s">"CH_ADMIN_PASSWORD"</span>)?)
+        .<span class="f">with_database</span>(<span class="s">"shop"</span>);
+
+    <span class="k">let</span> now = OffsetDateTime::<span class="f">now_utc</span>();
+    <span class="k">let</span> <span class="k">mut</span> insert = client.insert::&lt;Event&gt;(<span class="s">"events"</span>).<span class="k">await</span>?;
+    <span class="k">for</span> user_id <span class="k">in</span> <span class="n">0</span>..<span class="n">50_000u64</span> {
+        insert
+            .<span class="f">write</span>(&amp;Event {
+                tenant_id: <span class="n">8</span>,
+                event_type: <span class="s">"order"</span>.<span class="f">into</span>(),
+                ts: now,
+                user_id,
+                amount: <span class="n">1990</span>,
+            })
+            .<span class="k">await</span>?;
+    }
+    insert.<span class="f">end</span>().<span class="k">await</span>?; <span class="c">// without end() the insert is aborted</span>
+
+    <span class="k">let</span> rows = client
+        .<span class="f">query</span>(<span class="s">"SELECT event_type, count() AS events FROM events WHERE tenant_id = ? GROUP BY event_type ORDER BY events DESC"</span>)
+        .<span class="f">bind</span>(<span class="n">8u32</span>)
+        .fetch_all::&lt;TypeCount&gt;()
+        .<span class="k">await</span>?;
+    <span class="k">for</span> row <span class="k">in</span> rows {
+        <span class="f">println!</span>(<span class="s">"{}: {}"</span>, row.event_type, row.events);
+    }
+    <span class="t">Ok</span>(())
+}</code></pre></div>
+<p>An insert that is dropped before <code>end()</code> is aborted <a class="cite" href="#ref-30">[30]</a>, which is a sensible default and an easy source of confusion for a first program that appears to run and stores nothing.</p>
+<h3 id="queues-files-and-change-streams">Queues, files and change streams</h3>
+<p>Clients that write directly suit moderate flows. For continuous streams, a durable log such as Kafka should stand between producers and the database, because it absorbs peaks, allows several consumers and permits replay. ClickHouse can read from it through its own Kafka table engine, through a separate connector or, in the managed service, through ClickPipes, which costs $0.04 per gigabyte plus compute <a class="cite" href="#ref-31">[31]</a>. The tick-data article runs the Kafka path in full, so we do not repeat it here.</p>
+<p>Files in object storage are the simplest source. <code>INSERT INTO ... SELECT</code> from the <code>s3</code> table function loads Parquet directly, and the <code>S3Queue</code> engine watches a bucket for new files. Our lab loaded 100 Parquet files with 99,997,497 rows and 105 columns in 269 seconds on four cores, about 372,000 rows per second, and the 14.8 GB of compressed Parquet became 9.07 GB in ClickHouse.</p>
+<p>To follow a transactional database, change data capture (CDC) sends each insert, update and delete as an event. The events belong in a <code>ReplacingMergeTree</code> with the source's log position as the version, so that the latest state wins even when events arrive out of order. Every query on that table then needs <code>FINAL</code>, or an aggregation by key that also filters out deleted keys, as section 5 showed.</p>
+<h2 id="7-asking-questions-well-views-projections-and-changes">7. Asking questions well: views, projections and changes</h2>
+<p>Most queries that feel slow read more than they need. ClickHouse shows how much with <code>EXPLAIN indexes = 1</code>, which prints how many parts and granules survive each step of pruning, the discarding of data that cannot match. We suggest making it a habit before any tuning, because it separates two different problems: a query that reads too much, which is a modelling issue, and a query that reads the right rows and computes slowly, which is an algorithm issue. In the example, <code>m_sorted</code> is the site-first table of section 5.</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 5 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql">EXPLAIN indexes = <span class="n">1</span>
+<span class="k">SELECT</span> count(), uniq(UserID)
+<span class="k">FROM</span> m_sorted
+<span class="k">WHERE</span> CounterID = <span class="n">62</span>
+  <span class="k">AND</span> EventTime &gt;= <span class="s">'2013-07-10'</span> <span class="k">AND</span> EventTime &lt; <span class="s">'2013-07-17'</span>;</code></pre></div>
+<h3 id="do-the-work-once-at-insert-time">Do the work once, at insert time</h3>
+<p>Developers who know materialized views from other databases expect a stored query that is refreshed. An incremental materialized view in ClickHouse behaves as a trigger instead. When a block of rows is inserted into the source table, the view's <code>SELECT</code> runs over that block alone and writes its result into a target table <a class="cite" href="#ref-32">[32]</a>. The dashboard then reads the small target instead of the large source.</p>
+<figure id="fig-mv"><img src="img/mv.jpg" alt="An incremental materialized view transforms each inserted block and writes it to a target; a refreshable view recalculates the whole result on a schedule." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> An incremental materialized view transforms each inserted block and writes it to a target; a refreshable view recalculates the whole result on a schedule.</figcaption></figure>
+
+<p>Because each block is aggregated separately, the target must store something that can be combined later. A count can be summed, but a number of distinct users cannot, since the same person may appear in two blocks. ClickHouse solves this with aggregation states: <code>uniqState</code> stores the sketch, and <code>uniqMerge</code> combines sketches when the query runs. The states have a cost that tutorials rarely mention, and our lab made it visible.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Daily report over 99,997,497 rows</th>
+<th>Rows read</th>
+<th>Time</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Views per day, raw table</td>
+<td>99,997,497</td>
+<td>211 ms</td>
+</tr>
+<tr>
+<td>Views per day, from the aggregate by site and day</td>
+<td>28,384</td>
+<td>5 ms</td>
+</tr>
+<tr>
+<td>Views and distinct users per day, raw table</td>
+<td>99,997,497</td>
+<td>432 ms</td>
+</tr>
+<tr>
+<td>The same, from the aggregate by site and day</td>
+<td>28,384</td>
+<td>659 ms</td>
+</tr>
+<tr>
+<td>The same, from an aggregate by day</td>
+<td>22</td>
+<td>72 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>The simple count became 42 times faster. The distinct count became slower than reading the raw data, although it read about 3,500 times fewer rows, because the server had to merge 28,384 sketches. An aggregate at the grain of the question, one row per day in this case, fixed it, and since then we test the grain of a rollup before adopting it.</p>
+<p>The trigger model also has blind spots. The view sees only new inserts, so existing data must be loaded into the target separately. In a view with a join, only the left-most table fires it, and later changes on the right side are never reflected <a class="cite" href="#ref-32">[32]</a>. And the target receives exactly what each insert produced, including duplicates, a point that section 6 has already made with a number.</p>
+<p>When a result needs a full recalculation, such as a top ten or a multi-table join, a refreshable view runs the whole query on a schedule and swaps the result atomically <a class="cite" href="#ref-33">[33]</a>. We use incremental views for sums over events and refreshable ones for anything that must look at the whole.</p>
+<h3 id="loading-the-past">Loading the past</h3>
+<p>An aggregate created on an existing table therefore starts empty. The history has to be loaded by a separate statement, and the danger lies in the boundary, because rows that arrive while the history loads can be counted twice or not at all. Three steps avoid that. Create the target and the view with a condition such as <code>ts &gt;= '2027-01-01'</code>, a moment slightly in the future. Wait for that moment to pass. Then load everything before it, one month at a time. The method assumes that rows arrive close to their timestamp: a row older than the cut-off that arrives after its month was loaded is missed by both statements, so late data needs a second pass or a cut-off on arrival time.</p>
+<div class="code" role="group" aria-label="sql/backfill.sql listing"><div class="codebar"><span class="cl"><b>sql/backfill.sql</b></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy sql/backfill.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- sql/backfill.sql</span>
+<span class="c">-- Backfill an aggregate that was created after the data: one month at a time, bounded by a cut-off</span>
+<span class="k">INSERT</span> <span class="k">INTO</span> shop.daily_revenue
+<span class="k">SELECT</span> tenant_id, toDate(ts) <span class="k">AS</span> <span class="k">day</span>, count(), sum(amount), uniqState(user_id)
+<span class="k">FROM</span> shop.events
+<span class="k">WHERE</span> event_type = <span class="s">'order'</span>
+  <span class="k">AND</span> ts &gt;= {<span class="k">from</span>:DateTime64(<span class="n">3</span>)} <span class="k">AND</span> ts &lt; {<span class="k">to</span>:DateTime64(<span class="n">3</span>)}
+<span class="k">GROUP</span> <span class="k">BY</span> tenant_id, <span class="k">day</span>;</code></pre></div>
+<p>Working by month keeps memory bounded and makes a failed step easy to repeat. In the lab we emptied the aggregate, ran this statement for December and compared totals: 333,330 orders in the aggregate and 333,330 in the source. We would make that comparison a fixed step of the production procedure as well.</p>
+<h3 id="sql-worth-learning-first">SQL worth learning first</h3>
+<p>The dialect is close to standard SQL, with additions that remove whole classes of slow query. Four of them pay for the learning time at once, and all run against the schema of section 3.</p>
+<div class="code" role="group" aria-label="sql/tour.sql listing"><div class="codebar"><span class="cl"><b>sql/tour.sql</b></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy sql/tour.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- sql/tour.sql</span>
+<span class="c">-- 1. Conditional aggregates: a funnel in one pass</span>
+<span class="k">SELECT</span> attrs.country <span class="k">AS</span> country,
+       uniqIf(user_id, event_type = <span class="s">'view'</span>)  <span class="k">AS</span> viewers,
+       uniqIf(user_id, event_type = <span class="s">'order'</span>) <span class="k">AS</span> buyers,
+       round(buyers / viewers, <span class="n">3</span>)            <span class="k">AS</span> conversion
+<span class="k">FROM</span> shop.events
+<span class="k">WHERE</span> tenant_id = <span class="n">7</span>
+<span class="k">GROUP</span> <span class="k">BY</span> country <span class="k">ORDER</span> <span class="k">BY</span> conversion <span class="k">DESC</span> <span class="k">LIMIT</span> <span class="n">3</span>;
+
+<span class="c">-- 2. argMax: the latest state per user, without a self join</span>
+<span class="k">SELECT</span> user_id, argMax(event_type, ts) <span class="k">AS</span> last_event, max(ts) <span class="k">AS</span> last_seen
+<span class="k">FROM</span> shop.events
+<span class="k">WHERE</span> tenant_id = <span class="n">7</span>
+<span class="k">GROUP</span> <span class="k">BY</span> user_id <span class="k">ORDER</span> <span class="k">BY</span> last_seen <span class="k">DESC</span> <span class="k">LIMIT</span> <span class="n">3</span>;
+
+<span class="c">-- 3. LIMIT BY: the two largest orders in each country</span>
+<span class="k">SELECT</span> attrs.country <span class="k">AS</span> country, user_id, amount
+<span class="k">FROM</span> shop.events
+<span class="k">WHERE</span> tenant_id = <span class="n">7</span> <span class="k">AND</span> event_type = <span class="s">'order'</span>
+<span class="k">ORDER</span> <span class="k">BY</span> country, amount <span class="k">DESC</span>
+<span class="k">LIMIT</span> <span class="n">2</span> <span class="k">BY</span> country;
+
+<span class="c">-- 4. WITH FILL: a series with no missing hours</span>
+<span class="k">SELECT</span> toStartOfHour(ts) <span class="k">AS</span> <span class="k">hour</span>, count() <span class="k">AS</span> orders
+<span class="k">FROM</span> shop.events
+<span class="k">WHERE</span> tenant_id = <span class="n">7</span> <span class="k">AND</span> event_type = <span class="s">'order'</span> <span class="k">AND</span> ts &gt;= now() - <span class="k">INTERVAL</span> <span class="n">6</span> <span class="k">HOUR</span>
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="k">hour</span>
+<span class="k">ORDER</span> <span class="k">BY</span> <span class="k">hour</span> <span class="k">WITH</span> <span class="k">FILL</span> <span class="k">STEP</span> toIntervalHour(<span class="n">1</span>);</code></pre></div>
+<p>The suffix <code>-If</code> turns any aggregate into a conditional one, so a funnel that would need several subqueries becomes one pass over the data. <code>argMax</code> returns the value that accompanied the latest timestamp, which replaces the familiar self-join for "current status". <code>LIMIT BY</code> keeps a few rows per group. <code>WITH FILL</code> adds the hours in which nothing happened, so that a chart shows a gap as zero instead of drawing a line across it.</p>
+<p>Window functions are available as well, but on large tables an aggregate such as <code>argMax</code> usually does the same work with less memory, since it does not need to sort each group.</p>
+<h3 id="a-second-way-in">A second way in</h3>
+<p>Some tables have two important access paths, like the site and user questions of section 5. Three tools offer a second path without a second table to maintain. A skipping index stores a small summary for each group of granules (a Bloom filter, for example, can say with certainty that a value is absent) and discards those that cannot match. A projection keeps another sort order inside the same parts, and since version 25.5 it can store only the key and a pointer to the row, acting as a secondary index <a class="cite" href="#ref-34">[34]</a>. A text index is an inverted index for searching words, generally available since 26.2 <a class="cite" href="#ref-35">[35]</a>.</p>
+<p>On the site-first table, finding one user's rows read 20,657,977 rows. A Bloom filter index of 28 MB cut that to 147,456 rows, and the time from 48 to 18 ms. A projection index on <code>UserID</code> read 8,192 rows in 12 ms and added 288 MB to the table, about 14%. A projection also complicates the erasure of personal data, as section 12 explains. Skipping indexes work when matching values sit close together. If a value is spread evenly over the file, every group contains it and nothing is skipped <a class="cite" href="#ref-36">[36]</a>.</p>
+<h3 id="joins-and-dictionaries">Joins and dictionaries</h3>
+<p>A dictionary is a small lookup table held in memory and refreshed on a schedule <a class="cite" href="#ref-37">[37]</a>. <code>dictGet</code> replaces a join when each key has one value. In our test, attaching a region name to all 99,997,497 rows took 658 ms with a join and 654 ms with a dictionary, which is a tie on version 26.12. Grouping first and looking up the names of only the three regions in the final result took 138 ms, so the order of operations mattered more than the tool. Dictionaries also carry a risk of their own: a dictionary silently keeps a single value when a key is duplicated <a class="cite" href="#ref-38">[38]</a>, so it must never stand in for a one-to-many join.</p>
+<h3 id="updates-and-deletes-in-proportion">Updates and deletes, in proportion</h3>
+<p>ClickHouse now has an <code>UPDATE</code> statement that looks familiar and behaves differently. It writes a small patch part holding only the changed values, applied when reading and folded in by a later merge <a class="cite" href="#ref-39">[39]</a>. The documentation presents it for changes of up to about 10% of a table <a class="cite" href="#ref-39">[39]</a>. Its status has moved: it was declared generally available in 26.10 and returned to beta in 26.12, because rows deleted through one of its modes could reappear after a backup and restore <a class="cite" href="#ref-11">[11]</a>. It also needs two table settings, shown below, that since 26.12 can be enabled only when the table is created <a class="cite" href="#ref-11">[11]</a>, so an existing table must be copied before it can use the statement. We would use it for corrections, not as the foundation of an application.</p>
+<div class="code" role="group" aria-label="sql/update.sql listing"><div class="codebar"><span class="cl"><b>sql/update.sql</b></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy sql/update.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- sql/update.sql</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> orders
+(
+    id     UInt64,
+    status LowCardinality(String)
+)
+<span class="k">ENGINE</span> = MergeTree
+<span class="k">ORDER</span> <span class="k">BY</span> id
+<span class="k">SETTINGS</span> enable_block_number_column = <span class="n">1</span>, enable_block_offset_column = <span class="n">1</span>;
+
+UPDATE orders SET status = <span class="s">'paid'</span> <span class="k">WHERE</span> id = <span class="n">42</span>;   <span class="c">-- lightweight: writes a patch part</span>
+DELETE <span class="k">FROM</span> orders <span class="k">WHERE</span> id = <span class="n">43</span>;                  <span class="c">-- lightweight: hides the row</span>
+<span class="k">ALTER</span> <span class="k">TABLE</span> orders DELETE <span class="k">WHERE</span> id = <span class="n">43</span>;           <span class="c">-- mutation: rewrites the parts</span></code></pre></div>
+<p>For rows that change routinely, the approach we trust most is still to model each change as a new row in a <code>ReplacingMergeTree</code>, because the history costs little and is often requested later.</p>
+<h2 id="8-the-algorithms-behind-the-speed">8. The algorithms behind the speed</h2>
+<p>None of the ideas in this section is exclusive to ClickHouse. What distinguishes the engine is how many of them it combines, and how often it chooses between them while a query is running. A developer who can name the algorithm behind a slow query usually knows what to change.</p>
+<figure id="fig-pipeline"><img src="img/pipeline.jpg" alt="The path of a query: pruning by the sparse index, PREWHERE, vectorised operators in parallel lanes, partial aggregation, merge and late materialization, with one lab query run two ways at each step." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> The path of a query: pruning by the sparse index, PREWHERE, vectorised operators in parallel lanes, partial aggregation, merge and late materialization, with one lab query run two ways at each step.</figcaption></figure>
+
+<h3 id="reading-less-filters-first-everything-else-later">Reading less: filters first, everything else later</h3>
+<p>Before reading data, the engine compares the filter with the sparse index and drops granules. It then reads the filter columns alone, finds the rows that survive, and reads the remaining columns only for the granules that contain at least one of them. ClickHouse calls this second step <code>PREWHERE</code> and applies it without being asked. We turned it off to see its value. A query returning titles and URLs for one search phrase read 994 MB in 457 ms with it, and 20.1 GB in 4,464 ms without it.</p>
+<p>Late materialization extends the idea to sorting. To find the ten most recent rows out of 105 columns, the engine sorts using only the sort columns, then fetches the other columns for the ten winners. On our table that took 147 ms against 314 ms with the feature disabled. The vendor's own demonstration reports a gain of about 1,576 times on another dataset, from 219 seconds to 0.139 <a class="cite" href="#ref-40">[40]</a>. Both can be true, because the benefit depends on how wide the rows are and on whether the data is already in memory. The gap between the two is a good reason to test claims on your own tables.</p>
+<h3 id="computing-on-columns-vectors-simd-and-cores">Computing on columns: vectors, SIMD and cores</h3>
+<p>Operators process blocks of column values, not single rows, following the approach of MonetDB/X100 <a class="cite" href="#ref-3">[3]</a>. Tight loops over arrays let the processor apply one instruction to several values at once, the technique known as SIMD. ClickHouse ships some of these loops in more than one version, including AVX2 and AVX-512, and picks one at run time according to the processor <a class="cite" href="#ref-7">[7]</a>. Expressions that run often are compiled to machine code with LLVM, a widely used compiler toolkit <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>The plan is then divided into parallel lanes, by default one per core. On our machine an aggregation by region with several functions took 3,525 ms with one thread, 1,972 ms with two and 1,063 ms with four. That is 3.3 times faster on four cores, a good result with an uncomfortable implication, since one query is entitled to the whole machine. Ten people pressing refresh together share it, and capacity planning has to start from that figure.</p>
+<h3 id="grouping-thirty-hash-tables-and-a-way-out-to-disk">Grouping: thirty hash tables and a way out to disk</h3>
+<p><code>GROUP BY</code> builds a hash table from key to running result. The engine has more than thirty variants, selected by key type and expected size <a class="cite" href="#ref-7">[7]</a>. When many distinct keys are present it splits the table into buckets so that threads can merge their partial results without competing for the same one.</p>
+<p>What limits this design is memory. Grouping by user and search phrase needed 1,021 MB and 1,259 ms in the lab. With a spill threshold of 1 GB the same query took 2,490 ms and peaked at 1,030 MB, so here spilling doubled the time and saved nothing, because the threshold sat almost exactly at the size of the data. Its value appears when the state would not fit at all: the query slows down but finishes. Recent versions already do this by default: <code>max_bytes_ratio_before_external_group_by</code> is 0.5, so an aggregation spills at half of the memory available to the query <a class="cite" href="#ref-8">[8]</a>. We disabled that default for this measurement. The fixed value in section 4 only makes the threshold explicit.</p>
+<h3 id="joining-speed-against-memory">Joining: speed against memory</h3>
+<figure id="fig-joins"><img src="img/joins.jpg" alt="Four join algorithms on 25,005,449 page views and 17,630,976 users, both sorted by the join key: time against peak memory (our lab, ClickHouse 26.12)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Four join algorithms on 25,005,449 page views and 17,630,976 users, both sorted by the join key: time against peak memory (our lab, ClickHouse 26.12).</figcaption></figure>
+
+<p>A hash join loads the smaller side into memory and streams the other past it. It is the usual choice and usually the fastest. We joined 25,005,449 page views to 17,630,976 users with four algorithms, each forced through <code>join_algorithm</code>, on tables sorted by the join key.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Algorithm</th>
+<th>Time</th>
+<th>Peak memory</th>
+<th>When to prefer it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>hash</code></td>
+<td>579 ms</td>
+<td>1,303 MB</td>
+<td>The smaller side fits in memory</td>
+</tr>
+<tr>
+<td><code>full_sorting_merge</code></td>
+<td>859 ms</td>
+<td>104 MB</td>
+<td>Both sides are sorted by the join key</td>
+</tr>
+<tr>
+<td><code>partial_merge</code></td>
+<td>1,375 ms</td>
+<td>422 MB</td>
+<td>Memory is short and time is not</td>
+</tr>
+<tr>
+<td><code>grace_hash</code></td>
+<td>1,933 ms</td>
+<td>1,827 MB</td>
+<td>The build side exceeds memory and must spill</td>
+</tr>
+</tbody>
+</table></div>
+<p>The merge join in the second row deserves attention. Because both tables were already sorted by <code>UserID</code>, the merge join skipped the sort and used about a twelfth of the memory for half as much time again. A shared sort key between two large tables is a design decision that pays every day, and since 26.11 the planner recognises it: left to its defaults, the server chose the merge join for this query by itself <a class="cite" href="#ref-11">[11]</a>. The grace hash join spent more memory than the plain one here because the data fitted; its purpose is to survive when it does not. An ordinary hash join now changes to that method by default when it reaches half of the available memory, so few queries need to request it by name <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>Some widely repeated advice on joins is now out of date. Tutorials tell readers to place the small table on the right by hand and to choose <code>parallel_hash</code>. Since 24.12 the planner chooses the smaller side itself <a class="cite" href="#ref-38">[38]</a>, and in 26.11 the parallel variant was merged into the ordinary hash join while a cost-based optimiser began to reorder joins by default <a class="cite" href="#ref-11">[11]</a>.</p>
+<h3 id="sketches-being-approximately-right-in-constant-memory">Sketches: being approximately right in constant memory</h3>
+<p>Counting distinct values exactly requires remembering all of them. HyperLogLog keeps only a small array of statistics about hashed values, with a relative error of about 1.04 divided by the square root of the array size <a class="cite" href="#ref-41">[41]</a>. The t-digest does something similar for quantiles and is most precise near the extremes, where latency targets live <a class="cite" href="#ref-42">[42]</a>. The default function in ClickHouse, <code>uniq</code>, uses another method: it keeps an adaptive sample of up to 65,536 hash values, which helps to explain why merging 28,384 of its states was slow in section 7.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Function over 99,997,497 rows</th>
+<th>Result</th>
+<th>Error</th>
+<th>Peak memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>uniqExact(UserID)</code></td>
+<td>17,630,976</td>
+<td>exact</td>
+<td>197 MB</td>
+</tr>
+<tr>
+<td><code>uniq(UserID)</code></td>
+<td>17,578,964</td>
+<td>0.30%</td>
+<td>5 MB</td>
+</tr>
+<tr>
+<td><code>uniqCombined(UserID)</code></td>
+<td>17,685,028</td>
+<td>0.31%</td>
+<td>3 MB</td>
+</tr>
+<tr>
+<td><code>uniqHLL12(UserID)</code></td>
+<td>17,398,194</td>
+<td>1.32%</td>
+<td>3 MB</td>
+</tr>
+</tbody>
+</table></div>
+<p>All four finished within 211 to 230 ms. On this test the sketches saved memory, not time, which contradicts the usual reason given for using them. Their real advantage appears elsewhere: a sketch can be stored in a small column, merged across days and servers, and does not grow with the number of users. For an invoice or a regulatory count, use the exact function and pay for the memory.</p>
+<h3 id="finding-neighbours-hnsw">Finding neighbours: HNSW</h3>
+<p>Vector search looks for the stored vectors closest to a given one, usually embeddings, the numeric vectors that represent the meaning of a text or image. The exact method compares with all of them. HNSW (hierarchical navigable small world) builds a layered graph in which each vector links to near neighbours, and a search descends from sparse upper layers to the dense bottom one <a class="cite" href="#ref-43">[43]</a>. In ClickHouse it is a skipping index, with 32 links per node and a compressed 16-bit copy of the vectors as defaults <a class="cite" href="#ref-44">[44]</a>.</p>
+<p>We generated 500,000 synthetic vectors of 128 dimensions in 500 clusters. Exact search took 154 ms and read 264 MB. The index answered in 7 ms and, over 40 test queries, returned 98.5% of the true ten nearest neighbours, a measure known as recall. Building it took 117 seconds, and it added 139 MB beside 234 MB of vector data. Synthetic clusters are easier than real embeddings, so the recall figure should not be carried over to another dataset. Measuring recall against exact search takes one afternoon and should precede any production use.</p>
+<h2 id="9-from-one-server-to-a-cluster">9. From one server to a cluster</h2>
+<p>One server goes further than most teams expect, and staying on one is a legitimate architecture. Two needs push beyond it. Replication keeps copies of the same data so that a machine can fail. Sharding splits the data so that several machines hold and scan different rows. They solve different problems, and teams that confuse them end up with shards they did not need.</p>
+<figure id="fig-cluster"><img src="img/cluster.jpg" alt="The lab cluster: two shards, two replicas each and three Keeper nodes, with the result of each failure we caused." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> The lab cluster: two shards, two replicas each and three Keeper nodes, with the result of each failure we caused.</figcaption></figure>
+
+<p>Replication is configured per table through the engine name: <code>ReplicatedMergeTree</code> in place of <code>MergeTree</code>. Replicas coordinate through Keeper, a service that implements the Raft consensus algorithm <a class="cite" href="#ref-45">[45]</a> and replaces ZooKeeper <a class="cite" href="#ref-46">[46]</a>. Keeper stores the log of parts, not the data. By default an insert is confirmed once a single replica has it, so losing that machine before the copy completes loses the rows; <code>insert_quorum</code> closes the gap at the price of latency <a class="cite" href="#ref-47">[47]</a>.</p>
+<p>A <code>Distributed</code> table is the usual entry point to shards. It is not a store of its own: it forwards an insert to the shard chosen by a hash and fans a query out to all of them. By default the forwarding happens in the background, so the client is told that the insert succeeded while the rows still wait on the disk of the receiving server; <code>distributed_foreground_insert = 1</code> makes it wait for the shards <a class="cite" href="#ref-8">[8]</a>. Choosing the hash of the entity that queries group by, such as the user, lets each shard finish its part of the work alone.</p>
+<div class="code" role="group" aria-label="cluster/schema.sql listing"><div class="codebar"><span class="cl"><b>cluster/schema.sql</b><span class="cf"> · run once, on any node</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy cluster/schema.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- cluster/schema.sql: run once, on any node</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> ev <span class="k">ON</span> CLUSTER lab
+(
+    ts      DateTime,
+    user_id UInt64,
+    v       UInt32
+)
+<span class="k">ENGINE</span> = ReplicatedMergeTree(<span class="s">'/clickhouse/tables/{shard}/ev'</span>, <span class="s">'{replica}'</span>)
+<span class="k">ORDER</span> <span class="k">BY</span> (user_id, ts);
+
+<span class="k">CREATE</span> <span class="k">TABLE</span> ev_all <span class="k">ON</span> CLUSTER lab <span class="k">AS</span> ev
+<span class="k">ENGINE</span> = Distributed(lab, <span class="k">default</span>, ev, cityHash64(user_id));</code></pre></div>
+<h3 id="what-happened-when-we-broke-it">What happened when we broke it</h3>
+<p>To test failure, the lab Compose file starts two shards with two replicas each and three Keeper nodes, seven containers on one machine. One million rows inserted through the distributed table split into 499,487 and 500,513. We then stopped things.</p>
+<p>With one replica down, reads through the distributed table still returned all 1,000,000 rows, and the surviving replica accepted 1,000 new ones. When the stopped replica came back, it fetched the missing part and both held 500,487 rows. With one Keeper node down, writes continued. With two of three down, Keeper had lost its majority: reads still worked, and an insert into the replicated table was still waiting when we cut it off after 40 seconds. An application without its own timeout would have hung with it.</p>
+<p>We draw three operating rules from the exercise. Run Keeper on three machines that do not share a power supply or a host with each other. Set client timeouts shorter than the patience of the caller. And alert on read-only replicas, because a cluster that has lost Keeper looks healthy to anyone who only runs queries.</p>
+<p>Data does not move by itself when a shard is added <a class="cite" href="#ref-16">[16]</a>, so the number of shards is a decision to postpone for as long as a bigger machine is available. When many replicas already exist, parallel replicas offer another path: one query is split by groups of granules across the copies of the same data <a class="cite" href="#ref-48">[48]</a>. The feature is off by default in 26.12, and the documentation lists cases where it does not help, including small queries <a class="cite" href="#ref-48">[48]</a>.</p>
+<h3 id="putting-the-data-on-object-storage">Putting the data on object storage</h3>
+<p>MergeTree tables can keep their parts in S3 or a compatible store, with a local disk as cache <a class="cite" href="#ref-49">[49]</a>. The storage policy below is what we used against SeaweedFS, an S3-compatible server that runs in a container.</p>
+<div class="code" role="group" aria-label="s3/config/storage.xml listing"><div class="codebar"><span class="cl"><b>s3/config/storage.xml</b></span><span class="cr"><i>XML</i><button type="button" class="copy" aria-label="Copy s3/config/storage.xml code">Copy</button></span></div><pre tabindex="0"><code class="language-xml"><span class="c">&lt;!-- s3/config/storage.xml --&gt;</span>
+<span class="p">&lt;clickhouse</span><span class="p">&gt;</span>
+  <span class="p">&lt;storage_configuration</span><span class="p">&gt;</span>
+    <span class="p">&lt;disks</span><span class="p">&gt;</span>
+      <span class="p">&lt;s3_main</span><span class="p">&gt;</span>
+        <span class="p">&lt;type</span><span class="p">&gt;</span>s3<span class="p">&lt;/type</span><span class="p">&gt;</span>
+        <span class="p">&lt;endpoint</span><span class="p">&gt;</span>http://objects:8333/ch-data/tables/<span class="p">&lt;/endpoint</span><span class="p">&gt;</span>
+        <span class="p">&lt;access_key_id</span> from_env=<span class="s">"S3_KEY"</span><span class="p">/&gt;</span>
+        <span class="p">&lt;secret_access_key</span> from_env=<span class="s">"S3_SECRET"</span><span class="p">/&gt;</span>
+      <span class="p">&lt;/s3_main</span><span class="p">&gt;</span>
+      <span class="p">&lt;s3_cached</span><span class="p">&gt;</span>
+        <span class="p">&lt;type</span><span class="p">&gt;</span>cache<span class="p">&lt;/type</span><span class="p">&gt;</span>
+        <span class="p">&lt;disk</span><span class="p">&gt;</span>s3_main<span class="p">&lt;/disk</span><span class="p">&gt;</span>
+        <span class="p">&lt;path</span><span class="p">&gt;</span>/var/lib/clickhouse/s3_cache/<span class="p">&lt;/path</span><span class="p">&gt;</span>
+        <span class="p">&lt;max_size</span><span class="p">&gt;</span>2Gi<span class="p">&lt;/max_size</span><span class="p">&gt;</span>
+      <span class="p">&lt;/s3_cached</span><span class="p">&gt;</span>
+    <span class="p">&lt;/disks</span><span class="p">&gt;</span>
+    <span class="p">&lt;policies</span><span class="p">&gt;</span>
+      <span class="p">&lt;object_storage</span><span class="p">&gt;</span><span class="p">&lt;volumes</span><span class="p">&gt;</span><span class="p">&lt;main</span><span class="p">&gt;</span><span class="p">&lt;disk</span><span class="p">&gt;</span>s3_cached<span class="p">&lt;/disk</span><span class="p">&gt;</span><span class="p">&lt;/main</span><span class="p">&gt;</span><span class="p">&lt;/volumes</span><span class="p">&gt;</span><span class="p">&lt;/object_storage</span><span class="p">&gt;</span>
+    <span class="p">&lt;/policies</span><span class="p">&gt;</span>
+  <span class="p">&lt;/storage_configuration</span><span class="p">&gt;</span>
+<span class="p">&lt;/clickhouse</span><span class="p">&gt;</span></code></pre></div>
+<p>Five million rows were written, read back, copied with <code>BACKUP TABLE ... TO S3</code>, dropped and restored without loss. The arrangement suits cold data on a single server. It should not be mistaken for shared storage: the setting that would let several replicas share one copy, zero-copy replication, is still marked as not ready for production in the source code <a class="cite" href="#ref-8">[8]</a>. ClickHouse Cloud solves that problem with a separate engine, <code>SharedMergeTree</code>, where every replica reads the same object storage and Keeper holds only metadata <a class="cite" href="#ref-50">[50]</a>. That engine is the main technical reason to consider the managed service.</p>
+<h2 id="10-in-the-cloud-three-ways-and-what-they-cost">10. In the cloud: three ways, and what they cost</h2>
+<p>A team that decides to leave the laptop has three routes, and they differ in how much of the operation stays with the team. The first is to rent machines and run the open-source version yourself. The second is Kubernetes with an operator, a controller that turns a short description of a cluster into pods, disks and configuration, and carries out scaling and rolling upgrades when that description changes. Two exist: the older one from Altinity, a company independent of ClickHouse, Inc. <a class="cite" href="#ref-51">[51]</a>, and the official one announced in May 2026 <a class="cite" href="#ref-52">[52]</a>. Both are Apache 2.0; the official API was still at version <code>v1alpha1</code> when it was announced <a class="cite" href="#ref-52">[52]</a>. ELO, the Brazilian card network, runs four nodes in São Paulo and Rio de Janeiro under the Altinity operator <a class="cite" href="#ref-53">[53]</a>. The third is a managed service.</p>
+<figure id="fig-deploy"><img src="img/deploy.jpg" alt="Three ways to run ClickHouse in the cloud, who operates each layer, and the cost of a two-replica Scale service computed from the price list read on 23 December 2026." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> Three ways to run ClickHouse in the cloud, who operates each layer, and the cost of a two-replica Scale service computed from the price list read on 23 December 2026 <a class="cite" href="#ref-31">[31]</a>.</figcaption></figure>
+
+<p>ClickHouse Cloud sells three tiers. Basic has a single replica, 8 to 12 GiB of memory and at most 1 TB of storage. Scale adds replicas in two or more zones, automatic scaling and separate compute groups over the same data, called warehouses. Enterprise adds single sign-on, customer-managed encryption keys and the options for HIPAA and PCI, the rules for United States health data and for payment card data respectively <a class="cite" href="#ref-31">[31]</a> <a class="cite" href="#ref-54">[54]</a>. A variant called BYOC, for "bring your own cloud", keeps the data plane inside the customer's own account on AWS, Google Cloud or Azure, under a committed contract <a class="cite" href="#ref-55">[55]</a>.</p>
+<p>Connecting to it uses the same client and the same SQL, with a different address and TLS switched on. We did not run the command below, because the lab had no cloud service.</p>
+<div class="code" role="group" aria-label="Shell listing"><div class="codebar"><span class="cl"><b>Shell</b><span class="cf"> · 2 lines</span></span><span class="cr"><i>Shell</i><button type="button" class="copy" aria-label="Copy Shell code">Copy</button></span></div><pre tabindex="0"><code class="language-bash">clickhouse client <span class="p">--host</span> &lt;service&gt;.clickhouse.cloud <span class="p">--secure</span> <span class="p">--port</span> <span class="n">9440</span> \
+  <span class="p">--user</span> default <span class="p">--password</span> <span class="s">"$CH_CLOUD_PASSWORD"</span> <span class="p">--query</span> <span class="s">"SELECT version()"</span></code></pre></div>
+<p>The costs are not measurements either: what follows is arithmetic on the published price list, read on 23 December 2026. A compute unit is 8 GiB of RAM and 2 vCPU, and on AWS in Northern Virginia the Scale tier costs $0.29846 per unit-hour, with storage at $25.30 per terabyte-month <a class="cite" href="#ref-31">[31]</a>.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Scale tier, AWS us-east-1, two replicas of 16 GiB</th>
+<th>Always on</th>
+<th>Idle 12 hours a day</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Compute units</td>
+<td>4</td>
+<td>4</td>
+</tr>
+<tr>
+<td>Hours per month (30.5 days)</td>
+<td>732</td>
+<td>366</td>
+</tr>
+<tr>
+<td>Compute</td>
+<td>$873.89</td>
+<td>$436.95</td>
+</tr>
+<tr>
+<td>Storage, 1 TB compressed</td>
+<td>$25.30</td>
+<td>$25.30</td>
+</tr>
+<tr>
+<td>Total before backups and data transfer</td>
+<td>$899.19</td>
+<td>$462.25</td>
+</tr>
+</tbody>
+</table></div>
+<p>At this size compute is about 97% of the always-on bill, so the savings come from services that sleep when nobody is asking and from queries that read less, not from deleting old data. Internet egress adds $0.115 per gigabyte in the same region <a class="cite" href="#ref-31">[31]</a>, which penalises designs that pull raw rows out to be processed elsewhere.</p>
+<p>Location can decide the matter before price does. The Cloud region list, in the copy we read from October 2026, offers São Paulo on AWS only as a private region for Enterprise customers, on request and without automatic scaling or idling; Google Cloud and Azure have no São Paulo region listed <a class="cite" href="#ref-56">[56]</a>. A Brazilian company that needs data in the country should confirm the current list first. If it cannot meet the terms, self-management is the realistic option, because the same list does not mark São Paulo as a BYOC region either <a class="cite" href="#ref-56">[56]</a>.</p>
+<h3 id="what-changes-when-a-local-design-moves-to-the-cloud">What changes when a local design moves to the cloud</h3>
+<p>The SQL moves unchanged in most cases, but several things around it do not.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Topic</th>
+<th>One server or your own cluster</th>
+<th>ClickHouse Cloud</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Configuration files</td>
+<td><code>config.d</code> and <code>users.d</code></td>
+<td>None; settings through SQL and the console <a class="cite" href="#ref-14">[14]</a></td>
+</tr>
+<tr>
+<td>Engine behind <code>MergeTree</code></td>
+<td><code>MergeTree</code> or <code>ReplicatedMergeTree</code></td>
+<td><code>SharedMergeTree</code> on object storage <a class="cite" href="#ref-50">[50]</a></td>
+</tr>
+<tr>
+<td>Confirmation of an insert</td>
+<td>One replica by default <a class="cite" href="#ref-47">[47]</a></td>
+<td>Quorum by default <a class="cite" href="#ref-50">[50]</a></td>
+</tr>
+<tr>
+<td>Asynchronous insert buffer</td>
+<td>10 MiB or 200 ms</td>
+<td>100 MiB or 1,000 ms <a class="cite" href="#ref-28">[28]</a></td>
+</tr>
+<tr>
+<td>Scaling out</td>
+<td>Add shards and move data by hand <a class="cite" href="#ref-16">[16]</a></td>
+<td>Add replicas over shared data <a class="cite" href="#ref-50">[50]</a></td>
+</tr>
+<tr>
+<td>Backups</td>
+<td>Yours to schedule and test</td>
+<td>Daily by default, kept one day on Basic <a class="cite" href="#ref-54">[54]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>The buffer line matters to anyone who tests latency locally. An asynchronous insert that waits up to 200 milliseconds on a laptop may wait up to a second in the managed service, unless the setting is changed.</p>
+<h3 id="how-we-would-choose">How we would choose</h3>
+<p>Self-management is cheaper on paper and moves the cost into people: upgrades every few months, Keeper, backups that somebody has restored at least once, and an on-call rota. A managed service is worth its margin when the team has fewer than two people who would own the database, or when the load is uneven enough for idling to matter. A steady load on a machine that runs all day, with an experienced operations team, argues for running it yourself. These are our judgements, not measurements.</p>
+<h2 id="11-what-the-benchmarks-prove-and-what-they-do-not">11. What the benchmarks prove, and what they do not</h2>
+<p>ClickBench is the benchmark most often quoted in this market. It runs 43 queries three times each over one table of 99,997,497 rows, on published hardware, and anyone can repeat it <a class="cite" href="#ref-1">[1]</a>. It is also maintained by ClickHouse. Its own documentation lists the limits with unusual candour: a single flat table, no concurrent users in the main results, and a summary that reads "All Benchmarks Are Liars", with a stronger word crossed out <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>We ran the 43 queries on our four-core machine. This is not a submission, and the numbers must not be compared with the public site, which uses other hardware. The table came from Parquet and was stored with the key the benchmark defines.</p>
+<figure id="fig-benchmark"><img src="img/benchmark.jpg" alt="The 43 ClickBench queries on four vCPU and 15 GiB of RAM, best of two repeats, with the query condition cache off and on (our lab; not a ClickBench submission)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 13.</b> The 43 ClickBench queries on four vCPU and 15 GiB of RAM, best of two repeats, with the query condition cache off and on (our lab; not a ClickBench submission).</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Four vCPU, 15 GiB, 99,997,497 rows</th>
+<th>Condition cache off</th>
+<th>Default settings</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Total of 43 queries, first run after clearing caches</td>
+<td>55.9 s</td>
+<td>60.4 s</td>
+</tr>
+<tr>
+<td>Total of 43 queries, best of two repeats</td>
+<td>43.7 s</td>
+<td>40.4 s</td>
+</tr>
+<tr>
+<td>Median query, repeat</td>
+<td>0.293 s</td>
+<td>0.317 s</td>
+</tr>
+<tr>
+<td>Queries under one second, repeat</td>
+<td>31 of 43</td>
+<td>31 of 43</td>
+</tr>
+<tr>
+<td>Slowest query, repeat</td>
+<td>8.5 s</td>
+<td>6.5 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>The two columns differ by one setting, and each is a single pass, so differences of about 8%, such as the one in the first row, are within the noise that we would expect on this machine. In recent versions, the engine remembers which granules contained no match for a filter and skips them the next time <a class="cite" href="#ref-57">[57]</a>. The cache is on by default <a class="cite" href="#ref-8">[8]</a> and changes what a repeated query means. The best repeat of query 22, a text search, took 2.734 seconds with the cache off and 0.317 with it on. Dashboards that repeat the same filters benefit honestly. A comparison that runs a query three times and reports the best is partly measuring this memory.</p>
+<p>Background work distorts results too. In our first attempt we started the queries right after loading the table, while eight background merges were still finishing, one of them over 75.7 million rows. Counting distinct users took 1.233 seconds in that run and 0.243 in the quiet one. Both runs had been labelled "hot". We discarded the first, and we suspect that many published comparisons contain a mistake of the same kind.</p>
+<h3 id="other-peoples-results">Other people's results</h3>
+<p>Vendors tend to publish the tests they win, and the pattern is so regular that the useful question is what each test rewards.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>Published by</th>
+<th>Headline</th>
+<th>What it rewards</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ClickBench</td>
+<td>ClickHouse <a class="cite" href="#ref-1">[1]</a></td>
+<td>ClickHouse among the leaders</td>
+<td>Scans and grouping on one wide table</td>
+</tr>
+<tr>
+<td>JSONBench</td>
+<td>ClickHouse <a class="cite" href="#ref-58">[58]</a></td>
+<td>661 ms against 32 min 26 s for MongoDB, one billion documents, cold run</td>
+<td>Columnar storage of nested JSON</td>
+</tr>
+<tr>
+<td>RTABench</td>
+<td>Tiger Data, maker of TimescaleDB <a class="cite" href="#ref-59">[59]</a></td>
+<td>TimescaleDB 1.9 times faster, and 6.8 times slower on ClickBench</td>
+<td>Selective queries over normalised tables</td>
+</tr>
+<tr>
+<td>TPC-H at 100 GB</td>
+<td>Exasol <a class="cite" href="#ref-60">[60]</a></td>
+<td>Exasol median 242.5 ms, ClickHouse 25.9 median 2,504.5 ms</td>
+<td>Joins across many tables</td>
+</tr>
+<tr>
+<td>TPC-H at 100 GB</td>
+<td>ClickHouse authors, VLDB 2024 <a class="cite" href="#ref-7">[7]</a></td>
+<td>On 11 of 22 queries, 5 faster on ClickHouse and 6 on Snowflake</td>
+<td>The subset of joins supported at the time</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read together, they agree more than their titles suggest. ClickHouse leads when one wide table is scanned and grouped. It loses ground when a query joins many normalised tables, or fetches a few rows selected through several of them. The join results predate the optimiser that became the default in 26.11, so they describe an earlier version. We found no neutral comparison for the 26.x series, and we would not quote any of these numbers in a procurement document.</p>
+<p>The benchmark that should decide a purchase is therefore a private one. Take the ten queries written down at the start of a project, a realistic volume and the expected number of simultaneous users. Wait for merges to finish, state which caches are on, and record bytes read as well as time, because bytes read is the figure that survives a change of hardware.</p>
+<h2 id="12-where-it-fits-and-where-it-does-not">12. Where it fits, and where it does not</h2>
+<p>Observability, the collection of logs, metrics and traces from running software, is a natural fit, because logs and traces are append-only, enormous and queried by time. Netflix reports about 5 petabytes of logs a day at an average of 10.6 million events per second (vendor case study) <a class="cite" href="#ref-61">[61]</a>. Uber described in 2021 a move from Elasticsearch in which one ClickHouse node took in about ten times as many logs per second as an Elasticsearch node, and hardware cost fell by more than half <a class="cite" href="#ref-62">[62]</a>. In India, the broker Zerodha stored about 30 billion log lines in 2.5 TB, against 28 billion in 13 TB before, with some logs kept for years for regulatory reasons <a class="cite" href="#ref-63">[63]</a>. Canva, in Australia, sends nearly three million spans (the timed steps that make up a trace) and three million log lines per second to it (vendor case study) <a class="cite" href="#ref-64">[64]</a>.</p>
+<figure id="fig-usecases"><img src="img/usecases.jpg" alt="Where ClickHouse fits: workloads placed by how data changes and by how many rows a question touches." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 14.</b> Where ClickHouse fits: workloads placed by how data changes and by how many rows a question touches.</figcaption></figure>
+
+<p>Payments and financial operations form a second family. ELO processes about 22 million card transactions a day in Brazil, and its infrastructure partner reports that moving from Elasticsearch cut storage from 12 TB to 2 TB and annual infrastructure cost from R$900,000 to R$120,000, with events visible about two seconds after they reach Kafka (vendor case study) <a class="cite" href="#ref-53">[53]</a>. Silverflow, a European card processor, reports data freshness going from as much as 20 minutes to about 65 seconds (vendor case study) <a class="cite" href="#ref-65">[65]</a>. Temporal moved its usage billing to ClickHouse and cut cost by about 70%, but only after six weeks of running both systems side by side, during which it found a 64-bit sum that overflowed and produced negative usage <a class="cite" href="#ref-66">[66]</a>. For a finance director, that overflow matters more than the saving.</p>
+<p>In all of these systems ClickHouse holds the analytical copy. Authorising a payment, moving a balance or enforcing a limit stays in a transactional system, and events flow outwards. Fraud teams use the analytical side to compute features and investigate patterns, while the decision in the payment path is served from a store built for single-key reads.</p>
+<p>Product analytics, security analytics and customer-facing dashboards share the same shape: many events, few columns per question, answers expected in under a second. The data warehouse is the more debatable case. The engine handles it, but star schemas in the tradition of Kimball and Ross <a class="cite" href="#ref-26">[26]</a> rely on joins, and section 8 shows what those cost in memory.</p>
+<h3 id="vectors-and-ai-workloads">Vectors and AI workloads</h3>
+<p>ClickHouse stores embeddings as arrays and can search them exactly or through an HNSW graph index <a class="cite" href="#ref-44">[44]</a>. The useful property is that filters, aggregations and vector distance live in one SQL statement over one copy of the data. A specialised vector database remains the better choice when search is the entire product. Two restrictions apply: only <code>MergeTree</code> and <code>ReplicatedMergeTree</code> tables accept new vector indexes since 26.11 <a class="cite" href="#ref-11">[11]</a>, and results from an approximate index must be checked against exact search on your own data, as we do in section 8.</p>
+<h3 id="when-to-choose-something-else">When to choose something else</h3>
+<p>ClickHouse is the wrong primary store for an application that updates individual rows all day, needs transactions across several tables, or mostly fetches single records by identifier. Multi-statement transactions are experimental and unavailable in the managed service <a class="cite" href="#ref-67">[67]</a>. It is also excessive for small data: if the table has a few million rows and one analyst, PostgreSQL or DuckDB will be simpler to run and quick enough.</p>
+<p>Regulated records pull in two directions. Brazil's data protection law, the LGPD, and the GDPR in the European Union both give individuals a right to have personal data deleted in defined circumstances, with exceptions that include legal retention duties <a class="cite" href="#ref-68">[68]</a> <a class="cite" href="#ref-69">[69]</a>. A lightweight <code>DELETE</code> in ClickHouse hides rows at once, but the bytes leave the disk only when a later merge rewrites the part, and that merge has no deadline by default <a class="cite" href="#ref-70">[70]</a>. A table with projections refuses the statement altogether until <code>lightweight_mutation_projection_mode</code> is changed <a class="cite" href="#ref-70">[70]</a>. An erasure procedure therefore has to allow for projections, force the rewrite, cover the tables fed by materialized views, and account for backups.</p>
+<p>Retention rules impose the opposite duty. Rule 17a-4 of the US Securities and Exchange Commission requires broker-dealers to keep many records for at least three or six years, depending on the type, and electronic records either in a format that cannot be rewritten or erased or with a complete, time-stamped audit trail <a class="cite" href="#ref-71">[71]</a>. Resolution 35 of the CVM, Brazil's securities regulator, sets a minimum of five years for intermediaries, and MiFIR, a regulation on financial markets, sets five years for orders and transactions in the European Union <a class="cite" href="#ref-72">[72]</a> <a class="cite" href="#ref-73">[73]</a>. The three texts differ in what they demand of the storage itself, but we would not rely on an ordinary table that an administrator can alter, without further controls, to meet any of them. We would keep the regulatory archive in storage designed for it and use ClickHouse to search a copy. In Brazil, Resolution CMN 4,893 also requires financial institutions to report relevant cloud contracts to the central bank within ten days of signing and sets conditions for processing abroad <a class="cite" href="#ref-74">[74]</a>; payment institutions follow a parallel central bank rule, Resolution BCB 85 <a class="cite" href="#ref-75">[75]</a>.</p>
+<h2 id="13-operating-it-what-to-watch-and-what-goes-wrong">13. Operating it: what to watch and what goes wrong</h2>
+<p>When a dashboard slows down on a Monday morning, the evidence is already inside the server, in tables that can be queried with SQL. <code>system.query_log</code> keeps every query with its duration, rows, bytes and memory; <code>system.parts</code> lists every part; <code>system.merges</code>, <code>system.mutations</code> and <code>system.replicas</code> show background work and lag. (A mutation is a change that rewrites existing parts.) Four queries cover most incidents, and they are worth turning into alerts before the first one.</p>
+<div class="code" role="group" aria-label="sql/ops.sql listing"><div class="codebar"><span class="cl"><b>sql/ops.sql</b></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy sql/ops.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- sql/ops.sql</span>
+<span class="c">-- 1. Partitions heading towards "too many parts"</span>
+<span class="k">SELECT</span> <span class="k">database</span>, <span class="k">table</span>, <span class="k">partition</span>, count() <span class="k">AS</span> active_parts
+<span class="k">FROM</span> system.parts <span class="k">WHERE</span> active
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="k">database</span>, <span class="k">table</span>, <span class="k">partition</span>
+<span class="k">HAVING</span> active_parts &gt; <span class="n">300</span> <span class="k">ORDER</span> <span class="k">BY</span> active_parts <span class="k">DESC</span>;
+
+<span class="c">-- 2. The most expensive query shapes of the last hour</span>
+<span class="k">SELECT</span> normalizedQueryHash(query) <span class="k">AS</span> shape, any(query) <span class="k">AS</span> example, count() <span class="k">AS</span> runs,
+       sum(read_bytes) <span class="k">AS</span> bytes_read, max(memory_usage) <span class="k">AS</span> peak_memory
+<span class="k">FROM</span> system.query_log
+<span class="k">WHERE</span> <span class="k">type</span> = <span class="s">'QueryFinish'</span> <span class="k">AND</span> event_time &gt; now() - <span class="k">INTERVAL</span> <span class="n">1</span> <span class="k">HOUR</span>
+<span class="k">GROUP</span> <span class="k">BY</span> shape <span class="k">ORDER</span> <span class="k">BY</span> bytes_read <span class="k">DESC</span> <span class="k">LIMIT</span> <span class="n">10</span>;
+
+<span class="c">-- 3. Replicas that are read-only or behind</span>
+<span class="k">SELECT</span> <span class="k">database</span>, <span class="k">table</span>, is_readonly, absolute_delay, queue_size
+<span class="k">FROM</span> system.replicas <span class="k">WHERE</span> is_readonly <span class="k">OR</span> absolute_delay &gt; <span class="n">60</span>;
+
+<span class="c">-- 4. Mutations that never finish</span>
+<span class="k">SELECT</span> <span class="k">database</span>, <span class="k">table</span>, mutation_id, command, create_time, latest_fail_reason
+<span class="k">FROM</span> system.mutations <span class="k">WHERE</span> <span class="k">NOT</span> is_done <span class="k">ORDER</span> <span class="k">BY</span> create_time;</code></pre></div>
+<p>Two public incidents teach more than any checklist. In 2026 Cloudflare explained how its billing pipeline slowed down after a partition key was changed from the day to a combination of namespace and day. Parts per replica rose from about 30,000 to 160,000, and more than half of the time in the queries sent to each shard went into waiting for a lock on the list of parts, before any data was read <a class="cite" href="#ref-76">[76]</a>. The cause lay in the partition key, which had multiplied the parts, and not in the queries.</p>
+<p>The second is the Cloudflare outage of 18 November 2025. A change to database permissions made a metadata query return duplicate rows, because it filtered by table name and not by database. The configuration file generated from it doubled in size and exceeded a limit in the software that consumed it, and a large share of the network's traffic was affected for hours <a class="cite" href="#ref-77">[77]</a>. The database had answered the query exactly as written, so the defence is to filter metadata queries by database, and to test permission changes as carefully as code.</p>
+<h3 id="sizing-with-arithmetic-before-buying-anything">Sizing with arithmetic, before buying anything</h3>
+<p>Capacity can be estimated from one measured number: compressed bytes per row. In our lab, the full table of 105 columns used about 91 bytes per row, and the eight-column table about 21. Suppose a business expects 200 million events a day in the narrow shape and keeps thirteen months.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>200 million rows × 21.3 bytes is about 4.3 GB a day, and 395 days make about 1.7 TB. Two replicas need 3.4 TB, plus free space for merges. At the documented ratio of 1:30 to 1:50 between memory and storage for customer-facing use <a class="cite" href="#ref-16">[16]</a>, each replica needs roughly 34 to 56 GB of memory.</p></aside>
+<p>By comparison, the ingestion rate is modest. Two hundred million rows a day average 2,300 per second, and even a peak twenty times higher is far below what batched inserts reached on four cores. In most projects memory and concurrent queries decide the size of the machine, not ingestion. The estimate should be repeated with a day of real data, because compression depends on the content and on the sort key, as section 5 showed.</p>
+<h3 id="backups-and-upgrades">Backups and upgrades</h3>
+<p>Replication copies a mistaken <code>DELETE</code> or <code>ALTER TABLE ... DROP PARTITION</code> as faithfully as it copies data, and a <code>DROP TABLE</code> issued with <code>ON CLUSTER</code> reaches every replica, so replication is not a backup <a class="cite" href="#ref-47">[47]</a> <a class="cite" href="#ref-78">[78]</a>. The <code>BACKUP</code> and <code>RESTORE</code> statements write to a disk or to object storage and support incremental chains, in which every link is needed for a restore <a class="cite" href="#ref-78">[78]</a>. A restore test belongs on the same schedule as the backup.</p>
+<p>Upgrades deserve a routine because the project releases monthly and changes defaults on the way. In 2026 alone, asynchronous inserts became the default in 26.3, the default compression changed in 26.9, and 26.11 made certificate checks on outgoing TLS connections stricter <a class="cite" href="#ref-11">[11]</a>. The <code>compatibility</code> setting restores the query-level defaults of an earlier version, which separates installing a new binary from adopting new behaviour. We would read the "Backward Incompatible Change" section of every version crossed, run the week's most expensive query shapes on a copy, and only then upgrade one replica at a time.</p>
+<h2 id="14-a-plan-for-the-first-ninety-days">14. A plan for the first ninety days</h2>
+<p>A first project should start with one question that hurts today, such as a dashboard that times out or a log search that nobody uses because it is slow. Copy the data for it, leave the source system alone, and measure the current answer first.</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="A decision path for technical leaders, from the shape of the data to the way of running it." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 15.</b> A decision path for technical leaders, from the shape of the data to the way of running it.</figcaption></figure>
+
+<p>In the first month, run one server in Docker or on one virtual machine. Write down the ten queries that matter, choose the sort key from them, and load a realistic volume, because a design that looks fine with a million rows can fail at a billion. In the second, build the real ingestion path with batches or asynchronous inserts, add deduplication, and rehearse a retry, a restore and a node failure. In the third, run the new system beside the old one and compare totals every day. Temporal found its overflow in exactly that phase <a class="cite" href="#ref-66">[66]</a>.</p>
+<p>A technical leader should ask for four things before approving production: the list of queries and the bytes each one reads; the number of parts per partition after a week of real ingestion; the record of a completed restore; and the name of the person who will read the changelog. If any is missing, the project is not ready, whatever the benchmark says.</p>
+<p>We think ClickHouse earns its place when the data consists of events or of copies made for analysis, the questions touch few columns of many rows, and somebody on the team is willing to learn how parts, granules and merges behave. Under those conditions a small machine does work that used to need a cluster. Without that understanding, the same engine punishes habits brought from transactional databases, and it tends to do so in production, at the busiest hour.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is for information only. It is not legal, regulatory, procurement, security or investment advice. Product features, versions, prices and regulatory texts are stated as read on 23 December 2026 and change often; readers should consult the primary sources and their own advisers before acting. Laboratory figures come from Docker containers running ClickHouse 26.12.5.12 on one virtual machine with 4 vCPU and 15 GiB of RAM; they illustrate relative effects and are not a benchmark of ClickHouse or of any other product. ClickHouse Cloud, BYOC and the Kubernetes operators were not tested and are described from documentation. Case-study figures are the claims of the companies cited. ClickHouse is a registered trademark of ClickHouse, Inc.; xCoreng Technologies is not affiliated with it.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with 30 years of experience in software engineering, trading and financial technology, data engineering and low-latency systems. The work of Alexandre at xCoreng concentrates on analytical data platforms, market data infrastructure and the architecture decisions that connect them to business outcomes.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">22 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Granule</strong>: the smallest unit of data the engine reads, 8,192 rows by default.</p><p><strong>Part</strong>: an immutable directory holding a sorted slice of a table, created by an insert or a merge.</p><p><strong>Merge</strong>: background work that combines parts into larger ones and applies engine-specific rules.</p><p><strong>Mark</strong>: an entry that records where a granule starts inside a compressed column file.</p><p><strong>Sort key</strong>: the columns in ORDER BY, which fix the physical order of rows and drive pruning.</p><p><strong>Partition</strong>: a group of parts managed together, usually by month, for retention and maintenance.</p><p><strong>Codec</strong>: the encoding and compression applied to one column.</p><p><strong>LowCardinality</strong>: a dictionary-encoded type for columns with few distinct values.</p><p><strong>Materialized view</strong>: in ClickHouse, a trigger that transforms each inserted block and writes it to a target table.</p><p><strong>Projection</strong>: an alternative sort order or aggregate stored inside the parts of the same table.</p><p><strong>Skipping index</strong>: a small summary per group of granules that lets the reader discard them.</p><p><strong>Keeper</strong>: the Raft-based coordination service that replaces ZooKeeper.</p><p><strong>Shard</strong>: a server or replica set that holds a distinct subset of rows.</p><p><strong>Replica</strong>: a copy of the same rows on another server.</p><p><strong>Sketch</strong>: a small, mergeable data structure that estimates a result such as a distinct count.</p><p><strong>HNSW</strong>: a layered graph used for approximate nearest neighbour search.</p><p><strong>CDC</strong>: change data capture, the streaming of inserts, updates and deletes from a source database.</p><p><strong>Aggregation state</strong>: a stored partial result, such as a sketch, that can be combined with others later.</p><p><strong>BYOC</strong>: bring your own cloud, a managed service whose data plane, the servers and storage that hold the data, runs in the customer's own cloud account.</p><p><strong>Dictionary</strong>: a small lookup table held in memory and refreshed on a schedule.</p><p><strong>Mutation</strong>: a change that rewrites existing parts.</p><p><strong>PREWHERE</strong>: the step that reads the filter columns first and the other columns only for the granules that contain a surviving row.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">78 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span><i>ClickBench README</i>. ClickHouse, maintained by the vendor. Read 2026-12-23. <a href="https://raw.githubusercontent.com/ClickHouse/ClickBench/main/README.md" rel="noopener">https://raw.githubusercontent.com/ClickHouse/ClickBench/main/README.md</a></span></li><li id="ref-2"><span class="rn">[2]</span><span><i>C-Store: A Column-oriented DBMS</i>. Stonebraker et al. VLDB 2005. <a href="https://dsl.cds.iisc.ac.in/~course/DBMS/papers/cstore.pdf" rel="noopener">https://dsl.cds.iisc.ac.in/~course/DBMS/papers/cstore.pdf</a></span></li><li id="ref-3"><span class="rn">[3]</span><span><i>MonetDB/X100: Hyper-Pipelining Query Execution</i>. Boncz, Zukowski, Nes. CIDR, January 2005. <a href="https://ir.cwi.nl/pub/16497/" rel="noopener">https://ir.cwi.nl/pub/16497/</a></span></li><li id="ref-4"><span class="rn">[4]</span><span><i>Column-Stores vs Row-Stores: How Different Are They Really?</i> Abadi, Madden, Hachem. SIGMOD 2008. <a href="https://users.cs.utah.edu/~pandey/courses/cs6530/fall22/papers/rowvcolumn/abadi-sigmod08.pdf" rel="noopener">https://users.cs.utah.edu/~pandey/courses/cs6530/fall22/papers/rowvcolumn/abadi-sigmod08.pdf</a></span></li><li id="ref-5"><span class="rn">[5]</span><span><i>Yandex Spins Off ClickHouse into Standalone Company</i>. Yandex. 2021-09-20. <a href="https://yandex.com/company/news/2021-09-20" rel="noopener">https://yandex.com/company/news/2021-09-20</a></span></li><li id="ref-6"><span class="rn">[6]</span><span><i>users.xml, config.xml and LICENSE (shipped defaults)</i>. ClickHouse source code. Read 2026-12-23. <a href="https://raw.githubusercontent.com/ClickHouse/ClickHouse/master/programs/server/users.xml" rel="noopener">https://raw.githubusercontent.com/ClickHouse/ClickHouse/master/programs/server/users.xml</a></span></li><li id="ref-7"><span class="rn">[7]</span><span><i>ClickHouse - Lightning Fast Analytics for Everyone</i>. Schulze, Schreiber, Yatsishin, Dahimene, Milovidov. PVLDB 17(12): 3731-3744, 2024 (authors work at ClickHouse Inc.). <a href="https://vldb.org/pvldb/vol17/p3731-schulze.pdf" rel="noopener">https://vldb.org/pvldb/vol17/p3731-schulze.pdf</a></span></li><li id="ref-8"><span class="rn">[8]</span><span><i>Settings.cpp and MergeTreeSettings.cpp (defaults on master)</i>. ClickHouse source code. Read 2026-12-23. <a href="https://raw.githubusercontent.com/ClickHouse/ClickHouse/master/src/Core/Settings.cpp" rel="noopener">https://raw.githubusercontent.com/ClickHouse/ClickHouse/master/src/Core/Settings.cpp</a></span></li><li id="ref-9"><span class="rn">[9]</span><span><i>MergeTree table engine</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/mergetree</a></span></li><li id="ref-10"><span class="rn">[10]</span><span><i>The log-structured merge-tree (LSM-tree)</i>. O'Neil, Cheng, Gawlick, O'Neil. Acta Informatica 33: 351-385, June 1996. <a href="https://link.springer.com/article/10.1007/s002360050048" rel="noopener">https://link.springer.com/article/10.1007/s002360050048</a></span></li><li id="ref-11"><span class="rn">[11]</span><span><i>ClickHouse 2026 Changelog</i>. ClickHouse, Inc. Rolling file; releases dated inside. <a href="https://github.com/ClickHouse/ClickHouse/blob/master/CHANGELOG.md" rel="noopener">https://github.com/ClickHouse/ClickHouse/blob/master/CHANGELOG.md</a></span></li><li id="ref-12"><span class="rn">[12]</span><span><i>chDB README</i>. chdb-io on GitHub. Read 2026-12-23. <a href="https://github.com/chdb-io/chdb" rel="noopener">https://github.com/chdb-io/chdb</a></span></li><li id="ref-13"><span class="rn">[13]</span><span><i>Wiz Research Uncovers Exposed DeepSeek Database</i>. Wiz, Gal Nagli. 2025-01-29. <a href="https://www.wiz.io/blog/wiz-research-uncovers-exposed-deepseek-database-leak" rel="noopener">https://www.wiz.io/blog/wiz-research-uncovers-exposed-deepseek-database-leak</a></span></li><li id="ref-14"><span class="rn">[14]</span><span><i>Configuration files</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/operations/configuration-files" rel="noopener">https://clickhouse.com/docs/operations/configuration-files</a></span></li><li id="ref-15"><span class="rn">[15]</span><span><i>OSS usage recommendations</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/operations/tips" rel="noopener">https://clickhouse.com/docs/operations/tips</a></span></li><li id="ref-16"><span class="rn">[16]</span><span><i>Sizing and hardware recommendations</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/guides/sizing-and-hardware-recommendations" rel="noopener">https://clickhouse.com/docs/guides/sizing-and-hardware-recommendations</a></span></li><li id="ref-17"><span class="rn">[17]</span><span><i>Access control and account management</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/operations/access-rights" rel="noopener">https://clickhouse.com/docs/operations/access-rights</a></span></li><li id="ref-18"><span class="rn">[18]</span><span><i>Workload scheduling</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/operations/workload-scheduling" rel="noopener">https://clickhouse.com/docs/operations/workload-scheduling</a></span></li><li id="ref-19"><span class="rn">[19]</span><span><i>Security changelog</i>. ClickHouse Docs. Latest entry 2026-10-30. <a href="https://clickhouse.com/docs/whats-new/security-changelog/" rel="noopener">https://clickhouse.com/docs/whats-new/security-changelog/</a></span></li><li id="ref-20"><span class="rn">[20]</span><span><i>CVE-2026-116366</i>. OpenCVE. 2026-10-30. <a href="https://app.opencve.io/cve/CVE-2026-116366" rel="noopener">https://app.opencve.io/cve/CVE-2026-116366</a></span></li><li id="ref-21"><span class="rn">[21]</span><span><i>SECURITY.md (supported versions)</i>. ClickHouse. Read 2026-12-23. <a href="https://raw.githubusercontent.com/ClickHouse/ClickHouse/master/SECURITY.md" rel="noopener">https://raw.githubusercontent.com/ClickHouse/ClickHouse/master/SECURITY.md</a></span></li><li id="ref-22"><span class="rn">[22]</span><span><i>Which ClickHouse version to use in production?</i> ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/faq/operations/production" rel="noopener">https://clickhouse.com/docs/faq/operations/production</a></span></li><li id="ref-23"><span class="rn">[23]</span><span><i>A practical introduction to primary indexes in ClickHouse</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/guides/best-practices/sparse-primary-indexes" rel="noopener">https://clickhouse.com/docs/guides/best-practices/sparse-primary-indexes</a></span></li><li id="ref-24"><span class="rn">[24]</span><span><i>Selecting data types</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/best-practices/select-data-types" rel="noopener">https://clickhouse.com/docs/best-practices/select-data-types</a></span></li><li id="ref-25"><span class="rn">[25]</span><span><i>Gorilla: A Fast, Scalable, In-Memory Time Series Database</i>. Pelkonen et al., Facebook. PVLDB 8(12), 2015. <a href="https://www.vldb.org/pvldb/vol8/p1816-teller.pdf" rel="noopener">https://www.vldb.org/pvldb/vol8/p1816-teller.pdf</a></span></li><li id="ref-26"><span class="rn">[26]</span><span><i>The Data Warehouse Toolkit, 3rd Edition</i>. Ralph Kimball, Margy Ross. Wiley, July 2013, ISBN 9781118530801. <a href="https://www.oreilly.com/library/view/-/9781118530801/" rel="noopener">https://www.oreilly.com/library/view/-/9781118530801/</a></span></li><li id="ref-27"><span class="rn">[27]</span><span><i>JSON data type</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/sql-reference/data-types/newjson" rel="noopener">https://clickhouse.com/docs/sql-reference/data-types/newjson</a></span></li><li id="ref-28"><span class="rn">[28]</span><span><i>Selecting an insert strategy</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/best-practices/selecting-an-insert-strategy" rel="noopener">https://clickhouse.com/docs/best-practices/selecting-an-insert-strategy</a></span></li><li id="ref-29"><span class="rn">[29]</span><span><i>Deduplicating inserts on retries</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/guides/developer/deduplicating-inserts-on-retries" rel="noopener">https://clickhouse.com/docs/guides/developer/deduplicating-inserts-on-retries</a></span></li><li id="ref-30"><span class="rn">[30]</span><span><i>clickhouse-rs README</i>. ClickHouse on GitHub. Read 2026-12-23. <a href="https://github.com/ClickHouse/clickhouse-rs" rel="noopener">https://github.com/ClickHouse/clickhouse-rs</a></span></li><li id="ref-31"><span class="rn">[31]</span><span><i>ClickHouse Cloud pricing</i>. ClickHouse. Date: not stated; read 2026-12-23. <a href="https://clickhouse.com/pricing.md" rel="noopener">https://clickhouse.com/pricing.md</a></span></li><li id="ref-32"><span class="rn">[32]</span><span><i>Incremental materialized view</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/materialized-view/incremental-materialized-view" rel="noopener">https://clickhouse.com/docs/materialized-view/incremental-materialized-view</a></span></li><li id="ref-33"><span class="rn">[33]</span><span><i>Refreshable materialized view</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/materialized-view/refreshable-materialized-view" rel="noopener">https://clickhouse.com/docs/materialized-view/refreshable-materialized-view</a></span></li><li id="ref-34"><span class="rn">[34]</span><span><i>Projections</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/data-modeling/projections" rel="noopener">https://clickhouse.com/docs/data-modeling/projections</a></span></li><li id="ref-35"><span class="rn">[35]</span><span><i>Full-text search with text indexes</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/textindexes" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/textindexes</a></span></li><li id="ref-36"><span class="rn">[36]</span><span><i>Understanding ClickHouse data skipping indexes</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/optimize/skipping-indexes" rel="noopener">https://clickhouse.com/docs/optimize/skipping-indexes</a></span></li><li id="ref-37"><span class="rn">[37]</span><span><i>Dictionaries</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/dictionary" rel="noopener">https://clickhouse.com/docs/dictionary</a></span></li><li id="ref-38"><span class="rn">[38]</span><span><i>Minimize and optimize JOINs</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/concepts/best-practices/minimize-optimize-joins" rel="noopener">https://clickhouse.com/docs/concepts/best-practices/minimize-optimize-joins</a></span></li><li id="ref-39"><span class="rn">[39]</span><span><i>UPDATE statement (lightweight update)</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/reference/statements/update" rel="noopener">https://clickhouse.com/docs/reference/statements/update</a></span></li><li id="ref-40"><span class="rn">[40]</span><span><i>ClickHouse gets lazier (and faster): introducing lazy materialization</i>. ClickHouse blog, Tom Schreiber. 2025-04-22. <a href="https://clickhouse.com/blog/clickhouse-gets-lazier-and-faster-introducing-lazy-materialization" rel="noopener">https://clickhouse.com/blog/clickhouse-gets-lazier-and-faster-introducing-lazy-materialization</a></span></li><li id="ref-41"><span class="rn">[41]</span><span><i>HyperLogLog: the analysis of a near-optimal cardinality estimation algorithm</i>. Flajolet, Fusy, Gandouet, Meunier. DMTCS, 2007. <a href="https://dmtcs.episciences.org/3545/pdf" rel="noopener">https://dmtcs.episciences.org/3545/pdf</a></span></li><li id="ref-42"><span class="rn">[42]</span><span><i>Computing Extremely Accurate Quantiles Using t-Digests</i>. Dunning, Ertl. arXiv 1902.04023, 2019-02-11. <a href="https://arxiv.org/abs/1902.04023" rel="noopener">https://arxiv.org/abs/1902.04023</a></span></li><li id="ref-43"><span class="rn">[43]</span><span><i>Efficient and robust approximate nearest neighbor search using HNSW graphs</i>. Malkov, Yashunin. arXiv 1603.09320, 2016-03-30, v4 2018-08-14. <a href="https://arxiv.org/abs/1603.09320" rel="noopener">https://arxiv.org/abs/1603.09320</a></span></li><li id="ref-44"><span class="rn">[44]</span><span><i>Exact and approximate vector search</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/annindexes" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/annindexes</a></span></li><li id="ref-45"><span class="rn">[45]</span><span><i>In Search of an Understandable Consensus Algorithm (Extended Version)</i>. Ongaro, Ousterhout. 2014-05-20 (USENIX ATC 2014). <a href="https://www.cs.princeton.edu/courses/archive/spring22/cos418/papers/raft.pdf" rel="noopener">https://www.cs.princeton.edu/courses/archive/spring22/cos418/papers/raft.pdf</a></span></li><li id="ref-46"><span class="rn">[46]</span><span><i>ClickHouse Keeper</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper" rel="noopener">https://clickhouse.com/docs/guides/sre/keeper/clickhouse-keeper</a></span></li><li id="ref-47"><span class="rn">[47]</span><span><i>Replicated table engines</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replication</a></span></li><li id="ref-48"><span class="rn">[48]</span><span><i>Parallel replicas</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/deployment-guides/parallel-replicas" rel="noopener">https://clickhouse.com/docs/deployment-guides/parallel-replicas</a></span></li><li id="ref-49"><span class="rn">[49]</span><span><i>Separation of storage and compute</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/guides/separation-storage-compute" rel="noopener">https://clickhouse.com/docs/guides/separation-storage-compute</a></span></li><li id="ref-50"><span class="rn">[50]</span><span><i>SharedMergeTree table engine</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/cloud/reference/shared-merge-tree" rel="noopener">https://clickhouse.com/docs/cloud/reference/shared-merge-tree</a></span></li><li id="ref-51"><span class="rn">[51]</span><span><i>Altinity Kubernetes Operator for ClickHouse</i>. Altinity on GitHub. Stored copy of 2026-11-08. <a href="https://github.com/altinity/clickhouse-operator" rel="noopener">https://github.com/altinity/clickhouse-operator</a></span></li><li id="ref-52"><span class="rn">[52]</span><span><i>Introducing the Official ClickHouse Kubernetes Operator</i>. ClickHouse blog, Grisha Pervakov. 2026-05-06. <a href="https://clickhouse.com/blog/clickhouse-kubernetes-operator.md" rel="noopener">https://clickhouse.com/blog/clickhouse-kubernetes-operator.md</a></span></li><li id="ref-53"><span class="rn">[53]</span><span><i>How Nava helped ELO cut infrastructure costs by 87%</i>. ClickHouse blog. 2026-04-20, talk of November 2025 (Brazil, card network, vendor page). <a href="https://clickhouse.com/blog/nava" rel="noopener">https://clickhouse.com/blog/nava</a></span></li><li id="ref-54"><span class="rn">[54]</span><span><i>Cloud tiers</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/products/cloud/features/cloud-tiers.md" rel="noopener">https://clickhouse.com/docs/products/cloud/features/cloud-tiers.md</a></span></li><li id="ref-55"><span class="rn">[55]</span><span><i>BYOC overview</i>. ClickHouse Docs. Date: not stated; stored copy of 2026-10-22. <a href="https://clickhouse.com/docs/products/cloud/guides/infrastructure/deployment-options/byoc/overview" rel="noopener">https://clickhouse.com/docs/products/cloud/guides/infrastructure/deployment-options/byoc/overview</a></span></li><li id="ref-56"><span class="rn">[56]</span><span><i>Supported cloud regions</i>. ClickHouse Docs. Date: not stated; stored copy of 2026-10-26. <a href="https://clickhouse.com/docs/products/cloud/reference/supported-regions" rel="noopener">https://clickhouse.com/docs/products/cloud/reference/supported-regions</a></span></li><li id="ref-57"><span class="rn">[57]</span><span><i>Query condition cache</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/concepts/features/performance/caches/query-condition-cache" rel="noopener">https://clickhouse.com/docs/concepts/features/performance/caches/query-condition-cache</a></span></li><li id="ref-58"><span class="rn">[58]</span><span><i>JSONBench is back: ClickHouse still leads</i>. ClickHouse blog, Schreiber and Needham. 2026-11-16 (vendor claim). <a href="https://clickhouse.com/blog/jsonbench-is-back-clickhouse-still-leads" rel="noopener">https://clickhouse.com/blog/jsonbench-is-back-clickhouse-still-leads</a></span></li><li id="ref-59"><span class="rn">[59]</span><span><i>Benchmarking databases for real-time analytics applications (RTABench)</i>. Tiger Data (Timescale), Guiu and Phan. 2025-03-26 (competitor claim). <a href="https://www.tigerdata.com/blog/benchmarking-databases-for-real-time-analytics-applications" rel="noopener">https://www.tigerdata.com/blog/benchmarking-databases-for-real-time-analytics-applications</a></span></li><li id="ref-60"><span class="rn">[60]</span><span><i>Exasol vs ClickHouse, TPC-H SF100, benchmark report</i>. Exasol benchkit. Date: not stated (competitor claim). <a href="https://exasol.github.io/benchkit/exa_vs_ch_100g/reports/3-full/REPORT.html" rel="noopener">https://exasol.github.io/benchkit/exa_vs_ch_100g/reports/3-full/REPORT.html</a></span></li><li id="ref-61"><span class="rn">[61]</span><span><i>How Netflix optimized its petabyte-scale logging system with ClickHouse</i>. ClickHouse blog. 2025-10-23 (US, vendor page). <a href="https://clickhouse.com/blog/netflix-petabyte-scale-logging" rel="noopener">https://clickhouse.com/blog/netflix-petabyte-scale-logging</a></span></li><li id="ref-62"><span class="rn">[62]</span><span><i>Fast and Reliable Schema-Agnostic Log Analytics Platform</i>. Uber engineering, Wang and Li. 2021-02-19 (US, independent). <a href="https://www.uber.com/blog/logging/" rel="noopener">https://www.uber.com/blog/logging/</a></span></li><li id="ref-63"><span class="rn">[63]</span><span><i>Logging at Zerodha</i>. Zerodha Tech, Karan Sharma. 2023-03-23 (India, stock broker, independent). <a href="https://zerodha.tech/blog/logging-at-zerodha/" rel="noopener">https://zerodha.tech/blog/logging-at-zerodha/</a></span></li><li id="ref-64"><span class="rn">[64]</span><span><i>How Canva achieved 10x faster search and 70% lower costs</i>. ClickHouse blog. 2026-07-14 (Australia, vendor page). <a href="https://clickhouse.com/blog/canva-faster-search-lower-costs.md" rel="noopener">https://clickhouse.com/blog/canva-faster-search-lower-costs.md</a></span></li><li id="ref-65"><span class="rn">[65]</span><span><i>How Silverflow simplified its data platform</i>. ClickHouse blog. 2026-02-04 (Europe, card processing, vendor page). <a href="https://clickhouse.com/blog/silverflow.md" rel="noopener">https://clickhouse.com/blog/silverflow.md</a></span></li><li id="ref-66"><span class="rn">[66]</span><span><i>Migrating Temporal Cloud's billing store to ClickHouse</i>. Temporal, Ortman and Oh. 2026-08-12 (US, customer blog; usage billing). <a href="https://temporal.io/blog/migrating-temporal-clouds-billing-store-to-clickhouse" rel="noopener">https://temporal.io/blog/migrating-temporal-clouds-billing-store-to-clickhouse</a></span></li><li id="ref-67"><span class="rn">[67]</span><span><i>Transactional (ACID) support</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/guides/developer/transactional" rel="noopener">https://clickhouse.com/docs/guides/developer/transactional</a></span></li><li id="ref-68"><span class="rn">[68]</span><span><i>Lei 13.709/2018 (LGPD)</i>. Presidência da República, Brazil. 2018-08-14. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></span></li><li id="ref-69"><span class="rn">[69]</span><span><i>Regulation (EU) 2016/679 (GDPR), Article 17</i>. legislation.gov.uk, text as adopted. 2016-04-27. <a href="https://www.legislation.gov.uk/eur/2016/679/article/17/adopted/data.htm" rel="noopener">https://www.legislation.gov.uk/eur/2016/679/article/17/adopted/data.htm</a></span></li><li id="ref-70"><span class="rn">[70]</span><span><i>Lightweight DELETE</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/concepts/features/operations/delete/lightweight-delete" rel="noopener">https://clickhouse.com/docs/concepts/features/operations/delete/lightweight-delete</a></span></li><li id="ref-71"><span class="rn">[71]</span><span><i>17 CFR 240.17a-4 (SEC broker-dealer records)</i>. Cornell Legal Information Institute. Date: not stated. <a href="https://www.law.cornell.edu/cfr/text/17/240.17a-4" rel="noopener">https://www.law.cornell.edu/cfr/text/17/240.17a-4</a></span></li><li id="ref-72"><span class="rn">[72]</span><span><i>Resolução CVM 35</i>. Comissão de Valores Mobiliários, Brazil. 2021-05-26. <a href="https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035.pdf" rel="noopener">https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035.pdf</a></span></li><li id="ref-73"><span class="rn">[73]</span><span><i>MiFIR, Article 25</i>. ESMA Interactive Single Rulebook. Date: not stated. <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records</a></span></li><li id="ref-74"><span class="rn">[74]</span><span><i>Resolution CMN 4,893 (English version)</i>. Banco Central do Brasil. 2021-02-26; later amended by Resolution CMN 5,274 of 2025-12-18, which this version does not include. <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a></span></li><li id="ref-75"><span class="rn">[75]</span><span><i>BCB Resolution No. 85 (English version)</i>. Banco Central do Brasil. 2021-04-08. <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/BCB_Resolution_No_85_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/BCB_Resolution_No_85_2021.pdf</a></span></li><li id="ref-76"><span class="rn">[76]</span><span><i>Our billing pipeline was suddenly slow: the culprit was a hidden bottleneck in ClickHouse</i>. Cloudflare, Morrison and Endres. 2026-05-14 (US, independent). <a href="https://blog.cloudflare.com/clickhouse-query-plan-contention" rel="noopener">https://blog.cloudflare.com/clickhouse-query-plan-contention</a></span></li><li id="ref-77"><span class="rn">[77]</span><span><i>Cloudflare outage on November 18, 2025</i>. Cloudflare, Matthew Prince. 2025-11-18 (independent postmortem). <a href="https://blog.cloudflare.com/18-november-2025-outage/" rel="noopener">https://blog.cloudflare.com/18-november-2025-outage/</a></span></li><li id="ref-78"><span class="rn">[78]</span><span><i>Backup and restore overview</i>. ClickHouse Docs. Date: not stated. <a href="https://clickhouse.com/docs/concepts/features/backup-restore/overview" rel="noopener">https://clickhouse.com/docs/concepts/features/backup-restore/overview</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>ClickHouse Deep Dive · figures and lab by xCoreng Technologies. Lab numbers come from one small machine; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
