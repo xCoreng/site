@@ -1,0 +1,888 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fifteen Data Structures, Measured: From Arrays to LRU Caches in Rust</title>
+<meta name="description" content="An xCoreng Technologies paper on fifteen essential data structures, from arrays and hash maps to Bloom filters, tries and LRU caches: how each one sits in memory, where it breaks and what it costs, measured in Rust, with an order book in which the same operations have opposite winners.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="An xCoreng Technologies paper on fifteen essential data structures, from arrays and hash maps to Bloom filters, tries and LRU caches: how each one sits in memory, where it breaks and what it costs, measured in Rust, with an order book in which the same operations have opposite winners. Includes 17 figures, 8 code listings (Rust), 2 tables, equations, a companion Rust kit and 59 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/ccca6580-3fcf-4b40-88b9-0bc5cf7b2537/fifteen-data-structures-measured/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Fifteen Data Structures, Measured: From Arrays to LRU Caches in Rust">
+<meta property="og:description" content="An xCoreng Technologies paper on fifteen essential data structures, from arrays and hash maps to Bloom filters, tries and LRU caches: how each one sits in memory, where it breaks and what it costs, measured in Rust, with an order book in which the same operations have opposite winners.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/ccca6580-3fcf-4b40-88b9-0bc5cf7b2537/fifteen-data-structures-measured/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/ccca6580-3fcf-4b40-88b9-0bc5cf7b2537/fifteen-data-structures-measured/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/ccca6580-3fcf-4b40-88b9-0bc5cf7b2537/fifteen-data-structures-measured/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Fifteen Data Structures, Measured: From Arrays to LRU Caches in Rust">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Fifteen Data Structures, Measured: From Arrays to LRU Caches in Rust">
+<meta name="twitter:description" content="An xCoreng Technologies paper on fifteen essential data structures, from arrays and hash maps to Bloom filters, tries and LRU caches: how each one sits in memory, where it breaks and what it costs, measured in Rust, with an order book in which the same operations have opposite winners.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/ccca6580-3fcf-4b40-88b9-0bc5cf7b2537/fifteen-data-structures-measured/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of an order book as green and red towers of stacked blocks around a glowing blue array of ticks, with a binary search tree above it, beside the title Fifteen Data Structures, Measured, the subtitle From Arrays to LRU Caches in Rust and four stat panels: 0.358 or 169.864 ns per item to sum an array or a scattered list, a dense order book at 84.4 against 102.1 ns, a sparse one at 200.9 against 82.9 ns, and 0.818% false positives in a Bloom filter with 10 bits per key" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Fifteen Data Structures, Measured<span class="sub">From Arrays to LRU Caches in Rust</span></h1>
+      <p>What each of the fifteen does, how it sits in memory, where it breaks and what it costs on a real machine, from a sum over an array to an order book in which the same operations have opposite winners.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 60 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-why-equal-complexity-gives-unequal-time">Why measure</a><a href="#2-sequences-position-as-information">Sequences</a><a href="#3-hashing-finding-a-thing-by-what-it-is">Hashing</a><a href="#4-trees-and-order-structures-that-branch">Trees</a><a href="#5-relations-who-is-connected-to-whom">Relations</a><a href="#6-composition-a-cache-is-two-structures-that-agree">Caches</a><a href="#7-what-the-picture-leaves-out">Left out</a><a href="#8-an-order-book-assembled-from-the-parts">Order book</a><a href="#9-how-to-choose">How to choose</a></div></nav>
+<main>
+<article>
+<p class="lead">Two order books process the same kind of event. One keeps its price levels in an array indexed by tick, the other in a B-tree. In a dense book the array wins, at 84.4 ns per event against 102.1 on average. In a sparse book it loses, at 200.9 ns against 82.9, and one event in a thousand takes more than 12 microseconds. Neither the operations nor the code changed between the two tests, only the shape of the data. This article examines fifteen common data structures with that result in mind. Each is described by what it promises, how it occupies memory and how it fails, and most are then timed in a small Rust laboratory whose unflattering results are reported with the others.</p>
+<h2 id="1-why-equal-complexity-gives-unequal-time">1. Why equal complexity gives unequal time</h2>
+<p>Add up one million integers. If they sit side by side in an array, our test machine spends 0.358 ns on each. If the same integers sit in nodes that point to one another in random memory order, it spends 169.864 ns on each, about 470 times as much. Both loops visit every element once, both are O(n), and both perform the same million additions. Asymptotic notation has nothing to say about the difference, because it was designed to leave it out.</p>
+<p>What the notation does say is how cost grows. Double the input of an O(n) algorithm and the work doubles; double the input of an O(log n) search and one more step appears. This is indispensable knowledge, since no hardware rescues a quadratic loop from a large enough input. The constant that multiplies the growth, however, is where programs spend their time, and on current processors that constant depends mostly on where the next piece of data is found.</p>
+<p>A processor core does not read memory one number at a time. It reads cache lines, blocks of 64 bytes on the machines discussed here, and keeps recent ones in small, fast memories close to the core. In the measurements published by Drepper in 2007, on a processor of the time, a register cost at most one cycle, the first-level cache about 3, the second level about 14 and main memory about 240 <a class="cite" href="#ref-1">[1]</a>. The absolute values have aged, but the general shape still holds, and a miss that goes all the way to main memory costs as much as a long sequence of arithmetic instructions.</p>
+<p>Three properties of a structure decide how often that miss occurs. The first is <strong>locality</strong>: whether items used together are stored together, so that one line brings several of them. The second is <strong>predictability</strong>: whether the hardware can guess the next address and fetch it early, which it does well for a forward walk and not at all for a pointer that must be read before it can be followed. The third, <strong>allocation</strong>, concerns each new item: if it needs its own request to the memory allocator, that costs time at once and scatters the items for later.</p>
+<p>The occasion for this article was a popular picture, the thumbnail of a video, that shows fifteen structures as fifteen icons. Its names set the scope here. Several of the drawings, however, teach the wrong thing: a tree in which one node has two parents, a Bloom filter that could lose the items it stores, an LRU cache without the part that makes it fast. Each correction appears below in the section where it matters, and the structures are grouped by the question they answer.</p>
+<figure id="fig-families"><img src="img/families.jpg" alt="The fifteen structures grouped by the question they answer: sequence, identity, order, relation and composition. The LRU cache appears last because it is assembled from two of the others." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The fifteen structures grouped by the question they answer: sequence, identity, order, relation and composition. The LRU cache appears last because it is assembled from two of the others.</figcaption></figure>
+
+<h3 id="the-laboratory-and-its-limits">The laboratory and its limits</h3>
+<p>Every number without a citation comes from a companion laboratory, a library of about 1,150 lines of Rust including its tests, plus the benchmark programs, written in the 2024 edition of the language with the standard library alone. When the standard library already offers a structure, that one was measured; the others were written for the article and are kept short enough to read. Random seeds are fixed, so tree heights, hit ratios, hop counts and false positive rates repeat exactly. The source, the tests and the results are in the <a href="fifteen-data-structures-kit.zip">companion kit</a>.</p>
+<p>Timings do not repeat exactly. They were taken on 25 December 2026 with version 1.100.1 of the Rust compiler, on a virtual machine with four virtual processors of an Intel Xeon at 2.30 GHz that shares its host with other tenants. Each timing is the median of five repetitions after a discarded warm-up, except the percentiles of the order book, which come from a single pass over two million events. The machine reports 48 KiB of first-level data cache and 2 MiB of second-level cache per processor, and 504 MiB of third-level cache, of which we cannot know how much was really ours. The numbers therefore compare structures with one another on one machine on one day. They are not production latencies, and a difference of 10% between two rows should be read as a tie.</p>
+<p>Two details of method matter for the reading of the results. The lookup tests run a million independent searches in a row, and a modern processor overlaps part of that work, so "ns per lookup" is a rate and not the delay seen by a single isolated request. The order book tests, in contrast, also time each event alone; those latencies include one reading of the clock, whose median cost with nothing in between was 21 ns.</p>
+<h2 id="2-sequences-position-as-information">2. Sequences: position as information</h2>
+<p>The simplest thing a structure can remember about its items is their order. Five of the fifteen do only that, and they differ in two decisions: whether neighbours in the sequence are also neighbours in memory, and which ends may be touched. The first decision separates arrays from linked lists and is worth a factor of hundreds. The second separates stacks, queues and deques, and costs almost nothing in time but a great deal in what can go wrong. The first volume of Knuth remains the classic treatment of this family <a class="cite" href="#ref-2">[2]</a>.</p>
+<h3 id="array">Array</h3>
+<p>An array stores items of equal size one after another, so the address of item <em>i</em> is a multiplication and an addition away from the address of item 0. No search takes place. Access by position is O(1) in the worst case, and it is also the kindest pattern for the hardware: eight integers of 64 bits share a cache line, and a forward walk tells the prefetcher exactly what comes next.</p>
+<p>In Rust the growable form is <code>Vec&lt;T&gt;</code>: a pointer, a length and a capacity, with the items in one block elsewhere. When the block is full, the vector requests a larger one and moves everything. A single push may therefore cost O(n), but the enlargements become rarer as the vector grows, and the cost spread over many pushes is O(1) amortised. Insertion or removal in the middle is another matter, because every later item must shift; the standard library documents O(n - i) for insertion at position <em>i</em> <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Shifting sounds worse than it is. Moving a few kilobytes of adjacent memory is among the things a processor does best, so for small collections a vector kept in order is hard to beat, as the lookup measurements of Section 3 show. The array fails in other ways. The occasional push that moves the whole block is a spike in an otherwise flat latency profile, which is why low-latency programs reserve capacity before the session opens. Removal does not return memory either: the collections of the Rust library never shrink by themselves <a class="cite" href="#ref-3">[3]</a>, so a vector that once held a burst keeps the space of the burst.</p>
+<p>Columnar databases and numerical libraries are arrays almost to the exclusion of everything else, for the reason measured above. In a market system the array has a particularly elegant role. Prices on an exchange move in steps, called ticks, so a price can be turned into a small integer and that integer used directly as a position. A table of price levels indexed by tick finds any level without comparing anything.</p>
+<p>Something else is needed when items are inserted and removed at arbitrary places in a large sequence, when positions are so sparse that most of the block would be empty, or when other parts of the program must hold a stable address while the vector grows. In the last case Rust refuses to compile the program that a C++ compiler would accept and that would later read freed memory.</p>
+<h3 id="linked-list">Linked list</h3>
+<p>A linked list drops the requirement that neighbours live together. Each node carries its value and the address of the next node, and in the doubly linked form the address of the previous one as well. Given a node, it can be removed by rewriting two links. Nothing shifts, no other node moves, and the cost is O(1) in the worst case.</p>
+<p>That last claim depends entirely on the words "given a node". Reaching position <em>i</em> means following links from the nearer end, and the Rust library accordingly documents O(min(i, n - i)) for access and for insertion at an index <a class="cite" href="#ref-3">[3]</a>. The familiar claim that lists insert in constant time while arrays insert in linear time compares a list whose position is already known with an array whose position is not the difficulty.</p>
+<figure id="fig-memory"><img src="img/memory.jpg" alt="An array and a linked list in memory, with the measured time to sum each item. At one million items the array takes 0.358 ns per item and a list linked in random memory order 169.864 ns. The list built in one go, whose nodes are nearly adjacent, takes 1.569 ns." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> An array and a linked list in memory, with the measured time to sum each item. At one million items the array takes 0.358 ns per item and a list linked in random memory order 169.864 ns. The list built in one go, whose nodes are nearly adjacent, takes 1.569 ns.</figcaption></figure>
+
+<p>Memory is the second cost, and it is larger than most textbooks suggest. We summed the same integers in three layouts. The vector stayed below one nanosecond per item at every size, and reached 0.753 ns at ten million items. A <code>LinkedList</code> built in one go, whose nodes happen to be allocated one after another, needed 2.995 ns at that size, about four times as long.</p>
+<p>The third layout links 16-byte nodes in random memory order, the state that a list approaches after long use with insertions and removals. It costs 1.926 ns per item at 1,000 items, 4.628 at 10,000, 13.649 at 100,000 and 169.864 at one million. The steps follow the hierarchy: 1,000 such nodes fit in the first-level cache, 100,000 in the second, one million in neither. The largest sizes probably pay for misses in address translation as well, and the sum over the vector can use vector instructions, so the gap may not be due to the caches alone. At ten million items the figure is 185.245 ns, about 246 times that of the vector.</p>
+<p>Each step of the random walk has to wait for the previous one, because the address of the next node is inside the node that has not yet arrived. Drepper reported the same divergence between sequential and random list walks almost two decades ago <a class="cite" href="#ref-1">[1]</a>, and the Rust documentation is blunt about the consequence, recommending <code>Vec</code> or <code>VecDeque</code> over <code>LinkedList</code> in almost all cases <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>There remains one job for which the list is the right structure: a sequence in which items leave from the middle, in any order, and something else already knows where they are. Operating system kernels use it everywhere, with the links stored inside the objects themselves. An exchange has the same need. The orders waiting at one price form a queue served in order of arrival, and a trader may cancel an order that has a hundred others in front and a hundred behind. A vector would shift; a list only rewrites two links.</p>
+<p>Stable Rust makes this awkward, since the cursors that would allow removal at a held position in <code>LinkedList</code> are still limited to the nightly compiler <a class="cite" href="#ref-4">[4]</a>. The usual answer, and ours, is an <strong>arena</strong>: the nodes live in one vector and refer to one another by 32-bit index. There is one allocation for all of them, freed slots are recycled, a link occupies half the space of a pointer, and removal is as short as the theory promises.</p>
+<div class="code" role="group" aria-label="lab/src/list.rs listing"><div class="codebar"><span class="cl"><b>lab/src/list.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy lab/src/list.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// lab/src/list.rs</span>
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">remove</span>(&amp;<span class="k">mut</span> <span class="k">self</span>, list: &amp;<span class="k">mut</span> List, slot: <span class="t">u32</span>) -&gt; T {
+    <span class="k">let</span> Node { value, prev, next } = <span class="k">self</span>.nodes[slot <span class="k">as</span> <span class="t">usize</span>].<span class="f">clone</span>();
+    <span class="k">if</span> prev == NIL {
+        list.head = next;
+    } <span class="k">else</span> {
+        <span class="k">self</span>.nodes[prev <span class="k">as</span> <span class="t">usize</span>].next = next;
+    }
+    <span class="k">if</span> next == NIL {
+        list.tail = prev;
+    } <span class="k">else</span> {
+        <span class="k">self</span>.nodes[next <span class="k">as</span> <span class="t">usize</span>].prev = prev;
+    }
+    <span class="k">self</span>.free.<span class="f">push</span>(slot);
+    value
+}</code></pre></div>
+<p>An arena moves one responsibility to the programmer. An index is not a reference, and the compiler cannot know that a slot was recycled and now holds a different item. Code that keeps an old index will read valid memory with the wrong contents, a logical error where C would have had a memory error. The laboratory avoids it by always removing the entry from the index map before the slot can be given to a different item; systems with more owners attach a generation counter to each slot and check it on access.</p>
+<h3 id="stack">Stack</h3>
+<p>Evaluate the expression (bid × ask size + ask × bid size) / (bid size + ask size), the size-weighted price that some trading screens display. Written in postfix order it becomes a list of instructions: push the bid, push the ask size, multiply, push the ask, push the bid size, multiply, add, push both sizes, add, divide. With a bid of 100 for 3 units and an ask of 101 for 1 unit, the intermediate products are 100 and 303, the sum is 403, and the final division by 4 gives 100.75. At no point does the evaluator hold more than three numbers, and it only ever looks at the last ones it stored.</p>
+<p>That is a stack: the last item in is the first out, and only the top is accessible. The restriction is useful because anything nested, whether parentheses, function calls or a transaction inside a transaction, closes in the reverse order of opening, and a stack records exactly the part that is still open. Bytecode interpreters such as those of Java and Python evaluate expressions this way, and so do the small rule languages in which trading desks write alerts and filters. The undo command of an editor, or of the screen where a trader is still composing an order, is the same idea applied to actions: each change is pushed with what is needed to reverse it, and undo pops the last one.</p>
+<p>Rust has no separate type, because <code>Vec&lt;T&gt;</code> with <code>push</code> and <code>pop</code> already is one. Both operations work on the end of a contiguous block, so the top is nearly always in the first-level cache; the push is O(1) amortised and the pop O(1) in the worst case.</p>
+<p>What goes wrong with stacks in practice is depth. The stack that the operating system gives each thread has a fixed size, and a recursive function applied to a deep input exhausts it and ends the process. The laboratory contains a binary tree that can reach 32,000 levels, and its in-order traversal therefore keeps an explicit <code>Vec</code> of pending nodes in dynamically allocated memory (also called the heap, and unrelated to the structure of Section 4), where the limit is the memory of the machine. Fairness is the other limit. Under a steady load the oldest item can wait forever, a behaviour called starvation when the items are work requests, and the next structure exists to prevent it.</p>
+<h3 id="queue">Queue</h3>
+<p>A queue serves the oldest item first. Its two ends have different roles: items enter at the back, leave at the front, and never the reverse. The picture that prompted this article draws the queue with arrows that suggest both operations at both ends, and that is the drawing of a deque. Anyone who reads a program takes the word queue as a promise about order, that whatever was first in will be first out and nobody jumps the line.</p>
+<p>Implemented naively on a vector, removal from the front shifts everything and costs O(n). The standard remedy is to let the front move instead of the items. Two positions advance through a fixed block and wrap around at its end, so that the space freed at the front is reused at the back. This is the ring buffer, and Rust offers it, in growable form, as <code>VecDeque&lt;T&gt;</code> <a class="cite" href="#ref-5">[5]</a>. Both ends cost O(1), amortised in the case of insertion because the ring may have to grow. For communication between threads the library has channels in <code>std::sync::mpsc</code>, whose bounded form makes the sender wait when the queue is full.</p>
+<p>The decision that matters most is whether to bound the queue, because an unbounded one hides an overload until it has become delay. Suppose a market data handler receives one million messages per second and its consumer processes 900,000. The backlog grows by 100,000 messages per second. After ten seconds of such a burst a million messages are waiting, and the next one to arrive will be acted upon more than a second late, although no component has reported an error. A bounded queue turns the same overload into an explicit event that the program can handle: drop, conflate to the latest value, or disconnect and recover. The first two suit quotes that replace one another. In an order-level feed each message changes the state left by the one before, so a lost message leaves the book wrong until it is rebuilt from a snapshot.</p>
+<p>Between threads, the queue also becomes a point of contention, since producer and consumer write to shared state. LMAX, which operated a trading venue, described in 2011 how queues in its system tended to be either almost full or almost empty, and replaced them with the Disruptor, a pre-allocated ring in which each side advances its own sequence number. The mean latency per hop in its three-stage test fell from 32,757 ns to 52 ns <a class="cite" href="#ref-6">[6]</a>. The comparison was made by the vendor, in Java 1.6, against a queue that uses locks, so the gain measures the removal of locks and contention more than the virtue of the ring. The pattern of one writer, one reader and one ring has nevertheless become standard between the thread that decodes a feed and the thread that decides on it.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Give every queue between threads a bound, and record its depth. Depth is the earliest sign that a consumer is falling behind, and it is visible long before latency statistics react.</p></aside>
+<h3 id="deque">Deque</h3>
+<p>Allow both operations at both ends of a queue and the result is a deque, or double-ended queue. In Rust it is the same <code>VecDeque&lt;T&gt;</code>, with <code>push_front</code> and <code>pop_back</code> in use as well. The items may wrap past the end of the block and form two slices, so code that needs a single slice must first have them rotated into place <a class="cite" href="#ref-5">[5]</a>. Access by position remains O(1), with a small extra calculation for the wrap.</p>
+<figure id="fig-ends"><img src="img/ends.jpg" alt="Stack, queue and deque differ only in which ends may be used. A queue inserts at the back and removes from the front; only the deque allows both operations at both ends." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Stack, queue and deque differ only in which ends may be used. A queue inserts at the back and removes from the front; only the deque allows both operations at both ends.</figcaption></figure>
+
+<p>A sliding window needs both ends. Consider the highest price of the last 100 trades, recomputed after every trade. The direct method scans the window each time and costs O(w) per value, where <em>w</em> is the length of the window. The better method keeps a deque of candidates in decreasing order. When a new price arrives, every candidate at the back that is not larger can be discarded for good, since it is older than the new price and no higher, so it can never again be the maximum. The front is the answer, and it leaves when it becomes too old.</p>
+<div class="code" role="group" aria-label="lab/src/window.rs listing"><div class="codebar"><span class="cl"><b>lab/src/window.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy lab/src/window.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// lab/src/window.rs</span>
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">sliding_max</span>(xs: &amp;[<span class="t">i64</span>], w: <span class="t">usize</span>) -&gt; <span class="t">Vec</span>&lt;<span class="t">i64</span>&gt; {
+    <span class="f">assert!</span>(w &gt; <span class="n">0</span>);
+    <span class="k">let</span> <span class="k">mut</span> dq: VecDeque&lt;<span class="t">usize</span>&gt; = VecDeque::<span class="f">with_capacity</span>(w);
+    <span class="k">let</span> <span class="k">mut</span> out = <span class="t">Vec</span>::<span class="f">with_capacity</span>(xs.<span class="f">len</span>().<span class="f">saturating_sub</span>(w - <span class="n">1</span>));
+    <span class="k">for</span> i <span class="k">in</span> <span class="n">0</span>..xs.<span class="f">len</span>() {
+        <span class="k">while</span> dq.<span class="f">back</span>().<span class="f">is_some_and</span>(|&amp;j| xs[j] &lt;= xs[i]) {
+            dq.<span class="f">pop_back</span>();
+        }
+        dq.<span class="f">push_back</span>(i);
+        <span class="k">if</span> dq[<span class="n">0</span>] + w &lt;= i {
+            dq.<span class="f">pop_front</span>();
+        }
+        <span class="k">if</span> i + <span class="n">1</span> &gt;= w {
+            out.<span class="f">push</span>(xs[dq[<span class="n">0</span>]]);
+        }
+    }
+    out
+}</code></pre></div>
+<p>The inner loop may discard many candidates at once, so a single step is O(w) in the worst case. Each item, however, enters once and leaves at most once, which makes the cost O(1) amortised whatever the window. In the measurements the advantage appears only when the window is long enough. At a window of 1,000 the deque needs 11.87 ns per value and the scan 618.39, and at 100 the figures are 12.06 and 54.62. At 10 the scan wins, with 5.96 ns against 14.77, because ten adjacent integers span only two or three cache lines and can be compared without surprises, whereas the deque has branches whose outcome depends on the data. On this machine the crossing point lies somewhere between 10 and 100.</p>
+<p>Rolling highs and lows, channel indicators and the fall of the current price from its rolling high are all computed in this way. Schedulers that let idle threads steal work also rely on deques, with the owner working at one end and the thieves at the other. A deque does not help with removal from the middle, which costs as much as in a vector, and where only one end is used a <code>Vec</code> or a queue says more clearly what the program does.</p>
+<h2 id="3-hashing-finding-a-thing-by-what-it-is">3. Hashing: finding a thing by what it is</h2>
+<p>An exchange reports that order 8,734,120,551 has been cancelled. It does not repeat the price, and the position of that order in the book is the receiver's problem. Searching for it by comparison takes a number of steps that grows with the number of orders. Hashing takes a different route: it computes from the identifier itself where the record should be, goes there, and looks. The three structures of this section share that idea and differ in how much they are willing to remember.</p>
+<h3 id="hash-map">Hash map</h3>
+<p>Applied in full, the idea gives the hash map. It stores pairs of key and value in an array and uses a hash function, which scrambles the key into an apparently random integer, to choose the position. Two keys can receive the same position. This is a <strong>collision</strong>, and the way in which it is resolved defines the design. The older method hangs a small linked list from each slot. Open addressing, now common in high-performance libraries, keeps every entry in the array itself and tries further slots in a fixed sequence until it finds the key or an empty place.</p>
+<p>The <code>HashMap</code> of Rust is a port of SwissTable, a design published by Google <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-8">[8]</a>. Beside the array of entries it keeps an array of control bytes, one per slot, which hold seven bits of each hash. A lookup loads a whole group of control bytes, typically 16, and compares them with the seven bits it seeks in one vector instruction. Only the slots that match are then inspected, and an unrelated key passes that filter about once in 128 times. Several candidate slots are thus rejected, usually at the price of one cache line. The table is enlarged when its load factor, the fraction of slots in use, reaches seven eighths <a class="cite" href="#ref-7">[7]</a>.</p>
+<figure id="fig-hashmap"><img src="img/hashmap.jpg" alt="From key to slot. The hash selects a starting group and leaves a seven-bit tag in the control bytes; two keys that lead to the same place collide, and the second one takes another slot." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> From key to slot. The hash selects a starting group and leaves a seven-bit tag in the control bytes; two keys that lead to the same place collide, and the second one takes another slot.</figcaption></figure>
+
+<p>The cost is O(1) <strong>expected</strong>, and for insertion also amortised, because enlarging the table moves every entry <a class="cite" href="#ref-3">[3]</a>. Neither qualifier can be dropped. "Expected" means an average over the randomness of the hash function, so the bound holds only when the keys cannot conspire against that function.</p>
+<p>That condition can be broken by an attack now known as hash flooding. In 2003 Crosby and Wallach showed that an attacker who knows the function can choose keys that all collide, so that the table degenerates into a list and <em>n</em> insertions cost O(n²) in total. With a modest amount of traffic they made an intrusion detection system drop up to 71% of the traffic <a class="cite" href="#ref-9">[9]</a>. The answer of the Rust library is a keyed hash, currently SipHash 1-3, with a random key for each map, so that the collisions cannot be computed in advance <a class="cite" href="#ref-8">[8]</a>. The family was designed for this purpose by Aumasson and Bernstein, whose paper recommends the 2-4 variant, with more rounds of mixing and more cost <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>To see what this protection costs, we compared it with a non-keyed mixing function of five lines. At one million entries the default map needs 83.94 ns per lookup and the fast one 34.67; at ten million, 149.09 and 52.86. The fast function is used in our cache and in our order book because the laboratory generates its own keys. In a real gateway, keys chosen by a client must not reach such a map. The right question about each map in a system is who chooses the keys, and only when the answer is "we do, or a counterparty with no interest in harming us" should the default be replaced.</p>
+<figure id="fig-lookup"><img src="img/lookup.jpg" alt="Time per lookup of an existing 64-bit key as the collection grows, median of five runs. The sorted vector leads the default hash map up to about a thousand keys and falls behind from 10,000." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Time per lookup of an existing 64-bit key as the collection grows, median of five runs. The sorted vector leads the default hash map up to about a thousand keys and falls behind from 10,000.</figcaption></figure>
+
+<p>A less expected result came out of the same experiment. A sorted vector with binary search is faster than the default hash map while the collection is small: 5.35 ns against 12.46 for 8 keys, 6.97 against 8.85 for 128. At 1,000 keys the medians are 9.07 and 11.13, with overlapping ranges, which we read as a tie. From 10,000 onwards the hash map leads clearly (8.37 against 20.37) and at ten million the vector is more than three times slower. Binary search costs O(log n), but for a few hundred keys the logarithm is small, the data sit in the first-level cache, and there is no hash to compute. The fast map matched or beat the vector at every size, which confirms that at small sizes the time goes to the hash function and not to the table. All the keys searched were present; absent keys were not measured. Both hash maps were also slower at 8 keys than at 10,000, which we cannot explain, so the exact crossing point should not be taken from this figure.</p>
+<p>Order is what a hash map gives up. It cannot return the smallest key, the next key or a range without visiting everything, and its iteration order in Rust changes from run to run, a detail that has broken more than one supposedly reproducible backtest. The occasional enlargement is a latency spike, avoided by reserving capacity in advance. Even so, the map from order identifier to record is what makes a cancellation cheap when an order-level feed reports it, as Section 8 shows in detail.</p>
+<p>A theoretical result of 2025 has been widely reported as a faster hash table, so its limits deserve a paragraph. Farach-Colton, Krapivin and Kuszmaul proved that open addressing without moving keys can do much better than was believed when the table is almost full. Let δ be the fraction of slots left empty. A conjecture of Yao held that a greedy scheme, one that always takes the first free slot it probes, needs about 1/δ probes in the worst-case expected sense. The authors give a greedy scheme that needs only O(log² 1/δ), and a scheme that is not greedy with O(1) amortised expected probes and O(log 1/δ) in the worst-case expected sense <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>The theorem counts probes for a sequence of insertions; the version we read contains no benchmark and no treatment of deletions. Because SwissTable never fills beyond seven eighths, practical tables operate far from the regime where the improvement is large. We admire the theorem and would not yet change a dependency because of it.</p>
+<h3 id="hash-set">Hash set</h3>
+<p>Remove the values from a hash map and what remains is a hash set: a collection that answers one question, whether an item has been seen. In Rust <code>HashSet&lt;T&gt;</code> is a map whose value occupies no space, so layout, cost, hashing and weaknesses are those of the hash map. The interesting decisions lie elsewhere, in how long the set should remember.</p>
+<p>Market data offers a good example. Feeds are commonly distributed twice, over two independent network paths, so that a packet lost on one arrives on the other. The receiver must process each message once and discard its twin. The first solution that comes to mind is a set of the message identifiers already processed; insertion reports whether the item was new, and the rest of the program sees each message a single time.</p>
+<p>The set then grows all day. For 64-bit identifiers, each slot takes 9 bytes including its control byte, which means between about 10 and 21 bytes per identifier depending on how recently the table doubled (our arithmetic). A hundred million messages occupy one or two gigabytes, and nearly every lookup in such a table misses the cache. Asking a narrower question avoids the problem. If messages carry consecutive sequence numbers, a single integer, the highest number below which everything has arrived, replaces almost the whole set, and a small set or a ring of bits covers only the gaps above it.</p>
+<p>Dense integers have a better representation still. When the possible identifiers form a compact range, one bit for each is enough: a million of them take 125 kB, and membership is a shift and a mask with no hash at all. And when the exact answer is not required, the set can be compressed further, at the cost of an occasional wrong answer whose frequency can be controlled.</p>
+<h3 id="bloom-filter">Bloom filter</h3>
+<p>Burton Bloom's problem in 1970 was hyphenation. Simple rules divided about 90% of words correctly, the rest needed a dictionary, and the dictionary was on disk. A small table in memory that could say "this word is certainly not an exception" would avoid most disk reads, and if it occasionally sent a word to the disk in vain, nothing worse than a wasted read would follow <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>The filter is an array of <em>m</em> bits, all zero at first, and <em>k</em> hash functions. To insert an item, compute its <em>k</em> positions and set those bits. To query an item, compute the same positions. If any of the bits is 0, the item was never inserted, because insertion would have set it. If all are 1, the item is probably present, although other items may have set those bits between them, so the error goes in one direction only.</p>
+<figure id="fig-bloom"><img src="img/bloom.jpg" alt="A Bloom filter sets several bits for each item and never leaves one of them at zero. Right, the false positive rate measured with one million keys and ten million absent queries, against the formula." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> A Bloom filter sets several bits for each item and never leaves one of them at zero. Right, the false positive rate measured with one million keys and ten million absent queries, against the formula.</figcaption></figure>
+
+<p>The popular picture contradicts both halves of this. It draws a single arrow from each item, as if <em>k</em> were always 1, and two of its arrows land on bits that contain 0. An inserted item that points to a 0 would be reported as absent, the one error the structure is built never to make. The single arrow misleads as well. With ten bits per item, our filter gives 9.52% false positives with one hash function and 0.818% with seven (0.819% by the formula below), in the same amount of memory.</p>
+<p>For <em>n</em> items the probability of a false positive is approximately</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>f</mi><mo>≈</mo><msup><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mi>k</mi><mi>n</mi><mi mathvariant="normal">/</mi><mi>m</mi></mrow></msup><mo fence="true">)</mo></mrow><mi>k</mi></msup><mo separator="true">,</mo></mrow><annotation encoding="application/x-tex">f \approx \left(1 - e^{-kn/m}\right)^k,</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.039em;vertical-align:-0.65em;"></span><span class="minner"><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size2">(</span></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span><span class="mord mathnormal mtight">n</span><span class="mord mtight">/</span><span class="mord mathnormal mtight">m</span></span></span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size2">)</span></span></span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:1.389em;"><span style="top:-3.6029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span></span></span></span></span></div>
+<p>and it is smallest when <em>k</em> is about <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>m</mi><mi mathvariant="normal">/</mi><mi>n</mi><mo stretchy="false">)</mo><mi>ln</mi><mo>⁡</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">(m/n)\ln 2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">m</span><span class="mord">/</span><span class="mord mathnormal">n</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">2</span></span></span></span>, or seven for ten bits per item <a class="cite" href="#ref-13">[13]</a>. The laboratory inserted one million keys and queried ten million absent ones. At 4, 8 and 16 bits per key the measured rates were 14.69%, 2.157% and 0.0466%, against 14.69%, 2.158% and 0.0459% from the formula. The agreement was obtained with only two real hash computations per key. Kirsch and Mitzenmacher proved that the remaining positions can be derived from those two without loss in the asymptotic error <a class="cite" href="#ref-13">[13]</a>, and the code does exactly that.</p>
+<div class="code" role="group" aria-label="lab/src/bloom.rs listing"><div class="codebar"><span class="cl"><b>lab/src/bloom.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy lab/src/bloom.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// lab/src/bloom.rs</span>
+<span class="k">fn</span> <span class="f">probes</span>(&amp;<span class="k">self</span>, key: <span class="t">u64</span>) -&gt; <span class="k">impl</span> <span class="f">Iterator</span>&lt;Item = <span class="t">u64</span>&gt; + <span class="k">use</span>&lt;&gt; {
+    <span class="k">let</span> h1 = <span class="f">mix</span>(key ^ 0x51_7C_C1_B7_27_22_0A_95);
+    <span class="k">let</span> h2 = <span class="f">mix</span>(h1) | <span class="n">1</span>;
+    <span class="k">let</span> bits = <span class="k">self</span>.bits;
+    (<span class="n">0</span>..<span class="k">self</span>.k <span class="k">as</span> <span class="t">u64</span>).<span class="f">map</span>(<span class="k">move</span> |i| h1.<span class="f">wrapping_add</span>(i.<span class="f">wrapping_mul</span>(h2)) % bits)
+}
+
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">insert</span>(&amp;<span class="k">mut</span> <span class="k">self</span>, key: <span class="t">u64</span>) {
+    <span class="k">for</span> b <span class="k">in</span> <span class="k">self</span>.<span class="f">probes</span>(key) {
+        <span class="k">self</span>.words[(b / <span class="n">64</span>) <span class="k">as</span> <span class="t">usize</span>] |= <span class="n">1</span> &lt;&lt; (b % <span class="n">64</span>);
+    }
+}
+
+<span class="c">/// False means certainly absent. True means probably present.</span>
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">may_contain</span>(&amp;<span class="k">self</span>, key: <span class="t">u64</span>) -&gt; <span class="t">bool</span> {
+    <span class="k">self</span>.<span class="f">probes</span>(key).<span class="f">all</span>(|b| <span class="k">self</span>.words[(b / <span class="n">64</span>) <span class="k">as</span> <span class="t">usize</span>] &gt;&gt; (b % <span class="n">64</span>) &amp; <span class="n">1</span> == <span class="n">1</span>)
+}</code></pre></div>
+<p>The size of the items plays no part in the memory used. An item may be a ticker of four characters or a document of ten megabytes, and it still costs ten bits, or 1.19 MiB for a million of them. The filter does not store its items, so it can neither list them nor delete them: clearing a bit might erase another item. Once the item is hashed, insertion and query are O(k) in the worst case, but each probe goes to a random position, and in a filter larger than the cache each may be a miss. The false positive rate is also a promise about a planned <em>n</em>. Insert twice as many items as planned and the filter keeps answering, with an error far above the design and no warning.</p>
+<p>The filter suits storage engines well. Cassandra keeps a filter for each data file and skips the files that certainly lack a key, with a default false positive chance of 0.01 for most compaction strategies and 0.1 for the levelled one <a class="cite" href="#ref-14">[14]</a>. RocksDB offers in addition the Ribbon filter, which saves about 30% of the space for three to four times the construction work <a class="cite" href="#ref-15">[15]</a>. The same pattern serves a historical store of trades in which each day is a file. A search for a thinly traded instrument across 250 daily files would open all of them; with a filter of ten bits per key held in memory, it opens the files that contain the instrument plus, on average, about two others (our arithmetic). If nearly every query finds its item, on the other hand, the filter only adds work, because a positive answer always has to be checked.</p>
+<h2 id="4-trees-and-order-structures-that-branch">4. Trees and order: structures that branch</h2>
+<p>A sorted vector answers questions about order, such as the next key or everything between two prices, and hashing destroys the information they need. The weakness of the vector is insertion, which shifts its contents. Trees keep the order and make insertion cheap by dividing the collection repeatedly. They pay with pointers, and the measurements will show how much.</p>
+<h3 id="tree">Tree</h3>
+<p>A tree is a set of nodes in which one, the root, has no parent, and every other node has exactly one. Everything else follows from that sentence: a tree of <em>n</em> nodes has <em>n</em> - 1 links, there is a single path between any two nodes, and no path leads back to where it began. By that definition the tree of the popular picture is not one, because one of its nodes has two parents. The drawing shows a graph, and an algorithm written for trees would visit the shared node twice, count it twice, and in a portfolio report its exposure twice.</p>
+<figure id="fig-trees"><img src="img/trees.jpg" alt="The rules of a tree, a binary search tree and a heap. In a tree every node except the root has exactly one parent; a second parent turns it into a graph. A binary search tree adds a rule of order between left and right. A heap orders only parent and child, and has no links between siblings." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> The rules of a tree, a binary search tree and a heap. In a tree every node except the root has exactly one parent; a second parent turns it into a graph. A binary search tree adds a rule of order between left and right. A heap orders only parent and child, and has no links between siblings.</figcaption></figure>
+
+<p>The portfolio is the case where a market firm meets a plain tree, with no sorting rule. Positions belong to strategies, strategies to desks, desks to an entity. Each trade changes one leaf, and every total on the path to the root must change with it. If each node stores its running total, the update costs O(depth), typically four or five additions, and any total is read in O(1). Pre-trade risk limits fit the same path: before an order is accepted, the total that each level would reach if that order and those already open were filled is compared with the limit set there, and one breach of a hard limit between leaf and root is enough to refuse it.</p>
+<p>In C or Java the natural layout is a node with pointers. In Rust it is usually an arena again: nodes in a vector, and for each node the index of its parent, which is all that the upward walk needs. There is an even more compact form. If the nodes are written in depth-first order, every subtree occupies a contiguous range, and "the exposure of this desk" becomes a sum over a slice. The price is that inserting a node shifts the ranges behind it, so the form suits hierarchies that are rebuilt once a day.</p>
+<p>Real ownership does not always respect the definition. A fund held by two parent funds has two parents, and a tree cannot represent it; forcing it into one, by duplicating the node or choosing a parent arbitrarily, yields totals that are wrong without looking wrong. The correct structure is a directed acyclic graph with ownership percentages on the links. File systems and document models live comfortably within the tree because they forbid sharing, or treat links as exceptions.</p>
+<h3 id="binary-search-tree">Binary search tree</h3>
+<p>Give each node at most two children and add a rule of order: everything in the left subtree is smaller than the node, everything in the right subtree is larger. The drawing in the picture is correct here, with 8 at the root, 3 and 10 below it, and 1, 6 and 14 at the bottom. To find 6, go left at 8, right at 3, and stop. Reading the tree from left to right gives 1, 3, 6, 8, 10, 14, the keys in order, with no sorting step.</p>
+<p>Each comparison discards one subtree, so a search costs O(h), where <em>h</em> is the height. The rule of order, however, says nothing about the height. Insert the keys in random order and the tree is reasonably flat: 32,000 random keys gave a height of 40 in our test, where 15 levels would be the minimum. Insert them already sorted and each new key goes to the right of the last one. The tree becomes a linked list of 32,000 levels, and the cost of each insertion climbs from 142.5 ns to 40,332.7 ns. Sorted input is not exotic, since timestamps, sequence numbers and order identifiers all tend to arrive in increasing order.</p>
+<figure id="fig-bstheight"><img src="img/bstheight.jpg" alt="Cost per insertion in a plain binary search tree for random and for sorted keys, with BTreeMap for comparison. With 32,000 sorted keys the plain tree has 32,000 levels and needs 40,332.7 ns per insertion." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Cost per insertion in a plain binary search tree for random and for sorted keys, with BTreeMap for comparison. With 32,000 sorted keys the plain tree has 32,000 levels and needs 40,332.7 ns per insertion.</figcaption></figure>
+
+<p>The remedy is to restore the balance after each change. Adel'son-Vel'skii and Landis published the first such scheme in 1962 <a class="cite" href="#ref-16">[16]</a>, and in 1978 Guibas and Sedgewick described the red-black framework, in which a single bit of colour per node keeps the longest path within 2 log₂ n <a class="cite" href="#ref-17">[17]</a>. Linux keeps timers and other kernel objects in red-black trees, with at most two rotations per insertion and three per deletion <a class="cite" href="#ref-18">[18]</a>. With balance, O(log n) becomes a worst-case bound.</p>
+<p>Balance does nothing for the problem of memory, however. Each node is still a separate object, and each comparison may be a cache miss, a point made in the Rust documentation to explain why the library offers a B-tree, which packs many keys into each node (Section 7), and no binary search tree at all <a class="cite" href="#ref-19">[19]</a>. In our test <code>BTreeMap</code> inserted the 32,000 random keys in 109.3 ns each and the sorted ones in 66.3. We know of few reasons to write a binary search tree in a new Rust program. It remains worth learning because its two rules, order and balance, are the ones that every ordered structure must implement somehow.</p>
+<h3 id="heap">Heap</h3>
+<p>Often the whole order is more than a program needs. A simulator that replays a trading day only asks for the next event, over and over, while new events are added at arbitrary future times. A heap answers that question and declines all the others. It is a binary tree with a weaker rule, in which each parent is no larger than its children, and nothing is said about how two siblings compare. The smallest item is therefore at the root, and the rest is only partly sorted.</p>
+<p>No node of a heap has two parents, and siblings are not linked to each other, although the picture draws both kinds of link. Their absence is what allows the best trick of the structure, introduced by Williams together with heapsort in 1964 <a class="cite" href="#ref-20">[20]</a>. A heap is always a complete tree, filled level by level from left to right, so it needs no links at all. Store it in an array, and the children of position <em>i</em> are at 2<em>i</em> + 1 and 2<em>i</em> + 2, while its parent is at (<em>i</em> - 1)/2, rounded down. The array <code>[1, 3, 5, 7, 8, 9]</code> is a heap: 1 stands above 3 and 5, 3 above 7 and 8, and 5 above 9.</p>
+<figure id="fig-heaparray"><img src="img/heaparray.jpg" alt="The heap 1, 3, 5, 7, 8, 9 as a tree and as the array that stores it. The children of position i are at 2i + 1 and 2i + 2, so no links are kept." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> The heap 1, 3, 5, 7, 8, 9 as a tree and as the array that stores it. The children of position i are at 2i + 1 and 2i + 2, so no links are kept.</figcaption></figure>
+
+<p>To insert, append the item and swap it with its parent while it is smaller. To remove the root, move the last item into its place and sink it by swapping with the smaller child. Both walks cover at most the height of the tree, so both are O(log n) in the worst case. Insertion is usually far cheaper, since most items stop near the bottom, and the Rust library documents O(1) expected for <code>push</code> and O(log n) for <code>pop</code>. A whole vector can be turned into a heap in O(n), less than the cost of sorting it <a class="cite" href="#ref-3">[3]</a>, by a bottom-up method associated with Floyd <a class="cite" href="#ref-21">[21]</a>. The direction catches newcomers: <code>BinaryHeap</code> in Rust is a max-heap, and a queue of future events needs its items wrapped in <code>Reverse</code>.</p>
+<p>The same idea merges feeds by time. Suppose a day of trading is recorded in 40 files, one per channel, each sorted by timestamp. Put the first message of each file in a heap, take the smallest, and replace it with the next message of the same file. The heap never holds more than 40 entries, and the merged stream costs O(log 40) comparisons per message however long the day is.</p>
+<p>Two properties cause trouble in this very use. First, a heap is not stable. Two messages with the same timestamp may leave in either order, and that order can change when an unrelated message is added, so a backtest that relies on it is not reproducible. The cure is to order by the pair of timestamp and sequence number. Second, a heap cannot find an arbitrary item, so cancelling a scheduled event costs O(n) unless a separate index of positions is maintained. The common alternative is to mark the event as cancelled and ignore it when it surfaces, which works while cancellations are few. When most scheduled items are cancelled, as with order timeouts, an ordered map or a timer wheel, a ring of time slots that each hold the events due then, is the better choice.</p>
+<h3 id="trie">Trie</h3>
+<p>Type "PE" into the search box of a trading terminal and it lists the symbols that begin with those letters. A trie answers the question by spelling. Each link carries one character, each node stands for the prefix spelled on the way to it, and words that begin alike share the beginning of their path. The name comes from Fredkin's paper of 1960, taken from "retrieval" <a class="cite" href="#ref-22">[22]</a>.</p>
+<p>Sharing is the definition, and it is what the popular picture omits: its words have no prefix in common, and its marks for "a word ends here" are placed in the middle of words. In a correct trie holding CAT, CAR and CARD, the path C, A is stored once. The node of R is marked as the end of a word and has a child D as well, because CAR is both a word and a prefix. Ten characters occupy six nodes, including the root. Without the mark the trie could not tell that CAR was inserted and CA was not.</p>
+<figure id="fig-trie"><img src="img/trie.jpg" alt="A trie with CAT, CAR and CARD. The three words share the path C, A, and two of them also share R. Marks show where a word ends: the node of R is both the end of CAR and a step towards CARD." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> A trie with CAT, CAR and CARD. The three words share the path C, A, and two of them also share R. Marks show where a word ends: the node of R is both the end of CAR and a step towards CARD.</figcaption></figure>
+
+<div class="code" role="group" aria-label="lab/src/trie.rs listing"><div class="codebar"><span class="cl"><b>lab/src/trie.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy lab/src/trie.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// lab/src/trie.rs</span>
+<span class="k">fn</span> <span class="f">walk</span>(&amp;<span class="k">self</span>, prefix: &amp;<span class="t">str</span>) -&gt; <span class="t">Option</span>&lt;<span class="t">usize</span>&gt; {
+    prefix.<span class="f">bytes</span>().<span class="f">try_fold</span>(<span class="n">0usize</span>, |at, b| {
+        <span class="k">let</span> c = <span class="k">self</span>.nodes[at].child[<span class="f">index</span>(b)?];
+        (c != NIL).<span class="f">then_some</span>(c <span class="k">as</span> <span class="t">usize</span>)
+    })
+}
+
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">contains</span>(&amp;<span class="k">self</span>, word: &amp;<span class="t">str</span>) -&gt; <span class="t">bool</span> {
+    <span class="k">self</span>.<span class="f">walk</span>(word).<span class="f">is_some_and</span>(|n| <span class="k">self</span>.nodes[n].terminal)
+}</code></pre></div>
+<p>Search costs O(L) in the worst case, where L is the length of the word, whatever the number of words. The laboratory built 50,000 synthetic tickers of four to six characters and asked for the first ten completions of a two-character prefix. The trie took 1,406 ns. A sorted vector of strings, with a binary search for the prefix and a forward scan, took 573. The trie also occupied 342 bytes per word, against 32 for the vector (not counting the overhead of the allocator).</p>
+<p>Both defeats have the same origin. Each node of our trie holds 36 links of four bytes, one per possible character, and most are empty, because after three random letters few words remain together. A completion must examine those empty links at every node it visits, and each node occupies three cache lines or so. The vector finds its place in about sixteen comparisons, and from there the answers are consecutive entries, although the characters of each string still lie in a separate block. We chose the simplest node layout; a trie that compressed single-child chains and sized its nodes to their contents would do better, and we did not measure one.</p>
+<p>The compressed form is the one found in large systems. Linux stores its IPv4 routing table in a trie that skips stretches with a single child and widens nodes where the addresses are dense <a class="cite" href="#ref-23">[23]</a>, which suits a question that a sorted list answers badly: the longest known prefix of a given address. Lucene goes a step further with finite state transducers, which are built from sorted terms and also share the common endings <a class="cite" href="#ref-24">[24]</a>. For ticker search over a list that changes once a day, our recommendation is simply to sort it and use <code>partition_point</code>.</p>
+<h2 id="5-relations-who-is-connected-to-whom">5. Relations: who is connected to whom</h2>
+<p>The structures so far arrange items. The two in this section describe links between them, and the question changes from "where is it" to "what can be reached from here". One keeps every link and can answer almost anything, slowly. The other forgets the links, keeps only the groups that they imply, and answers a single question in close to constant time.</p>
+<h3 id="graph">Graph</h3>
+<p>With a graph the restrictions disappear. There is a set of vertices and a set of edges between them, and no further rule. A vertex may have any number of neighbours, cycles are permitted, and edges may have a direction and a weight. Exposure between counterparties has this shape, with an edge from each debtor to each of its creditors, weighted by the amount owed, and a chain of debts that returns to its start is a cycle that no tree could record.</p>
+<p>Currencies make a compact example. Each currency is a vertex, and each rate at which one can be exchanged for another is a directed edge. Two representations compete. An <strong>adjacency list</strong> stores for each vertex its outgoing edges, uses memory proportional to vertices plus edges, and walks the neighbours of a vertex directly. An <strong>adjacency matrix</strong> reserves a cell for every ordered pair, uses memory proportional to the square of the number of vertices, and answers "is there an edge from A to B" with one access.</p>
+<figure id="fig-graph"><img src="img/graph.jpg" alt="Three currencies as a graph, as an adjacency list and as a matrix, with illustrative rates. The loop from dollar to euro to real and back multiplies to 1.024, so its logarithmic weights add up to a negative number." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Three currencies as a graph, as an adjacency list and as a matrix, with illustrative rates. The loop from dollar to euro to real and back multiplies to 1.024, so its logarithmic weights add up to a negative number.</figcaption></figure>
+
+<p>Textbooks recommend the list for sparse graphs and the matrix for dense ones <a class="cite" href="#ref-25">[25]</a>, and the hardware sharpens the advice. Thirty currencies need a matrix of 900 numbers of 64 bits, or 7.2 kB, which fits in the first-level cache and is read in order. A social network of a million members would need 10¹² cells and must use lists, preferably with all the edges in one array and an index of where each vertex begins, so that the walk stays sequential.</p>
+<p>The market question for the currency graph is whether a loop of exchanges returns more than it started with. With illustrative rates, one dollar buys 0.80 euros, a euro buys 6.40 reais, and a real buys 0.20 dollars. The product is 1.024, a gain of 2.4% per turn. Logarithms turn the product into a sum. Give each edge the weight <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo>−</mo><mi>ln</mi><mo>⁡</mo><mo stretchy="false">(</mo><mtext>rate</mtext><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">-\ln(\text{rate})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">−</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">ln</span><span class="mopen">(</span><span class="mord text"><span class="mord">rate</span></span><span class="mclose">)</span></span></span></span>. The three weights add up to about -0.024, and in general a loop is profitable exactly when its weights add up to a negative number. Finding arbitrage becomes finding a negative cycle <a class="cite" href="#ref-26">[26]</a>.</p>
+<p>The algorithm for the task grew out of work by Ford and by Bellman in the 1950s <a class="cite" href="#ref-27">[27]</a><a class="cite" href="#ref-28">[28]</a>. It relaxes every edge repeatedly: if reaching B through A is cheaper than the best route known so far, record it. When no negative cycle exists the distances settle after at most one pass per vertex. If they are still improving after that, a negative cycle is the only explanation, and walking back through the recorded predecessors finds it.</p>
+<div class="code" role="group" aria-label="lab/src/graph.rs listing"><div class="codebar"><span class="cl"><b>lab/src/graph.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy lab/src/graph.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// lab/src/graph.rs</span>
+<span class="k">for</span> _ <span class="k">in</span> <span class="n">0</span>..n {
+    last = <span class="t">usize</span>::MAX;
+    <span class="k">for</span> e <span class="k">in</span> edges {
+        <span class="k">let</span> d = dist[e.from] - e.rate.<span class="f">ln</span>();
+        <span class="k">if</span> d &lt; dist[e.to] - <span class="n">1e-12</span> {
+            dist[e.to] = d;
+            pred[e.to] = e.from;
+            last = e.to;
+        }
+    }
+    <span class="k">if</span> last == <span class="t">usize</span>::MAX {
+        <span class="k">return</span> <span class="t">None</span>;
+    }
+}</code></pre></div>
+<p>The cost is O(VE) in the worst case <a class="cite" href="#ref-26">[26]</a>. For thirty currencies with every pair quoted, that is at most 30 passes over 870 edges, some 26,000 simple steps. The laboratory test uses the rates above and also checks the opposite case: with 6.20 reais per euro in place of 6.40 the product is 0.992, and the function correctly finds nothing.</p>
+<p>Finding a negative cycle is still a long way from earning a profit. The rates must be the ones actually obtainable, which means the bid or the ask according to direction, with fees and for a size that the quotes can absorb, and all legs must be executed before any of them moves. Graph programs also fail through careless traversal. Without a record of visited vertices a search in a cyclic graph never ends, and with a recursive search a long chain exhausts the thread's stack. And if the only question ever asked is whether two items belong to the same group, storing the graph is more than is needed.</p>
+<h3 id="disjoint-set">Disjoint set</h3>
+<p>Begin with <em>n</em> items, each alone in its group. Two operations follow: <code>union(a, b)</code> merges the groups of two items, and <code>find(a)</code> returns a representative of a group, so that two items belong together exactly when their representatives are equal. That is all a disjoint set does, and the name describes the invariant, since no item is ever in two groups.</p>
+<p>In memory a disjoint set is a forest, although the picture draws it as a single tree with outlines that suggest separate groups. Each group is its own tree, the root is the representative, and trees merge only through <code>union</code>. The links also run in the opposite direction from those of an ordinary tree: each item points to its parent, and no node knows its children. One array of parents therefore holds the whole structure.</p>
+<p>A naive version degenerates like the unbalanced search tree, and in our test it did. Linking 20,000 items in an unfortunate order produced chains that cost 9,941.34 hops, or parent links followed, per operation. Two short optimisations remove the problem. <strong>Union by size</strong> always hangs the smaller tree below the larger. <strong>Path compression</strong> makes every node visited by a <code>find</code> point directly to the root, so that the next search is short.</p>
+<div class="code" role="group" aria-label="lab/src/dsu.rs listing"><div class="codebar"><span class="cl"><b>lab/src/dsu.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy lab/src/dsu.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// lab/src/dsu.rs</span>
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">find</span>(&amp;<span class="k">mut</span> <span class="k">self</span>, x: <span class="t">u32</span>) -&gt; <span class="t">u32</span> {
+    <span class="k">let</span> <span class="k">mut</span> root = x;
+    <span class="k">while</span> <span class="k">self</span>.parent[root <span class="k">as</span> <span class="t">usize</span>] != root {
+        root = <span class="k">self</span>.parent[root <span class="k">as</span> <span class="t">usize</span>];
+        <span class="k">self</span>.hops += <span class="n">1</span>;
+    }
+    <span class="k">if</span> <span class="k">self</span>.compress {
+        <span class="k">let</span> <span class="k">mut</span> at = x;
+        <span class="k">while</span> <span class="k">self</span>.parent[at <span class="k">as</span> <span class="t">usize</span>] != root {
+            at = std::mem::<span class="f">replace</span>(&amp;<span class="k">mut</span> <span class="k">self</span>.parent[at <span class="k">as</span> <span class="t">usize</span>], root);
+        }
+    }
+    root
+}</code></pre></div>
+<figure id="fig-dsu"><img src="img/dsu.jpg" alt="A disjoint set before and after path compression, with the measured parent links followed per operation. On 100,000 items merged at random the count falls from 3,934.34 without optimisation to 1.83 with union by size and 1.18 with both." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> A disjoint set before and after path compression, with the measured parent links followed per operation. On 100,000 items merged at random the count falls from 3,934.34 without optimisation to 1.83 with union by size and 1.18 with both.</figcaption></figure>
+
+<p>Tarjan proved in 1975 that with both of them the cost of <em>m</em> searches, when they are at least as many as the items, is bounded by a constant multiple of <em>m</em> times a function that grows more slowly than any logarithm one is likely to meet, the inverse of the Ackermann function <a class="cite" href="#ref-29">[29]</a>. It stays below 5 for every input that could be stored in a computer. The bound is amortised, so one <code>find</code> may still be long, and it is not strictly constant, although it is often described so. A later analysis with van Leeuwen showed that linking by rank and compressing by halving the path achieve the same bound <a class="cite" href="#ref-30">[30]</a>.</p>
+<p>In practice the first optimisation to be added matters far more than the second, whichever it is. On 100,000 items merged at random, the naive version took 18,159 ns per operation, compression alone 16.57, union by size alone 13.48 and both together 9.76. Adding path compression to union by size saves a further 28% of the time, and adding union by size to compression saves 41%. If only one is to be written, prefer union by size, which bounds the height of every tree by log₂ n in the worst case, whereas compression alone gives only an amortised guarantee.</p>
+<p>In a financial firm the obvious application is to linked accounts. Two accounts share an address, two others a device, a third pair a bank transfer, and the groups that emerge show a reviewer which accounts deserve to be read together. Researchers have clustered Bitcoin addresses in this way, with a union-find modified to refuse certain merges <a class="cite" href="#ref-31">[31]</a>. Their modification points at the main weakness. Union is transitive and has no inverse, so one false link, an address shared by a thousand customers of the same building manager, joins everything it touches, and the structure cannot undo it. Keep the evidence for each link in a separate table, and rebuild the groups when a link is withdrawn. We know of no regulation that prescribes this method; it is an engineering tool for review, and a cluster gives the reviewer a reason to look without proving common ownership.</p>
+<h2 id="6-composition-a-cache-is-two-structures-that-agree">6. Composition: a cache is two structures that agree</h2>
+<p>An instrument has a tick size, a currency, a lot size and a calendar. A gateway needs them for every order, they live in a database, and keeping all of them in memory for every instrument in the world is wasteful when a few thousand account for most of the activity. The obvious plan is to keep the ones in use and discard the others. Doing so raises a question that no structure of the previous sections can answer alone: which one to discard?</p>
+<h3 id="lru-cache">LRU cache</h3>
+<p>The classic answer is the entry that has gone unused for the longest time, the least recently used. The policy is an imitation of an unattainable one. Belady's study of replacement algorithms in 1966 is the origin of the optimal rule, which evicts the entry whose next use lies farthest in the future <a class="cite" href="#ref-32">[32]</a>. Since the future is not available, LRU assumes that it resembles the recent past.</p>
+<p>Two things must be fast. Given a key, the cache must find the entry, which calls for a hash map. At each use the entry must move to the front of an order of recency, and at each eviction the last one must be removed, which calls for a doubly linked list. The map stores, for each key, the position of its node in the list. The list stores, in each node, the key, so that an eviction can also erase the map entry. The picture shows only the list. Without the map, each request would walk it from one end to the other, at O(n) per request, and the whole purpose of the structure would be lost.</p>
+<figure id="fig-lru"><img src="img/lru.jpg" alt="An LRU cache is a hash map and a doubly linked list over the same entries. The map finds the node, and the list records the order of use and names the next victim." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 13.</b> An LRU cache is a hash map and a doubly linked list over the same entries. The map finds the node, and the list records the order of use and names the next victim.</figcaption></figure>
+
+<p>With both parts, lookup, use and eviction are O(1) expected; the list operations are constant in the worst case, and the expectation comes from the map. Our version combines the arena list of Section 2 with the fast map of Section 3 and supports three policies. The difference between them fits in one <code>match</code>.</p>
+<div class="code" role="group" aria-label="lab/src/cache.rs listing"><div class="codebar"><span class="cl"><b>lab/src/cache.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy lab/src/cache.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// lab/src/cache.rs</span>
+<span class="k">if</span> <span class="k">let</span> <span class="t">Some</span>(&amp;slot) = <span class="k">self</span>.map.<span class="f">get</span>(&amp;key) {
+    <span class="k">match</span> <span class="k">self</span>.policy {
+        Policy::Fifo =&gt; {}
+        Policy::Lru =&gt; {
+            <span class="k">self</span>.arena.<span class="f">remove</span>(&amp;<span class="k">mut</span> <span class="k">self</span>.order, slot);
+            <span class="c">// The freed slot is the next one handed out, so the map entry stays valid.</span>
+            <span class="k">let</span> again = <span class="k">self</span>.arena.<span class="f">push_back</span>(&amp;<span class="k">mut</span> <span class="k">self</span>.order, (key, <span class="k">false</span>));
+            <span class="f">debug_assert_eq!</span>(again, slot);
+        }
+        Policy::Sieve =&gt; <span class="k">self</span>.arena.<span class="f">get_mut</span>(slot).<span class="n">1</span> = <span class="k">true</span>,
+    }
+    <span class="k">return</span> <span class="k">true</span>;
+}</code></pre></div>
+<p>The weak point of a cache is the agreement between its two parts. If an eviction forgets the map entry, the map will later return a slot that belongs to another key, and the gateway will apply the tick size of one instrument to the order of another. Our tests compare the cache with a naive model, a plain deque searched from end to end, over 20,000 random requests, and we recommend the technique for any structure that keeps the same fact in two places. Mattson and co-authors identified in 1970 a class of policies, LRU among them and FIFO not, for which a larger cache always contains the contents of a smaller one <a class="cite" href="#ref-33">[33]</a>. That gives a second property to test at almost no cost.</p>
+<p>The policy itself has a known enemy, the loop slightly longer than the cache. Cycle through 1,001 keys with room for 1,000 and LRU evicts each key just before it is needed, for a hit ratio of zero. A nightly job that reads every instrument once has a milder version of the same effect, since it fills the cache with entries that nobody will ask for again.</p>
+<p>There is also a cost that a hit ratio does not show. In LRU every hit writes to the list, so a cache shared by several threads needs a lock, or something equivalent, even for reads. Production systems often settle for an approximation. Redis samples a few keys and evicts the one idle for longest, and it gives the memory cost of exact LRU as its reason <a class="cite" href="#ref-34">[34]</a>. Linux offers a multi-generational variant for its page cache <a class="cite" href="#ref-35">[35]</a>.</p>
+<h3 id="sieve-and-s3-fifo-what-a-hit-really-needs-to-do">SIEVE and S3-FIFO: what a hit really needs to do</h3>
+<p>Two recent designs question the premise that a used entry must move. SIEVE, published in 2024, keeps a queue in order of insertion and one bit per entry. A hit sets the bit and touches nothing else. When space is needed, a hand travels from old to new, clearing the bits that are set, and evicts the first entry whose bit is already clear <a class="cite" href="#ref-36">[36]</a>. A hit therefore requires no lock. S3-FIFO, of 2023, uses three queues: a small one of about 10% of the space, where new entries prove themselves, a main one, and a list of the keys recently expelled from the small queue. In 6,594 production traces, over a stretch of requests covering 10% of the distinct objects, a median of 72% of the objects seen are requested only once <a class="cite" href="#ref-37">[37]</a>, so most entries do not deserve a long stay.</p>
+<p>We implemented FIFO, LRU and SIEVE, and did not implement S3-FIFO. The results depend on the trace, as they should. On a trace built from short reuse distances, which is the pattern that LRU assumes, LRU won at all three sizes: with room for 1,000 entries it reached 69.73%, against 68.87% for FIFO and 67.50% for SIEVE. On Zipf traffic, in which popularity is fixed and a few keys receive most of the requests, SIEVE won at every size. With exponent 1.0 and room for 1% of the keys the ratios were 60.41% for SIEVE, 50.55% for LRU and 46.41% for FIFO. Counted in misses, the requests that the database has to serve, SIEVE sent it about 20% fewer requests than LRU.</p>
+<figure id="fig-cachehits"><img src="img/cachehits.jpg" alt="Hit ratios of FIFO, LRU and SIEVE on five synthetic traces and three cache sizes. LRU wins on the recency trace, SIEVE on the Zipf traces, and the drifting trace is a tie once its working set fits." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 14.</b> Hit ratios of FIFO, LRU and SIEVE on five synthetic traces and three cache sizes. LRU wins on the recency trace, SIEVE on the Zipf traces, and the drifting trace is a tie once its working set fits.</figcaption></figure>
+
+<p>A third kind of trace, whose working set of 2,000 keys drifts slowly, separates the policies at 1% (79.88% for SIEVE and 75.97% for LRU) and then stops doing so. At 5% and at 10% all three give 97.96%, because the working set fits and nearly all the misses left are first appearances. When the cache is large enough for the working set the policy hardly matters, and the money is better spent on finding out how large the working set is.</p>
+<p>Our Zipf traffic interrupted by full scans also favoured SIEVE, with 48.48% against 40.48% at the smallest size. This should not be read as resistance to scans. The authors state plainly that SIEVE does not have it, and that on block storage traces with scans it can fall behind LRU, mostly at small sizes <a class="cite" href="#ref-36">[36]</a>. Our scans are regular and our popular keys are extremely popular; other mixtures behave otherwise.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>For instrument reference data, first compute whether everything fits in memory. At 200 bytes per instrument, a million instruments take 200 MB, and the best eviction policy is then not to evict.</p></aside>
+<h2 id="7-what-the-picture-leaves-out">7. What the picture leaves out</h2>
+<p>Fifteen icons cannot show everything, but three absences are notable, because the structures in question are in everyday use and two of them, the B-tree and the ring buffer, are direct answers to the memory problem of Section 1.</p>
+<p>The <strong>B-tree</strong> is what a binary search tree becomes when it takes the hardware seriously. Each node holds many keys in one contiguous block and has many children, so a single memory access, or a single disk read, eliminates most of the remaining candidates. Bayer and McCreight designed it for indexes on disk in 1972 <a class="cite" href="#ref-38">[38]</a>, and database indexes still use it: in PostgreSQL more than 99% of the pages of such an index are typically leaves <a class="cite" href="#ref-39">[39]</a>. The argument has since moved into main memory. Linux tracks the memory areas of each process with a B-tree of ranges whose nodes occupy about 256 bytes <a class="cite" href="#ref-40">[40]</a>. The documentation of <code>BTreeMap</code> admits that it generally performs more comparisons than a balanced binary tree and explains that it wins by missing the cache less often <a class="cite" href="#ref-19">[19]</a>. It loses to hashing on single lookups, at 276.85 ns against 83.94 for a million keys, although our map was built from sorted keys, which favours it, so the reason to choose it is order.</p>
+<p>A <strong>skip list</strong> obtains order by chance. It is a sorted linked list with additional express lanes, and each node takes part in a random number of them. Search is O(log n) expected, with a worst case that is very bad and very improbable, and with a promotion probability of one quarter the average node carries only 1.33 pointers <a class="cite" href="#ref-41">[41]</a>. Since an insertion changes a few links near one place and never rebalances the whole, the skip list is popular for ordered maps shared by many threads.</p>
+<p>We have met the <strong>ring buffer</strong> twice, inside <code>VecDeque</code> and between threads in the Disruptor. Used on its own, with a fixed capacity, it means no allocation after start, memory that is reused while still in the cache, and positions computed with a bit mask when the size is a power of two <a class="cite" href="#ref-6">[6]</a>. The last <em>N</em> trades, the last <em>N</em> log lines and the samples of a latency monitor all belong in one. When it fills it must either overwrite or refuse, and the program has to choose which.</p>
+<p>A fourth omission is less a structure than an arrangement. A sorted array need not be stored in sorted order. Khuong and Morin found that plain order with branch-free binary search is fastest for small arrays, and that for large ones the layout of a heap, with prefetching, usually is <a class="cite" href="#ref-42">[42]</a>.</p>
+<h2 id="8-an-order-book-assembled-from-the-parts">8. An order book assembled from the parts</h2>
+<p>A limit order book is the set of all active orders for one instrument at a given moment <a class="cite" href="#ref-43">[43]</a>. Buyers wait on one side and sellers on the other, each order at its price, and an incoming order trades against the best price available. Nearly every structure of this article is a candidate for some part of it, and the correct choice depends on what the venue sends and on how the orders are spread over prices.</p>
+<h3 id="what-the-venues-send">What the venues send</h3>
+<p>The feeds of the main order-level venues agree on the essential point. Nasdaq announces each new order with a reference number, and later messages that execute, reduce or delete it carry this number and never the side; a deletion does not carry the price either <a class="cite" href="#ref-44">[44]</a>. In Hong Kong modifications and deletions refer to a 64-bit identifier that is unique for each security, although these messages do repeat the side <a class="cite" href="#ref-45">[45]</a>. The National Stock Exchange of India tells its clients in so many words to handle changes by order identifier and not by price <a class="cite" href="#ref-46">[46]</a>. A receiver with no map from identifier to order cannot follow such a feed.</p>
+<p>The definition of the identifier is less uniform, and a map with the wrong key fails silently. In Australia identifiers are unique only for a given book and side, so the key must contain all three elements; the feed also states a position in the queue, which may be in its middle <a class="cite" href="#ref-47">[47]</a>. Eurex identifies an order by instrument, side and priority timestamp, so its key changes when a modification costs it priority <a class="cite" href="#ref-48">[48]</a>. At B3 in Brazil the identifier in the feed changes when a modification costs the order its priority, when its price changes, and when the visible part of a partly hidden order is replenished. The specification describes each side of the book as a tree whose nodes are prices, with the orders of each node ranked by a priority value that is not a timestamp <a class="cite" href="#ref-49">[49]</a>.</p>
+<p>Priority by price and then by time (price-time priority) is common, but there is no universal rule, and pro-rata allocation, which shares a trade in proportion to order size, is commonly used in futures markets <a class="cite" href="#ref-43">[43]</a>; the textbook by Harris covers the rules of order precedence <a class="cite" href="#ref-50">[50]</a>. CME publishes an explicit priority value for each order, and raising the quantity of an order costs it its place <a class="cite" href="#ref-51">[51]</a>. Eurex lists pro-rata matching beside price/time priority, and has described its use in Euribor futures <a class="cite" href="#ref-48">[48]</a>. In Tokyo the opening auction treats the orders entered before the opening price as simultaneous <a class="cite" href="#ref-52">[52]</a>.</p>
+<p>Cancellations far outnumber trades. According to the US Securities and Exchange Commission, the average ratio of cancel events to trade events was 22.6 over the 18 months to December 2013 <a class="cite" href="#ref-53">[53]</a>. In a sample of 100 European stocks in May 2013, the median high-frequency firm had an unweighted order-to-trade ratio of about 18 <a class="cite" href="#ref-54">[54]</a>. European rules now define a ratio of their own, computed by each venue for each member with a different formula <a class="cite" href="#ref-55">[55]</a>, so the figures should not be compared with one another, and all of them are old. They still support a conclusion: removal from the middle of a queue is a principal operation of the book, and it must not depend on the length of the queue.</p>
+<figure id="fig-book"><img src="img/book.jpg" alt="The order book assembled from the parts: a hash map from identifier to slot, a linked queue of orders at each price, and price levels held either in an array of ticks or in a B-tree." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 15.</b> The order book assembled from the parts: a hash map from identifier to slot, a linked queue of orders at each price, and price levels held either in an array of ticks or in a B-tree.</figcaption></figure>
+
+<h3 id="the-assembly">The assembly</h3>
+<p>Our book uses four of the structures described above. Orders at one price form a doubly linked queue, for the reason given in Section 2. All the queues share one arena. A hash map leads from the identifier to the slot in the arena. The price levels, finally, are held in one of two containers behind the same interface, an array with one place for every tick or a <code>BTreeMap</code> with an entry for every occupied price. To cancel is to look up the slot, unlink the node and, if the queue is now empty, tell the container.</p>
+<p>The two containers differ in that last step. In the tree, the entry is removed and the best price is still the first or the last key. In the array nothing needs to be removed, but if the emptied level was the best one, the next best has to be found by scanning.</p>
+<div class="code" role="group" aria-label="lab/src/book.rs listing"><div class="codebar"><span class="cl"><b>lab/src/book.rs</b></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy lab/src/book.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// lab/src/book.rs</span>
+<span class="k">fn</span> <span class="f">emptied</span>(&amp;<span class="k">mut</span> <span class="k">self</span>, tick: <span class="t">u32</span>) {
+    <span class="k">if</span> <span class="k">self</span>.best != <span class="t">Some</span>(tick) {
+        <span class="k">return</span>;
+    }
+    <span class="k">let</span> t = tick <span class="k">as</span> <span class="t">usize</span>;
+    <span class="k">self</span>.best = <span class="k">match</span> <span class="k">self</span>.side {
+        Side::Bid =&gt; <span class="k">self</span>.levels[..t].<span class="f">iter</span>().<span class="f">rposition</span>(|l| !l.<span class="f">is_empty</span>()).<span class="f">map</span>(|i| i <span class="k">as</span> <span class="t">u32</span>),
+        Side::Ask =&gt; {
+            <span class="k">self</span>.levels[t..].<span class="f">iter</span>().<span class="f">position</span>(|l| !l.<span class="f">is_empty</span>()).<span class="f">map</span>(|i| (t + i) <span class="k">as</span> <span class="t">u32</span>)
+        }
+    };
+}</code></pre></div>
+<p>The scan is short when neighbouring ticks are occupied. Whether they are is a property of the market, and partly of its regulator. In the European Union the minimum tick depends on the price range and on the liquidity of the share: for prices from 10 to 20 it goes from 0.002 for the most traded band to 0.1 for the least traded <a class="cite" href="#ref-56">[56]</a>. A coarse tick crowds orders into a few adjacent levels, and a fine one spreads them. The same table means that the tick changes when the price crosses a boundary, so the function from price to array position is piecewise. In the United States a half-cent increment for certain stocks priced at 1 dollar or more has been adopted, with compliance deferred to the first business day of November 2027 <a class="cite" href="#ref-57">[57]</a>.</p>
+<h3 id="same-operations-opposite-winner">Same operations, opposite winner</h3>
+<p>We generated two streams of two million events. Both contain about 52% additions, 41% or 42% cancellations and 5% trades (percentages truncated, so they do not add up to 100). The dense stream keeps some 2,000 orders at rest on adjacent ticks. The sparse one keeps about 40, with 5,000 ticks between usable prices, a caricature of an illiquid instrument with a very fine tick. The flow is synthetic. It is not calibrated to any venue, and its ratio of cancellations to trades, about eight to one, is lower than the American figure above.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Book</th>
+<th>Levels</th>
+<th>Average, ns per event</th>
+<th>Median, ns</th>
+<th>99th percentile, ns</th>
+<th>99.9th percentile, ns</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dense</td>
+<td>Array</td>
+<td>84.4</td>
+<td>67</td>
+<td>372</td>
+<td>542</td>
+</tr>
+<tr>
+<td>Dense</td>
+<td>B-tree</td>
+<td>102.1</td>
+<td>134</td>
+<td>466</td>
+<td>747</td>
+</tr>
+<tr>
+<td>Sparse</td>
+<td>Array</td>
+<td>200.9</td>
+<td>77</td>
+<td>2,722</td>
+<td>12,101</td>
+</tr>
+<tr>
+<td>Sparse</td>
+<td>B-tree</td>
+<td>82.9</td>
+<td>113</td>
+<td>412</td>
+<td>571</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-bookbench"><img src="img/bookbench.jpg" alt="The same operations on two synthetic books, average and percentiles in nanoseconds per event. The array wins when neighbouring ticks are occupied. When they are not, it keeps the better median but its average and its slowest events are far worse. Percentiles include one clock reading, with a median of 21 ns." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 16.</b> The same operations on two synthetic books, average and percentiles in nanoseconds per event. The array wins when neighbouring ticks are occupied. When they are not, it keeps the better median but its average and its slowest events are far worse. Percentiles include one clock reading, with a median of 21 ns.</figcaption></figure>
+
+<p>The average and the percentiles come from different passes. The average is measured without a clock inside the loop, whereas each percentile includes a clock reading and loses the overlap between consecutive events, which is why a median can exceed the average. The shared interface is also slightly unfair to the tree, because cancelling the last order at a price searches the <code>BTreeMap</code> twice, an effect that we did not measure separately.</p>
+<p>In the dense book the array wins in every column. In the sparse book it still has the better median, 77 ns against 113, because most events do not empty the best level. When one does, the scan crosses some 5,000 empty places for every step in price, or 40 kB of memory. The average becomes 2.4 times that of the tree, and the 99.9th percentile 21 times. A separate replay of the sparse stream, counted and not timed, shows the best price worsening in 3.5% of the events, by 10,000 ticks at the 99th percentile of all events and 20,000 at the 99.9th. The slowest events of this array book are also the ones that change the best price, which is when a trading system most wants an answer.</p>
+<p>Asymptotic analysis does warn that the scan is linear in the gap, so the notation is not at fault. It is silent on how large the gap is, and the average alone would have concealed where the cost falls. An engineer who tested only with a liquid instrument would have shipped the array and learned the rest in production.</p>
+<p>There are designs between the two. A bitmap with one bit per level, and a second bitmap that marks the non-empty words of the first, would cross a gap of 5,000 levels by reading a handful of words. Another possibility is an array near the best price and a tree beyond it. We measured neither, and we would test either on recorded data of the instruments concerned before believing in it. Memory also counts against a full array: a million ticks take 8 MB per side in our layout, or 80 GB for 5,000 instruments.</p>
+<p>The laboratory book leaves out a great deal: matching before an order rests, hidden and pegged orders, auctions, modifications, risk checks and more than one thread. One piece of its method does carry over to real systems: the array and the tree receive the same 40,000 events in a test, and after each event their best prices and order counts must agree. The value of such differential testing is supported by a 2026 preprint that examined 247 matching engines and reported only 47 as correct in the form in which they were shipped <a class="cite" href="#ref-58">[58]</a>. Its author has a commercial interest in a matching algorithm and the paper had not been peer reviewed as far as we could establish, yet the result is a good reason to make a book correct, down to each order's place in the queue, before making it fast. How prices form in a market is the subject of another literature, for which O'Hara's <em>Market Microstructure Theory</em> is a standard starting point <a class="cite" href="#ref-59">[59]</a>.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Record the distribution of the distance between the best price and the next occupied level for each instrument, at the open, at midday and at the close. That histogram decides between array and tree better than any benchmark run on someone else's data.</p></aside>
+<h2 id="9-how-to-choose">9. How to choose</h2>
+<p>Start with the question the program asks most often. If the question is "what is at position <em>i</em>", or simply "give me all of them", the answer is an array, and for a few hundred items an array is a respectable answer to most other questions too. If it is "where is the item with this key", use a hash map, or a sorted vector when the collection is small. If it involves the next key, a range or the extremes of a changing collection, use a B-tree; if only the minimum is ever needed, a heap. If the order of arrival decides, it is a queue. The unusual structures come in when the question is unusual, and they are then hard to replace: a Bloom filter for "is it certainly absent", a disjoint set for "are these two connected", a trie for "what is the longest known prefix".</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="How to choose, starting from the question that the program asks most often. The answer is a first candidate to be measured on real data." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 17.</b> How to choose, starting from the question that the program asks most often. The answer is a first candidate to be measured on real data.</figcaption></figure>
+
+<p>The first answer should then be tested against three facts about the data: how many items there are at the peak rather than on average, whether the keys come from someone who might choose them with bad intentions, and how the operations are mixed. The table collects the costs. Unless marked otherwise they are worst-case bounds.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Structure</th>
+<th>Typical costs</th>
+<th>Memory layout</th>
+<th>When not to use it</th>
+<th>Rust type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Array</td>
+<td>Index O(1); push O(1) amortised; insert in the middle O(n)</td>
+<td>One contiguous block</td>
+<td>Frequent insertion in the middle of large sequences</td>
+<td><code>Vec&lt;T&gt;</code>, <code>[T; N]</code></td>
+</tr>
+<tr>
+<td>Linked list</td>
+<td>Unlink a held node O(1); reach position <em>i</em> O(n)</td>
+<td>One node per item, scattered</td>
+<td>Whenever the program mostly walks or searches</td>
+<td>Index arena; <code>LinkedList&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>Stack</td>
+<td>Push O(1) amortised; pop O(1)</td>
+<td>Contiguous, used at one end</td>
+<td>When old items must be served fairly</td>
+<td><code>Vec&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>Queue</td>
+<td>Push O(1) amortised; pop O(1)</td>
+<td>Ring in one block</td>
+<td>Without a bound, between threads</td>
+<td><code>VecDeque&lt;T&gt;</code>, <code>mpsc::sync_channel</code></td>
+</tr>
+<tr>
+<td>Deque</td>
+<td>Both ends O(1), insertion amortised</td>
+<td>Ring, seen as two slices</td>
+<td>Removal from the middle</td>
+<td><code>VecDeque&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>Hash map</td>
+<td>Lookup O(1) expected; insert O(1) expected and amortised; O(n) if keys collide</td>
+<td>Control bytes and slots, open addressing</td>
+<td>Ranges, ordered output, very small collections</td>
+<td><code>HashMap&lt;K, V&gt;</code></td>
+</tr>
+<tr>
+<td>Hash set</td>
+<td>As the hash map</td>
+<td>As the hash map</td>
+<td>Dense integers, where bits suffice</td>
+<td><code>HashSet&lt;T&gt;</code></td>
+</tr>
+<tr>
+<td>Bloom filter</td>
+<td>Insert and query O(k) once the item is hashed</td>
+<td>Array of <em>m</em> bits</td>
+<td>When most queries are positive, or items are deleted</td>
+<td>None in the library</td>
+</tr>
+<tr>
+<td>Tree</td>
+<td>Update along a path O(depth)</td>
+<td>Arena with parent index, or depth-first array</td>
+<td>When a node may have two parents</td>
+<td><code>Vec</code> of nodes</td>
+</tr>
+<tr>
+<td>Binary search tree</td>
+<td>O(h): O(log n) if balanced, O(n) if not</td>
+<td>One node per key</td>
+<td>Nearly always; prefer the B-tree</td>
+<td><code>BTreeMap&lt;K, V&gt;</code> instead</td>
+</tr>
+<tr>
+<td>Heap</td>
+<td>Push O(1) expected, O(log n) worst without enlargement; pop O(log n); build O(n)</td>
+<td>Implicit tree in an array</td>
+<td>Search, or frequent cancellation</td>
+<td><code>BinaryHeap&lt;T&gt;</code> with <code>Reverse</code></td>
+</tr>
+<tr>
+<td>Trie</td>
+<td>Search O(L) for length L</td>
+<td>Nodes with one link per character</td>
+<td>Static lists of short words</td>
+<td>None in the library</td>
+</tr>
+<tr>
+<td>Graph</td>
+<td>Traversal O(V + E) with lists, O(V²) with a matrix; Bellman-Ford O(VE)</td>
+<td>Adjacency lists or matrix</td>
+<td>When only group membership matters</td>
+<td><code>Vec&lt;Vec&lt;Edge&gt;&gt;</code></td>
+</tr>
+<tr>
+<td>Disjoint set</td>
+<td>Inverse Ackermann, amortised</td>
+<td>Two integer arrays</td>
+<td>When links are withdrawn</td>
+<td>Two <code>Vec&lt;u32&gt;</code></td>
+</tr>
+<tr>
+<td>LRU cache</td>
+<td>Hit, insert and evict O(1) expected</td>
+<td>Hash map plus linked list</td>
+<td>When everything fits, or access is a long loop</td>
+<td>None in the library</td>
+</tr>
+</tbody>
+</table></div>
+<p>The heap deserves a note, since enlarging its vector can make a single push cost O(n), as with any vector. The standard library has no ready-made type for several of the fifteen, and we do not regret it. The Bloom filter, the trie, the disjoint set and the cache were each written for this article in fewer than 170 lines including tests, and writing them exposes the decisions that a ready-made version hides.</p>
+<p>Everything measured here has its limits. One machine was used, with one compiler and mostly 64-bit integer keys. Larger values would move the crossing points, and longer keys would change the comparison between hashing and searching. Most results come from a single thread, so nothing was learned about contention except what the literature reports. The traces and the order flow were invented by us, and invented data tend to be more regular than real data.</p>
+<p>The order of work that we recommend survives these limits. Use the asymptotic cost to discard what cannot scale, and the memory layout to rank what remains. Then run the two best candidates on recorded data with the shape of your own problem, and look at the slowest events as well as at the average. In our book the choice between the two finalists was worth 21% in one case and a factor of 2.4 in the other, in opposite directions, and nothing in the source code said which case was coming.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is for information only and is not investment, legal or regulatory advice. All results labelled as ours come from synthetic data on one shared virtual machine; they compare data structures and are not evidence of the performance of any production system or trading strategy. Exchange rates in the examples are illustrative and are not quotations. Specifications, rules and documentation are stated as consulted in December 2026 and may change; the Rust pages describe version 1.101.0, while the measurements used 1.100.1. Several papers and manuals were read in part, some through copies held by third parties, and the works by Williams, Floyd, Adel'son-Vel'skii and Landis, Ford, Belady, Mattson and co-authors, Knuth, Cormen and co-authors, Harris, and O'Hara, the paper by Tarjan of 1975, and those by Bayer and McCreight, Bellman and Fredkin were consulted only through abstracts or bibliographic records. European regulations were read in the copies of the United Kingdom archive, which are not evidence of the current consolidated text in the European Union. Readers should consult the primary sources before acting. Mention of a company, product or authority is not an endorsement.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with more than two decades of experience across software architecture, machine learning systems, and trading and financial technology. The work of Alexandre at xCoreng focuses on low-latency trading systems and risk controls, market data platforms, and the design, evaluation and governance of AI models for financial institutions.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">26 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Adjacency list</strong>: a representation of a graph that stores, for each vertex, its outgoing edges.</p><p><strong>Amortised cost</strong>: the average cost per operation over the worst possible sequence of operations.</p><p><strong>Arena</strong>: one block of memory that holds many nodes, which refer to one another by index.</p><p><strong>B-tree</strong>: a balanced search tree whose nodes each hold many keys in one contiguous block.</p><p><strong>Cache line</strong>: the unit in which a processor moves memory, 64 bytes on the machine used here.</p><p><strong>Cache miss</strong>: an access whose data are not in a given level of cache and must come from a slower one.</p><p><strong>Collision</strong>: the event of two keys receiving the same position in a hash table.</p><p><strong>Depth-first order</strong>: a listing of a tree in which each node is followed at once by its whole subtree.</p><p><strong>Differential test</strong>: a test that feeds the same input to two implementations and compares the results.</p><p><strong>Expected cost</strong>: the average cost over the random choices of the algorithm, such as the key of a hash function.</p><p><strong>False positive</strong>: the answer "probably present" for an item that was never inserted.</p><p><strong>Hash flooding</strong>: an attack that sends keys chosen to collide.</p><p><strong>Hit ratio</strong>: the fraction of requests that a cache answers without going to the source.</p><p><strong>Load factor</strong>: the fraction of the slots of a hash table that are occupied.</p><p><strong>Locality</strong>: the property of storing together the data that are used together.</p><p><strong>Negative cycle</strong>: a closed path in a graph whose edge weights add up to less than zero.</p><p><strong>Open addressing</strong>: a hash table design in which every entry lives in the main array.</p><p><strong>Order-level feed</strong>: market data that describes each individual order and not only totals per price.</p><p><strong>Path compression</strong>: the redirection of every node visited in a search to the root of its tree.</p><p><strong>Percentile, 99.9th</strong>: the value exceeded by one observation in a thousand.</p><p><strong>Price-time priority</strong>: the rule that serves the best price first and, at equal prices, the earliest order.</p><p><strong>Ring buffer</strong>: a fixed block used as a queue whose positions wrap around at the end.</p><p><strong>SipHash</strong>: a family of keyed hash functions designed to resist hash flooding.</p><p><strong>Tick</strong>: the smallest permitted step between two prices.</p><p><strong>Working set</strong>: the items that a program is actively using during a period.</p><p><strong>Zipf distribution</strong>: a distribution in which the frequency of an item falls as a power of its rank.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">59 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Drepper, U. <i>What Every Programmer Should Know About Memory</i>. Red Hat (21 November 2007), with the serial version at LWN, part 2 (1 October 2007): <a href="https://lwn.net/Articles/252125/" rel="noopener">https://lwn.net/Articles/252125/</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Knuth, D. E. <i>The Art of Computer Programming, Volume 1: Fundamental Algorithms</i>, 3rd ed. Addison-Wesley (1997). ISBN 0-201-89683-4. <a href="https://www-cs-faculty.stanford.edu/~knuth/taocp.html" rel="noopener">https://www-cs-faculty.stanford.edu/~knuth/taocp.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Rust Project. <i>std::collections</i>, version 1.101.0 (December 2026). <a href="https://doc.rust-lang.org/std/collections/index.html" rel="noopener">https://doc.rust-lang.org/std/collections/index.html</a> ; <i>BinaryHeap</i>: <a href="https://doc.rust-lang.org/std/collections/struct.BinaryHeap.html" rel="noopener">https://doc.rust-lang.org/std/collections/struct.BinaryHeap.html</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Rust Project. <i>LinkedList</i>, version 1.101.0 (December 2026). <a href="https://doc.rust-lang.org/std/collections/struct.LinkedList.html" rel="noopener">https://doc.rust-lang.org/std/collections/struct.LinkedList.html</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Rust Project. <i>VecDeque</i>, version 1.101.0 (December 2026). <a href="https://doc.rust-lang.org/std/collections/struct.VecDeque.html" rel="noopener">https://doc.rust-lang.org/std/collections/struct.VecDeque.html</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Thompson, M.; Farley, D.; Barker, M.; Gee, P.; Stewart, A. <i>Disruptor: High performance alternative to bounded queues for exchanging data between concurrent threads</i>, version 1.0. LMAX (May 2011). Third-party copy: <a href="https://xliuqq.github.io/csblog/code_guide/data_structure/pdf/Disruptor-1.0.pdf" rel="noopener">https://xliuqq.github.io/csblog/code_guide/data_structure/pdf/Disruptor-1.0.pdf</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Google Abseil. <i>Swiss Tables Design Notes</i>. <a href="https://abseil.io/about/design/swisstables" rel="noopener">https://abseil.io/about/design/swisstables</a> ; source header <i>raw_hash_set.h</i>: <a href="https://github.com/abseil/abseil-cpp/blob/master/absl/container/internal/raw_hash_set.h" rel="noopener">https://github.com/abseil/abseil-cpp/blob/master/absl/container/internal/raw_hash_set.h</a> ; Rust port, <i>hashbrown</i> 0.17.2: <a href="https://docs.rs/crate/hashbrown/latest/source/README.md" rel="noopener">https://docs.rs/crate/hashbrown/latest/source/README.md</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Rust Project. <i>HashMap</i>, version 1.101.0 (December 2026). <a href="https://doc.rust-lang.org/std/collections/struct.HashMap.html" rel="noopener">https://doc.rust-lang.org/std/collections/struct.HashMap.html</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Crosby, S. A.; Wallach, D. S. <i>Denial of Service via Algorithmic Complexity Attacks</i>. 12th USENIX Security Symposium (2003). <a href="https://www.usenix.org/legacy/event/sec03/tech/full_papers/crosby/crosby_html/index.html" rel="noopener">https://www.usenix.org/legacy/event/sec03/tech/full_papers/crosby/crosby_html/index.html</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Aumasson, J.-P.; Bernstein, D. J. <i>SipHash: a fast short-input PRF</i>. INDOCRYPT (2012). <a href="https://aumasson.jp/siphash/siphash.pdf" rel="noopener">https://aumasson.jp/siphash/siphash.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Farach-Colton, M.; Krapivin, A.; Kuszmaul, W. <i>Optimal Bounds for Open Addressing Without Reordering</i>. arXiv 2501.02305v2 (28 February 2025). <a href="https://arxiv.org/abs/2501.02305" rel="noopener">https://arxiv.org/abs/2501.02305</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Bloom, B. H. <i>Space/Time Trade-offs in Hash Coding with Allowable Errors</i>. Communications of the ACM 13(7), 422 to 426 (July 1970). <a href="https://www.cs.princeton.edu/courses/archive/spr05/cos598E/bib/p422-bloom.pdf" rel="noopener">https://www.cs.princeton.edu/courses/archive/spr05/cos598E/bib/p422-bloom.pdf</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Kirsch, A.; Mitzenmacher, M. <i>Less Hashing, Same Performance: Building a Better Bloom Filter</i>. Random Structures and Algorithms 33, 187 to 218 (2008). <a href="https://www.eecs.harvard.edu/~michaelm/postscripts/rsa2008.pdf" rel="noopener">https://www.eecs.harvard.edu/~michaelm/postscripts/rsa2008.pdf</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Apache Cassandra. <i>Bloom Filters</i>, documentation of version 4.0. <a href="https://cassandra.apache.org/doc/4.0/cassandra/operating/bloom_filters.html" rel="noopener">https://cassandra.apache.org/doc/4.0/cassandra/operating/bloom_filters.html</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Dillinger, P. <i>Ribbon Filter</i>. RocksDB blog (29 December 2021). <a href="https://rocksdb.org/blog/2021/12/29/ribbon-filter.html" rel="noopener">https://rocksdb.org/blog/2021/12/29/ribbon-filter.html</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Adel'son-Vel'skii, G. M.; Landis, E. M. <i>An algorithm for organization of information</i>. Doklady Akademii Nauk SSSR 146(2), 263 to 266 (1962). <a href="https://www.mathnet.ru/eng/dan26964" rel="noopener">https://www.mathnet.ru/eng/dan26964</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Guibas, L. J.; Sedgewick, R. <i>A Dichromatic Framework for Balanced Trees</i>. 19th Annual Symposium on Foundations of Computer Science, 8 to 21 (1978). <a href="https://sedgewick.io/wp-content/themes/sedgewick/papers/1978Dichromatic.pdf" rel="noopener">https://sedgewick.io/wp-content/themes/sedgewick/papers/1978Dichromatic.pdf</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Landley, R. <i>Red-black Trees (rbtree) in Linux</i>. Linux kernel documentation (18 January 2007). <a href="https://docs.kernel.org/core-api/rbtree.html" rel="noopener">https://docs.kernel.org/core-api/rbtree.html</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Rust Project. <i>BTreeMap</i>, version 1.101.0 (December 2026). <a href="https://doc.rust-lang.org/std/collections/struct.BTreeMap.html" rel="noopener">https://doc.rust-lang.org/std/collections/struct.BTreeMap.html</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Williams, J. W. J. <i>Algorithm 232: Heapsort</i>. Communications of the ACM 7(6), 347 to 348 (June 1964). Bibliographic record: <a href="https://hjemmesider.diku.dk/~henglein/bib/publications/williams1964.html" rel="noopener">https://hjemmesider.diku.dk/~henglein/bib/publications/williams1964.html</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Floyd, R. W. <i>Algorithm 245: Treesort 3</i>. Communications of the ACM 7(12), 701 (December 1964). Record and comment in the NIST Dictionary of Algorithms and Data Structures: <a href="https://xlinux.nist.gov/dads/HTML/heapSort.html" rel="noopener">https://xlinux.nist.gov/dads/HTML/heapSort.html</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Fredkin, E. <i>Trie Memory</i>. Communications of the ACM 3(9), 490 to 499 (September 1960). <a href="https://scilit.com/publications/6fe167f92a55d45b5eb26246ba5b9fc4" rel="noopener">https://scilit.com/publications/6fe167f92a55d45b5eb26246ba5b9fc4</a> ; origin of the name and earlier work in the NIST Dictionary of Algorithms and Data Structures: <a href="https://xlinux.nist.gov/dads/HTML/trie.html" rel="noopener">https://xlinux.nist.gov/dads/HTML/trie.html</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Linux kernel documentation. <i>LC-trie implementation notes</i>. <a href="https://docs.kernel.org/networking/fib_trie.html" rel="noopener">https://docs.kernel.org/networking/fib_trie.html</a> ; after Nilsson, S.; Karlsson, G. <i>IP-address lookup using LC-tries</i>. IEEE Journal on Selected Areas in Communications 17(6), 1083 to 1092 (June 1999), abstract: <a href="https://scilit.com/publications/1de200bf48236b3836291eac9860d7f1" rel="noopener">https://scilit.com/publications/1de200bf48236b3836291eac9860d7f1</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Apache Lucene. <i>Package org.apache.lucene.util.fst</i>, version 10.6.1. <a href="https://lucene.apache.org/core/api/core/org/apache/lucene/util/fst/package-summary.html" rel="noopener">https://lucene.apache.org/core/api/core/org/apache/lucene/util/fst/package-summary.html</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Cormen, T. H.; Leiserson, C. E.; Rivest, R. L.; Stein, C. <i>Introduction to Algorithms</i>, 4th ed. MIT Press (2022). <a href="https://search.worldcat.org/oclc/1264174621" rel="noopener">https://search.worldcat.org/oclc/1264174621</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Sedgewick, R.; Wayne, K. <i>Algorithms</i>, 4th ed., Section 4.4, Shortest Paths. Companion site. <a href="https://algs4.cs.princeton.edu/44sp/" rel="noopener">https://algs4.cs.princeton.edu/44sp/</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Ford, L. R. <i>Network Flow Theory</i>. RAND Corporation (1956). Bibliographic record: <a href="https://bibbase.org/network/publication/ford-networkflowtheory-1956" rel="noopener">https://bibbase.org/network/publication/ford-networkflowtheory-1956</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Bellman, R. <i>On a Routing Problem</i>. Quarterly of Applied Mathematics 16(1), 87 to 90 (April 1958). <a href="https://www.scilit.com/publications/86021178ff4f736401d2a09267cec099" rel="noopener">https://www.scilit.com/publications/86021178ff4f736401d2a09267cec099</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Tarjan, R. E. <i>Efficiency of a Good But Not Linear Set Union Algorithm</i>. Journal of the ACM 22(2), 215 to 225 (April 1975). <a href="https://projects.csail.mit.edu/jacm/References/tarjan1975:215.html" rel="noopener">https://projects.csail.mit.edu/jacm/References/tarjan1975:215.html</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Tarjan, R. E.; van Leeuwen, J. <i>Worst-case Analysis of Set Union Algorithms</i>. Journal of the ACM 31(2), 245 to 281 (April 1984). <a href="https://projects.csail.mit.edu/jacm/References/tarjanl1984:245.html" rel="noopener">https://projects.csail.mit.edu/jacm/References/tarjanl1984:245.html</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Möser, M.; Narayanan, A. <i>Resurrecting Address Clustering in Bitcoin</i>. arXiv 2107.05749 (2021). <a href="https://arxiv.org/abs/2107.05749" rel="noopener">https://arxiv.org/abs/2107.05749</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Belady, L. A. <i>A Study of Replacement Algorithms for a Virtual-Storage Computer</i>. IBM Systems Journal 5(2), 78 to 101 (1966). Bibliographic record: <a href="https://researchr.org/publication/Belay66/authors" rel="noopener">https://researchr.org/publication/Belay66/authors</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Mattson, R. L.; Gecsei, J.; Slutz, D. R.; Traiger, I. L. <i>Evaluation Techniques for Storage Hierarchies</i>. IBM Systems Journal 9(2), 78 to 117 (1970). Bibliographic record: <a href="https://researchr.org/publication/MattsonGST70" rel="noopener">https://researchr.org/publication/MattsonGST70</a> ; stack policies as described in the course notes of UCSD CSE 120: <a href="https://cseweb.ucsd.edu/classes/sp02/cse120_B/stack.html" rel="noopener">https://cseweb.ucsd.edu/classes/sp02/cse120_B/stack.html</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Redis. <i>Key eviction</i> (read December 2026). <a href="https://redis.io/docs/latest/develop/reference/eviction/" rel="noopener">https://redis.io/docs/latest/develop/reference/eviction/</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Linux kernel documentation. <i>Multi-Gen LRU</i> (read December 2026). <a href="https://docs.kernel.org/admin-guide/mm/multigen_lru.html" rel="noopener">https://docs.kernel.org/admin-guide/mm/multigen_lru.html</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Zhang, Y.; Yang, J.; Yue, Y.; Vigfusson, Y.; Rashmi, K. V. <i>SIEVE is Simpler than LRU: an Efficient Turn-Key Eviction Algorithm for Web Caches</i>. NSDI, 1229 to 1246 (2024). <a href="https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo" rel="noopener">https://www.usenix.org/conference/nsdi24/presentation/zhang-yazhuo</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Yang, J.; Zhang, Y.; Qiu, Z.; Yue, Y.; Rashmi, K. V. <i>FIFO Queues are All You Need for Cache Eviction</i>. SOSP (2023). <a href="https://www.pdl.cmu.edu/PDL-FTP/Storage/FIFOqueues-SOSP23.pdf" rel="noopener">https://www.pdl.cmu.edu/PDL-FTP/Storage/FIFOqueues-SOSP23.pdf</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Bayer, R.; McCreight, E. M. <i>Organization and Maintenance of Large Ordered Indexes</i>. Acta Informatica 1, 173 to 189 (1972). <a href="https://link.springer.com/article/10.1007%2FBF00288683" rel="noopener">https://link.springer.com/article/10.1007%2FBF00288683</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>PostgreSQL Global Development Group. <i>PostgreSQL 16: B-Tree Implementation</i>. <a href="https://www.postgresql.org/docs/16/btree-implementation.html" rel="noopener">https://www.postgresql.org/docs/16/btree-implementation.html</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Howlett, L. R. <i>Maple Tree</i>. Linux kernel documentation 7.2. <a href="https://docs.kernel.org/7.2/core-api/maple_tree.html" rel="noopener">https://docs.kernel.org/7.2/core-api/maple_tree.html</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Pugh, W. <i>Skip Lists: A Probabilistic Alternative to Balanced Trees</i>. Communications of the ACM 33(6), 668 to 676 (June 1990). <a href="https://www.cs.ucdavis.edu/~amenta/w04/skiplists.pdf" rel="noopener">https://www.cs.ucdavis.edu/~amenta/w04/skiplists.pdf</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Khuong, P.-V.; Morin, P. <i>Array Layouts for Comparison-Based Searching</i>. arXiv 1509.05053v2 (15 March 2017). <a href="https://arxiv.org/abs/1509.05053" rel="noopener">https://arxiv.org/abs/1509.05053</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Gould, M. D.; Porter, M. A.; Williams, S.; McDonald, M.; Fenn, D. J.; Howison, S. D. <i>Limit Order Books</i>. Quantitative Finance 13(11), 1709 to 1742 (2013). <a href="https://arxiv.org/pdf/1012.0349" rel="noopener">https://arxiv.org/pdf/1012.0349</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Nasdaq. <i>Nasdaq TotalView-ITCH 5.0 Specification</i> (revision entry of 28 April 2023). <a href="https://nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf" rel="noopener">https://nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/NQTVITCHspecification.pdf</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Hong Kong Exchanges and Clearing. <i>OMD-C Binary Interface Specifications</i>, version 1.47 (3 November 2026). <a href="https://www.hkex.com.hk/eng/prod/dataprod/Documents/HKEX_OMD-C_Binary_Interface_Specifications_v1.47.pdf" rel="noopener">https://www.hkex.com.hk/eng/prod/dataprod/Documents/HKEX_OMD-C_Binary_Interface_Specifications_v1.47.pdf</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>National Stock Exchange of India. <i>Multicast Tick by Tick feed, Capital Market</i>, version 7.1 (September 2026). <a href="https://nsearchives.nseindia.com//web/mediaattachment/2026-09/MTBT_CM_NNF_PROTOCOL_7.1_20260902170834.pdf" rel="noopener">https://nsearchives.nseindia.com//web/mediaattachment/2026-09/MTBT_CM_NNF_PROTOCOL_7.1_20260902170834.pdf</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>ASX. <i>ASX Trade ITCH Message Specification</i>, version 3.1 (March 2020). <a href="https://www.asxonline.com/content/dam/asxonline/public/documents/asx-trade-refresh-manuals/asx-trade-itch-message-specification.pdf" rel="noopener">https://www.asxonline.com/content/dam/asxonline/public/documents/asx-trade-refresh-manuals/asx-trade-itch-message-specification.pdf</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>Deutsche Börse Group. <i>T7 Release 15.0, Enhanced Order Book Interface Manual</i>, version 1 (29 July 2026). <a href="https://www.cashmarket.deutsche-boerse.com/resource/blob/5409230/2887252247af7d3ba65ccee909ecfb58/data/T7_R.15.0_%20EOBI_Manual_Version_1.pdf" rel="noopener">https://www.cashmarket.deutsche-boerse.com/resource/blob/5409230/2887252247af7d3ba65ccee909ecfb58/data/T7_R.15.0_%20EOBI_Manual_Version_1.pdf</a> ; Eurex, <i>Matching principles</i>: <a href="https://eurex.com/ex-en/trade/order-book-trading/matching-principles" rel="noopener">https://eurex.com/ex-en/trade/order-book-trading/matching-principles</a> ; Eurex, <i>What actually is pro rata matching?</i> (24 August 2015): <a href="https://www.eurex.com/ex-en/find/news-center/news/what-actually-is-pro-rata-matching-160352" rel="noopener">https://www.eurex.com/ex-en/find/news-center/news/what-actually-is-pro-rata-matching-160352</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>B3. <i>Binary UMDF, Message Specification Guidelines</i>, version 2.3.1.2 (28 September 2026). <a href="https://www.b3.com.br/data/files/84/B7/1D/9E/AB611A103BBB511AAC094EA8/BinaryUMDF-MessageSpecificationGuidelines-v.2.3.1.2-enUS.pdf" rel="noopener">https://www.b3.com.br/data/files/84/B7/1D/9E/AB611A103BBB511AAC094EA8/BinaryUMDF-MessageSpecificationGuidelines-v.2.3.1.2-enUS.pdf</a> ; <i>Message Reference</i>, version 2.3.1: <a href="https://www.b3.com.br/data/files/5C/B7/2E/07/C706F910CEC024F9AC094EA8/BinaryUMDF-MessageReference-v.2.3.1-enUS.pdf" rel="noopener">https://www.b3.com.br/data/files/5C/B7/2E/07/C706F910CEC024F9AC094EA8/BinaryUMDF-MessageReference-v.2.3.1-enUS.pdf</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Harris, L. <i>Trading and Exchanges: Market Microstructure for Practitioners</i>. Oxford University Press (2002). ISBN 9780195144703. <a href="https://econpapers.repec.org/RePEc:oxp:obooks:9780195144703" rel="noopener">https://econpapers.repec.org/RePEc:oxp:obooks:9780195144703</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>CME Group. <i>Market by Order (MBO)</i>, frequently asked questions (20 July 2017). <a href="https://www.cmegroup.com/articles/faqs/market-by-order-mbo.html" rel="noopener">https://www.cmegroup.com/articles/faqs/market-by-order-mbo.html</a> ; <i>MDP 3.0, Market by Order, Book Management</i>: <a href="https://cmegroupclientsite.atlassian.net/wiki/spaces/EPICSANDBOX/pages/457605721/MDP+3.0+-+Market+by+Order+-+Book+Management" rel="noopener">https://cmegroupclientsite.atlassian.net/wiki/spaces/EPICSANDBOX/pages/457605721/MDP+3.0+-+Market+by+Order+-+Book+Management</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Japan Exchange Group. <i>Trading Rules of Domestic Stocks</i> (updated 4 November 2024). <a href="https://www.jpx.co.jp/english/equities/trading/domestic/04.html" rel="noopener">https://www.jpx.co.jp/english/equities/trading/domestic/04.html</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>US Securities and Exchange Commission. <i>Data Highlight 2014-03</i> (19 March 2014). <a href="https://www.sec.gov/marketstructure/research/highlight-2014-03.html" rel="noopener">https://www.sec.gov/marketstructure/research/highlight-2014-03.html</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>European Securities and Markets Authority. <i>High-frequency trading activity in EU equity markets</i>. Economic Report 1 (2014). Third-party copy: <a href="https://fundresearch.de/fundresearch-wAssets/sites/default/files/Nachrichten/Top-Themen/2015/esma20141_-_hft_activity_in_eu_equity_markets.pdf" rel="noopener">https://fundresearch.de/fundresearch-wAssets/sites/default/files/Nachrichten/Top-Themen/2015/esma20141_-_hft_activity_in_eu_equity_markets.pdf</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>European Commission. <i>Delegated Regulation (EU) 2017/566 (RTS 9)</i>, Article 3, read in the United Kingdom archive copy. <a href="https://www.legislation.gov.uk/eur/2017/566/article/3" rel="noopener">https://www.legislation.gov.uk/eur/2017/566/article/3</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>European Commission. <i>Delegated Regulation (EU) 2017/588 (RTS 11)</i>, tick size regime, annex read in the United Kingdom archive copy. <a href="https://www.legislation.gov.uk/eur/2017/588/data.html" rel="noopener">https://www.legislation.gov.uk/eur/2017/588/data.html</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>US Securities and Exchange Commission. <i>Exemptive order on compliance with Rule 612 and Rule 610(c)</i>, Release No. 34-105656 (11 June 2026). <a href="https://www.sec.gov/files/rules/exorders/2026/34-105656.pdf" rel="noopener">https://www.sec.gov/files/rules/exorders/2026/34-105656.pdf</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>Yoon, J. <i>The World's Fastest Matching Engine Algorithm</i>. Flash One Technologies, arXiv 2606.01183v9, preprint (29 September 2026). <a href="https://arxiv.org/pdf/2606.01183" rel="noopener">https://arxiv.org/pdf/2606.01183</a></span></li><li id="ref-59"><span class="rn">[59]</span><span>O'Hara, M. <i>Market Microstructure Theory</i>. Wiley (Blackwell), softcover edition (November 1997). ISBN 978-0-631-20761-0. <a href="https://www.wiley-vch.de/en/areas-interest/finance-economics-law/market-microstructure-theory-978-0-631-20761-0" rel="noopener">https://www.wiley-vch.de/en/areas-interest/finance-economics-law/market-microstructure-theory-978-0-631-20761-0</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Fifteen Data Structures, Measured · figures and companion kit by xCoreng Technologies. Timings come from one shared virtual machine and synthetic data; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
