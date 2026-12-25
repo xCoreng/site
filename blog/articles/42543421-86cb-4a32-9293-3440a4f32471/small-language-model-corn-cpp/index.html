@@ -1,0 +1,1513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teaching a Small Language Model the Price of Corn: A Transformer from Scratch in C++, Its Examination, and 52 Weeks of 2027</title>
+<meta name="description" content="An xCoreng Technologies paper that builds a transformer of 22,912 parameters from scratch in C++, trains it on 22 years of Brazilian corn, soybean, interest rate, crop and weather data, examines it against simple rules that it does not beat, and forecasts the 52 weeks of 2027 with an error rate for every number.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="An xCoreng Technologies paper that builds a transformer of 22,912 parameters from scratch in C++, trains it on 22 years of Brazilian corn, soybean, interest rate, crop and weather data, examines it against simple rules that it does not beat, and forecasts the 52 weeks of 2027 with an error rate for every number. Includes 11 figures, 12 code listings (Shell, C++), 5 tables, equations, a companion C++ kit and 36 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/42543421-86cb-4a32-9293-3440a4f32471/small-language-model-corn-cpp/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Teaching a Small Language Model the Price of Corn: A Transformer from Scratch in C++, Its Examination, and 52 Weeks of 2027">
+<meta property="og:description" content="An xCoreng Technologies paper that builds a transformer of 22,912 parameters from scratch in C++, trains it on 22 years of Brazilian corn, soybean, interest rate, crop and weather data, examines it against simple rules that it does not beat, and forecasts the 52 weeks of 2027 with an error rate for every number.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/42543421-86cb-4a32-9293-3440a4f32471/small-language-model-corn-cpp/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/42543421-86cb-4a32-9293-3440a4f32471/small-language-model-corn-cpp/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/42543421-86cb-4a32-9293-3440a4f32471/small-language-model-corn-cpp/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Teaching a Small Language Model the Price of Corn: A Transformer from Scratch in C++, Its Examination, and 52 Weeks of 2027">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Teaching a Small Language Model the Price of Corn: A Transformer from Scratch in C++, Its Examination, and 52 Weeks of 2027">
+<meta name="twitter:description" content="An xCoreng Technologies paper that builds a transformer of 22,912 parameters from scratch in C++, trains it on 22 years of Brazilian corn, soybean, interest rate, crop and weather data, examines it against simple rules that it does not beat, and forecasts the 52 weeks of 2027 with an error rate for every number.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/42543421-86cb-4a32-9293-3440a4f32471/small-language-model-corn-cpp/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D illustration of an ear of corn whose kernels are glossy tokens, some lit in cyan, standing on a platform ringed by 52 green and red bars, one for each week of 2027, beside the title Teaching a Small Language Model the Price of Corn and four stat panels" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Teaching a Small Language Model the Price of Corn<span class="sub">A Transformer from Scratch in C++, Its Examination, and 52 Weeks of 2027</span></h1>
+      <p>From five public series to eleven tokens a week, 22,912 parameters with gradients written by hand, a five-year walk-forward test that the model does not win, and a forecast of close, high, low and average with an error rate for every number.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 40 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-a-price-history-is-a-text-why-a-language-model-at-all">Why an SLM</a><a href="#2-the-market-behind-the-number">The market</a><a href="#3-data-that-knows-its-own-date">Data</a><a href="#4-from-numbers-to-eleven-words">Tokens</a><a href="#5-the-transformer-small-enough-to-read">Transformer</a><a href="#6-training-and-the-discipline-of-stopping">Training</a><a href="#7-the-examination-five-years-the-model-had-not-seen">Backtest</a><a href="#8-the-52-weeks-of-2027-close-high-low-and-average">2027</a><a href="#9-from-probability-to-buy-or-sell">Buy or sell</a><a href="#10-limits-risk-and-the-rules">Limits</a><a href="#11-build-it-then-break-it">Build it</a></div></nav>
+<main>
+<article>
+<p class="lead">Twenty-two years of Brazilian corn prices, soybeans, interest rates, crop surveys and weather can be written as a short text. This article teaches a small language model to read it. Everything is built in C++ with no library beyond the standard one: the tokens, the transformer, its gradients, the optimiser and the simulator that writes 3,000 versions of 2027. The model is then examined on five years it had not seen, against rules that fit in one line. It loses to the simplest of them by 15%, and the reasons are more useful than a victory would have been. The forecast for each of the 52 weeks follows, with its range, its error rate and a buy or sell signal set against the B3 futures curve.</p>
+<h2 id="1-a-price-history-is-a-text-why-a-language-model-at-all">1. A price history is a text: why a language model at all</h2>
+<p>Consider the last full week of trading before Christmas 2026. Corn in Campinas closed at R$ 65.73 a bag, down nearly 1%. Soybeans in Paraná slipped 1.7%. The SELIC, the policy interest rate of Brazil, stood still at 13.75% a year, the national supply agency had just estimated a crop 2.5% larger than the last one, and the growing regions were hot. A person who follows this market reads those facts in order, holds a few months of similar weeks in mind, and forms a view of the next one. That is close to a description of what a language model does. It reads symbols in order and answers one question: how likely is each possible next symbol?</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>p</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>x</mi><mi>n</mi></msub><mo stretchy="false">)</mo><mo>=</mo><munderover><mo>∏</mo><mrow><mi>t</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>p</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>x</mi><mn>1</mn></msub><mo separator="true">,</mo><mo>…</mo><mo separator="true">,</mo><msub><mi>x</mi><mrow><mi>t</mi><mo>−</mo><mn>1</mn></mrow></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">p(x_1, \dots, x_n) = \prod_{t=1}^{n} p(x_t \mid x_1, \dots, x_{t-1})</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">p</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.9185em;vertical-align:-1.2671em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.6514em;"><span style="top:-1.8829em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∏</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">n</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2671em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">p</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner">…</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mtight">1</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span></span></div>
+<p>Nothing in the formula requires words. If each week is written as a short sentence of symbols, a model trained on twenty-two years of such sentences can write the fifty-two sentences of 2027. It can also write them three thousand times, differently each time, and the spread between the versions is a probability forecast. Chronos, from Amazon, applied the same idea at scale in 2024: scale the series, quantise it into a fixed vocabulary, and train an ordinary language model with cross-entropy <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>The term small language model needs a word of caution. Surveys of the field use it for decoder-only models of 100 million to 5 billion parameters <a class="cite" href="#ref-2">[2]</a>. The one in this article has 22,912. It is a language model in the strict sense, with a vocabulary, causal attention and next-token training, and it is small in the literal sense. That size is a consequence of the data. Twenty-two years of weeks give about thirteen thousand tokens, and Section 6 shows what happens when a network is too large for them.</p>
+<h3 id="what-the-literature-says-to-expect">What the literature says to expect</h3>
+<p>The evidence is mixed, and the reader deserves it before the code. A 2024 study removed the pretrained language model from three published forecasting methods and found that accuracy did not fall and often improved <a class="cite" href="#ref-3">[3]</a>. A 2026 comparison of seventeen models on monthly US farm prices is more encouraging for pretrained systems: the best five were all time-series foundation models, and one had an average error 18.5% lower than the futures-based corn forecast of the US Department of Agriculture. In the same table, deep networks trained from scratch on the price data alone finished between tenth and sixteenth, behind a rule that repeats the last price <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>Ours is a network trained from scratch on a short history. We therefore expected a hard fight against simple rules, and Section 7 reports how it went, without adjusting the contest afterwards. The purpose of the exercise is to learn how such a model is built, trained and, above all, examined. Anyone who wants the strongest possible corn forecast should start from a large pretrained model and keep the examination.</p>
+<h3 id="why-c">Why C++</h3>
+<p>A framework would do in ten lines what takes a few hundred here, and would hide everything worth learning. Andrej Karpathy made the same choice in llm.c, whose reference trainer for GPT-2 is about a thousand lines of plain C <a class="cite" href="#ref-5">[5]</a>. Our program is C++20 with the standard library alone, and it contains the forward pass, the gradients written by hand, the optimiser, a cache for fast generation, the simulator, three simple competitors and the scoring. The listings below are taken from the files that produced every number in the article, and the complete project is in the companion kit.</p>
+<figure id="fig-pipeline"><img src="img/pipeline.jpg" alt="The program from end to end. The model itself is the third stage; most of the work, and most of the risk of error, is in the first two and in the reading of the last." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The program from end to end. The model itself is the third stage; most of the work, and most of the risk of error, is in the first two and in the reading of the last.</figcaption></figure>
+
+<h2 id="2-the-market-behind-the-number">2. The market behind the number</h2>
+<p>Brazil plants corn more than once a year. The first crop goes into the ground around September and competes with soybeans for land. The second, still called <em>safrinha</em> (little harvest) although it long ago stopped being little, follows the soybean harvest from January and is collected from about June. In its survey of 15 December 2026 the supply agency Conab put the 2026/27 crop at 147.6 million tonnes, of which 113.25 million, or 77%, should come from the second crop <a class="cite" href="#ref-6">[6]</a>. The consequence for a forecaster is that the most important rain of the year falls between February and May, and that the harvest pressure on prices arrives in the middle of the year. Work on the growth of the second crop connects it with changes in seasonality and in the basis, the gap between local and futures prices <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>The four inputs of the model follow from this calendar. Crop estimates and weather speak about supply. Soybeans compete for land in the first crop, lead the way for the second and share buyers, freight and the exchange rate with corn. The SELIC rate is the cost of holding grain in a silo instead of selling it: at 13.75% a year, a bag worth R$ 65.92, the price of 23 December 2026, costs about 71 cents a month in forgone interest alone, before storage. The theory of storage has long tied that cost, and the level of inventories, to the shape of commodity futures curves <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-9">[9]</a>.</p>
+<h3 id="what-trades-on-b3-and-what-we-model">What trades on B3, and what we model</h3>
+<p>The corn contract at B3 has the ticker CCM. It represents 450 bags of 60 kg, is quoted in reais per bag with a tick of one cent, and expires in January, March, May, July, August, September and November, usually on the 15th <a class="cite" href="#ref-10">[10]</a>. No grain changes hands. At expiry the contract settles in cash against an average of the ESALQ/B3 corn indicator, a daily assessment of wholesale prices in the Campinas region of São Paulo state, collected between 9:00 and 17:00 <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>This article forecasts the indicator, and the choice needs an explanation. The natural target would be the futures price at B3, the Brazilian exchange. The terms of the B3 website do not allow its historical pages to be collected by automated means, so the futures history was left out rather than taken. The indicator is public, reaches back to 2004 and is the number to which every CCM contract converges at expiry. Between expiries the two differ, at present by a good deal: on 23 December 2026 the March 2027 contract closed at R$ 72.91 <a class="cite" href="#ref-12">[12]</a>, almost 11% above the indicator. Section 8 places that curve beside our forecast.</p>
+<p>The indicator is one assessed value a day, which changes the meaning of the other three quantities. Our weekly high is the highest daily value of the week and our weekly low is the lowest; neither is an intraday extreme. What stands in for the volume-weighted average price, or VWAP, is the plain mean of the daily values, because an assessment has no traded volume to weight with. The tables call it the weekly average (VWAP proxy). With a file of contract data, the same program would read true extremes and a true VWAP without any change to the model.</p>
+<h2 id="3-data-that-knows-its-own-date">3. Data that knows its own date</h2>
+<p>Most of the damage in financial machine learning is done before any model is trained, by data that knows something too early. The national crop figure for 2021/22 found today in a database is not the figure traders had in February 2022, when the season was still in the field. A model trained on the final number learns from a reader of the future, and its backtest, the rehearsal of its forecasts on past data, is fiction.</p>
+<figure id="fig-series"><img src="img/series.jpg" alt="Weekly corn and soybean prices and the SELIC target from August 2004 to December 2026. The shaded area is the ten-year window used by the shorter version of the model." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Weekly corn and soybean prices and the SELIC target from August 2004 to December 2026. The shaded area is the ten-year window used by the shorter version of the model.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Series and source</th>
+<th>Span used</th>
+<th>Enters the model as</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Corn</td>
+<td>ESALQ/B3 indicator, R$ per 60 kg bag, daily <a class="cite" href="#ref-11">[11]</a><a class="cite" href="#ref-13">[13]</a></td>
+<td>Aug 2004 to 23 Dec 2026, 5,578 days</td>
+<td>close, high, low, average</td>
+</tr>
+<tr>
+<td>Soybeans</td>
+<td>CEPEA/ESALQ Paraná indicator, R$ per 60 kg bag, daily <a class="cite" href="#ref-13">[13]</a></td>
+<td>Aug 2004 to Dec 2026, 5,572 days</td>
+<td>weekly change</td>
+</tr>
+<tr>
+<td>Interest rate</td>
+<td>SELIC target, central bank series 432 <a class="cite" href="#ref-13">[13]</a></td>
+<td>123 changes, last to 13.75% on 17 Sep 2026</td>
+<td>level and direction</td>
+</tr>
+<tr>
+<td>Crop</td>
+<td>Conab corn surveys, 95 dated releases <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-13">[13]</a></td>
+<td>Apr 2017 to 15 Dec 2026</td>
+<td>change on the previous season</td>
+</tr>
+<tr>
+<td>Weather</td>
+<td>NASA POWER daily rain and maximum temperature, 7 points in six states <a class="cite" href="#ref-14">[14]</a></td>
+<td>1991 to Dec 2026</td>
+<td>percentile of 28 days</td>
+</tr>
+</tbody>
+</table></div>
+<p>Ten years was our starting point. The table keeps more, because prices and interest rates are available further back and a language model is hungry; a version limited to ten years was trained as well, and Section 6 compares them. For 36 of the 95 crop surveys only the month of release was found, and those were dated the 15th. The dated surveys begin only in 2017, and for earlier weeks the model receives a symbol that means "unknown". It learns to live with the gap, which is better than being told a number that nobody had.</p>
+<p>The price series came from public copies on GitHub, which raises the question of whether a copy can be trusted. We compared the corn series with two independent copies, 6,191 daily comparisons in all, and found no difference, and its November 2026 average matches the published monthly figure. The interest rate was checked against six other copies. Six daily corn values in late November and early December 2026 were missing from every copy and were derived from published averages and daily changes; they are marked in the file, as are the December days taken from news reports of the indicator. The Cepea data are licensed for non-commercial use with attribution, so the companion kit contains the download and preparation scripts and not the price series itself.</p>
+<h3 id="one-function-stands-guard">One function stands guard</h3>
+<p>All slow series pass through a single function that returns the last value dated on or before a given day. Dates are dates of publication. For the crop that is the day of the survey, for the interest rate the day the new target takes effect.</p>
+<div class="code" role="group" aria-label="src/dataset.hpp listing"><div class="codebar"><span class="cl"><b>src/dataset.hpp</b><span class="cf"> · excerpt: the look-ahead guard</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/dataset.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/dataset.hpp (excerpt): the look-ahead guard</span>
+<span class="c">// Last value dated on or before d. This function is the look-ahead guard: every slow series goes through it.</span>
+<span class="k">inline</span> <span class="t">double</span> <span class="f">as_of</span>(<span class="k">const</span> <span class="t">Series</span>&amp; s, <span class="t">Day</span> d) {
+  <span class="k">auto</span> it = <span class="t">std</span>::<span class="f">upper_bound</span>(s.<span class="f">begin</span>(), s.<span class="f">end</span>(), d, [](<span class="t">Day</span> x, <span class="k">const</span> <span class="k">auto</span>&amp; p) { <span class="k">return</span> x &lt; p.first; });
+  <span class="k">return</span> it == s.<span class="f">begin</span>() ? NAN : <span class="t">std</span>::<span class="f">prev</span>(it)-&gt;second;
+}</code></pre></div>
+<figure id="fig-asof"><img src="img/asof.jpg" alt="The data allowed into a forecast made on a Friday, by date of publication. Weather is held back for seven days." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> The data allowed into a forecast made on a Friday, by date of publication. Weather is held back for seven days.</figcaption></figure>
+
+<p>Weather needed more thought, and our first version was wrong. It read the 28 days that end on the Friday of the forecast, as if a satellite product were on the desk the moment the rain stopped. It is not, so the window now ends a week earlier. The model size was then chosen again and the complete backtest repeated. For the eight starting dates of 2022 and 2023, for which we have both versions, the average error of the model, measured by the score explained in Section 7, rose from 9.61 to 9.77 reais once the week was taken away. It was worse on four dates and better on four. The effect is too small to separate from chance, but the rule does not depend on its size. The weather figures for recent years have also been revised since they were first published, and the small advantage of reading the revised values remains in our data.</p>
+<p>Rain and heat are averaged over seven growing areas, weighted by the corn output of their states, and expressed as a percentile of the same time of year between 1992 and 2020. A reading of 0.90 for heat means that nine in ten comparable periods were cooler.</p>
+<p>Two small liberties remain. The weights are those of the 2025/26 crop for the whole history, and the reference years run to 2020 even for earlier weeks. No price enters either of them.</p>
+<p>A test keeps the rest honest. It takes a past Friday, spoils every raw value that was not public on that day, builds the weekly records again from the files, and fails if any symbol or weather reading up to that Friday has moved. Our first test only removed later weeks from the finished table, and it passed while the weather mistake was there. The present one fails as soon as the seven-day delay is taken out. It is about thirty lines long and, in our view, worth more than any other test in the project.</p>
+<h3 id="a-trap-hidden-in-the-indicator">A trap hidden in the indicator</h3>
+<p>An average has a memory that a traded price lacks. In 1960 Holbrook Working showed that when a random walk is averaged within periods, the changes between consecutive averages are correlated even though nothing in the original series is predictable <a class="cite" href="#ref-15">[15]</a>. The effect reaches a correlation of 0.25 at most. The indicator is itself an average, taken each day over reported deals, and the changes of its weekly close show a correlation of 0.48 with those of the week before. Averaging alone cannot explain that much. We attribute the rest to slow reporting and slow negotiation in a physical market.</p>
+<p>This looks like money and mostly is not. A model can predict the direction of the indicator in the next week quite well simply by repeating the direction of the last one. Futures traders know the same thing, and the price of the contract already contains it. Every hit rate in this article must be read with that in mind.</p>
+<h2 id="4-from-numbers-to-eleven-words">4. From numbers to eleven words</h2>
+<p>A language model needs a vocabulary. Ours writes each week as a sentence of eleven tokens, always in the same order: the calendar, the interest rate, the crop, rain, heat, the position of the price against its own past year, and then five movements: soybeans, the corn close, the weekly average, the high and the low.</p>
+<figure id="fig-tokens"><img src="img/tokens.jpg" alt="The week of 14 December 2026 as the model reads it. Numbers on the tiles are token identifiers; the text below each tile gives the meaning of the bin and the observed value." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> The week of 14 December 2026 as the model reads it. Numbers on the tiles are token identifiers; the text below each tile gives the meaning of the bin and the observed value.</figcaption></figure>
+
+<p>The order carries an assumption. Because each token can see those before it, the corn return is predicted with the soybean change of the same week already known, and the high and the low are predicted with the close already known. In a simulation the model draws all of them in turn, so the chain rule holds and no future information is used. The market does not really decide in this order; it is merely a convenient way to write down a joint distribution.</p>
+<h3 id="bins-with-equal-numbers-of-weeks">Bins with equal numbers of weeks</h3>
+<p>Interest rates, crops and weather use fixed bins that a person can read. Price movements use quantiles: the sixteen bins of the weekly return are cut so that each holds one sixteenth of the training weeks. Two properties follow. A model that knows nothing gives each bin the same probability, so its loss on that token is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ln</mi><mo>⁡</mo><mn>16</mn><mo>=</mo><mn>2.77</mn></mrow><annotation encoding="application/x-tex">\ln 16 = 2.77</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">16</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">2.77</span></span></span></span>, and anything lower is something learned. The narrow bins fall where the market spends most of its time.</p>
+<p>The edges are computed from the training weeks alone. Computing them once from all the data is an easy mistake, and it leaks the volatility of the test period into the past.</p>
+<div class="code" role="group" aria-label="src/tokenizer.hpp listing"><div class="codebar"><span class="cl"><b>src/tokenizer.hpp</b><span class="cf"> · excerpt: a week becomes eleven integers</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/tokenizer.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/tokenizer.hpp (excerpt): a week becomes eleven integers</span>
+<span class="c">// Tokens of weeks [1, n): week 0 only supplies the previous close.</span>
+<span class="t">std</span>::<span class="t">vector</span>&lt;<span class="t">int</span>&gt; <span class="f">encode</span>(<span class="t">std</span>::<span class="t">span</span>&lt;<span class="k">const</span> <span class="t">Week</span>&gt; w) <span class="k">const</span> {
+  <span class="t">std</span>::<span class="t">vector</span>&lt;<span class="t">int</span>&gt; t;
+  <span class="t">std</span>::<span class="t">vector</span>&lt;<span class="t">double</span>&gt; closes{w[<span class="n">0</span>].close};
+  <span class="k">for</span> (<span class="t">size_t</span> i = <span class="n">1</span>; i &lt; w.<span class="f">size</span>(); ++i) {
+    <span class="k">auto</span> m = <span class="f">moves</span>(w[i - <span class="n">1</span>], w[i]);
+    <span class="k">const</span> <span class="t">int</span> week[SLOTS] = {<span class="f">cal</span>(w[i].monday), <span class="f">selic</span>(w[i].selic, w[i].selic_prev), <span class="f">crop</span>(w[i].crop_yoy),
+        kBase[RAIN] + <span class="t">std</span>::<span class="f">min</span>(<span class="n">4</span>, <span class="t">int</span>(w[i].rain_pct * <span class="n">5</span>)), kBase[HEAT] + <span class="t">std</span>::<span class="f">min</span>(<span class="n">2</span>, <span class="t">int</span>(w[i].heat_pct * <span class="n">3</span>)),
+        <span class="f">level</span>(<span class="f">log_dev</span>(closes)), <span class="f">quant</span>(SOY, m.soy), <span class="f">quant</span>(RET, m.ret), <span class="f">quant</span>(AVG, m.avg), <span class="f">quant</span>(HIGH, m.high), <span class="f">quant</span>(LOW, m.low)};
+    t.<span class="f">insert</span>(t.<span class="f">end</span>(), week, week + SLOTS);
+    closes.<span class="f">push_back</span>(w[i].close);
+  }
+  <span class="k">return</span> t;
+}</code></pre></div>
+<h3 id="reading-a-token-back">Reading a token back</h3>
+<p>Decoding has to turn bin number sixteen back into a price change. Using the centre of the bin would remove the tail, which is where the risk is. The program instead picks at random one of the real weekly changes that fell into that bin during training. The worst weeks of the history can therefore happen again, at about their historical frequency, and the model cannot invent a move that corn has never made. That is a limitation as well as a safeguard: a shock larger than any since 2004 is impossible in this simulation.</p>
+<p>The four prices are coded so that nonsense cannot be written. The high is stored as a distance above the greater of the close and the average, the low as a distance below the smaller of the two, and both distances are never negative. Whatever the network says, the low cannot exceed the close and the average cannot exceed the high.</p>
+<div class="code" role="group" aria-label="src/simulate.hpp listing"><div class="codebar"><span class="cl"><b>src/simulate.hpp</b><span class="cf"> · excerpt: coherent by construction</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/simulate.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/simulate.hpp (excerpt): coherent by construction</span>
+<span class="k">inline</span> <span class="t">Bar</span> <span class="f">make_bar</span>(<span class="t">double</span> prev, <span class="t">double</span> ret, <span class="t">double</span> avg, <span class="t">double</span> hi, <span class="t">double</span> lo) {
+  <span class="k">const</span> <span class="t">double</span> c = prev * <span class="t">std</span>::<span class="f">exp</span>(ret), v = c * <span class="t">std</span>::<span class="f">exp</span>(avg);
+  <span class="k">return</span> {c, <span class="t">std</span>::<span class="f">max</span>(c, v) * <span class="t">std</span>::<span class="f">exp</span>(hi), <span class="t">std</span>::<span class="f">min</span>(c, v) * <span class="t">std</span>::<span class="f">exp</span>(-lo), v};
+}</code></pre></div>
+<p>Two tokens are never predicted. The calendar is known, and the position of the price against its past year is arithmetic on prices already drawn. They are computed and fed to the model, and they do not count towards the loss.</p>
+<h2 id="5-the-transformer-small-enough-to-read">5. The transformer, small enough to read</h2>
+<p>The architecture is the decoder of 2017 <a class="cite" href="#ref-16">[16]</a> with four changes that later became common. Normalisation divides by the root mean square alone (RMSNorm) <a class="cite" href="#ref-17">[17]</a> and comes before each layer. Position enters as a rotation of queries and keys (RoPE), so that a score depends on the distance between two tokens and not on where they stand <a class="cite" href="#ref-18">[18]</a>. Attention looks back over a fixed window <a class="cite" href="#ref-19">[19]</a>. The feed-forward layer, 85 units wide, uses the smooth SiLU function in place of ReLU. As in the original, the output layer reuses the embedding table <a class="cite" href="#ref-20">[20]</a>, which here saves 3,328 parameters, the equivalent of 15% of the model.</p>
+<figure id="fig-arch"><img src="img/arch.jpg" alt="The architecture and its 22,912 parameters. The bars on the right show the size of the vocabulary of each slot. Percentages are rounded." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The architecture and its 22,912 parameters. The bars on the right show the size of the vocabulary of each slot. Percentages are rounded.</figcaption></figure>
+
+<p>Each token becomes a vector of 32 numbers. A second table of eleven rows adds the identity of the slot, so the network always knows whether it is reading rain or a return. Two identical blocks follow. Within a block, attention lets a token collect information from earlier ones, with weights produced by a softmax, the function that turns any set of scores into positive shares that add up to one,</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>z</mi><mi>t</mi></msub><mo>=</mo><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mi>t</mi><mo>−</mo><mi>W</mi><mo>+</mo><mn>1</mn></mrow><mi>t</mi></munderover><msub><mi>a</mi><mrow><mi>t</mi><mi>i</mi></mrow></msub><mtext> </mtext><msub><mi>v</mi><mi>i</mi></msub><mo separator="true">,</mo><mspace width="2em"/><msub><mi>a</mi><mrow><mi>t</mi><mi>i</mi></mrow></msub><mo>=</mo><msub><mrow><mi mathvariant="normal">softmax</mi><mo>⁡</mo></mrow><mi>i</mi></msub><mtext> ⁣</mtext><mrow><mo fence="true">(</mo><mfrac><mrow><msub><mi>q</mi><mi>t</mi></msub><mo>⋅</mo><msub><mi>k</mi><mi>i</mi></msub></mrow><msqrt><msub><mi>d</mi><mi>h</mi></msub></msqrt></mfrac><mo fence="true">)</mo></mrow><mo separator="true">,</mo></mrow><annotation encoding="application/x-tex">z_t = \sum_{i=t-W+1}^{t} a_{ti}\, v_i, \qquad a_{ti} = \operatorname{softmax}_i\!\left(\frac{q_t \cdot k_i}{\sqrt{d_h}}\right),</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.044em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:3.1332em;vertical-align:-1.3527em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.7806em;"><span style="top:-1.8557em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mathnormal mtight" style="margin-right:0.1389em;">W</span><span class="mbin mtight">+</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.3527em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">i</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">i</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mop"><span class="mop"><span class="mord mathrm">softmax</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:-0.1667em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.2528em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8572em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-2.8172em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
+c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
+c0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54
+c44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10
+s173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429
+c69,-144,104.5,-217.7,106.5,-221
+l0 -0
+c5.3,-9.3,12,-14,20,-14
+H400000v40H845.2724
+s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
+c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
+M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1828em;"><span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0315em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.93em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mpunct">,</span></span></span></span></span></div>
+<p>where <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi><mo>=</mo><mn>286</mn></mrow><annotation encoding="application/x-tex">W = 286</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">286</span></span></span></span> tokens, or 26 weeks, and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mi>h</mi></msub><mo>=</mo><mn>8</mn></mrow><annotation encoding="application/x-tex">d_h = 8</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">8</span></span></span></span> is the size of each of the four heads. In C++ the causal mask is not a matrix filled with minus infinity. It is a pair of loop bounds, and a token after <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> is simply never visited.</p>
+<div class="code" role="group" aria-label="src/model.hpp listing"><div class="codebar"><span class="cl"><b>src/model.hpp</b><span class="cf"> · excerpt: attention, forward</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/model.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/model.hpp (excerpt): attention, forward</span>
+<span class="k">const</span> <span class="t">int</span> lo = <span class="t">std</span>::<span class="f">max</span>(<span class="n">0</span>, t + <span class="n">1</span> - cfg.window);  <span class="c">// causal and sliding-window mask in one loop bound</span>
+<span class="t">T</span> best = -<span class="n">1e30</span>, z = <span class="n">0</span>;
+<span class="k">for</span> (<span class="t">int</span> i = lo; i &lt;= t; ++i) {
+  <span class="t">T</span> s = <span class="n">0</span>;
+  <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; dh; ++j) s += c.q[t * d + h * dh + j] * c.k[i * d + h * dh + j];
+  a[i] = s * scale; best = <span class="t">std</span>::<span class="f">max</span>(best, a[i]);
+}
+<span class="k">for</span> (<span class="t">int</span> i = lo; i &lt;= t; ++i) { a[i] = <span class="t">std</span>::<span class="f">exp</span>(a[i] - best); z += a[i]; }
+<span class="k">for</span> (<span class="t">int</span> i = lo; i &lt;= t; ++i) {
+  a[i] /= z;
+  <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; dh; ++j) c.z[t * d + h * dh + j] += a[i] * c.v[i * d + h * dh + j];
+}</code></pre></div>
+<h3 id="a-softmax-that-knows-the-grammar">A softmax that knows the grammar</h3>
+<p>A general language model must learn that a verb may follow a noun. Here the grammar is fixed: after the soybean token always comes the return token. The program uses this and normalises only over the part of the vocabulary that belongs to the next slot. The return is chosen among 16 candidates, never among 104, and no training effort is spent on learning the order of the columns.</p>
+<div class="code" role="group" aria-label="src/model.hpp listing"><div class="codebar"><span class="cl"><b>src/model.hpp</b><span class="cf"> · excerpt: softmax over one slot</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/model.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/model.hpp (excerpt): softmax over one slot</span>
+<span class="c">// Distribution of the next token, which belongs to the given slot.</span>
+<span class="k">void</span> <span class="f">probs</span>(<span class="k">const</span> <span class="t">T</span>* y, <span class="t">int</span> slot, <span class="t">T</span> temperature, <span class="t">T</span>* p) <span class="k">const</span> {
+  <span class="t">T</span> best = -<span class="n">1e30</span>, z = <span class="n">0</span>;
+  <span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; kSize[slot]; ++k) {
+    <span class="t">T</span> s = <span class="n">0</span>;
+    <span class="k">const</span> <span class="t">T</span>* row = &amp;w[emb_ + (kBase[slot] + k) * cfg.d];
+    <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; cfg.d; ++j) s += y[j] * row[j];
+    p[k] = s / temperature; best = <span class="t">std</span>::<span class="f">max</span>(best, p[k]);
+  }
+  <span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; kSize[slot]; ++k) { p[k] = <span class="t">std</span>::<span class="f">exp</span>(p[k] - best); z += p[k]; }
+  <span class="k">for</span> (<span class="t">int</span> k = <span class="n">0</span>; k &lt; kSize[slot]; ++k) p[k] /= z;
+}</code></pre></div>
+<h3 id="gradients-by-hand">Gradients by hand</h3>
+<p>Training needs the derivative of the loss with respect to all 22,912 weights. Frameworks produce it automatically. Writing it out once is the best way we know to understand what training does, and the hardest part is short. The derivative of a softmax with respect to its scores is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">∂</mi><msub><mi>a</mi><mi>i</mi></msub><mi mathvariant="normal">/</mi><mi mathvariant="normal">∂</mi><msub><mi>s</mi><mi>j</mi></msub><mo>=</mo><msub><mi>a</mi><mi>i</mi></msub><mo stretchy="false">(</mo><msub><mi>δ</mi><mrow><mi>i</mi><mi>j</mi></mrow></msub><mo>−</mo><msub><mi>a</mi><mi>j</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\partial a_i / \partial s_j = a_i(\delta_{ij} - a_j)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/</span><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0379em;">δ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0379em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">ij</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0361em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>. Multiplying by the incoming gradient gives, for each score, its weight times the difference between its own signal and the weighted average signal. That single line is the core of learning in attention: a past week whose contribution was better than average gets a higher score next time.</p>
+<div class="code" role="group" aria-label="src/model.hpp listing"><div class="codebar"><span class="cl"><b>src/model.hpp</b><span class="cf"> · excerpt: attention, backward</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/model.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/model.hpp (excerpt): attention, backward</span>
+<span class="k">const</span> <span class="t">T</span>* z = &amp;dz[t * d + h * dh];
+<span class="k">const</span> <span class="t">int</span> lo = <span class="t">std</span>::<span class="f">max</span>(<span class="n">0</span>, t + <span class="n">1</span> - cfg.window);
+<span class="t">T</span> mean = <span class="n">0</span>;
+<span class="k">for</span> (<span class="t">int</span> i = lo; i &lt;= t; ++i) {
+  <span class="t">T</span> s = <span class="n">0</span>;
+  <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; dh; ++j) { s += z[j] * c.v[i * d + h * dh + j]; dv[i * d + h * dh + j] += a[i] * z[j]; }
+  ds[i] = s; mean += a[i] * s;
+}
+<span class="k">for</span> (<span class="t">int</span> i = lo; i &lt;= t; ++i) {
+  <span class="k">const</span> <span class="t">T</span> u = a[i] * (ds[i] - mean) * scale;  <span class="c">// softmax Jacobian</span>
+  <span class="k">for</span> (<span class="t">int</span> j = <span class="n">0</span>; j &lt; dh; ++j) { dq[t * d + h * dh + j] += u * c.k[i * d + h * dh + j]; dk[i * d + h * dh + j] += u * c.q[t * d + h * dh + j]; }
+}</code></pre></div>
+<p>Handwritten derivatives are wrong until proven right. The model is a template on its number type, so the test builds it in double precision, moves 400 randomly chosen weights up and down by a small amount and compares the change in the loss with the computed gradient. The largest relative difference was <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>9.7</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>8</mn></mrow></msup></mrow><annotation encoding="application/x-tex">9.7 \times 10^{-8}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">9.7</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">8</span></span></span></span></span></span></span></span></span></span></span></span>. We would not have trusted a single result without this test, and an AI assistant that writes backward passes makes it more necessary, not less.</p>
+<h3 id="generating-without-repeating-the-work">Generating without repeating the work</h3>
+<p>Drawing 52 weeks means generating 572 tokens in sequence. Without care, each of them would recompute attention for the whole past. The usual remedy, the KV cache, is to keep the keys and values already computed. Because attention only reaches back 286 tokens, the store is a ring: the new token overwrites the oldest one, memory never grows, and the cost of a token is the same in December as in January.</p>
+<div class="code" role="group" aria-label="src/model.hpp listing"><div class="codebar"><span class="cl"><b>src/model.hpp</b><span class="cf"> · excerpt: the ring buffer, inside step()</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/model.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/model.hpp (excerpt): the ring buffer, inside step()</span>
+<span class="f">rope</span>(qkv.<span class="f">data</span>(), t, <span class="n">1</span>); <span class="f">rope</span>(qkv.<span class="f">data</span>() + d, t, <span class="n">1</span>);
+<span class="t">std</span>::<span class="f">copy_n</span>(&amp;qkv[d], d, &amp;c.k[l][(t % W) * d]);
+<span class="t">std</span>::<span class="f">copy_n</span>(&amp;qkv[<span class="n">2</span> * d], d, &amp;c.v[l][(t % W) * d]);</code></pre></div>
+<p>The slot is chosen by position modulo the window, and since rotation has already been applied when the key is stored, the order of the entries in memory does not matter. A test confirms that the cached path and the full pass give identical outputs.</p>
+<h2 id="6-training-and-the-discipline-of-stopping">6. Training, and the discipline of stopping</h2>
+<p>The loss is the average surprise of the model at the token that actually came, known as the negative log-likelihood (NLL):</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="script">L</mi><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munder><mo>∑</mo><mi>t</mi></munder><mi>log</mi><mo>⁡</mo><mi>p</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mi>t</mi></msub><mo>∣</mo><msub><mi>x</mi><mrow><mo>&lt;</mo><mi>t</mi></mrow></msub><mo stretchy="false">)</mo><mi mathvariant="normal">.</mi></mrow><annotation encoding="application/x-tex">\mathcal{L} = -\frac{1}{N}\sum_{t} \log p(x_t \mid x_{&lt;t}).</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.5714em;vertical-align:-1.25em;"></span><span class="mord">−</span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.9em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.25em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">p</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∣</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mrel mtight">&lt;</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1774em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">.</span></span></span></span></span></div>
+<p>Each training step takes eight random stretches of 40 consecutive weeks, computes the gradient and moves the weights with AdamW, the version of Adam that shrinks the weights separately from the gradient step <a class="cite" href="#ref-21">[21]</a>. The learning rate rises for the first tenth of the run to 0.002 and then falls along a cosine.</p>
+<div class="code" role="group" aria-label="src/train.hpp listing"><div class="codebar"><span class="cl"><b>src/train.hpp</b><span class="cf"> · excerpt: AdamW with gradient clipping</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/train.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/train.hpp (excerpt): AdamW with gradient clipping</span>
+<span class="k">void</span> <span class="f">step</span>(<span class="t">std</span>::<span class="t">vector</span>&lt;<span class="t">float</span>&gt;&amp; w, <span class="t">std</span>::<span class="t">vector</span>&lt;<span class="t">float</span>&gt;&amp; g, <span class="t">double</span> lr, <span class="t">double</span> clip = <span class="n">1.0</span>) {
+  <span class="t">double</span> norm = <span class="n">0</span>;
+  <span class="k">for</span> (<span class="t">float</span> x : g) norm += <span class="t">double</span>(x) * x;
+  <span class="k">const</span> <span class="t">float</span> scale = <span class="t">float</span>(<span class="t">std</span>::<span class="f">min</span>(<span class="n">1.0</span>, clip / (<span class="t">std</span>::<span class="f">sqrt</span>(norm) + <span class="n">1e-12</span>)));
+  ++t_;
+  <span class="k">const</span> <span class="t">float</span> a = <span class="t">float</span>(lr * <span class="t">std</span>::<span class="f">sqrt</span>(<span class="n">1</span> - <span class="t">std</span>::<span class="f">pow</span>(<span class="n">0.999</span>, t_)) / (<span class="n">1</span> - <span class="t">std</span>::<span class="f">pow</span>(<span class="n">0.9</span>, t_))), wd = <span class="t">float</span>(<span class="n">1</span> - lr * decay_);
+  <span class="k">for</span> (<span class="t">size_t</span> i = <span class="n">0</span>; i &lt; w.<span class="f">size</span>(); ++i) {
+    <span class="k">const</span> <span class="t">float</span> x = g[i] * scale;
+    m_[i] = <span class="n">0.9f</span> * m_[i] + <span class="n">0.1f</span> * x;
+    v_[i] = <span class="n">0.999f</span> * v_[i] + <span class="n">0.001f</span> * x * x;
+    w[i] = w[i] * wd - a * m_[i] / (<span class="t">std</span>::<span class="f">sqrt</span>(v_[i]) + <span class="n">1e-8f</span>);
+  }
+}</code></pre></div>
+<div class="code" role="group" aria-label="src/train.hpp listing"><div class="codebar"><span class="cl"><b>src/train.hpp</b><span class="cf"> · excerpt: the training loop</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/train.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/train.hpp (excerpt): the training loop</span>
+<span class="k">for</span> (<span class="t">int</span> s = <span class="n">1</span>; s &lt;= p.steps; ++s) {
+  <span class="t">std</span>::ranges::<span class="f">fill</span>(m.g, <span class="n">0.f</span>);
+  <span class="t">double</span> l = <span class="n">0</span>;
+  <span class="k">for</span> (<span class="t">int</span> b = <span class="n">0</span>; b &lt; p.batch; ++b) {
+    <span class="k">const</span> <span class="t">int</span> at = <span class="t">std</span>::uniform_int_distribution&lt;<span class="t">int</span>&gt;(<span class="n">0</span>, weeks - seq)(rng) * SLOTS;
+    l += m.<span class="f">loss</span>(tok.<span class="f">subspan</span>(at, <span class="t">size_t</span>(seq) * SLOTS), <span class="k">true</span>, &amp;rng) / p.batch;
+  }
+  <span class="k">for</span> (<span class="k">auto</span>&amp; x : m.g) x /= <span class="t">float</span>(p.batch);
+  <span class="k">const</span> <span class="t">int</span> warm = <span class="t">std</span>::<span class="f">max</span>(<span class="n">1</span>, p.steps / <span class="n">10</span>);
+  <span class="k">const</span> <span class="t">double</span> lr = s &lt; warm ? p.lr * s / warm : p.lr * (<span class="n">0.05</span> + <span class="n">0.95</span> * <span class="n">0.5</span> * (<span class="n">1</span> + <span class="t">std</span>::<span class="f">cos</span>(<span class="t">std</span>::numbers::pi * (s - warm) / (p.steps - warm + <span class="n">1</span>))));
+  opt.<span class="f">step</span>(m.w, m.g, lr);
+  avg = s == <span class="n">1</span> ? l : <span class="n">0.95</span> * avg + <span class="n">0.05</span> * l;
+  <span class="k">if</span> (p.eval_every &amp;&amp; (s % p.eval_every == <span class="n">0</span> || s == <span class="n">1</span>) &amp;&amp; log) <span class="f">log</span>(s, avg, valid ? <span class="f">valid</span>() : <span class="n">0</span>);
+}</code></pre></div>
+<h3 id="the-curve-every-beginner-should-draw">The curve every beginner should draw</h3>
+<p>The size of a large language model is usually limited by the computing budget, because text is plentiful. Research on that regime links the size of the model to the number of tokens, in roughly equal proportion <a class="cite" href="#ref-22">[22]</a>, and finds that repeating the same text up to about four times is nearly as good as fresh text <a class="cite" href="#ref-23">[23]</a>. Our case is the opposite. The training history up to 2018 holds some eight thousand tokens, and a step reads 3,520 of them, so the whole history has been seen after about two and a half steps. After one hundred steps the model has read each week roughly forty times.</p>
+<figure id="fig-overfit"><img src="img/overfit.jpg" alt="Training and validation loss of the larger test model over 800 steps. After about a hundred steps it improves only on the weeks it has already read." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Training and validation loss of the larger test model over 800 steps. After about a hundred steps it improves only on the weeks it has already read.</figcaption></figure>
+
+<p>To see the effect we trained a larger version, with 48,768 parameters, far past the point of use. On the long history the training loss fell from 1.97 to 0.61 in 800 steps. On the three years the model had not seen, the loss reached its lowest value, 1.63, at step 125, and then climbed to 2.33, which is worse than the untrained network. With ten years of history the turn came at step 100 and the end was worse still, at 2.44. A practitioner who looked only at the first curve would have shipped the worst model of the run with great confidence.</p>
+<p>Dropout, which silences a random 30% of the internal signals during training, slows the memorising of the training weeks without preventing it. Only the decision to stop prevents it.</p>
+<h3 id="choosing-the-size-without-touching-the-exam">Choosing the size without touching the exam</h3>
+<p>We compared three widths (16, 32 and 48), three run lengths (100, 160 and 240 steps) and two histories (from 2004, and the last ten years), with two random seeds each. That makes 36 small training runs, scored on 2019 to 2021 and on nothing later. The best average validation loss, 1.652, came from width 32, 240 steps and the long history. The 1.63 of the larger network above is not a fair rival: it is the lowest point of a single run, picked after seeing the whole curve, whereas each figure here is the loss at the end of a run whose length was fixed in advance, averaged over two seeds. On those terms the best result of width 48 was 1.674. The longest run tried was the best for the winning width, so a wider search might have gone a little further. The long history beat the ten-year one on average, 1.720 against 1.811, which is the usual outcome when a model is short of text.</p>
+<p>The gain on the token that matters most is modest. The return token scored 2.64 against the 2.77 of complete ignorance. Most of the drop in the total loss comes from two easy places: the average, the high and the low, which are largely settled once the close of the same week is known, and the heat symbol, which rarely changes from one week to the next. The crop symbol, unknown in most of the training weeks, was predicted worse after training than before it. This is a common way to be misled by a language model on financial data: the average loss looks excellent while the price is barely better than a guess.</p>
+<p>The final setting is therefore 22,912 parameters, 240 steps and three models that differ only in their random seed. The simulated paths are shared equally between them.</p>
+<h2 id="7-the-examination-five-years-the-model-had-not-seen">7. The examination: five years the model had not seen</h2>
+<p>A forecast without an error rate is an opinion. To obtain the rate, the program travels back to 31 December 2021, trains on what was known on that day, and writes the next 52 weeks. The same trained network then forecasts from three later dates in 2022, thirteen weeks apart, reading the weeks that have passed in the meantime without being trained on them. The program then moves to the next year and trains afresh. The twenty starting dates run to 25 September 2026, and the later ones are scored on the weeks that have already happened.</p>
+<figure id="fig-walk"><img src="img/walk.jpg" alt="The walk-forward design. Each row is trained once on the blue weeks and forecasts from four dates. Forecasts that run past December 2026 are scored on the weeks available." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> The walk-forward design. Each row is trained once on the blue weeks and forecasts from four dates. Forecasts that run past December 2026 are scored on the weeks available.</figcaption></figure>
+
+<p>Three versions of the small language model (SLM in the tables) are examined: the main one, with all inputs and the history from 2004; one restricted to the last ten years; and one that reads corn prices alone.</p>
+<p>Three simple competitors sit the same examination. The random walk draws past weekly changes at random, with their average removed. The seasonal rule draws them from the same time of year. The autoregression assumes that a fraction of the last change carries over into the next. Each of them also produces a cloud of paths, so each states a full range and can be judged in the same way as the model. The contest is not perfectly even. The rules use the last ten years and are estimated again at each of the twenty dates, because that costs nothing, while the network is trained once a year. In the examination the network writes 600 paths per date and the rules 2,000.</p>
+<p>Range forecasts need a score that rewards honesty about uncertainty. The continuous ranked probability score (CRPS) compares the whole cloud of simulated prices with the price that came <a class="cite" href="#ref-24">[24]</a>. It is in reais per bag, and for a forecast that is a single number it reduces to the absolute error.</p>
+<div class="code" role="group" aria-label="src/simulate.hpp listing"><div class="codebar"><span class="cl"><b>src/simulate.hpp</b><span class="cf"> · excerpt: exact for a finite sample</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/simulate.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/simulate.hpp (excerpt): exact for a finite sample</span>
+<span class="k">inline</span> <span class="t">double</span> <span class="f">crps</span>(<span class="t">std</span>::<span class="t">vector</span>&lt;<span class="t">double</span>&gt; v, <span class="t">double</span> y) {  <span class="c">// E|X-y| - E|X-X'|/2, exact for the sample</span>
+  <span class="t">std</span>::ranges::<span class="f">sort</span>(v);
+  <span class="k">const</span> <span class="t">double</span> n = <span class="t">double</span>(v.<span class="f">size</span>());
+  <span class="t">double</span> a = <span class="n">0</span>, b = <span class="n">0</span>;
+  <span class="k">for</span> (<span class="t">size_t</span> i = <span class="n">0</span>; i &lt; v.<span class="f">size</span>(); ++i) { a += <span class="t">std</span>::<span class="f">abs</span>(v[i] - y); b += v[i] * (<span class="n">2.0</span> * <span class="t">double</span>(i) + <span class="n">1</span> - n); }
+  <span class="k">return</span> a / n - b / (n * n);
+}</code></pre></div>
+<h3 id="the-result-the-simple-rules-win">The result: the simple rules win</h3>
+<p>The model did not win. Averaged over all starting dates and horizons, its score for the close was 7.67 reais a bag, against 6.67 for the random walk, which makes it 15% worse. It beat the random walk on 8 of the 20 starting dates, and the gap varies so much from date to date that its size is uncertain. What the examination shows is the absence of an advantage, not a precise penalty. The autoregression scored 6.77 and the seasonal rule 6.87. Among the three versions of the network, the one that read prices alone did best, at 7.02, and the one restricted to ten years did worst, at 8.12.</p>
+<figure id="fig-scores"><img src="img/scores.jpg" alt="Error of the probability forecast (CRPS, reais a bag, lower is better) of the weekly close for the three versions of the model and the three simple rules, by horizon. Twenty starting dates, 2022 to 2026." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Error of the probability forecast (CRPS, reais a bag, lower is better) of the weekly close for the three versions of the model and the three simple rules, by horizon. Twenty starting dates, 2022 to 2026.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Mean error of the close (MAPE)</th>
+<th style="text-align: right;">Weeks 1 to 4</th>
+<th style="text-align: right;">Weeks 5 to 13</th>
+<th style="text-align: right;">Weeks 14 to 26</th>
+<th style="text-align: right;">Weeks 27 to 52</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SLM, history from 2004</strong></td>
+<td style="text-align: right;">3.9%</td>
+<td style="text-align: right;">9.3%</td>
+<td style="text-align: right;">15.9%</td>
+<td style="text-align: right;">21.1%</td>
+</tr>
+<tr>
+<td>SLM, ten years</td>
+<td style="text-align: right;">3.9%</td>
+<td style="text-align: right;">9.1%</td>
+<td style="text-align: right;">14.6%</td>
+<td style="text-align: right;">22.9%</td>
+</tr>
+<tr>
+<td>SLM, prices only</td>
+<td style="text-align: right;">3.3%</td>
+<td style="text-align: right;">8.2%</td>
+<td style="text-align: right;">13.2%</td>
+<td style="text-align: right;">17.4%</td>
+</tr>
+<tr>
+<td>Random walk</td>
+<td style="text-align: right;">4.0%</td>
+<td style="text-align: right;">9.2%</td>
+<td style="text-align: right;">14.0%</td>
+<td style="text-align: right;">16.7%</td>
+</tr>
+<tr>
+<td>Seasonal resampling</td>
+<td style="text-align: right;">3.2%</td>
+<td style="text-align: right;">8.0%</td>
+<td style="text-align: right;">12.7%</td>
+<td style="text-align: right;">20.1%</td>
+</tr>
+<tr>
+<td>Autoregression</td>
+<td style="text-align: right;">3.4%</td>
+<td style="text-align: right;">8.6%</td>
+<td style="text-align: right;">13.6%</td>
+<td style="text-align: right;">16.4%</td>
+</tr>
+</tbody>
+</table></div>
+<p>We expected something of the kind from the published comparison cited in Section 1, in which deep networks trained from scratch also finished behind the rule that repeats the last price <a class="cite" href="#ref-4">[4]</a>. The table gives the mean absolute percentage error (MAPE) of the median path. Three observations explain more than the ranking does.</p>
+<p>The first is that the extra inputs did not help and probably hurt. The price-only network was better on 14 of the 20 starting dates, although the dates overlap and the average gap is close to what chance could produce. Crop, weather, soybeans and interest rates give the network more to say in every week and no more weeks to learn from. With about a thousand weeks, a coincidence between a wet March and a rising price looks like a law. This does not mean that rain is irrelevant to corn. It means that this sample cannot teach a flexible model how much it matters.</p>
+<p>The second is that the model expects prices to rise. From 2004 to 2026 corn gained almost 6% a year in reais, and the network absorbed that drift. Over the starting dates with a full year to score, its median path rose by 12% while the price fell by 6%, both as geometric averages. Beyond six months, its median forecast was on average about 17% too high. The random walk was spared this error because we had removed its trend by design.</p>
+<p>The third is that the calendar works, for a while. The seasonal rule, which knows nothing but the time of year, had the lowest error of the close up to six months ahead and called the direction of the week correctly about two times in three. It then failed at longer horizons, where it too carried an old trend forward.</p>
+<h3 id="direction-and-why-it-flatters">Direction, and why it flatters</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Direction of the week called correctly</th>
+<th style="text-align: right;">Weeks 1 to 4</th>
+<th style="text-align: right;">Weeks 5 to 13</th>
+<th style="text-align: right;">Weeks 14 to 26</th>
+<th style="text-align: right;">Weeks 27 to 52</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>SLM, history from 2004</strong></td>
+<td style="text-align: right;">51%</td>
+<td style="text-align: right;">59%</td>
+<td style="text-align: right;">56%</td>
+<td style="text-align: right;">54%</td>
+</tr>
+<tr>
+<td>SLM, ten years</td>
+<td style="text-align: right;">50%</td>
+<td style="text-align: right;">61%</td>
+<td style="text-align: right;">57%</td>
+<td style="text-align: right;">57%</td>
+</tr>
+<tr>
+<td>SLM, prices only</td>
+<td style="text-align: right;">64%</td>
+<td style="text-align: right;">56%</td>
+<td style="text-align: right;">57%</td>
+<td style="text-align: right;">58%</td>
+</tr>
+<tr>
+<td>Random walk</td>
+<td style="text-align: right;">51%</td>
+<td style="text-align: right;">58%</td>
+<td style="text-align: right;">48%</td>
+<td style="text-align: right;">50%</td>
+</tr>
+<tr>
+<td>Seasonal resampling</td>
+<td style="text-align: right;">74%</td>
+<td style="text-align: right;">63%</td>
+<td style="text-align: right;">63%</td>
+<td style="text-align: right;">66%</td>
+</tr>
+<tr>
+<td>Autoregression</td>
+<td style="text-align: right;">55%</td>
+<td style="text-align: right;">52%</td>
+<td style="text-align: right;">52%</td>
+<td style="text-align: right;">54%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The model called the direction of the week correctly between 51% and 59% of the time, depending on the horizon. That sounds like an edge until one notices that the price rose in 53% of the test weeks and that the model said "up" in 72% of them. The starting dates also overlap, so the 962 weekly calls contain only 260 different weeks. In the first week ahead, where the memory of the indicator should help most, the main network was right on 8 dates of 20, against 15 for both the autoregression and the seasonal rule. We regard its hit rates as close to a coin.</p>
+<h3 id="turning-errors-into-honest-ranges">Turning errors into honest ranges</h3>
+<p>The simulated paths give a range that should contain the price 80% of the time. In the examination it did so between 72% and 82% of the time.</p>
+<figure id="fig-calib"><img src="img/calib.jpg" alt="Left, the share of outcomes inside the 80% range. Right, the factor applied to the half-width of each range of the main model in the 2027 forecast." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Left, the share of outcomes inside the 80% range. Right, the factor applied to the half-width of each range of the main model in the 2027 forecast.</figcaption></figure>
+
+<p>The correction is simple. For each indicator and horizon we find the factor by which the half-width of the range would have had to be multiplied to contain 80% of the outcomes, and apply it to 2027. All of the factors lie between 0.93 and 1.16. The idea comes from conformal prediction, whose guarantees assume that past and future errors are interchangeable <a class="cite" href="#ref-25">[25]</a>. Market errors are not, so the adjustment is all we claim.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>SLM, mean error by indicator</th>
+<th style="text-align: right;">Weeks 1 to 4</th>
+<th style="text-align: right;">Weeks 5 to 13</th>
+<th style="text-align: right;">Weeks 14 to 26</th>
+<th style="text-align: right;">Weeks 27 to 52</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Close</td>
+<td style="text-align: right;">3.9%</td>
+<td style="text-align: right;">9.3%</td>
+<td style="text-align: right;">15.9%</td>
+<td style="text-align: right;">21.1%</td>
+</tr>
+<tr>
+<td>High</td>
+<td style="text-align: right;">3.2%</td>
+<td style="text-align: right;">9.1%</td>
+<td style="text-align: right;">15.9%</td>
+<td style="text-align: right;">21.3%</td>
+</tr>
+<tr>
+<td>Low</td>
+<td style="text-align: right;">3.4%</td>
+<td style="text-align: right;">8.9%</td>
+<td style="text-align: right;">15.4%</td>
+<td style="text-align: right;">20.7%</td>
+</tr>
+<tr>
+<td>Average (VWAP proxy)</td>
+<td style="text-align: right;">3.3%</td>
+<td style="text-align: right;">9.0%</td>
+<td style="text-align: right;">15.7%</td>
+<td style="text-align: right;">21.0%</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are the error rates attached to every number in the next section. For scale, the Australian government bureau ABARES reports an average error of 10% for its September price forecasts, against 19% for a naive rule <a class="cite" href="#ref-26">[26]</a>. Those are forecasts of average prices over a financial year, for several farm products together, and an average is easier to predict than the close of a single week. A study of US corn from 1975 to 2006 found that futures prices missed the harvest price by about 16% on average, no better than the cash price of the year before <a class="cite" href="#ref-27">[27]</a>. The figures give an order of magnitude; they do not rank anyone. Predicting grain prices a year ahead is hard for everybody. Studies that report errors of 1 or 2% usually predict the next day, and some do not say how a rule that repeats the last price would have done <a class="cite" href="#ref-28">[28]</a>.</p>
+<h2 id="8-the-52-weeks-of-2027-close-high-low-and-average">8. The 52 weeks of 2027: close, high, low and average</h2>
+<p>For the forecast itself the model is trained once more, on all 1,168 weeks up to 23 December 2026, and writes 3,000 paths for the following year. We kept the version with all the inputs, because it was the main model fixed before the examination. Its size, run length and history were chosen on the validation years; the price-only version was never compared there, which in hindsight was an omission. Switching to the price-only network now, after reading its better marks in the examination, would turn the examination into a second training set.</p>
+<figure id="fig-fan"><img src="img/fan.jpg" alt="The forecast for the weekly close of 2027. The diamonds are B3 futures prices of 23 December 2026 at their expiry. Paths that leave the vertical scale are cut at its edge." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> The forecast for the weekly close of 2027. The diamonds are B3 futures prices of 23 December 2026 at their expiry. Paths that leave the vertical scale are cut at its edge.</figcaption></figure>
+
+<p>The median path starts at R$ 66.71 in the first week of January, reaches R$ 72.83 in mid-July and ends the year at R$ 80.29, 22% above the last indicator. The range says much more. By the last week of December, the 80% range runs from R$ 60.8 to R$ 112.7, which is an honest description of how little is known about a grain price twelve months ahead. The range is lopsided because price changes compound: a doubling and a halving are moves of the same size to the model, but not in reais.</p>
+<p>The path should be read with the finding of Section 7 beside it. The model leaned upwards in the examination, by about 17% beyond six months, and nothing suggests that it has stopped. The economists polled by the central bank expect the SELIC rate to end 2027 at 12.75% <a class="cite" href="#ref-29">[29]</a>, which does not point by itself to a rise of a fifth in corn.</p>
+<p>In the table, each price is the median of the 3,000 paths and the figure after ± is the average error that the model made for that indicator at that horizon between 2022 and 2026. Because the error is an average, individual misses can be much larger. The prices are those of the indicator, in reais per 60 kg bag, and not of a futures contract.</p>
+<p>Errors and corrections were measured in four blocks of horizon, so both change in steps. The week of 28 December 2026, which the model also has to simulate, is the first week ahead. Week 4 of 2027 is therefore the fifth and already belongs to the second block, and week 52, the fifty-third, lies one week beyond the examination and takes the error of the last block. The range becomes narrower between the weeks of 21 and 28 June for the same reason. The step is a trace of the method; the model has not grown more certain.</p>
+<p>The column "B3 curve" is a line drawn between quoted expiries and is explained with the signal in Section 9. Signals in bold are at least five points away from even before rounding. None of the signals has been tested against past futures prices, and none is a recommendation.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th style="text-align: right;">Week</th>
+<th>Monday</th>
+<th style="text-align: right;">Close</th>
+<th>80% range of the close</th>
+<th style="text-align: right;">High</th>
+<th style="text-align: right;">Low</th>
+<th style="text-align: right;">Average (VWAP proxy)</th>
+<th style="text-align: right;">B3 curve</th>
+<th style="text-align: right;">Chance above it</th>
+<th>Signal (untested)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>4 Jan</td>
+<td style="text-align: right;">66.71 ±3.9%</td>
+<td>64.2 to 70.1</td>
+<td style="text-align: right;">67.11 ±3.2%</td>
+<td style="text-align: right;">65.95 ±3.4%</td>
+<td style="text-align: right;">66.52 ±3.3%</td>
+<td style="text-align: right;">67.28</td>
+<td style="text-align: right;">41%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>11 Jan</td>
+<td style="text-align: right;">67.14 ±3.9%</td>
+<td>63.8 to 71.2</td>
+<td style="text-align: right;">67.58 ±3.2%</td>
+<td style="text-align: right;">66.42 ±3.4%</td>
+<td style="text-align: right;">67.01 ±3.3%</td>
+<td style="text-align: right;">67.88</td>
+<td style="text-align: right;">41%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>18 Jan</td>
+<td style="text-align: right;">67.50 ±3.9%</td>
+<td>63.5 to 72.2</td>
+<td style="text-align: right;">67.97 ±3.2%</td>
+<td style="text-align: right;">66.82 ±3.4%</td>
+<td style="text-align: right;">67.40 ±3.3%</td>
+<td style="text-align: right;">68.48</td>
+<td style="text-align: right;">38%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>25 Jan</td>
+<td style="text-align: right;">67.85 ±9.3%</td>
+<td>62.8 to 73.8</td>
+<td style="text-align: right;">68.28 ±9.1%</td>
+<td style="text-align: right;">67.15 ±8.9%</td>
+<td style="text-align: right;">67.71 ±9.0%</td>
+<td style="text-align: right;">69.07</td>
+<td style="text-align: right;">38%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>1 Feb</td>
+<td style="text-align: right;">68.25 ±9.3%</td>
+<td>62.7 to 74.9</td>
+<td style="text-align: right;">68.68 ±9.1%</td>
+<td style="text-align: right;">67.48 ±8.9%</td>
+<td style="text-align: right;">68.12 ±9.0%</td>
+<td style="text-align: right;">69.67</td>
+<td style="text-align: right;">37%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>8 Feb</td>
+<td style="text-align: right;">68.45 ±9.3%</td>
+<td>62.5 to 76.2</td>
+<td style="text-align: right;">68.96 ±9.1%</td>
+<td style="text-align: right;">67.78 ±8.9%</td>
+<td style="text-align: right;">68.41 ±9.0%</td>
+<td style="text-align: right;">70.27</td>
+<td style="text-align: right;">36%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>15 Feb</td>
+<td style="text-align: right;">68.78 ±9.3%</td>
+<td>62.5 to 77.1</td>
+<td style="text-align: right;">69.28 ±9.1%</td>
+<td style="text-align: right;">68.05 ±8.9%</td>
+<td style="text-align: right;">68.67 ±9.0%</td>
+<td style="text-align: right;">70.86</td>
+<td style="text-align: right;">35%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td>22 Feb</td>
+<td style="text-align: right;">69.27 ±9.3%</td>
+<td>62.2 to 78.1</td>
+<td style="text-align: right;">69.78 ±9.1%</td>
+<td style="text-align: right;">68.49 ±8.9%</td>
+<td style="text-align: right;">69.14 ±9.0%</td>
+<td style="text-align: right;">71.46</td>
+<td style="text-align: right;">35%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td>1 Mar</td>
+<td style="text-align: right;">69.47 ±9.3%</td>
+<td>62.1 to 79.2</td>
+<td style="text-align: right;">69.97 ±9.1%</td>
+<td style="text-align: right;">68.79 ±8.9%</td>
+<td style="text-align: right;">69.40 ±9.0%</td>
+<td style="text-align: right;">72.06</td>
+<td style="text-align: right;">34%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td>8 Mar</td>
+<td style="text-align: right;">69.77 ±9.3%</td>
+<td>61.9 to 79.8</td>
+<td style="text-align: right;">70.23 ±9.1%</td>
+<td style="text-align: right;">68.95 ±8.9%</td>
+<td style="text-align: right;">69.63 ±9.0%</td>
+<td style="text-align: right;">72.65</td>
+<td style="text-align: right;">33%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td>15 Mar</td>
+<td style="text-align: right;">70.05 ±9.3%</td>
+<td>61.8 to 80.6</td>
+<td style="text-align: right;">70.57 ±9.1%</td>
+<td style="text-align: right;">69.34 ±8.9%</td>
+<td style="text-align: right;">69.98 ±9.0%</td>
+<td style="text-align: right;">72.81</td>
+<td style="text-align: right;">35%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td>22 Mar</td>
+<td style="text-align: right;">70.26 ±9.3%</td>
+<td>61.8 to 81.7</td>
+<td style="text-align: right;">70.79 ±9.1%</td>
+<td style="text-align: right;">69.61 ±8.9%</td>
+<td style="text-align: right;">70.22 ±9.0%</td>
+<td style="text-align: right;">72.64</td>
+<td style="text-align: right;">37%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">13</td>
+<td>29 Mar</td>
+<td style="text-align: right;">70.41 ±15.9%</td>
+<td>61.2 to 82.9</td>
+<td style="text-align: right;">70.94 ±15.9%</td>
+<td style="text-align: right;">69.68 ±15.4%</td>
+<td style="text-align: right;">70.27 ±15.7%</td>
+<td style="text-align: right;">72.46</td>
+<td style="text-align: right;">39%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">14</td>
+<td>5 Apr</td>
+<td style="text-align: right;">70.43 ±15.9%</td>
+<td>61.0 to 83.5</td>
+<td style="text-align: right;">71.04 ±15.9%</td>
+<td style="text-align: right;">69.87 ±15.4%</td>
+<td style="text-align: right;">70.46 ±15.7%</td>
+<td style="text-align: right;">72.29</td>
+<td style="text-align: right;">40%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">15</td>
+<td>12 Apr</td>
+<td style="text-align: right;">70.49 ±15.9%</td>
+<td>60.9 to 84.2</td>
+<td style="text-align: right;">71.08 ±15.9%</td>
+<td style="text-align: right;">69.89 ±15.4%</td>
+<td style="text-align: right;">70.47 ±15.7%</td>
+<td style="text-align: right;">72.11</td>
+<td style="text-align: right;">41%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">16</td>
+<td>19 Apr</td>
+<td style="text-align: right;">70.71 ±15.9%</td>
+<td>60.7 to 85.1</td>
+<td style="text-align: right;">71.28 ±15.9%</td>
+<td style="text-align: right;">70.06 ±15.4%</td>
+<td style="text-align: right;">70.71 ±15.7%</td>
+<td style="text-align: right;">71.94</td>
+<td style="text-align: right;">45%</td>
+<td><strong>Sell</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">17</td>
+<td>26 Apr</td>
+<td style="text-align: right;">70.99 ±15.9%</td>
+<td>60.8 to 86.2</td>
+<td style="text-align: right;">71.60 ±15.9%</td>
+<td style="text-align: right;">70.18 ±15.4%</td>
+<td style="text-align: right;">70.93 ±15.7%</td>
+<td style="text-align: right;">71.76</td>
+<td style="text-align: right;">46%</td>
+<td>Sell</td>
+</tr>
+<tr>
+<td style="text-align: right;">18</td>
+<td>3 May</td>
+<td style="text-align: right;">71.07 ±15.9%</td>
+<td>60.4 to 87.1</td>
+<td style="text-align: right;">71.66 ±15.9%</td>
+<td style="text-align: right;">70.36 ±15.4%</td>
+<td style="text-align: right;">71.03 ±15.7%</td>
+<td style="text-align: right;">71.59</td>
+<td style="text-align: right;">47%</td>
+<td>Sell</td>
+</tr>
+<tr>
+<td style="text-align: right;">19</td>
+<td>10 May</td>
+<td style="text-align: right;">71.30 ±15.9%</td>
+<td>60.3 to 87.9</td>
+<td style="text-align: right;">71.82 ±15.9%</td>
+<td style="text-align: right;">70.62 ±15.4%</td>
+<td style="text-align: right;">71.24 ±15.7%</td>
+<td style="text-align: right;">71.41</td>
+<td style="text-align: right;">49%</td>
+<td>Sell</td>
+</tr>
+<tr>
+<td style="text-align: right;">20</td>
+<td>17 May</td>
+<td style="text-align: right;">71.47 ±15.9%</td>
+<td>60.1 to 88.6</td>
+<td style="text-align: right;">72.11 ±15.9%</td>
+<td style="text-align: right;">70.72 ±15.4%</td>
+<td style="text-align: right;">71.42 ±15.7%</td>
+<td style="text-align: right;">71.35</td>
+<td style="text-align: right;">50%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">21</td>
+<td>24 May</td>
+<td style="text-align: right;">71.57 ±15.9%</td>
+<td>60.1 to 89.4</td>
+<td style="text-align: right;">72.12 ±15.9%</td>
+<td style="text-align: right;">70.74 ±15.4%</td>
+<td style="text-align: right;">71.52 ±15.7%</td>
+<td style="text-align: right;">71.36</td>
+<td style="text-align: right;">51%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">22</td>
+<td>31 May</td>
+<td style="text-align: right;">71.74 ±15.9%</td>
+<td>59.7 to 90.2</td>
+<td style="text-align: right;">72.29 ±15.9%</td>
+<td style="text-align: right;">70.89 ±15.4%</td>
+<td style="text-align: right;">71.60 ±15.7%</td>
+<td style="text-align: right;">71.37</td>
+<td style="text-align: right;">52%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">23</td>
+<td>7 Jun</td>
+<td style="text-align: right;">71.79 ±15.9%</td>
+<td>59.4 to 91.4</td>
+<td style="text-align: right;">72.47 ±15.9%</td>
+<td style="text-align: right;">70.99 ±15.4%</td>
+<td style="text-align: right;">71.74 ±15.7%</td>
+<td style="text-align: right;">71.39</td>
+<td style="text-align: right;">52%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">24</td>
+<td>14 Jun</td>
+<td style="text-align: right;">71.93 ±15.9%</td>
+<td>59.2 to 92.2</td>
+<td style="text-align: right;">72.61 ±15.9%</td>
+<td style="text-align: right;">71.21 ±15.4%</td>
+<td style="text-align: right;">71.88 ±15.7%</td>
+<td style="text-align: right;">71.40</td>
+<td style="text-align: right;">52%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">25</td>
+<td>21 Jun</td>
+<td style="text-align: right;">72.24 ±15.9%</td>
+<td>59.2 to 92.8</td>
+<td style="text-align: right;">72.73 ±15.9%</td>
+<td style="text-align: right;">71.43 ±15.4%</td>
+<td style="text-align: right;">72.08 ±15.7%</td>
+<td style="text-align: right;">71.41</td>
+<td style="text-align: right;">53%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">26</td>
+<td>28 Jun</td>
+<td style="text-align: right;">72.44 ±21.1%</td>
+<td>61.1 to 89.9</td>
+<td style="text-align: right;">73.12 ±21.3%</td>
+<td style="text-align: right;">71.66 ±20.7%</td>
+<td style="text-align: right;">72.46 ±21.0%</td>
+<td style="text-align: right;">71.43</td>
+<td style="text-align: right;">54%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">27</td>
+<td>5 Jul</td>
+<td style="text-align: right;">72.74 ±21.1%</td>
+<td>61.1 to 91.0</td>
+<td style="text-align: right;">73.38 ±21.3%</td>
+<td style="text-align: right;">71.93 ±20.7%</td>
+<td style="text-align: right;">72.70 ±21.0%</td>
+<td style="text-align: right;">71.44</td>
+<td style="text-align: right;">55%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">28</td>
+<td>12 Jul</td>
+<td style="text-align: right;">72.83 ±21.1%</td>
+<td>61.1 to 91.9</td>
+<td style="text-align: right;">73.51 ±21.3%</td>
+<td style="text-align: right;">72.12 ±20.7%</td>
+<td style="text-align: right;">72.78 ±21.0%</td>
+<td style="text-align: right;">71.47</td>
+<td style="text-align: right;">55%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">29</td>
+<td>19 Jul</td>
+<td style="text-align: right;">72.93 ±21.1%</td>
+<td>61.1 to 92.5</td>
+<td style="text-align: right;">73.64 ±21.3%</td>
+<td style="text-align: right;">72.26 ±20.7%</td>
+<td style="text-align: right;">72.85 ±21.0%</td>
+<td style="text-align: right;">71.59</td>
+<td style="text-align: right;">55%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">30</td>
+<td>26 Jul</td>
+<td style="text-align: right;">73.17 ±21.1%</td>
+<td>60.9 to 93.1</td>
+<td style="text-align: right;">73.86 ±21.3%</td>
+<td style="text-align: right;">72.40 ±20.7%</td>
+<td style="text-align: right;">73.07 ±21.0%</td>
+<td style="text-align: right;">71.70</td>
+<td style="text-align: right;">55%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">31</td>
+<td>2 Aug</td>
+<td style="text-align: right;">73.43 ±21.1%</td>
+<td>60.7 to 94.0</td>
+<td style="text-align: right;">73.98 ±21.3%</td>
+<td style="text-align: right;">72.52 ±20.7%</td>
+<td style="text-align: right;">73.28 ±21.0%</td>
+<td style="text-align: right;">71.82</td>
+<td style="text-align: right;">55%</td>
+<td>Buy</td>
+</tr>
+<tr>
+<td style="text-align: right;">32</td>
+<td>9 Aug</td>
+<td style="text-align: right;">73.75 ±21.1%</td>
+<td>60.7 to 94.7</td>
+<td style="text-align: right;">74.34 ±21.3%</td>
+<td style="text-align: right;">72.99 ±20.7%</td>
+<td style="text-align: right;">73.75 ±21.0%</td>
+<td style="text-align: right;">71.94</td>
+<td style="text-align: right;">55%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">33</td>
+<td>16 Aug</td>
+<td style="text-align: right;">74.25 ±21.1%</td>
+<td>60.5 to 95.7</td>
+<td style="text-align: right;">74.77 ±21.3%</td>
+<td style="text-align: right;">73.36 ±20.7%</td>
+<td style="text-align: right;">74.10 ±21.0%</td>
+<td style="text-align: right;">72.06</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">34</td>
+<td>23 Aug</td>
+<td style="text-align: right;">74.42 ±21.1%</td>
+<td>60.4 to 96.3</td>
+<td style="text-align: right;">74.98 ±21.3%</td>
+<td style="text-align: right;">73.62 ±20.7%</td>
+<td style="text-align: right;">74.35 ±21.0%</td>
+<td style="text-align: right;">72.18</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">35</td>
+<td>30 Aug</td>
+<td style="text-align: right;">74.62 ±21.1%</td>
+<td>60.4 to 96.8</td>
+<td style="text-align: right;">75.25 ±21.3%</td>
+<td style="text-align: right;">73.79 ±20.7%</td>
+<td style="text-align: right;">74.50 ±21.0%</td>
+<td style="text-align: right;">72.30</td>
+<td style="text-align: right;">57%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">36</td>
+<td>6 Sep</td>
+<td style="text-align: right;">74.98 ±21.1%</td>
+<td>60.5 to 97.5</td>
+<td style="text-align: right;">75.60 ±21.3%</td>
+<td style="text-align: right;">74.13 ±20.7%</td>
+<td style="text-align: right;">74.89 ±21.0%</td>
+<td style="text-align: right;">72.42</td>
+<td style="text-align: right;">57%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">37</td>
+<td>13 Sep</td>
+<td style="text-align: right;">75.20 ±21.1%</td>
+<td>60.2 to 98.3</td>
+<td style="text-align: right;">75.78 ±21.3%</td>
+<td style="text-align: right;">74.16 ±20.7%</td>
+<td style="text-align: right;">74.96 ±21.0%</td>
+<td style="text-align: right;">72.59</td>
+<td style="text-align: right;">57%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">38</td>
+<td>20 Sep</td>
+<td style="text-align: right;">75.58 ±21.1%</td>
+<td>60.2 to 99.3</td>
+<td style="text-align: right;">76.18 ±21.3%</td>
+<td style="text-align: right;">74.66 ±20.7%</td>
+<td style="text-align: right;">75.44 ±21.0%</td>
+<td style="text-align: right;">72.91</td>
+<td style="text-align: right;">57%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">39</td>
+<td>27 Sep</td>
+<td style="text-align: right;">75.69 ±21.1%</td>
+<td>60.3 to 99.9</td>
+<td style="text-align: right;">76.39 ±21.3%</td>
+<td style="text-align: right;">74.90 ±20.7%</td>
+<td style="text-align: right;">75.57 ±21.0%</td>
+<td style="text-align: right;">73.24</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">40</td>
+<td>4 Oct</td>
+<td style="text-align: right;">75.90 ±21.1%</td>
+<td>60.4 to 100.9</td>
+<td style="text-align: right;">76.54 ±21.3%</td>
+<td style="text-align: right;">75.08 ±20.7%</td>
+<td style="text-align: right;">75.85 ±21.0%</td>
+<td style="text-align: right;">73.56</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">41</td>
+<td>11 Oct</td>
+<td style="text-align: right;">76.34 ±21.1%</td>
+<td>60.5 to 101.9</td>
+<td style="text-align: right;">76.96 ±21.3%</td>
+<td style="text-align: right;">75.40 ±20.7%</td>
+<td style="text-align: right;">76.20 ±21.0%</td>
+<td style="text-align: right;">73.88</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">42</td>
+<td>18 Oct</td>
+<td style="text-align: right;">76.66 ±21.1%</td>
+<td>60.5 to 102.8</td>
+<td style="text-align: right;">77.42 ±21.3%</td>
+<td style="text-align: right;">75.90 ±20.7%</td>
+<td style="text-align: right;">76.60 ±21.0%</td>
+<td style="text-align: right;">74.20</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">43</td>
+<td>25 Oct</td>
+<td style="text-align: right;">77.10 ±21.1%</td>
+<td>60.5 to 103.9</td>
+<td style="text-align: right;">77.76 ±21.3%</td>
+<td style="text-align: right;">76.11 ±20.7%</td>
+<td style="text-align: right;">76.98 ±21.0%</td>
+<td style="text-align: right;">74.52</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">44</td>
+<td>1 Nov</td>
+<td style="text-align: right;">77.36 ±21.1%</td>
+<td>60.5 to 105.6</td>
+<td style="text-align: right;">77.96 ±21.3%</td>
+<td style="text-align: right;">76.46 ±20.7%</td>
+<td style="text-align: right;">77.24 ±21.0%</td>
+<td style="text-align: right;">74.84</td>
+<td style="text-align: right;">55%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">45</td>
+<td>8 Nov</td>
+<td style="text-align: right;">77.76 ±21.1%</td>
+<td>60.5 to 106.0</td>
+<td style="text-align: right;">78.31 ±21.3%</td>
+<td style="text-align: right;">76.87 ±20.7%</td>
+<td style="text-align: right;">77.54 ±21.0%</td>
+<td style="text-align: right;">75.17</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">46</td>
+<td>15 Nov</td>
+<td style="text-align: right;">78.09 ±21.1%</td>
+<td>61.0 to 107.2</td>
+<td style="text-align: right;">78.71 ±21.3%</td>
+<td style="text-align: right;">77.24 ±20.7%</td>
+<td style="text-align: right;">77.83 ±21.0%</td>
+<td style="text-align: right;">75.35</td>
+<td style="text-align: right;">56%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">47</td>
+<td>22 Nov</td>
+<td style="text-align: right;">78.24 ±21.1%</td>
+<td>60.8 to 108.3</td>
+<td style="text-align: right;">78.88 ±21.3%</td>
+<td style="text-align: right;">77.38 ±20.7%</td>
+<td style="text-align: right;">78.16 ±21.0%</td>
+<td style="text-align: right;">75.35</td>
+<td style="text-align: right;">57%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">48</td>
+<td>29 Nov</td>
+<td style="text-align: right;">78.55 ±21.1%</td>
+<td>60.9 to 109.2</td>
+<td style="text-align: right;">79.20 ±21.3%</td>
+<td style="text-align: right;">77.65 ±20.7%</td>
+<td style="text-align: right;">78.45 ±21.0%</td>
+<td style="text-align: right;">75.35</td>
+<td style="text-align: right;">57%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">49</td>
+<td>6 Dec</td>
+<td style="text-align: right;">79.14 ±21.1%</td>
+<td>61.0 to 110.1</td>
+<td style="text-align: right;">79.69 ±21.3%</td>
+<td style="text-align: right;">78.18 ±20.7%</td>
+<td style="text-align: right;">78.94 ±21.0%</td>
+<td style="text-align: right;">75.35</td>
+<td style="text-align: right;">58%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">50</td>
+<td>13 Dec</td>
+<td style="text-align: right;">79.24 ±21.1%</td>
+<td>60.9 to 110.7</td>
+<td style="text-align: right;">80.02 ±21.3%</td>
+<td style="text-align: right;">78.41 ±20.7%</td>
+<td style="text-align: right;">79.25 ±21.0%</td>
+<td style="text-align: right;">75.35</td>
+<td style="text-align: right;">59%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">51</td>
+<td>20 Dec</td>
+<td style="text-align: right;">80.06 ±21.1%</td>
+<td>60.8 to 111.8</td>
+<td style="text-align: right;">80.60 ±21.3%</td>
+<td style="text-align: right;">78.99 ±20.7%</td>
+<td style="text-align: right;">79.83 ±21.0%</td>
+<td style="text-align: right;">75.35</td>
+<td style="text-align: right;">59%</td>
+<td><strong>Buy</strong></td>
+</tr>
+<tr>
+<td style="text-align: right;">52</td>
+<td>27 Dec</td>
+<td style="text-align: right;">80.29 ±21.1%</td>
+<td>60.8 to 112.7</td>
+<td style="text-align: right;">80.91 ±21.3%</td>
+<td style="text-align: right;">79.37 ±20.7%</td>
+<td style="text-align: right;">80.19 ±21.0%</td>
+<td style="text-align: right;">75.35</td>
+<td style="text-align: right;">60%</td>
+<td><strong>Buy</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The complete file, with an 80% range for the high, the low and the average as well, and with the chance that each week closes above the one before, is in the companion kit.</p>
+<h2 id="9-from-probability-to-buy-or-sell">9. From probability to buy or sell</h2>
+<p>The first version of our signal was naive: buy when the chance of a higher weekly close exceeds one half. It produced 52 buys. A signal that never changes carries no information, and this one merely repeated the upward lean of the model once a week.</p>
+<p>The better question is what a position earns. Someone who buys a futures contract and holds it to expiry does not profit merely because the physical price rises. The profit is the difference between the settlement price and the price already agreed, and on 23 December the B3 market had agreed on R$ 72.91 for March, R$ 71.34 for May, R$ 71.45 for July, R$ 72.50 for September and R$ 75.35 for November <a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-30">[30]</a>. A forecast of R$ 70 in March is a rise from today and a reason to sell the March contract.</p>
+<p>The program therefore draws straight lines between the indicator and those five expiries, holds the last price flat to the end of the year, and counts the simulated closes that end above the line. More than half is a buy, less than half a sell. The count uses the paths as the model wrote them, before the correction of the ranges.</p>
+<div class="code" role="group" aria-label="src/main.cpp listing"><div class="codebar"><span class="cl"><b>src/main.cpp</b><span class="cf"> · excerpt: the signal</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy src/main.cpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// src/main.cpp (excerpt): the signal</span>
+<span class="c">// A futures position earns the difference between the price that comes and the price already agreed,</span>
+<span class="c">// so the signal compares the simulated closes with the curve, not with last week.</span>
+<span class="k">const</span> <span class="t">double</span> fair = <span class="f">implied</span>(curve, mon + <span class="n">4</span>);
+<span class="t">double</span> up = <span class="n">0</span>, above = <span class="n">0</span>;
+<span class="k">for</span> (<span class="k">auto</span>&amp; path : p) { up += path[k].close &gt; path[k - <span class="n">1</span>].close; above += path[k].close &gt; fair; }
+up /= <span class="t">double</span>(p.<span class="f">size</span>()); above /= <span class="t">double</span>(p.<span class="f">size</span>());</code></pre></div>
+<figure id="fig-signals"><img src="img/signals.jpg" alt="One tile for each week of 2027, with the chance of a close above the futures curve, the signal, which is untested, and the median close. The output of a teaching model, not a recommendation." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> One tile for each week of 2027, with the chance of a close above the futures curve, the signal, which is untested, and the median close. The output of a teaching model, not a recommendation.</figcaption></figure>
+
+<p>The result has a shape. The first 19 weeks, to mid-May, are sells: the curve asks for a rise of about 11% by March and only about one path in three goes that far. From 17 May the signals turn to buys, weak ones at first, and they grow stronger towards December as the median climbs away from the curve.</p>
+<p>Before anyone acts on the buys, one calculation is in order. If each median is corrected for the average bias that the model showed at that horizon in the examination, which means lowering it by 2% in the first weeks and by about 14% beyond six months, not a single buy survives. All 52 weeks become sells. We did not build that correction into the table, because it rests on one downward market and could be as wrong in the other direction. It does show how thin the evidence for the green half of Figure 11 is.</p>
+<p>The line is a yardstick, and nobody can trade at most of the prices on it. Our source gave no price for the January and August 2027 expiries, so the line passes over them. Before March it joins a physical price to a futures price. After mid-November it is flat only because we have no later price that we can identify; the same page shows one line at R$ 78.85 under a label that it does not explain, "CA MP" <a class="cite" href="#ref-30">[30]</a>, and if that is a later expiry the December buys are weaker than they look. Only the weeks that contain an expiry compare the forecast with a price that was really quoted.</p>
+<p>Two further cautions concern the rule itself. It counts how often the price ends above the line and not by how much. Because the simulated range is lopsided upwards, a week with a chance just under one half can still show an average gain for a buyer, so the weak signals say almost nothing. And a futures price is not a pure forecast. It can include a premium paid to those who carry the risk, whose size and sign are debated <a class="cite" href="#ref-8">[8]</a>. A gap between the model and the curve may therefore be that premium, or an error of the model, long before it is a mistake of the market.</p>
+<p>What the signals lack above all is a track record. A test would need the futures curve as it stood on each past date, and we do not have that history. The hit rates of Section 7 refer to the weekly direction of the indicator, which is a different question. Until that test exists, the honest label for the last column of the table is "untested".</p>
+<h2 id="10-limits-risk-and-the-rules">10. Limits, risk and the rules</h2>
+<p>The model knows five things about the world. It does not know the exchange rate, export parity, the Chicago price, freight, stocks, the ethanol plants that now buy corn in the Centre-West, or the news. The futures market knows all of them. One influence that matters for 2027 is outside its view in another sense: NOAA put the chance of a strong or very strong El Niño between January and March 2027 above 81% in December <a class="cite" href="#ref-31">[31]</a>, and the model sees that only through local rain and heat after they arrive. In Brazil the phenomenon usually brings more rain to the South and a greater risk of drought to the North and Northeast, with drier spells in parts of the Centre-West <a class="cite" href="#ref-32">[32]</a>, where most of the second crop grows.</p>
+<p>Five years of examination is also a short time. The twenty starting dates overlap, they cover one great fall of the price and the uneven recovery after it, and an unlucky or lucky year weighs heavily. Bailey, Borwein, López de Prado and Zhu showed how unreliable a simple hold-out becomes once many variants have been tried on it <a class="cite" href="#ref-33">[33]</a>. We tried few and chose them on earlier years, although the examination was run a second time after the weather correction of Section 3. We still regard the error rates as estimates with wide margins of their own.</p>
+<h3 id="before-a-signal-reaches-an-order">Before a signal reaches an order</h3>
+<p>A probability slightly above one half is not a trade. A CCM contract of 450 bags is worth about R$ 29,700 at the present indicator, and a move of one real a bag is R$ 450 for each contract. Against that stand fees, the spread of a contract that is thin beyond the first expiries, daily settlement of losses and margin that must be found on the day. The indicator is not the contract, so the basis can move against a correct forecast. A desk that wished to go further would test the strategy on contract prices, with costs, before discussing size.</p>
+<p>The output has a more natural use on a farm or in a feed mill, where the exposure already exists. The range matters there more than the arrow. A producer who sees how low the price goes in one simulation out of ten can decide how much of the crop to protect, whichever direction the model prefers, after subtracting the usual difference between Campinas and the local price.</p>
+<h3 id="what-supervisors-ask">What supervisors ask</h3>
+<p>Publishing buy and sell signals is a regulated subject in most places. In Brazil, CVM Resolution 20 defines the securities analyst and the analysis report, and requires registration of those who produce such reports professionally <a class="cite" href="#ref-34">[34]</a>. The definition is broad and includes studies that may influence an investment decision, so the label that an author chooses does not settle the question. In the European Union, the delegated regulation on investment recommendations asks that facts be separated from opinions and that forecasts be clearly labelled as such, with their material assumptions; for professional producers it adds the methodology, the meaning of "buy" and "sell" and a sensitivity analysis <a class="cite" href="#ref-35">[35]</a>. In the United States, the rules of the CFTC for commodity trading advisers prescribe a warning for hypothetical results: they are prepared with the benefit of hindsight and no representation is made that any account will achieve them <a class="cite" href="#ref-36">[36]</a>.</p>
+<p>This article is a technical study of how to train a model. The signals are its output, printed to show the method at work, and are not a recommendation to anyone.</p>
+<h2 id="11-build-it-then-break-it">11. Build it, then break it</h2>
+<p>The <a href="slm-corn-cpp-kit.zip">companion kit</a> builds with CMake and a C++20 compiler, and nothing else has to be installed for the model itself. The Cepea price files must be obtained separately, for the licensing reason given in Section 3; the README explains the format.</p>
+<div class="code" role="group" aria-label="Shell listing"><div class="codebar"><span class="cl"><b>Shell</b><span class="cf"> · 6 lines</span></span><span class="cr"><i>Shell</i><button type="button" class="copy" aria-label="Copy Shell code">Copy</button></span></div><pre tabindex="0"><code class="language-bash">cmake <span class="p">-S</span> . <span class="p">-B</span> build &amp;&amp; cmake <span class="p">--build</span> build
+./build/slm_tests            <span class="c"># ten checks, including the gradients</span>
+./build/slm tune             <span class="c"># 36 small runs, validation years 2019 to 2021</span>
+./build/slm curve            <span class="c"># the overfitting experiment</span>
+./build/slm backtest         <span class="c"># five refits, twenty starting dates</span>
+./build/slm forecast         <span class="c"># out/forecast_2027.csv</span></code></pre></div>
+<p>On a server processor with four cores at 2.1 GHz, one network trains in about 40 seconds on one core, the forecast of 2027 takes less than a minute and a half, and the full examination of five refits and three versions of the model takes about twelve minutes. No graphics card is involved.</p>
+<p>Four experiments teach more than another reading of the code. Remove the dropout and draw the curve of Section 6 again. Fit the quantile edges on the whole history and see whether the backtest improves for the wrong reason. Shuffle the order of the five price tokens and see whether the joint distribution survives. Finally, replace the indicator with contract prices from a licensed source, and measure how much of the hit rate disappears when the averaging does.</p>
+<p>A model of this size will not make anyone rich. It fits in the head, however, and that is rarer than it should be. Its main ideas, from causal attention to the refusal to look at the test years, are the same in models a million times larger.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is a technical study and is for information only. It is not intended as investment advice, an analysis report or a recommendation to buy or sell any asset. The forecasts, ranges, probabilities and signals are the output of a teaching model built on public data. The results are hypothetical, were prepared with the benefit of hindsight, include no trading costs, and do not indicate that any account will or is likely to achieve similar results. The ESALQ/B3 indicator is not the price of a futures contract. Market, crop and regulatory information is stated as read on 24 and 25 December 2026. The Cepea data are used with attribution under a licence for non-commercial use.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with more than two decades of experience across software architecture, machine learning systems, and trading and financial technology. The work of Alexandre at xCoreng focuses on low-latency trading systems and risk controls, market data platforms, and the design, evaluation and governance of AI models for financial institutions.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">19 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>AdamW</strong>: the usual optimiser for transformers, which adapts the step for each weight and shrinks the weights separately.</p><p><strong>Backtest</strong>: a rehearsal of a forecast on past data, using at each date only what was known then.</p><p><strong>Basis</strong>: the difference between a local physical price and a futures price.</p><p><strong>Calibration</strong>: agreement between stated and observed frequencies. If a range is said to hold the outcome 80% of the time, it should do so about eight times in ten.</p><p><strong>Causal attention</strong>: attention in which a token can only read earlier tokens.</p><p><strong>CCM</strong>: the ticker of the cash-settled corn contract at B3, for 450 bags of 60 kg.</p><p><strong>CRPS</strong>: continuous ranked probability score, the error of a whole probability forecast in the units of the variable. Lower is better.</p><p><strong>ESALQ/B3 indicator</strong>: the daily assessed corn price for the Campinas region, used in the cash settlement of CCM.</p><p><strong>KV cache</strong>: stored keys and values that allow a transformer to generate a new token without processing the past again.</p><p><strong>MAPE</strong>: mean absolute percentage error.</p><p><strong>NLL</strong>: negative log-likelihood, the surprise of a model at the symbol that came, in nats.</p><p><strong>Quantile bin</strong>: a range of values chosen so that every range holds the same number of observations.</p><p><strong>Random walk</strong>: the rule that the best forecast of every future price is the last one.</p><p><strong>RMSNorm</strong>: normalisation that divides a vector by its root mean square.</p><p><strong>RoPE</strong>: rotary position embedding, which encodes position by rotating queries and keys.</p><p><strong>Safrinha</strong>: the second corn crop of Brazil, planted after soybeans.</p><p><strong>SELIC</strong>: the policy interest rate of the Central Bank of Brazil.</p><p><strong>SLM</strong>: small language model.</p><p><strong>VWAP</strong>: volume-weighted average price. In this article, a plain weekly mean stands in for it.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">36 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Ansari, A. F. et al. <i>Chronos: Learning the Language of Time Series</i>. arXiv 2403.07815 (2024). <a href="https://arxiv.org/abs/2403.07815" rel="noopener">https://arxiv.org/abs/2403.07815</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Lu, Z. et al. <i>Small Language Models: Survey, Measurements, and Insights</i>. arXiv 2409.15790 (2024). <a href="https://arxiv.org/html/2409.15790v3" rel="noopener">https://arxiv.org/html/2409.15790v3</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Tan, M. et al. <i>Are Language Models Actually Useful for Time Series Forecasting?</i> NeurIPS (2024). <a href="https://arxiv.org/abs/2406.16964" rel="noopener">https://arxiv.org/abs/2406.16964</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Wang, L.; Zhang, B. <i>The Promise of Time-Series Foundation Models for Agricultural Forecasting</i>. arXiv 2601.06371 (2026). <a href="https://arxiv.org/html/2601.06371v2" rel="noopener">https://arxiv.org/html/2601.06371v2</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Karpathy, A. <i>llm.c</i>. GitHub. <a href="https://github.com/karpathy/llm.c" rel="noopener">https://github.com/karpathy/llm.c</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Conab. <i>Produção brasileira de grãos no ciclo 2026/27</i>, third survey (15 December 2026). <a href="https://www.gov.br/conab/pt-br/assuntos/noticias/producao-brasileira-de-graos-deve-registrar-365-3-milhoes-de-toneladas-no-ciclo-2026-27-segundo-a-conab" rel="noopener">https://www.gov.br/conab/pt-br/assuntos/noticias/producao-brasileira-de-graos-deve-registrar-365-3-milhoes-de-toneladas-no-ciclo-2026-27-segundo-a-conab</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Mattos, F.; Silveira, R. L. F. <i>The Effects of Brazilian Second (Winter) Corn Crop on Price Seasonality, Basis Behavior and Integration to International Market</i>. NCCC-134 Conference (2015), abstract. <a href="https://ideas.repec.org/p/ags/n13415/285840.html" rel="noopener">https://ideas.repec.org/p/ags/n13415/285840.html</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Fama, E. F.; French, K. R. <i>Commodity Futures Prices: Some Evidence on Forecast Power, Premiums, and the Theory of Storage</i>. Journal of Business 60(1) (1987). <a href="https://ideas.repec.org/a/ucp/jnlbus/v60y1987i1p55-73.html" rel="noopener">https://ideas.repec.org/a/ucp/jnlbus/v60y1987i1p55-73.html</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Gorton, G. B.; Hayashi, F.; Rouwenhorst, K. G. <i>The Fundamentals of Commodity Futures Returns</i>. NBER Working Paper 13249 (2007). <a href="https://www.nber.org/papers/w13249.pdf" rel="noopener">https://www.nber.org/papers/w13249.pdf</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>B3. <i>Cash-settled corn futures (CCM)</i>, contract specification. <a href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/commodities/ficha-do-produto-8AE490CA6D41D4C7016D45F3CB0A38F0.htm" rel="noopener">https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/commodities/ficha-do-produto-8AE490CA6D41D4C7016D45F3CB0A38F0.htm</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>B3 and Cepea. <i>Metodologia Milho</i>, method of the ESALQ/B3 corn indicator. <a href="https://b3.com.br/data/files/5B/80/CA/35/E3B929106EEC8429AC094EA8/Metodologia%20Milho.pdf" rel="noopener">https://b3.com.br/data/files/5B/80/CA/35/E3B929106EEC8429AC094EA8/Metodologia%20Milho.pdf</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Notícias Agrícolas. <i>Closing prices of B3 corn futures</i> (23 December 2026). <a href="https://www.noticiasagricolas.com.br/noticias/milho/433551-milho-sobe-em-chicago-com-vendas-americanas-acima-das-expectativas-e-b-3-encerra-semana-de-natal-em-alta.html" rel="noopener">https://www.noticiasagricolas.com.br/noticias/milho/433551-milho-sobe-em-chicago-com-vendas-americanas-acima-das-expectativas-e-b-3-encerra-semana-de-natal-em-alta.html</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Public data copies: Cepea daily indicators (CC BY-NC 4.0) in github.com/augustopbueno/agro_ml; dated Conab surveys in github.com/bruno-portfolio/dbt-agrobr; SELIC target, central bank series 432, in github.com/roobertoAlves/Advanced-dashboard-Bacen. Read on 24 December 2026.</span></li><li id="ref-14"><span class="rn">[14]</span><span>NASA Langley Research Center. <i>POWER Project</i>, daily meteorology, public archive. <a href="https://power.larc.nasa.gov/" rel="noopener">https://power.larc.nasa.gov/</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Working, H. <i>Note on the Correlation of First Differences of Averages in a Random Chain</i>. Econometrica (1960). <a href="https://www.econometricsociety.org/publications/econometrica/1960/10/01/note-correlation-first-differences-averages-random-chain" rel="noopener">https://www.econometricsociety.org/publications/econometrica/1960/10/01/note-correlation-first-differences-averages-random-chain</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Vaswani, A. et al. <i>Attention Is All You Need</i>. arXiv 1706.03762 (2017). <a href="https://arxiv.org/abs/1706.03762" rel="noopener">https://arxiv.org/abs/1706.03762</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Zhang, B.; Sennrich, R. <i>Root Mean Square Layer Normalization</i>. arXiv 1910.07467 (2019). <a href="https://arxiv.org/abs/1910.07467" rel="noopener">https://arxiv.org/abs/1910.07467</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Su, J. et al. <i>RoFormer: Enhanced Transformer with Rotary Position Embedding</i>. arXiv 2104.09864 (2021). <a href="https://ar5iv.labs.arxiv.org/html/2104.09864" rel="noopener">https://ar5iv.labs.arxiv.org/html/2104.09864</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Jiang, A. Q. et al. <i>Mistral 7B</i>. arXiv 2310.06825 (2023). <a href="https://arxiv.org/pdf/2310.06825" rel="noopener">https://arxiv.org/pdf/2310.06825</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Press, O.; Wolf, L. <i>Using the Output Embedding to Improve Language Models</i>. arXiv 1608.05859 (2016). <a href="https://arxiv.org/abs/1608.05859" rel="noopener">https://arxiv.org/abs/1608.05859</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Loshchilov, I.; Hutter, F. <i>Decoupled Weight Decay Regularization</i>. arXiv 1711.05101 (2017). <a href="https://arxiv.org/abs/1711.05101" rel="noopener">https://arxiv.org/abs/1711.05101</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Hoffmann, J. et al. <i>Training Compute-Optimal Large Language Models</i>. arXiv 2203.15556 (2022). <a href="https://arxiv.org/abs/2203.15556" rel="noopener">https://arxiv.org/abs/2203.15556</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Muennighoff, N. et al. <i>Scaling Data-Constrained Language Models</i>. arXiv 2305.16264 (2023). <a href="https://arxiv.org/pdf/2305.16264" rel="noopener">https://arxiv.org/pdf/2305.16264</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Gneiting, T.; Raftery, A. E. <i>Strictly Proper Scoring Rules, Prediction, and Estimation</i>. Journal of the American Statistical Association (2007), read as a technical report. <a href="https://apps.dtic.mil/sti/html/tr/ADA459827/index.html" rel="noopener">https://apps.dtic.mil/sti/html/tr/ADA459827/index.html</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Stocker, M. et al. <i>A Gentle Introduction to Conformal Time Series Forecasting</i>. arXiv 2511.13608 (2025). <a href="https://arxiv.org/html/2511.13608v1" rel="noopener">https://arxiv.org/html/2511.13608v1</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Pitts, N. <i>Summary of ABARES agricultural forecasting</i>. Australian Bureau of Agricultural and Resource Economics and Sciences (4 November 2019). <a href="https://www.agriculture.gov.au/abares/research-topics/agricultural-forecasting/summary-of-abares-agricultural-forecasting" rel="noopener">https://www.agriculture.gov.au/abares/research-topics/agricultural-forecasting/summary-of-abares-agricultural-forecasting</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Zulauf, C.; Rettig, N.; Roberts, M. <i>Do Futures Forecast the Future?</i> farmdoc daily (4):147 (7 August 2014). <a href="https://farmdocdaily.illinois.edu/2014/08/do-futures-forecast-the-future.html" rel="noopener">https://farmdocdaily.illinois.edu/2014/08/do-futures-forecast-the-future.html</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Yang, C.; Zhai, Y.; Liu, Z. <i>Enhancing corn industry sustainability through deep learning hybrid models for price volatility forecasting</i>. PLOS ONE (2025). <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC12148151" rel="noopener">https://pmc.ncbi.nlm.nih.gov/articles/PMC12148151</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Melhor Investimento. <i>Boletim Focus: Selic 2027 at 12.75%</i> (21 December 2026). <a href="https://melhorinvestimento.net/noticias/boletim-focus-selic-2027-1275" rel="noopener">https://melhorinvestimento.net/noticias/boletim-focus-selic-2027-1275</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Notícias Agrícolas. <i>Milho, B3, pregão regular</i>, table of daily closing prices by expiry (read on 25 December 2026). <a href="https://www.noticiasagricolas.com.br/cotacoes/milho/milho-b3-prego-regular" rel="noopener">https://www.noticiasagricolas.com.br/cotacoes/milho/milho-b3-prego-regular</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>CASRAI. <i>Report on the NOAA Climate Prediction Center outlook of 10 December 2026</i>. <a href="https://casrai.org/news/noaa-el-nino-record-odds-1-in-4-december-2026" rel="noopener">https://casrai.org/news/noaa-el-nino-record-odds-1-in-4-december-2026</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>INMET, National Institute of Meteorology of Brazil. <i>El Niño em 2026?</i> (26 March 2026). <a href="https://portal.inmet.gov.br/noticias/el-nino-em-2026" rel="noopener">https://portal.inmet.gov.br/noticias/el-nino-em-2026</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Bailey, D. H.; Borwein, J.; López de Prado, M.; Zhu, Q. J. <i>The Probability of Backtest Overfitting</i>. Journal of Computational Finance 20(4) (2017). <a href="https://scholarworks.wmich.edu/math_pubs/42" rel="noopener">https://scholarworks.wmich.edu/math_pubs/42</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Comissão de Valores Mobiliários. <i>Resolução CVM 20</i> (2021), consolidated text. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol020consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol020consolid.pdf</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>European Commission. <i>Delegated Regulation (EU) 2016/958</i>, presentation of investment recommendations, read in the United Kingdom archive copy. <a href="https://www.legislation.gov.uk/eur/2016/958/chapter/II" rel="noopener">https://www.legislation.gov.uk/eur/2016/958/chapter/II</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>US Commodity Futures Trading Commission. <i>17 CFR 4.41, advertising by commodity pool operators and commodity trading advisors</i>. <a href="https://www.ecfr.gov/current/title-17/chapter-I/part-4/subpart-D/section-4.41" rel="noopener">https://www.ecfr.gov/current/title-17/chapter-I/part-4/subpart-D/section-4.41</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Teaching a Small Language Model the Price of Corn · figures and companion kit by xCoreng Technologies. Results labelled as ours come from a teaching model and public data; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
