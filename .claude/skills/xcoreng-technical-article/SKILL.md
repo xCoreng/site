@@ -16,7 +16,7 @@ Reusable toolkit: versioned in the site repository xCoreng/site at `.claude/skil
 - Article language: formal technical English (technology + financial markets register), unless Alexandre asks otherwise. Talk to Alexandre in Portuguese.
 - Never infer pronouns for Alexandre; repeat the name instead.
 - Microsoft MVP period, if mentioned: 2019-2026 (seven consecutive years).
-- Show the LinkedIn post text and image to Alexandre for approval before publishing.
+- Publishing is automatic (Alexandre, 25 Dec 2026): once the final review passes, publish on the site and on LinkedIn without asking for approval (section 9.1).
 
 ## 0.1 Working method for EVERY request in this project (mandatory)
 These rules apply to every prompt Alexandre gives in this project, not only new articles.
@@ -111,7 +111,7 @@ Site navigation and article list (owned by the Site Navigation agent, spec in `.
 - After deploy, run the article URL through LinkedIn Post Inspector (https://www.linkedin.com/post-inspector/) and confirm the large card with the cover.
 
 ## 7. Deliver
-- Publish on the company site following `.copilot/ARTICLES.md` in xCoreng/site (path `/blog/articles/{GUID}/{slug}/`, blog listing card, og-cover, Pages deploy): work on a branch, open a PR, merge and deploy only with Alexandre's go-ahead. Canonical URL: https://xcoreng.com/blog/articles/<uuid>/<slug>/.
+- Publish on the company site following `.copilot/ARTICLES.md` in xCoreng/site (path `/blog/articles/{GUID}/{slug}/`, blog listing card, og-cover, Pages deploy): work on a branch, open a PR, then merge and deploy without asking once the final review passes (section 9.1). Canonical URL: https://xcoreng.com/blog/articles/<uuid>/<slug>/.
 - Optionally also publish a review copy as a Claude artifact (private until Alexandre shares it).
 - Save to project files `/mnt/project-files/<article-slug>/`: PDF, final Markdown, PNG figures, cover and `linkedin-cover-1200x627@2x.jpg`. Attach them in the reply.
 - Record the article URL in project memory (xcoreng-brand-and-publishing.md).
@@ -124,6 +124,18 @@ Photo: Alexandre's LinkedIn profile photo (round, with a thin cyan ring), used i
 - Company page admin: https://www.linkedin.com/company/112043924/admin/dashboard/ (page name xCor.Eng). Use Claude in Chrome on Alexandre's signed-in browser.
 - Format (approved by Alexandre, Dec 2026): ALWAYS an IMAGE post, never a link post. The image is `linkedin-cover-1200x627@2x.jpg` (the cover cropped to 1.91:1), so it shows full width and large in the feed. Link posts from the company page render only a small thumbnail, even with correct og tags.
 - Text structure: title line; one line on what xCoreng is publishing; a hook paragraph; 5 to 6 bullets (•) with concrete numbers; one line on what the paper includes (figures, sources); "Written by Alexandre Brandão Lustosa, Founder and CEO/CTO of xCoreng Technologies."; "Read the full paper: <xcoreng.com/blog URL>" (never the Claude artifact link); 8 to 10 hashtags ending in #xCoreng.
-- Workflow: get approval of the exact text and image; attach the image file in the reply; show the full post text in a code block so Alexandre can paste it; open the xCor.Eng composer. Auto mode blocks uploading files and deleting posts by script, so Alexandre attaches the image (image icon, Upload from computer, Next), publishes, and deletes any post himself.
+- The publish steps are in section 9.1.
 - A published post's image or preview cannot be changed: fixing it means deleting and republishing, which needs Alexandre's approval.
-- After publishing, ask for or confirm the post URL and record it in project memory.
+- After publishing, record every post URL in project memory.
+
+## 9.1 Automatic publication (Alexandre, 25 Dec 2026)
+Run every step without asking Alexandre to approve, attach, click or repost. Stop and report only if a review or check fails, or a sign-in, captcha or security prompt needs Alexandre.
+
+1. Site: branch, PR, merge, wait for the deploy, check the live article, its images and its card, then check the preview in LinkedIn Post Inspector (large card).
+2. Download the cover: trigger a download of the live `img/og-cover.jpg` (1200x627) as `xcoreng-<slug>-capa-1200x627.jpg`.
+3. xCor.Eng page: type the final text, remove the link preview, set Comment control to No one, attach the cover (Claude in Chrome cannot use the Windows file dialog: screenshot the live cover in a second tab and send it with upload_image to the file input; if the viewport is not exactly 1200x627, set that page's background to #070d24 first), check, Post.
+4. Repost on Alexandre's personal profile ("Share this post on your profile"), no text added, Comments Off.
+5. New post written from scratch on the personal profile with the same text and cover, Comments Off.
+6. Verify all three and their disabled comments, record the three links, report them in one message and resolve the thread.
+
+Comments are never allowed on any post. Deleting a published post still needs Alexandre's approval. With more than one Chrome connected, use the one of the last publication (Chrome e780 on 25 Dec 2026); ask only if it is not available.
