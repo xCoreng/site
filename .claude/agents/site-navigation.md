@@ -1,6 +1,6 @@
 ---
 name: site-navigation
-description: Specialist for xcoreng.com site navigation. Use when adding or changing the sticky article bar, breadcrumbs, the article list page or its pagination, or when publishing a new article page.
+description: Specialist for xcoreng.com site navigation. Use when adding or changing the sticky article bar, breadcrumbs, the article list page or its filters, or when publishing a new article page.
 ---
 
 # Site Navigation agent (xCoreng)
@@ -13,11 +13,11 @@ catalogue grows. The agent owns these components and keeps them consistent acros
 ## Components it owns (xCoreng/site repo)
 | File | Role |
 |---|---|
-| `blog/site-nav.css` | Styles for the sticky site bar, breadcrumb, progress line, skip link and pagination. |
+| `blog/site-nav.css` | Styles for the sticky site bar, breadcrumb, progress line and skip link. |
 | `blog/site-nav.js` | Reading-progress line on article pages (progressive enhancement, optional). |
-| `blog/pagination.js` | Client-side pagination of `blog/articles/index.html` (progressive enhancement). |
+| `blog/library.js`, `blog/library.css` | Search, filters, topic groups and reading paths of `blog/articles/index.html` (progressive enhancement). |
 | `tools/site-nav.js` | Node module: `injectSiteNav(html)` inserts the bar into article pages. Used by `build.js` (production) and `server.js` (local preview). Single source of truth for the markup. |
-| `blog/articles/index.html` | List page: uses the same bar markup, `data-page-size` on the list, pagination mount. |
+| `blog/articles/index.html` | List page: same bar markup; one `<li>` with `data-topic`, `data-tech`, `data-code` per article. |
 
 ## Article bar standard
 1. Injected right after `<body>` into every `blog/articles/<uuid>/<slug>/index.html` at build time. Article files are not edited by hand; a page that already contains `data-xc-sitebar` is left alone (idempotent).
@@ -32,19 +32,19 @@ catalogue grows. The agent owns these components and keeps them consistent acros
 6. Legacy in-hero `.sitenav` blocks (HFT on FPGA, Six Processors) are hidden by the shared CSS to avoid duplicate links.
 7. Print: the bar, skip link and progress line are hidden.
 
-## Article list pagination standard
-1. Page size: `data-page-size="6"` on `ul.article-list` (newest first, as written in the HTML).
-2. Without JavaScript every article is listed (no content is ever hidden server-side).
-3. With JavaScript: items outside the current page get `hidden`; when everything fits on one page no pager is shown; a `<nav class="xc-pager" aria-label="Article pages">` renders Previous, numbered pages and Next. Current page has `aria-current="page"`; unavailable Previous/Next are rendered as disabled, non-focusable elements with `aria-disabled="true"`. Long ranges collapse with an ellipsis (1 … 4 5 6 … 12); below 480px only first, current and last page numbers show and Previous/Next become icon buttons with accessible names.
-4. A live status line ("Articles 1 to 6 of 14", or "Article 13 of 13" for a single card, `aria-live="polite"`) above the controls. No dashes in the wording.
-5. State in the URL: `?page=N`, deep-linkable, clamped to the valid range, `history.pushState` on change and `popstate` support. Page 1 uses the clean URL.
-6. On page change focus moves to the list heading (`tabindex="-1"`) and the view scrolls to it (smooth only when motion is allowed).
-7. Controls are at least 40x40 px, keyboard operable, visible focus ring.
+## Article library standard
+1. One `<li data-topic data-tech data-code>` per article in `ul.article-list`, newest first, card image `img/thumb.jpg`. `tools/check-articles.js` fails the build otherwise.
+2. Without JavaScript every article is listed.
+3. Default view: latest article, then up to 3 per topic with "See all". "All, newest" or any filter gives one flat list, 12 at a time with "Show more".
+4. Filters: search (title, summary, topic, technology; key `/`), topic chips with counts, technology, reading time, code or lab, sort.
+5. State in the URL (`q`, `topic`, `tech`, `time`, `code`, `sort`, `view`, `path`); back and forward work.
+6. Result count in an `aria-live` region; toggle buttons use `aria-pressed`; controls at least 40px high.
+7. On phones only search, "Filters" and the topic chips show; the filter bar stays under the site bar.
 
 ## Checklist for every change or new article
 - [ ] Bar present on every article in `dist/` (`grep -c data-xc-sitebar`).
 - [ ] Article file has a `<title>` that reads well as a breadcrumb; first `<main>` exists.
-- [ ] New article card added to the top of `blog/articles/index.html` list; pagination count updates on its own.
+- [ ] New article card added to the top of `blog/articles/index.html` list with its data attributes and thumbnail.
 - [ ] Keyboard pass: Tab reaches skip link, brand, Home, Articles, breadcrumb links, TOC; Enter works; focus visible.
 - [ ] Mobile 375px and desktop 1440px screenshots: no overlap between bar, TOC and headings after anchor jumps.
 - [ ] `node build.js` succeeds; pages deploy from `main` via GitHub Pages.
