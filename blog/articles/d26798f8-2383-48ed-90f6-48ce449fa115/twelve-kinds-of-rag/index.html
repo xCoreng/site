@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Twelve Kinds of RAG: Which Retrieval Failure Each One Fixes</title>
+<meta name="description" content="Twelve kinds of retrieval-augmented generation explained by the failure each one repairs: Naive, Hierarchical, Graph, Contextual, Multimodal, Multi-Query, HyDE, Hybrid, Reranked, Corrective, Adaptive and Agentic RAG, with evidence, cost, limits and a lab that runs all twelve on one corpus.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="Twelve kinds of retrieval-augmented generation explained by the failure each one repairs: Naive, Hierarchical, Graph, Contextual, Multimodal, Multi-Query, HyDE, Hybrid, Reranked, Corrective, Adaptive and Agentic RAG, with evidence, cost, limits and a lab that runs all twelve on one corpus. Includes 16 figures, 12 code listings (Python), 4 tables, a downloadable Python lab with measured results, a review of regulation in eight jurisdictions, a decision guide and 63 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/d26798f8-2383-48ed-90f6-48ce449fa115/twelve-kinds-of-rag/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Twelve Kinds of RAG: Which Retrieval Failure Each One Fixes">
+<meta property="og:description" content="Twelve kinds of retrieval-augmented generation explained by the failure each one repairs: Naive, Hierarchical, Graph, Contextual, Multimodal, Multi-Query, HyDE, Hybrid, Reranked, Corrective, Adaptive and Agentic RAG, with evidence, cost, limits and a lab that runs all twelve on one corpus.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/d26798f8-2383-48ed-90f6-48ce449fa115/twelve-kinds-of-rag/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/d26798f8-2383-48ed-90f6-48ce449fa115/twelve-kinds-of-rag/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/d26798f8-2383-48ed-90f6-48ce449fa115/twelve-kinds-of-rag/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Twelve Kinds of RAG: Which Retrieval Failure Each One Fixes">
+<meta property="article:published_time" content="2026-12-25">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Twelve Kinds of RAG: Which Retrieval Failure Each One Fixes">
+<meta name="twitter:description" content="Twelve kinds of retrieval-augmented generation explained by the failure each one repairs: Naive, Hierarchical, Graph, Contextual, Multimodal, Multi-Query, HyDE, Hybrid, Reranked, Corrective, Adaptive and Agentic RAG, with evidence, cost, limits and a lab that runs all twelve on one corpus.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/d26798f8-2383-48ed-90f6-48ce449fa115/twelve-kinds-of-rag/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+@media print{footer{display:none!important}td code{white-space:normal}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of twelve stacks of glossy blocks in four colours linked by beams to a glowing question mark, beside the title Twelve Kinds of RAG: Which Retrieval Failure Each One Fixes and four panels: 12 kinds in 4 places, 12 kinds and 72 questions, score 0.49 to 0.62 with document titles in chunks, and published Recall@5 0.695 to 0.816 with reranking" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Twelve Kinds of RAG<span class="sub">Which Retrieval Failure Each One Fixes</span></h1>
+      <p>A guide for architects and technology leaders to the mechanism, evidence, cost and limits of Naive, Hierarchical, Graph, Contextual, Multimodal, Multi-Query, HyDE, Hybrid, Reranked, Corrective, Adaptive and Agentic RAG, with all twelve tested on one corpus of company filings.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 48 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-the-wrong-question">The question</a><a href="#2-the-baseline-naive-rag-and-eight-ways-to-test-it">Naive</a><a href="#3-changing-the-index">Index</a><a href="#4-changing-the-question">Query</a><a href="#5-changing-the-results">Results</a><a href="#6-changing-the-control-flow">Control</a><a href="#7-twelve-kinds-one-corpus">Lab results</a><a href="#8-what-each-one-costs">Cost</a><a href="#9-in-a-regulated-firm-the-index-is-a-record">Regulation</a><a href="#10-choosing-a-stack-and-knowing-when-to-stop">Choosing</a></div></nav>
+<main>
+<article>
+<p class="lead">Retrieval-augmented generation, or RAG, gives a language model passages to read before it answers. The technique now has many named variants, and a chart of them invites the question of which is best. That question has no answer, because the names do not describe rival products. Each one repairs a particular way in which a search can fail, and each sends a bill for the repair. This article takes twelve of them, explains what breaks and what is fixed, reads the published evidence for what it does and does not show, and then runs all twelve on the same small corpus of fictional company filings, with the same questions and the same model, so that the differences can be seen side by side.</p>
+<h2 id="1-the-wrong-question">1. The wrong question</h2>
+<p>Ask an assistant built on company filings for the revenue growth of one issuer in 2025, and it may answer that it cannot find the figure. The figure is there. It sits in a paragraph that says "the Company's revenue grew by 14.0 percent" and never says which company. The search engine and the model each did what they were built to do, and the user leaves with nothing.</p>
+<p>Now ask for the city where the largest supplier of that issuer has its registered office. The same assistant answers at once, in a confident tone, with the city of the issuer itself. This time it found half of the evidence, and the model filled in the rest.</p>
+<p>The first failure is solved in the index, before any question arrives. The second is solved by searching twice, or by following a link between two documents. A larger model alone repairs neither, and a team that treats "our RAG is not accurate" as a single problem will buy the wrong remedy for at least one of them.</p>
+<p>The names in circulation make this harder. An infographic credited to Hamza Abbas sets out eight kinds of RAG in eight boxes, each with a short "use when" line. It is a good teaching picture, and this article began with it. We add four kinds that repair failures its eight do not cover: Contextual, for passages that have lost their context; Multimodal, for answers that exist only in a chart or a table; HyDE, for questions worded unlike the documents; and Adaptive, for systems that spend the same effort on every question. Twelve is an editorial selection, since no official list exists and the taxonomies in the literature cut the field differently. One widely cited survey has three paradigms, naive, advanced and modular <a class="cite" href="#ref-1">[1]</a>, and a 2026 survey of agentic systems files Corrective and Adaptive as sub-types of Agentic <a class="cite" href="#ref-2">[2]</a>.</p>
+<figure id="fig-map"><img src="img/map.jpg" alt="The twelve kinds placed on the stage they change: the index, the question, the results, or a control loop over the whole road. Naive RAG is the road with nothing changed, and the four kinds marked ADDED are this article&#x27;s additions." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The twelve kinds placed on the stage they change: the index, the question, the results, or a control loop over the whole road. Naive RAG is the road with nothing changed, and the four kinds marked ADDED are this article&#x27;s additions.</figcaption></figure>
+
+<p>We sort them by the place in the pipeline where each one intervenes, because the place decides who does the work, when the cost is paid and what can be combined. Four kinds change the <em>index</em>, and are paid for when documents are loaded. Two change the <em>question</em>, two change the <em>results</em>, and three put a <em>control loop</em> around the whole path; those seven are paid for on every query. Naive RAG changes nothing and so serves as the reference point for the others. Sorted this way, the twelve stop being alternatives: a contextual index can be searched by a hybrid engine whose results are reranked, under the direction of an agent. Several can be combined in one system, and the sections below note where that pays.</p>
+<p>This is a companion to our earlier article, <a href="https://xcoreng.com/blog/articles/0da435bb-7e48-4947-86be-94bc6689537b/rag-explained/">Retrieval-Augmented Generation, Explained</a>, which walks through the basic pipeline stage by stage: parsing, chunking, embeddings, vector indexes, prompts and evaluation. We assume that ground here and do not repeat it. Readers short of time can take the results in sections 7 and 8 and the decision path in section 10, and return to an individual kind when it becomes relevant.</p>
+<h2 id="2-the-baseline-naive-rag-and-eight-ways-to-test-it">2. The baseline: Naive RAG, and eight ways to test it</h2>
+<p>One of the few production cases we found with published measurements uses plain dense retrieval. Manulife and its subsidiary John Hancock described a call-centre assistant, live since May 2024, that uses dense retrieval with acronym expansion in front of it. Over 26 weeks it handled 27,471 queries, and mean response time fell from 21.91 to 7.33 seconds, mostly after an engineering change to what was passed to the model. Of 1,302 rated answers, 52% received five stars for accuracy <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Naive RAG, the design it resembles, cuts documents into chunks, turns each chunk into a vector, turns the question into a vector, and gives the model the few chunks whose vectors lie closest. The term is slightly unfair to its origin. The paper that named RAG in 2020 trained the question encoder and the generator together <a class="cite" href="#ref-4">[4]</a>; what practitioners now call naive is a later simplification in which every model is used as delivered.</p>
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: the baseline that every other kind is compared with</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): the baseline that every other kind is compared with</span>
+<span class="k">def</span> <span class="f">naive</span>(w, q):
+    <span class="k">return</span> w.<span class="f">passages</span>(w.dense.<span class="f">search</span>(q, K))      <span class="c"># K = 5 nearest chunks</span></code></pre></div>
+<figure id="fig-naive"><img src="img/naive.jpg" alt="Naive RAG sends the five nearest chunks to the model. A chunk that says &quot;The Company&#x27;s revenue grew by 14.0 percent&quot; sits among many near twins, and none of them names its issuer." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Naive RAG sends the five nearest chunks to the model. A chunk that says &quot;The Company&#x27;s revenue grew by 14.0 percent&quot; sits among many near twins, and none of them names its issuer.</figcaption></figure>
+
+<p>The search is one line of code, over one index, with one model call per answer, and that leaves few points at which it can fail. What the baseline cannot do is notice its own mistakes. It always returns five chunks, whether or not any of them is relevant, and it judges relevance by overall similarity of meaning, which is a poor guide when the documents are templates. Filings by twelve issuers say nearly the same thing in nearly the same words, and what separates them is a name, a date or a code.</p>
+<p>To see which kinds repair which weaknesses, we built a corpus and asked it questions of eight classes. The issuers are invented: twelve companies with names such as Halvorne Freight and Tessaro Foods, each with an annual report, a quarterly release, a material fact notice, a term sheet for its notes and a chart page from an investor presentation. We invented them for two reasons. The usual public benchmark for this work, FinanceBench <a class="cite" href="#ref-5">[5]</a>, carries a non-commercial licence, and a model cannot have memorised companies that do not exist, so a right answer has to come from the retrieved text.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Class of question</th>
+<th style="text-align: left;">Example</th>
+<th style="text-align: left;">What makes it hard</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Direct</td>
+<td style="text-align: left;">In which city is the registered office of Halvorne Freight?</td>
+<td style="text-align: left;">Nothing. The control group</td>
+</tr>
+<tr>
+<td style="text-align: left;">Lost context</td>
+<td style="text-align: left;">What was the net debt to adjusted EBITDA of Halvorne Freight at the end of 2025?</td>
+<td style="text-align: left;">The passage says "the Company"</td>
+</tr>
+<tr>
+<td style="text-align: left;">Exact identifier</td>
+<td style="text-align: left;">What is the coupon of the notes with ISIN XS6473858755?</td>
+<td style="text-align: left;">One code among many that look alike</td>
+</tr>
+<tr>
+<td style="text-align: left;">Vocabulary gap</td>
+<td style="text-align: left;">How many people did Halvorne Freight lay off?</td>
+<td style="text-align: left;">The filing says "workforce optimisation programme"</td>
+</tr>
+<tr>
+<td style="text-align: left;">Multi-hop</td>
+<td style="text-align: left;">In which city is the registered office of its largest supplier?</td>
+<td style="text-align: left;">Two documents, and the second is known only after reading the first</td>
+</tr>
+<tr>
+<td style="text-align: left;">Whole corpus</td>
+<td style="text-align: left;">Which issuers reported a drought affecting operations in 2025?</td>
+<td style="text-align: left;">The answer is spread over several filings</td>
+</tr>
+<tr>
+<td style="text-align: left;">Chart</td>
+<td style="text-align: left;">What was the interest cover of Halvorne Freight in the first quarter?</td>
+<td style="text-align: left;">The values are drawn, not written</td>
+</tr>
+<tr>
+<td style="text-align: left;">Unanswerable</td>
+<td style="text-align: left;">What is the credit rating of Halvorne Freight?</td>
+<td style="text-align: left;">It is not in the corpus, and the right answer is to say so</td>
+</tr>
+</tbody>
+</table></div>
+<p>Each of the other kinds then changes one stage of the baseline. All share the text embedding model (bge-small-en-v1.5), the answer prompt and the generator, Qwen3-4B, a small open model running on an ordinary processor. Reranking and grading use a small web-trained cross-encoder (ms-marco-MiniLM-L6-v2), and charts use a page encoder (colSmol-256M) and a vision model (Qwen3-VL-2B). Section 7 gives the full results and their limits; until then we quote the lab only where it adds something to the published evidence. Some methods also pass more than five passages to the generator.</p>
+<p>In our lab the baseline answered 37 of the 72 test questions at least in part, declined 27 and gave a wrong answer to 8. All nine direct questions were right and all nine lost-context questions were missed, although both ask for a single fact from a single document. On multi-hop questions it tended to do the riskier thing and answer. Asked for the city of an issuer's largest supplier, it typically returned the city of the issuer itself, which did appear in the retrieved text. Do not stop at the baseline when passages do not name their subject, when questions turn on exact codes, or when an answer needs two documents.</p>
+<h2 id="3-changing-the-index">3. Changing the index</h2>
+<p>The kinds in this family do their work before any question is asked. For production this is attractive, because the cost is paid once per document however many users arrive, and the query path stays as short as the baseline. In exchange, a mistake is baked in until the next rebuild, and every derived index is another copy of the content that must obey the same access rules.</p>
+<h3 id="hierarchical-rag-when-the-answer-is-spread-over-a-long-document">Hierarchical RAG: when the answer is spread over a long document</h3>
+<p>Cut a five-hundred-page prospectus into chunks of a few hundred words and it loses its shape. No chunk contains the argument of a chapter, so a question about the argument has no good target. Hierarchical RAG restores the missing levels by writing summaries. RAPTOR, the reference design from Stanford, clusters chunks by similarity, asks a model to summarise each cluster, and repeats the process on the summaries until few remain <a class="cite" href="#ref-6">[6]</a>.</p>
+<figure id="fig-hierarchical"><img src="img/hierarchical.jpg" alt="Hierarchical RAG stores summaries above the chunks. The tree can be walked from the top or flattened into one pool, which the RAPTOR authors found consistently better, with a budget of 2,000 tokens, about 20 nodes." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Hierarchical RAG stores summaries above the chunks. The tree can be walked from the top or flattened into one pool, which the RAPTOR authors found consistently better, with a budget of 2,000 tokens, about 20 nodes.</figcaption></figure>
+
+<p>With regulated content, those summaries need watching. Each is a new statement written by a model, and in the RAPTOR study 4% of a sample of 150 summaries contained minor hallucinations <a class="cite" href="#ref-6">[6]</a>. A wrong summary in the index is worse than a wrong answer, because it will be retrieved again. We would let summaries guide the search and require that the final answer cite the original passages beneath them.</p>
+<p>How much does the tree buy? RAPTOR is often credited with a gain of 20 points on the QuALITY benchmark, where it reached 82.6% against 62.3% for the previous best system. The two systems also used different readers, however, GPT-4 in one case and a much older DeBERTa model in the other <a class="cite" href="#ref-6">[6]</a>. When the reader is held constant, on the QASPER set of questions about research papers, the gain over dense retrieval is between 1.8 and 4.5 points of F1, a score that balances completeness against false inclusions (our subtraction from their Table 3), which is still worth having. In a later comparison with a strong embedding model as the baseline, RAPTOR trailed plain dense retrieval on average, 48.8 against 57.0 <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>Anyone building one should also know that the infographic draws the search as a walk from the root to a leaf, which is one of two methods the RAPTOR authors tried, and the one they did not keep. Walking down the tree commits to a branch at every level, so an early mistake cannot be undone. Flattening the tree, so that chunks and summaries compete in one pool, performed consistently better in their tests, and it needs no special search engine at all:</p>
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: summaries and chunks live in one index</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): summaries and chunks live in one index</span>
+<span class="k">def</span> <span class="f">hierarchical</span>(w, q):
+    tree = w.<span class="f">tree</span>()                              <span class="c"># leaves + summaries + summaries of summaries</span>
+    <span class="k">return</span> [tree[i] <span class="k">for</span> i <span class="k">in</span> w._tree_dense.<span class="f">search</span>(q, K)]</code></pre></div>
+<p>In the lab the tree cost 30 model calls and about 15,000 tokens to build over 184 passages. It raised the score from 0.49 to 0.52. The gain came from two of the nine multi-hop questions, both asking who owns a trustee, where a summary had brought the two facts into one passage, and from one more vocabulary question. On whole-corpus questions, the task summaries are meant for, it scored 0.73 against 0.82 for the baseline. We would not build a tree for short documents, for questions that a single passage answers, or for content that changes often.</p>
+<h3 id="graph-rag-when-the-answer-is-a-relationship">Graph RAG: when the answer is a relationship</h3>
+<p>Two different systems answer to the name Graph RAG, and confusing them is expensive. The first builds a network of entities and passages and walks it, which is what the infographic draws. Its natural question is "Which group owns the trustee of these notes?", which no single passage in our corpus can answer: the term sheet names the trustee and a separate register names its owner. Similarity search finds the first document, because it mentions the issuer, and has no reason to look for the second, which does not. A graph goes from the notes to the trustee, and from the trustee to its owner.</p>
+<p>The second system, published by Microsoft Research under the name GraphRAG, also extracts entities, but then groups them into communities and writes a summary of each, in order to answer questions about a whole corpus such as "what are the main themes?" <a class="cite" href="#ref-8">[8]</a>.</p>
+<figure id="fig-graph"><img src="img/graph.jpg" alt="Graph RAG names two different systems. One walks from the Halvorne Freight notes to their trustee and on to its owner; the other summarises communities of entities to answer questions about the whole corpus." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Graph RAG names two different systems. One walks from the Halvorne Freight notes to their trustee and on to its owner; the other summarises communities of entities to answer questions about the whole corpus.</figcaption></figure>
+
+<p>Microsoft's paper compared its system with vector RAG on corpora of about 1 and 1.7 million tokens, using a language model as the judge. The graph won on comprehensiveness in 72% to 83% of comparisons and on diversity in 62% to 82%. Vector RAG was the most direct in all of them, and simple factual lookup was not tested <a class="cite" href="#ref-8">[8]</a>. We read the paper as good evidence for the use it was designed for, and as no evidence that graphs make answers more accurate. A graph can also make a system less cautious. In a systematic comparison published at KDD 2026, plain RAG handled 96.01% of the unanswerable questions correctly and community-based GraphRAG 80.07% <a class="cite" href="#ref-9">[9]</a>, a loss that matters where a wrong answer costs more than no answer.</p>
+<p>Our own implementation is of the first type and sits at the cheap end of the range. It recognises capitalised names and codes with a rule, links each to the passages that mention it, and ranks passages with personalised PageRank, a random walk that starts from the entities in the question. No model is called to build it.</p>
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: vector search supplies the entry points, the graph does the walking</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): vector search supplies the entry points, the graph does the walking</span>
+<span class="k">def</span> <span class="f">graph</span>(w, q):
+    <span class="k">return</span> w.<span class="f">passages</span>(w.<span class="f">graph</span>().<span class="f">search</span>(q, w.dense.<span class="f">search</span>(q, K), K))</code></pre></div>
+<p>In the lab the graph needed no model calls and lifted the score to 0.57. Most of that came from a place we had not aimed it at: all nine exact-identifier questions were answered, against four for the baseline, because an ISIN is an entity and the walk goes straight to the passages that mention it. On multi-hop questions, its intended territory, it answered one of nine. The walk reached the second document but often ranked it below the five-passage cut.</p>
+<p>Construction cost separates the variants more than anything else. Per million tokens, a study from New York University Shanghai reports 0.68 hours and no model cost for the lightest method, and 1.72 hours and USD 13.19 for GraphRAG <a class="cite" href="#ref-10">[10]</a>. Microsoft has since described LazyGraphRAG, which postpones the model calls until a question arrives and is reported to cost the same to index as vector RAG <a class="cite" href="#ref-11">[11]</a>. Then there is maintenance. Companies are renamed, merged and delisted, and entity resolution, deciding that two spellings are one issuer, is where most of the work goes. Our companion article on <a href="https://xcoreng.com/blog/articles/0690a914-343a-4a55-add5-6916f97c5cb4/neo4j-recommendations-fraud-graph-algorithms/">Neo4j in the decision path</a> covers that ground.</p>
+<p>Whether the expense is justified for walking between facts depends on the baseline. The Shanghai study compared dense retrieval with five graph and tree methods. On three sets of multi-hop questions the best of the five led by an average of 27.23 points, while on general questions the difference was close to zero <a class="cite" href="#ref-10">[10]</a>. The words "best of the five" matter: with an agent doing the searching on HotpotQA, two of the five scored below dense retrieval. A team at AWS found something more surprising. On a biomedical knowledge base, writing the one-hop relationships of each entity into its document as plain text gave better results than combining vector search with the graph, with a first-hit rate of 0.697 against 0.651 <a class="cite" href="#ref-12">[12]</a>. Before buying a graph database, it is worth checking whether a few extra sentences per document would do.</p>
+<h3 id="contextual-rag-when-a-passage-forgets-where-it-came-from">Contextual RAG: when a passage forgets where it came from</h3>
+<p>The claim most widely quoted for contextual retrieval is "67% fewer errors", and it needs unpacking. The method, described by Anthropic in September 2024, addresses the failure that opened this article. Filings are written for people who hold the whole document, so they say "the Company", "the period" and "the notes", and once the text is cut into chunks those words point at nothing. The remedy is to ask a model to read the whole document and write a sentence or two that situates each chunk, then to store that context with the chunk before both the vector and the keyword index are built <a class="cite" href="#ref-13">[13]</a>.</p>
+<figure id="fig-contextual"><img src="img/contextual.jpg" alt="Contextual RAG adds a model-written sentence that situates each chunk (issuer, document, period) before embedding and BM25. In Anthropic&#x27;s tests on non-financial corpora, the top-20 retrieval failure rate fell from 5.7% to 3.7%, 2.9% and 1.9% as each part was added." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Contextual RAG adds a model-written sentence that situates each chunk (issuer, document, period) before embedding and BM25. In Anthropic&#x27;s tests on non-financial corpora, the top-20 retrieval failure rate fell from 5.7% to 3.7%, 2.9% and 1.9% as each part was added.</figcaption></figure>
+
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: the generated sentence is stored in front of the chunk</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): the generated sentence is stored in front of the chunk</span>
+<span class="k">def</span> <span class="f">contextual</span>(w, q):
+    w.<span class="f">contexts</span>()                                 <span class="c"># one model call per chunk, at indexing time</span>
+    ids = w.ctx_dense.<span class="f">search</span>(q, K)
+    <span class="k">return</span> [<span class="f">Passage</span>(w.chunks[i].title, w.ctx_texts[i], (w.chunks[i].id,)) <span class="k">for</span> i <span class="k">in</span> ids]</code></pre></div>
+<p>Anthropic reported that the share of queries whose evidence was missing from the top 20 fell from 5.7% to 3.7% with contextual embeddings, to 2.9% when the keyword index was contextual as well, and to 1.9% with reranking on top <a class="cite" href="#ref-13">[13]</a>. The 67% is the distance from the first of those figures to the last. It therefore measures retrieval failures, which are not the same as wrong answers. It also belongs to four techniques together, and the corpora were code, fiction and scientific papers.</p>
+<p>In the lab this was one of the clearest effects. All nine lost-context questions were answered, against none for the baseline, and the score rose to 0.62. It did nothing for identifiers or multi-hop questions, which fail for other reasons. The price was 184 model calls and about 67,000 tokens at indexing time for twelve small issuers. A control that puts the document title in front of each chunk, with no model call at all, also answered all nine lost-context questions and also scored 0.62. Our titles are clean and name the issuer and the period, which real file names often do not. Even so, putting the title in front is the first thing we would try.</p>
+<p>On financial documents the only independent test we found shows a smaller effect, with Recall@5 (the share of the needed evidence found among the first five results) rising from 0.587 to 0.615 for dense search and from 0.695 to 0.717 for hybrid search <a class="cite" href="#ref-14">[14]</a>. Those documents were short and were indexed whole, which leaves less context to lose. A small academic test on a nutrition corpus found contextual retrieval about level with a cheaper method called late chunking, which embeds a whole document before cutting it, an nDCG@5 of 0.317 against 0.309 <a class="cite" href="#ref-15">[15]</a>.</p>
+<h3 id="multimodal-rag-when-the-answer-was-never-text">Multimodal RAG: when the answer was never text</h3>
+<p>An investor presentation shows interest cover as four bars. Text extraction keeps the caption, "interest cover by quarter", and discards the bars. The search then finds the right page and the model reports, correctly, that the page does not say.</p>
+<p>The first thing to check is whether the picture is needed. When the source is a structured filing in XBRL, the machine-readable format that regulators in several countries require, the numbers behind the chart already exist as data, and reading them there is cheaper and safer than reading a picture. Where no such data exists, Multimodal RAG indexes the image itself. ColPali, published at ICLR 2025, passes an image of the page through a vision model, keeps about 1,024 small vectors, one for each patch of the page, and compares each word of the question with every patch <a class="cite" href="#ref-16">[16]</a>.</p>
+<figure id="fig-multimodal"><img src="img/multimodal.jpg" alt="Text extraction keeps the caption of a chart and loses its bars, while a page image is cut into about 1,024 patches that are matched to the words of the question. The price is storage: 257.5 KB per page against 8.60 KB for the text vectors of the same page." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Text extraction keeps the caption of a chart and loses its bars, while a page image is cut into about 1,024 patches that are matched to the words of the question. The price is storage: 257.5 KB per page against 8.60 KB for the text vectors of the same page.</figcaption></figure>
+
+<p>All those vectors take space: 257.5 KB per page against 8.60 KB for text vectors in the ColPali study, although pooling neighbouring patches removes two thirds of the vectors and keeps 97.8% of the quality <a class="cite" href="#ref-16">[16]</a>. In our pipeline the images supplement the text and do not replace it. They are used to find the page; the generator receives a transcription of the chart made at indexing time, not the image.</p>
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: two page images join three text chunks</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): two page images join three text chunks</span>
+<span class="k">def</span> <span class="f">multimodal</span>(w, q):
+    pages, _ = w.<span class="f">pages</span>().<span class="f">search</span>(q, <span class="n">2</span>)            <span class="c"># late interaction over page images</span>
+    text = [i <span class="k">for</span> i <span class="k">in</span> w.dense.<span class="f">search</span>(q, K) <span class="k">if</span> i <span class="k">not</span> <span class="k">in</span> pages][:K - <span class="t">len</span>(pages)]
+    seen = [<span class="f">Passage</span>(w.chunks[i].title, w._read[i], (w.chunks[i].id,)) <span class="k">for</span> i <span class="k">in</span> pages]
+    <span class="k">return</span> w.<span class="f">passages</span>(text) + seen</code></pre></div>
+<p>In the lab this was the only pipeline to answer chart questions, and it answered all nine. The price was elsewhere. Two page images took the place of two text passages, so identifier questions fell from four of nine to three and whole-corpus lists from 0.82 to 0.72, for a total of 0.59. Reading the twelve charts took 12 calls to a small vision model at indexing time.</p>
+<p>Across the ten tasks of its benchmark ColPali averaged 81.3 on nDCG@5, a measure of ranking quality, against 67.0 for the best text pipeline. On the one task made of financial reports the margin was much thinner: 65.8 against 62.7 for optical character recognition followed by plain keyword search <a class="cite" href="#ref-16">[16]</a>. Two later benchmarks built for finance show how much depends on the questions. In FinRAGBench-V, whose questions lean toward charts and tables, the visual retriever ColQwen2 found the right page in the top ten for 86% to 90% of questions, and the best text retriever for 36% to 43% <a class="cite" href="#ref-17">[17]</a>. In FinMRAGBench, built from 723 annual reports with questions that mostly need several documents, the same retriever managed 42%, and the authors blame reports that share a template and therefore look alike <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>Finding the page also leaves half of the task undone, because something still has to read it. In FinRAGBench-V the best one answered 58% of the Chinese questions and 69% of the English ones correctly even with a strong retriever in front <a class="cite" href="#ref-17">[17]</a>.</p>
+<h2 id="4-changing-the-question">4. Changing the question</h2>
+<p>The second family leaves the documents alone and works on what the user typed. No index is rebuilt, so it is easy to add, and that ease explains some of its popularity. The evidence is less kind to it than its reputation suggests. Search engines have expanded queries automatically for decades, and the standard textbook warns of query drift, with the example of a search about copper mines that slides toward documents about Chile <a class="cite" href="#ref-19">[19]</a>.</p>
+<h3 id="multi-query-rag-when-one-wording-is-not-enough">Multi-Query RAG: when one wording is not enough</h3>
+<p>The infographic recommends Multi-Query for questions that are "vague or very broad". We agree about vague. People rarely choose the same word for the same thing, and a classic study by Furnas and colleagues found that two people naming an object agreed less than 20% of the time <a class="cite" href="#ref-20">[20]</a>. Multi-Query RAG answers by asking several ways at once: a model rewrites the question, each version is searched, and the lists are merged. RAG-Fusion is the best-known form, and uses the rank-based merge explained in section 5 <a class="cite" href="#ref-21">[21]</a>.</p>
+<figure id="fig-multiquery"><img src="img/multiquery.jpg" alt="Multi-Query RAG searches with several wordings of one question and fuses the lists. In one industry test, Hit@10 went from 51.30% to 47.83% after reranking and truncation, with the best of three prompts." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Multi-Query RAG searches with several wordings of one question and fuses the lists. In one industry test, Hit@10 went from 51.30% to 47.83% after reranking and truncation, with the best of three prompts.</figcaption></figure>
+
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: the original question always keeps its own list</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): the original question always keeps its own list</span>
+<span class="k">def</span> <span class="f">multi_query</span>(w, q):
+    <span class="k">return</span> w.<span class="f">passages</span>(<span class="f">rrf</span>([w.dense.<span class="f">search</span>(x, WIDE) <span class="k">for</span> x <span class="k">in</span> [q] + <span class="f">rewrites</span>(w, q)])[:K])</code></pre></div>
+<p>Broad is another matter. A question about every filing in the corpus is not answered by asking it in four ways, because no wording brings twelve issuers into five slots. Summaries and agents are the tools for that. A better use, in our view, is splitting a compound question into its parts, so that "compare the leverage of these two issuers" becomes two searches.</p>
+<p>As for evidence, the paper usually cited for the method, written at Infineon, reports no retrieval metric. It says that answers were more comprehensive in the judgement of its author, that some drifted off topic, and that response time grew from 19.52 to 34.62 seconds <a class="cite" href="#ref-21">[21]</a>. More useful is a negative result from Dell Technologies in 2026, whose support system already had hybrid search and reranking. Adding query fusion lowered the share of questions with a correct document in the top ten under all three prompts tried, in the mildest case from 51.30% to 47.83% <a class="cite" href="#ref-22">[22]</a>. Fusion did find more relevant documents, but the reranker and the cut to ten then removed the benefit. On financial questions, multi-query with fusion reached a Recall@5 of 0.640, above dense search at 0.587 and below ordinary hybrid search at 0.695 <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>In the lab Multi-Query scored 0.48, a shade below the baseline's 0.49. Compared question by question, the rewrites improved two answers and worsened three, too few to call a difference, and the price was certain: two model calls per question in place of one and about twice the time.</p>
+<h3 id="hyde-when-the-question-does-not-look-like-the-answer">HyDE: when the question does not look like the answer</h3>
+<p>Suppose the search began with a guess at the answer. A question and the passage that answers it are different kinds of text, and an embedding model may place them far apart, so HyDE, short for hypothetical document embeddings, has a model write a plausible answer first and searches with that. The draft may be wrong. It is used only to find real passages that resemble it, and is then discarded <a class="cite" href="#ref-23">[23]</a>.</p>
+<figure id="fig-hyde"><img src="img/hyde.jpg" alt="HyDE searches with a drafted answer, which lands nearer to the filings than the question does, and then throws the draft away. An invented figure can pull the search to the wrong issuer; on 23,088 financial questions Recall@5 was 0.544, against 0.587 for plain dense search." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> HyDE searches with a drafted answer, which lands nearer to the filings than the question does, and then throws the draft away. An invented figure can pull the search to the wrong issuer; on 23,088 financial questions Recall@5 was 0.544, against 0.587 for plain dense search.</figcaption></figure>
+
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: the draft is embedded as a document, not as a question</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): the draft is embedded as a document, not as a question</span>
+<span class="k">def</span> <span class="f">hyde</span>(w, q):
+    fake = w.llm.<span class="f">chat</span>(<span class="s">f"Write a short passage from a company filing that answers the question below. Two sentences.\n\nQuestion: {q}"</span>, <span class="n">90</span>)
+    v = w.dense.<span class="f">model</span>().<span class="f">encode</span>(fake, normalize_embeddings=<span class="k">True</span>)
+    <span class="k">return</span> w.<span class="f">passages</span>(w.dense.<span class="f">rank_vec</span>(v, K))</code></pre></div>
+<p>Filings are hard ground for this idea. The draft will contain a number, the number will be invented, and an embedding does not know which words of a sentence to distrust. On 23,088 questions over financial documents HyDE scored below plain dense search, 0.544 against 0.587 <a class="cite" href="#ref-14">[14]</a>, and a separate study on the same data agrees on the direction <a class="cite" href="#ref-24">[24]</a>.</p>
+<p>In the lab HyDE was the weakest of the retrieval changes, at 0.46. Identifier questions fell from four of nine to two. A draft written around an ISIN that the model knows nothing about reads like every other term sheet, so the search loses the one token that mattered.</p>
+<p>Its reputation dates from 2022, when the published results were striking: HyDE raised an untrained encoder from 44.5 to 61.3 on a standard web search test, level with a fine-tuned one <a class="cite" href="#ref-23">[23]</a>. The word that matters is untrained. Weller and colleagues later tested 11 expansion techniques on 12 datasets with 24 retrieval models and found a strong negative correlation between the quality of the retriever and the gain from expansion: weak models improve and strong ones get worse <a class="cite" href="#ref-25">[25]</a>. On a set of financial questions in that study, the change ran from a gain of 4.7 points for an older encoder to a loss of 4.1 for a more modern one. Another group asked whether the drafts work because they are hypothetical at all. On fact-checking data, gains appeared consistently only when the draft already contained the true answer, which suggests that part of the published benefit is the model remembering public facts <a class="cite" href="#ref-26">[26]</a>. A private corpus offers it nothing to remember.</p>
+<p>The authors of HyDE placed it "at the very beginning of the life of the search system", before there is a log of real questions from which to learn <a class="cite" href="#ref-23">[23]</a>. We think that is still the right place for it, and that in a mature financial system it should have to earn its slot in a test.</p>
+<h2 id="5-changing-the-results">5. Changing the results</h2>
+<p>The two kinds in this family are the least fashionable of the twelve and the best supported. Both grow out of ranking research that long predates the current generation of language models.</p>
+<h3 id="hybrid-rag-when-the-exact-word-matters">Hybrid RAG: when the exact word matters</h3>
+<p>In 1972 Karen Spärck Jones set out the principle that a match on a rare term should count for more than a match on a common one <a class="cite" href="#ref-27">[27]</a>. BM25, the standard keyword ranking formula used here and in most search engines, is built on it <a class="cite" href="#ref-28">[28]</a>, and it explains why keyword search survives beside embeddings. An ISIN, the twelve-character code that identifies a security, carries no meaning by design. An embedding model asked for one returns passages that contain something shaped like an ISIN, whereas a keyword index treats the code as a rare term and goes straight to it. Hybrid RAG runs both searches and merges the lists.</p>
+<figure id="fig-hybrid"><img src="img/hybrid.jpg" alt="Hybrid RAG runs a keyword index and a vector search, then adds 1 / (60 + rank) for each list that holds the document. Document A, ranked first and third, beats documents that appear in one list only." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Hybrid RAG runs a keyword index and a vector search, then adds 1 / (60 + rank) for each list that holds the document. Document A, ranked first and third, beats documents that appear in one list only.</figcaption></figure>
+
+<p>Financial evidence is unusually consistent here. On the same 23,088 questions, keyword search alone (0.644) beat dense search alone (0.587), and the two together (0.695) beat both <a class="cite" href="#ref-14">[14]</a>. A second study on the same data also places hybrid ahead of dense retrieval, using a different embedding model <a class="cite" href="#ref-24">[24]</a>. Firms describe similar choices. A Redis customer story says that Raymond James moved from keyword search to vector-only RAG and then to a hybrid. When it had to fall back to the vector-only version for a while, for operational reasons, users noticed the loss <a class="cite" href="#ref-29">[29]</a>. The story gives no figures. Octus, which supplies credit intelligence to investors, uses a hybrid of vector and text search with a separate knowledge base for each client <a class="cite" href="#ref-30">[30]</a>.</p>
+<p>In the lab, adding the keyword index answered all nine identifier questions and raised the score from 0.49 to 0.59 with no model call at indexing time. It did little for lost context, with one question of nine, since neither engine can find a name that the passage does not contain. The keyword index is worth little where questions never turn on exact words, and it should be left out if a test on real questions shows no gain.</p>
+<p>The only subtle part to build is the merge, because the two engines produce scores on different scales. Reciprocal rank fusion ignores the scores and uses positions: each document receives 1/(60 + rank) from every list in which it appears, and the sums decide the order <a class="cite" href="#ref-31">[31]</a>.</p>
+<div class="code" role="group" aria-label="rag12/retrieval.py listing"><div class="codebar"><span class="cl"><b>rag12/retrieval.py</b><span class="cf"> · excerpt: reciprocal rank fusion</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/retrieval.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/retrieval.py (excerpt): reciprocal rank fusion</span>
+<span class="k">def</span> <span class="f">rrf</span>(rankings, k=<span class="n">60</span>):
+    score = <span class="f">defaultdict</span>(<span class="t">float</span>)
+    <span class="k">for</span> ranking <span class="k">in</span> rankings:
+        <span class="k">for</span> rank, doc <span class="k">in</span> <span class="t">enumerate</span>(ranking, start=<span class="n">1</span>):
+            score[doc] += <span class="n">1.0</span> / (k + rank)
+    <span class="k">return</span> <span class="t">sorted</span>(score, key=<span class="k">lambda</span> d: (-score[d], <span class="t">str</span>(d)))</code></pre></div>
+<p>With nothing to calibrate, it is a sensible default, though it is not the best possible method. Researchers at Pinecone found that a weighted sum of normalised scores does better, and that the weight can be tuned on a small sample of labelled questions <a class="cite" href="#ref-32">[32]</a>.</p>
+<h3 id="reranked-rag-when-the-right-passage-came-eleventh">Reranked RAG: when the right passage came eleventh</h3>
+<p>Before adding a reranker, measure whether the evidence is among the candidates at all, because a reranker cannot recover a passage that the first search did not bring. The infographic states the use case precisely: "the right chunk is found but ranked low".</p>
+<p>A first search over a million chunks has to compare vectors that were computed in advance, without knowing the question. A reranker has more time for fewer candidates. It reads the question and one passage together, scores the pair, and repeats this for each candidate, so it can notice that a passage mentions the right company and the wrong year <a class="cite" href="#ref-33">[33]</a>.</p>
+<figure id="fig-reranked"><img src="img/reranked.jpg" alt="Reranked RAG retrieves 30 candidates, reads each one together with the question and keeps five. Recall@5 rose from 0.695 to 0.816 when a reranker was added to hybrid search, but a passage that was never retrieved stays out of reach." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Reranked RAG retrieves 30 candidates, reads each one together with the question and keeps five. Recall@5 rose from 0.695 to 0.816 when a reranker was added to hybrid search, but a passage that was never retrieved stays out of reach.</figcaption></figure>
+
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: retrieve 30, read each with the question, keep 5</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): retrieve 30, read each with the question, keep 5</span>
+<span class="k">def</span> <span class="f">reranked</span>(w, q):
+    c = w.dense.<span class="f">search</span>(q, WIDE)
+    s = Reranker.<span class="f">score</span>(q, [w.texts[i] <span class="k">for</span> i <span class="k">in</span> c])
+    <span class="k">return</span> w.<span class="f">passages</span>([c[i] <span class="k">for</span> i <span class="k">in</span> np.<span class="f">argsort</span>(-s, kind=<span class="s">"stable"</span>)[:K]])</code></pre></div>
+<p>In the lab, reranking thirty candidates scored 0.60. It answered all nine identifier questions and reached 0.89 on whole-corpus lists, but recovered only two of the nine lost-context questions.</p>
+<p>In the 2026 financial benchmark this was the largest single improvement of all: adding a commercial reranker to hybrid search took Recall@5 from 0.695 to 0.816 <a class="cite" href="#ref-14">[14]</a>. That result should not be generalised to every reranker. On the same dataset, a different team using a small, general-purpose open model saw reranking make results <em>worse</em> than no reranking <a class="cite" href="#ref-24">[24]</a>. The two studies used different rerankers and setups, and a likely explanation, which neither of them tests, is that a small model trained on web passages copes poorly with tables. Better retrieval also moved answers less than it moved recall: in <a class="cite" href="#ref-14">[14]</a>, end-to-end exact matching of figures rose only from 0.257 with dense search to 0.282 with hybrid search, against 0.350 when the model was handed the correct context. The number of candidates matters as well. A study by Databricks and the University of Illinois found that reranking helped at some depth in more than 85% of experiments, but scoring too many documents was worse than not reranking in 53.3% of the academic experiments and 44.4% of the enterprise ones where it had helped at a small depth, because the model began to prefer passages that were plainly irrelevant <a class="cite" href="#ref-34">[34]</a>.</p>
+<h2 id="6-changing-the-control-flow">6. Changing the control flow</h2>
+<p>So far every question has travelled the same road. The last family lets the system look at what it has and decide what to do next, and with that freedom cost, delay and accountability become design problems. </p>
+<h3 id="corrective-rag-when-nobody-checks-the-evidence">Corrective RAG: when nobody checks the evidence</h3>
+<p>Few regulated firms can let an assistant answer clients from the open web, yet the web is where the published form of Corrective RAG, or CRAG, turns when its own documents fail. The part worth keeping is the examiner. The baseline hands over five passages however bad they are, and models are inclined to make something of what they are given. CRAG puts a small model in between, which scores each retrieved passage against the question and triggers one of three actions <a class="cite" href="#ref-35">[35]</a>.</p>
+<figure id="fig-corrective"><img src="img/corrective.jpg" alt="Corrective RAG grades the retrieved passages and opens one of three exits: correct, ambiguous or incorrect. The fourth exit, refusal, is our addition; in a controlled corpus the other source is a second internal index, not the public web." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Corrective RAG grades the retrieved passages and opens one of three exits: correct, ambiguous or incorrect. The fourth exit, refusal, is our addition; in a controlled corpus the other source is a second internal index, not the public web.</figcaption></figure>
+
+<p>If the evidence is judged correct, CRAG keeps it and strips out the sentences that do not help. If it is judged incorrect, CRAG throws it away and searches the public web. If the examiner is unsure, it uses both. The infographic shows something else, a failed check that rewrites the question and searches the same documents again. This is a common variant, but in the paper rewriting exists only to turn the question into keywords for the web search <a class="cite" href="#ref-35">[35]</a>.</p>
+<p>The idea transfers to a controlled setting if the fallback changes. In our version the second source is a different search over the same controlled corpus, and there is a fourth outcome: if nothing passes, the system declines to answer.</p>
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt, simplified: three grades, a second source, and refusal</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt, simplified): three grades, a second source, and refusal</span>
+ids = w.dense.<span class="f">search</span>(q, K)
+s = <span class="f">grade</span>(w, q, ids)                             <span class="c"># a small cross-encoder scores each passage</span>
+<span class="k">if</span> s.<span class="t">max</span>() &gt;= HIGH:
+    keep = [i <span class="k">for</span> i, x <span class="k">in</span> <span class="t">zip</span>(ids, s) <span class="k">if</span> x &gt;= LOW]
+<span class="k">else</span>:                                            <span class="c"># ambiguous keeps both sources, incorrect discards the first</span>
+    kw = <span class="f">keyword_query</span>(w, q)                     <span class="c"># one short model call rewrites the question</span>
+    second = <span class="f">rrf</span>([w.dense.<span class="f">search</span>(kw, WIDE), w.bm25.<span class="f">search</span>(kw, WIDE)])[:K]
+    pool = second <span class="k">if</span> s.<span class="t">max</span>() &lt; LOW <span class="k">else</span> ids + second
+    keep = <span class="f">best_five</span>(pool, at_least=LOW)         <span class="c"># ranked by grade; may be empty: then refuse</span></code></pre></div>
+<p>In the lab Corrective RAG scored 0.49, level with the baseline. The thresholds were set on separate development questions, the 21 of them that have an answer in the corpus. On the test set the examiner judged 43 questions correct and 29 ambiguous, and never once incorrect. The lower threshold came out far below the typical grade of an irrelevant passage, which made refusal close to unreachable, so another calibration rule could behave differently. The underlying difficulty is that near-identical filings defeat a general-purpose grader: a passage about the wrong issuer's coverage ratio looks every bit as relevant as the right one. Without a grader that has been tested on the firm's own documents, we would not add this step.</p>
+<p>The gains reported in the paper were large, for example from 52.8% to 59.8% on a set of questions about lesser-known entities, and the added time was modest, 0.512 against 0.363 seconds per item before counting retrieval. They depend on an examiner that was fine-tuned for the task and reached 84.3% accuracy on one set, against 64.7% for the best prompt given to ChatGPT <a class="cite" href="#ref-35">[35]</a>. A poor examiner does harm by discarding good evidence. In the financial benchmark, a version that used a general model as the examiner, without web search, fired its correction on 63% of questions and finished <em>below</em> the hybrid search it started from, 0.658 against 0.695 <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>A relative of this design, Self-RAG, trains the model itself to decide when to retrieve and to criticise its own output with special tokens <a class="cite" href="#ref-36">[36]</a>. The results are good, but because it requires training, choosing it is a decision about the model and cannot be treated as adding a component to a pipeline.</p>
+<h3 id="adaptive-rag-when-every-question-costs-the-same">Adaptive RAG: when every question costs the same</h3>
+<p>"What does EBITDA stand for?" and "Which of our issuers share a trustee and a covenant breach?" do not deserve the same effort. Adaptive-RAG trains a small classifier to send each question down one of three paths: answer without retrieval, search once, or search repeatedly while reasoning <a class="cite" href="#ref-37">[37]</a>. We kept only the last two. In a regulated setting an answer from the memory of the model has no source to cite, which defeats the reason for building the system.</p>
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt: one short model call decides the route</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt): one short model call decides the route</span>
+<span class="k">def</span> <span class="f">adaptive</span>(w, q, trace=<span class="k">None</span>):
+    r = <span class="f">route</span>(w, q)                              <span class="c"># SINGLE or MULTI</span>
+    ids = <span class="f">iterative</span>(w, q) <span class="k">if</span> r == <span class="s">"MULTI"</span> <span class="k">else</span> w.dense.<span class="f">search</span>(q, K)
+    <span class="k">return</span> w.<span class="f">passages</span>(ids)</code></pre></div>
+<figure id="fig-adaptive"><img src="img/adaptive.jpg" alt="Adaptive RAG uses a classifier to send each question to no retrieval, one search or several searches, at 0.35, 3.08 and 27.18 seconds per question. The classifier was right 54.52% of the time." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> Adaptive RAG uses a classifier to send each question to no retrieval, one search or several searches, at 0.35, 3.08 and 27.18 seconds per question. The classifier was right 54.52% of the time.</figcaption></figure>
+
+<p>Anyone hoping that a router will make a simple system faster will be disappointed. With GPT-3.5, the adaptive system matched the accuracy of always searching repeatedly, with an F1 of 50.91 against 50.87, in less than half the time. It was still slower than searching once: 1.46 times the time, in exchange for about four points of F1, a score that balances completeness against false inclusions <a class="cite" href="#ref-37">[37]</a>. What it buys is most of the quality of the expensive path at a discount.</p>
+<p>In the lab the router did its job. It sent all eighteen multi-hop and whole-corpus questions down the repeated-search path and 53 of the 54 others down the single search. The score still moved only from 0.49 to 0.51, because the expensive path solved one multi-hop question of nine. A router can only choose among the paths it is given.</p>
+<p>The size of the discount depends on the classifier, which is the weak point. It chose the right path 54.52% of the time, and only 30.52% of the time for questions that needed no retrieval. With a perfect classifier the F1 would have been 62.80 at almost the cost of a single search <a class="cite" href="#ref-37">[37]</a>, so most of the value of the idea is still waiting for a better router. More recent work on financial statements is encouraging: an agent that answered 76.81% of questions at USD 0.024 each kept 75.47% at USD 0.014 once a complexity router was placed in front of it <a class="cite" href="#ref-38">[38]</a>.</p>
+<h3 id="agentic-rag-when-the-next-search-depends-on-the-last">Agentic RAG: when the next search depends on the last</h3>
+<p>Jefferies describes an assistant for its equities desks in which an agent chooses among data sources and writes SQL. The firm enforces entitlements by inserting row-level filters into each query and does not let the model generate the data behind a chart <a class="cite" href="#ref-39">[39]</a>. Some of the clearest published descriptions in finance are like this one, searching tables more than documents. The post, written with the cloud vendor, reports no results, but its two precautions show where the engineering effort goes.</p>
+<p>In Agentic RAG the model runs the search. It is given tools, such as semantic search, keyword search or a database query, and at each step it decides which to call, with what words, and whether it has read enough to stop. The infographic draws a robot beside a language model, but in most systems they are the same thing: the agent is the model, called in a loop.</p>
+<figure id="fig-agentic"><img src="img/agentic.jpg" alt="In Agentic RAG the agent is the model itself, choosing among search tools, SQL and stopping. Four controls hold the loop: a step budget, a stop rule, a permission check on every call and an action log." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 13.</b> In Agentic RAG the agent is the model itself, choosing among search tools, SQL and stopping. Four controls hold the loop: a step budget, a stop rule, a permission check on every call and an action log.</figcaption></figure>
+
+<p>In a study co-authored at Mastercard, run on 85 synthetic questions with a small open model and not describing a production system, researchers compared an agentic design with a baseline on an internal knowledge base of 1,624 documents. The share of questions with the right document in the top five went from 54.12% to 62.35%, and mean response time from 0.79 to 5.02 seconds <a class="cite" href="#ref-40">[40]</a>. On financial statements, another study took accuracy from 57.84% to 76.81% at roughly five times the cost per question <a class="cite" href="#ref-38">[38]</a>, although part of that gain comes from letting the agent run calculations as code. Adding tools does not automatically help, either. In the AWS study, giving a document-searching agent a graph tool as well lowered its first-hit rate from 0.688 to 0.606 and nearly doubled the tokens it consumed <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>An agent also multiplies the number of retrievals, so each call needs its own permission check, its own place in the log and a budget that ends the loop. The budget is the first line of ours:</p>
+<div class="code" role="group" aria-label="rag12/pipelines.py listing"><div class="codebar"><span class="cl"><b>rag12/pipelines.py</b><span class="cf"> · excerpt, simplified: the model chooses, the program sets the limits</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy rag12/pipelines.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># rag12/pipelines.py (excerpt, simplified): the model chooses, the program sets the limits</span>
+<span class="k">for</span> step <span class="k">in</span> <span class="t">range</span>(budget):                       <span class="c"># at most four tool calls</span>
+    act = json.<span class="f">loads</span>(w.llm.<span class="f">chat</span>(<span class="f">prompt</span>(q, log, found), <span class="n">50</span>))
+    <span class="k">if</span> act[<span class="s">"tool"</span>] == <span class="s">"answer"</span>:
+        <span class="k">if</span> found:
+            <span class="k">break</span>
+        act = {<span class="s">"tool"</span>: <span class="s">"semantic_search"</span>, <span class="s">"query"</span>: q}   <span class="c"># nothing to answer from yet</span>
+    <span class="k">if</span> <span class="s">f'{act["tool"]}: {act["query"]}'</span> <span class="k">in</span> log:
+        <span class="k">break</span>                                    <span class="c"># a repeated call ends the loop</span>
+    hits = (w.bm25 <span class="k">if</span> act[<span class="s">"tool"</span>] == <span class="s">"keyword_search"</span> <span class="k">else</span> w.dense).<span class="f">search</span>(act[<span class="s">"query"</span>], K)
+    log.<span class="f">append</span>(<span class="s">f'{act["tool"]}: {act["query"]}'</span>)
+    found = <span class="t">list</span>(<span class="t">dict</span>.<span class="f">fromkeys</span>(found + hits))[:<span class="n">2</span> * K]</code></pre></div>
+<p>In the lab the agent scored 0.52. It answered all nine identifier questions, because it could choose keyword search, but it missed a direct question and five vocabulary questions, and it managed one multi-hop question of nine. On 66 of the 72 questions it made a single search and stopped. A small model given the right to search again mostly did not use it, and the agent still cost about 2.4 times the tokens of the baseline. A stronger model would plan better. The general point stands that an agent is only as good as its judgement about when it has read enough. Where one search answers most questions, or where latency and cost per question are fixed, an agent is the wrong choice.</p>
+<h2 id="7-twelve-kinds-one-corpus">7. Twelve kinds, one corpus</h2>
+<p>The published studies cannot be set side by side. They use different documents, questions, models and measures, and most of them test one method against a baseline of their own choosing. The lab exists to hold all of that still. The code, the corpus, the questions and every recorded answer can be <a href="https://xcoreng.com/blog/articles/d26798f8-2383-48ed-90f6-48ce449fa115/twelve-kinds-of-rag/rag-twelve-lab.zip">downloaded</a>. It has 184 passages from twelve fictional issuers and 72 test questions, nine in each of eight classes. A further 24 questions, built from other issuers and themes, served to set the grading thresholds of Corrective RAG. They play no part in the scores below.</p>
+<p>A score is the share of questions answered correctly. For the whole-corpus questions, whose answer is a list of companies, it is F1, a measure that balances names found against names wrongly given, so that a list with one name missing earns part of the mark.</p>
+<figure id="fig-matrix"><img src="img/matrix.jpg" alt="Score of every pipeline on every class of question in the lab, nine questions per class. Outlined cells beat the Naive baseline by more than 0.05; the three rows below the line are a control and two combinations, not kinds of RAG." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 14.</b> Score of every pipeline on every class of question in the lab, nine questions per class. Outlined cells beat the Naive baseline by more than 0.05; the three rows below the line are a control and two combinations, not kinds of RAG.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Pipeline</th>
+<th style="text-align: right;">Score</th>
+<th style="text-align: right;">Evidence retrieved</th>
+<th style="text-align: right;">Right</th>
+<th style="text-align: right;">Declined</th>
+<th style="text-align: right;">Wrong</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">0.49</td>
+<td style="text-align: right;">0.54</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">8</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hierarchical</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.56</td>
+<td style="text-align: right;">40</td>
+<td style="text-align: right;">25</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td style="text-align: left;">Graph</td>
+<td style="text-align: right;">0.57</td>
+<td style="text-align: right;">0.61</td>
+<td style="text-align: right;">43</td>
+<td style="text-align: right;">24</td>
+<td style="text-align: right;">5</td>
+</tr>
+<tr>
+<td style="text-align: left;">Contextual</td>
+<td style="text-align: right;">0.62</td>
+<td style="text-align: right;">0.69</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">17</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td style="text-align: left;">Multimodal</td>
+<td style="text-align: right;">0.59</td>
+<td style="text-align: right;">0.65</td>
+<td style="text-align: right;">45</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td style="text-align: left;">Multi-Query</td>
+<td style="text-align: right;">0.48</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td style="text-align: left;">HyDE</td>
+<td style="text-align: right;">0.46</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">35</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hybrid</td>
+<td style="text-align: right;">0.59</td>
+<td style="text-align: right;">0.62</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td style="text-align: left;">Reranked</td>
+<td style="text-align: right;">0.60</td>
+<td style="text-align: right;">0.66</td>
+<td style="text-align: right;">44</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">10</td>
+</tr>
+<tr>
+<td style="text-align: left;">Corrective</td>
+<td style="text-align: right;">0.49</td>
+<td style="text-align: right;">0.54</td>
+<td style="text-align: right;">37</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td style="text-align: left;">Adaptive</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">0.55</td>
+<td style="text-align: right;">38</td>
+<td style="text-align: right;">26</td>
+<td style="text-align: right;">8</td>
+</tr>
+<tr>
+<td style="text-align: left;">Agentic</td>
+<td style="text-align: right;">0.52</td>
+<td style="text-align: right;">0.51</td>
+<td style="text-align: right;">39</td>
+<td style="text-align: right;">27</td>
+<td style="text-align: right;">6</td>
+</tr>
+<tr>
+<td style="text-align: left;">Title prefix</td>
+<td style="text-align: right;">0.62</td>
+<td style="text-align: right;">0.69</td>
+<td style="text-align: right;">46</td>
+<td style="text-align: right;">19</td>
+<td style="text-align: right;">7</td>
+</tr>
+<tr>
+<td style="text-align: left;">Stack</td>
+<td style="text-align: right;">0.69</td>
+<td style="text-align: right;">0.77</td>
+<td style="text-align: right;">51</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">9</td>
+</tr>
+<tr>
+<td style="text-align: left;">Title stack</td>
+<td style="text-align: right;">0.69</td>
+<td style="text-align: right;">0.78</td>
+<td style="text-align: right;">51</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">9</td>
+</tr>
+</tbody>
+</table></div>
+<p>In the table, Right counts any list of companies that is at least partly correct, while Score gives such a list its F1, so the two columns do not reconcile exactly. Evidence retrieved is the share of the required facts present in the passages given to the model, over the answerable questions.</p>
+<p>Reading across a row of the figure says little. The totals sit close together, and with nine questions per class a single answer moves a class score by 11 points and the total by about 1.4. Reading down the columns is more useful. Unanswerable questions were refused by every pipeline and direct questions answered by nearly all, so those two columns serve as controls. The differences live elsewhere, and each one belongs to a method built for it.</p>
+<p>Lost context was solved by putting the context back. Identifiers were solved by methods that match exact strings (the keyword index in Hybrid and in the agent, the entity links in Graph) and, in this lab, by the cross-encoder, a model that reads the question and a passage together. Charts were answered only by the pipeline that looks at pages. Multi-hop resisted almost everything, for a reason worth spelling out. The baseline usually retrieved one of the two passages needed and the model answered anyway, naming the issuer's own city in place of the supplier's. Keyword search, reranking and query rewriting do not help here, because the second passage shares no words with the question.</p>
+<p>Four pipelines made progress. The summary tree answered two of the nine, and Graph, Adaptive and Agentic one each. None of them solved the class, which is an honest summary of where small systems stand on two-step questions.</p>
+<h3 id="two-ways-of-being-wrong">Two ways of being wrong</h3>
+<p>A score hides a difference that matters to a risk owner. Of the 72 questions the baseline declined 27 and answered 8 wrongly. A refusal costs a user some time. A fluent wrong answer about a trustee or a covenant can cost much more, and it arrives without any sign of doubt. In this lab the wrong answers cluster where the retrieved text held half of the evidence, which suggests a practical test: collect the questions that need two documents and read the answers, not only the scores.</p>
+<p>Vocabulary questions showed a third pattern. The right passage was retrieved for all nine, and the baseline still missed three, one of them by not connecting "laid off" with a "workforce optimisation programme". That is mainly a failure of reading, which better retrieval alone rarely repairs: Hybrid, the summary tree and the agent each recovered one of the three. It is the reason to record, for every miss, whether the evidence reached the model.</p>
+<h3 id="a-control-that-matched-contextual-rag">A control that matched Contextual RAG</h3>
+<p>Contextual RAG asks a model to write a sentence for every passage. We added a control that does the same job with a template: the title of the document, which names the issuer, the kind of filing and the period, is placed in front of the passage before it is embedded. Both scored 0.62 and both answered all nine lost-context questions. One cost 184 model calls and the other none.</p>
+<p>The result should not be read as a verdict against generated context. Our titles are complete and correct by construction. Real repositories hold files called "final_v3" and "scan 0042", and a generated sentence can supply what such a name lacks, or what a title never says, such as which segment a table belongs to. The narrower lesson is that the cheap version deserves to be tried first, and measured.</p>
+<h3 id="putting-three-together">Putting three together</h3>
+<p>Combining methods did what the single ones could not. The contextual index, searched by hybrid retrieval and reranked (Stack in the tables), scored 0.69. So did the same arrangement with plain document titles in place of generated sentences, which we call Title stack in the tables. Both answered every lost-context and identifier question, gaining on the baseline on 18 and 19 questions and losing on two and one. Neither touched charts or two-step questions. A system that needs those must add page images and a way to follow a link.</p>
+<h3 id="what-this-lab-cannot-show">What this lab cannot show</h3>
+<p>The corpus is small and built from templates, which makes near-identical passages more common than in a mixed archive and makes titles cleaner than in most. The model is a 4-billion-parameter open model. A larger one would refuse less often and might follow two-step questions better. Each method is a compact implementation, not the best version of itself: our graph is built from a rule, our tree has two levels of summaries and our agent has a budget of four calls. The scores describe how the methods behave. They do not rank products.</p>
+<p>Several design choices deserve to be stated, because they shape the numbers. Every pipeline except the agent retrieved all nine vocabulary-gap passages, so for the others that class measures reading, and it says nothing about what HyDE or Multi-Query can do for retrieval. Our HyDE writes a single draft and searches with the draft alone. The graph ignores a short list of common words chosen with this corpus in view, and the settings of its walk were fixed by hand. Differences of one or two answers between pipelines are noise.</p>
+<h2 id="8-what-each-one-costs">8. What each one costs</h2>
+<p>Latency on a laptop-class processor would tell a reader little about a production service, so we count the two quantities that survive a change of hardware: model calls and tokens. Tokens are what a hosted model bills, and calls are what a queue has to absorb.</p>
+<figure id="fig-cost"><img src="img/cost.jpg" alt="Points of score gained over Naive RAG, tokens per question and tokens spent once to build each index, on a corpus of 184 passages." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 15.</b> Points of score gained over Naive RAG, tokens per question and tokens spent once to build each index, on a corpus of 184 passages.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Pipeline</th>
+<th style="text-align: right;">Model calls per question</th>
+<th style="text-align: right;">Tokens per question</th>
+<th style="text-align: right;">Model calls to index</th>
+<th style="text-align: right;">Tokens to index</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">Naive</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">400</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hierarchical</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">446</td>
+<td style="text-align: right;">30</td>
+<td style="text-align: right;">15,102</td>
+</tr>
+<tr>
+<td style="text-align: left;">Graph</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">406</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Contextual</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">588</td>
+<td style="text-align: right;">184</td>
+<td style="text-align: right;">67,430</td>
+</tr>
+<tr>
+<td style="text-align: left;">Multimodal</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">411</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">1,265</td>
+</tr>
+<tr>
+<td style="text-align: left;">Multi-Query</td>
+<td style="text-align: right;">2.0</td>
+<td style="text-align: right;">524</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">HyDE</td>
+<td style="text-align: right;">2.0</td>
+<td style="text-align: right;">503</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hybrid</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">409</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Reranked</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">409</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Corrective</td>
+<td style="text-align: right;">1.4</td>
+<td style="text-align: right;">428</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Adaptive</td>
+<td style="text-align: right;">2.5</td>
+<td style="text-align: right;">705</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Agentic</td>
+<td style="text-align: right;">3.1</td>
+<td style="text-align: right;">945</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Title prefix</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">459</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+<tr>
+<td style="text-align: left;">Stack</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">597</td>
+<td style="text-align: right;">184</td>
+<td style="text-align: right;">67,430</td>
+</tr>
+<tr>
+<td style="text-align: left;">Title stack</td>
+<td style="text-align: right;">1.0</td>
+<td style="text-align: right;">463</td>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">0</td>
+</tr>
+</tbody>
+</table></div>
+<p>The index family pays once. In our lab the summary tree, the contextual sentences (also used by Stack) and the reading of the charts needed model calls at indexing time, while the graph needed none because a rule finds its entities. The bill grows with the corpus and is paid again when documents change. A tree has a further catch: a new filing can alter a cluster, and every summary above it. Teams should ask how an index is updated before they ask how it is built.</p>
+<p>Published costs point the same way at larger scale. Anthropic estimated USD 1.02 per million document tokens to generate context with prompt caching, at the prices of September 2024 <a class="cite" href="#ref-13">[13]</a>. Prices may have changed since and should be checked.</p>
+<p>The question, results and control families pay on every query, for as long as the system runs. The results family adds no model call, although a cross-encoder adds computation that the table does not count, as do the page encoder and the vision model of Multimodal RAG. Query rewriting and HyDE doubled the number of calls in our lab. Adaptive averaged 2.5 calls a question and the agent 3.1, including the call that writes the answer, and the agent used about 2.4 times the tokens of the baseline.</p>
+<p>Two costs do not appear in any token count. One is operation. A second index is a second thing to rebuild, secure, monitor and reconcile with the first, and a graph adds entity resolution. The other is diagnosis. When a five-stage pipeline gives a wrong answer, someone has to find which stage failed, and that takes the logs discussed in the next section.</p>
+<h2 id="9-in-a-regulated-firm-the-index-is-a-record">9. In a regulated firm, the index is a record</h2>
+<p>Most writing on RAG treats permission and audit as plumbing to be added later. In finance they decide the design, and some of the twelve kinds demand more than others.</p>
+<h3 id="entitlements-every-derived-index-is-another-copy">Entitlements: every derived index is another copy</h3>
+<p>A bank's research, its credit files and its deal documents have different permitted readers. US rules require that information barriers or equivalent safeguards insulate research analysts from investment banking and from others, such as sales and trading, who might bias their judgement <a class="cite" href="#ref-41">[41]</a>. No information-barrier rule we read mentions retrieval, and FINRA 2241 itself concerns equity research. Our analysis is that the only safe place for the check is inside the search, before ranking, because a passage that reaches the model has already been disclosed, and a refusal such as "I cannot show you that document" discloses that it exists.</p>
+<p>The index family makes this harder. A generated context sentence, a summary, an entity graph and a set of page vectors are all derived from the source, and each inherits its restrictions. Summaries are the dangerous case, since one summary may draw on documents from both sides of a barrier. A cluster must therefore never cross an entitlement boundary, which means building one tree for each entitlement domain. The same applies to community summaries in GraphRAG, and a graph walk must be confined to the nodes the user may see. Deletion multiplies too, because a firm that adopts three derived indexes has three more places in which to honour a request to delete. OWASP, the security foundation, advises deleting embeddings together with the documents they came from, and lists leakage between tenants, reconstruction of text from embeddings and poisoned documents among the weaknesses of vector systems <a class="cite" href="#ref-42">[42]</a>.</p>
+<p>Firms have settled the access question in different ways. SMBC took the simplest route, limiting its assistant to information that every employee may see, across about 1.3 million internal files <a class="cite" href="#ref-43">[43]</a>. That settles access and not accuracy: the group itself reported hallucinations in roughly 10% of internal test cases. Deutsche Bank checks authorisation in its research assistant against the bank's entitlement system and logs prompts <a class="cite" href="#ref-44">[44]</a>, while Octus keeps a separate knowledge base for each client and an authorisation service in front of them <a class="cite" href="#ref-30">[30]</a>. All three are legitimate answers, and the SMBC route is often the quickest one to approve.</p>
+<h3 id="records-could-the-answer-be-rebuilt-a-year-later">Records: could the answer be rebuilt a year later?</h3>
+<p>Suppose an examiner asks why a particular document was found. For the baseline, the record that answers holds the user and time, the question, the filters and entitlements applied, the versions of the index, the model and the prompt, the passage identifiers and the answer. Corrective RAG adds the grade of each passage and the action taken. Multi-Query and HyDE add text that the model wrote and that influenced the search without ever appearing in the answer, and an agent adds the whole sequence of calls. If the generated queries are not stored, no one will later be able to explain the result.</p>
+<p>Supervisors in several regions are converging on that practical question, whether a firm can reconstruct what its system did. FINRA's oversight report for 2027, published on 7 December 2026, describes logging the actions of agents so that a firm can "reconstruct what happened and why", and configuring tools to draw on the firm's verified reference materials, with the warning that this does not remove the risk of error <a class="cite" href="#ref-45">[45]</a>. The US securities rules on broker-dealer records say nothing about artificial intelligence, but they require business communications to be preserved in a form that cannot be silently altered <a class="cite" href="#ref-46">[46]</a>. In the European Union, the MiFID II rules ask that records let the authority reconstitute each key stage of the processing of a transaction <a class="cite" href="#ref-47">[47]</a>. Whether prompts and retrieved passages fall within either is a legal question to be settled case by case. Securities regulators acting together have placed record-keeping among the four focus areas of a non-binding toolkit for supervising AI, according to a law firm's summary of the IOSCO report of May 2026 <a class="cite" href="#ref-48">[48]</a>.</p>
+<h3 id="what-supervisors-are-asking-region-by-region">What supervisors are asking, region by region</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th style="text-align: left;">Region</th>
+<th style="text-align: left;">Current reference points</th>
+<th style="text-align: left;">What they mean for a retrieval system (our reading)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: left;">United States</td>
+<td style="text-align: left;">FINRA 2027 oversight report <a class="cite" href="#ref-45">[45]</a>. Revised model risk guidance from the banking agencies, April 2026, which leaves generative and agentic AI out of its scope as novel and rapidly evolving <a class="cite" href="#ref-49">[49]</a></td>
+<td style="text-align: left;">Logs of agent actions and validation of source material. Out of scope of one document does not mean unregulated</td>
+</tr>
+<tr>
+<td style="text-align: left;">European Union</td>
+<td style="text-align: left;">AI Act high-risk duties for stand-alone systems now apply from 2 December 2027 <a class="cite" href="#ref-50">[50]</a>. DORA has governed contracts with technology suppliers since January 2025 <a class="cite" href="#ref-51">[51]</a>. ESMA will examine AI in investment services during 2027 <a class="cite" href="#ref-52">[52]</a></td>
+<td style="text-align: left;">An internal document assistant is not high-risk by itself, but one that feeds a creditworthiness assessment of a person may be. The Annex III creditworthiness category covers natural persons. For the financial entities it covers, DORA requires audit rights and exit strategies where a service supports a critical or important function, and hosted models and vector stores are likely to be ICT services</td>
+</tr>
+<tr>
+<td style="text-align: left;">United Kingdom</td>
+<td style="text-align: left;">FCA good practice, October 2026: approved source material, and records of prompts, outputs, model versions and applied filters <a class="cite" href="#ref-53">[53]</a>. PRA SS1/23, for firms with internal model approval <a class="cite" href="#ref-54">[54]</a>. The FCA text gives examples and creates no new rule</td>
+<td style="text-align: left;">Record the index version and the filters along with the prompt</td>
+</tr>
+<tr>
+<td style="text-align: left;">Singapore</td>
+<td style="text-align: left;">MAS guidelines on AI risk management of 7 October 2026: oversight and risk management expected from 7 October 2027, and life cycle controls, including access control, from 7 October 2028; logging prompts and responses is named as something to consider for generative AI and agents <a class="cite" href="#ref-55">[55]</a></td>
+<td style="text-align: left;">Plan the logging of prompts and responses, in proportion to the risk of the use</td>
+</tr>
+<tr>
+<td style="text-align: left;">Hong Kong</td>
+<td style="text-align: left;">SFC circular of November 2024, which names retrieval-augmented generation in its testing requirements and treats enhancing a model with it as model development. It binds licensed corporations and treats investment advice and research as high risk <a class="cite" href="#ref-56">[56]</a></td>
+<td style="text-align: left;">Test retrieval and generation together, document the results, and keep a person checking research and advice</td>
+</tr>
+<tr>
+<td style="text-align: left;">Japan</td>
+<td style="text-align: left;">FSA discussion paper, updated in March 2026, which discusses RAG and reports a firm whose accuracy did not improve because of its data <a class="cite" href="#ref-57">[57]</a></td>
+<td style="text-align: left;">Data quality first. The paper is not a rule</td>
+</tr>
+<tr>
+<td style="text-align: left;">Australia</td>
+<td style="text-align: left;">APRA letter of April 2026: access management has not adapted to agents, and assurance at a point in time does not suit probabilistic systems <a class="cite" href="#ref-58">[58]</a></td>
+<td style="text-align: left;">Give agents their own identity and monitor them continuously</td>
+</tr>
+<tr>
+<td style="text-align: left;">Brazil</td>
+<td style="text-align: left;">CVM Resolution 35 on records, information security and outsourcing by intermediaries <a class="cite" href="#ref-59">[59]</a>. CMN Resolution 4,893 on cloud and data processing contracts <a class="cite" href="#ref-60">[60]</a>. The AI bill was not voted in 2026 and returns to the Chamber in 2027 <a class="cite" href="#ref-61">[61]</a></td>
+<td style="text-align: left;">Existing duties apply to the new tool. We found no rule from the central bank (BCB), the National Monetary Council (CMN) or the securities commission (CVM) specific to generative AI</td>
+</tr>
+</tbody>
+</table></div>
+<p>Of these, only the Hong Kong circular, among those we read, brings RAG by name into a supervisory requirement, and none endorses or forbids a particular kind. Privacy law is outside this review, but a derived index that holds personal data falls under the GDPR, the UK GDPR or the LGPD of Brazil like any other copy.</p>
+<p>Adoption figures from Brazil show why the question is pressing. According to press accounts of a central bank survey published on 8 December 2026, 760 of 1,365 institutions covered by the survey use some form of AI, and of those 760 about 71% use it to analyse documents, 53% keep an inventory of their AI systems and 28% have had them reviewed by internal audit <a class="cite" href="#ref-62">[62]</a>. We cite the press because we could not open the central bank's own page. A separate survey by ANBIMA, the capital markets association, covered 177 institutions and found 92% using some AI <a class="cite" href="#ref-63">[63]</a>. The two populations are different and the percentages should not be compared.</p>
+<h2 id="10-choosing-a-stack-and-knowing-when-to-stop">10. Choosing a stack, and knowing when to stop</h2>
+<p>Two questions come first, and either can end the project early and cheaply.</p>
+<p>Is retrieval needed? If the whole body of documents fits in the model's context window, changes rarely and may be read by everyone who will use the system, put it in the prompt and cache it. Anthropic set the practical threshold at about 200,000 tokens in 2024 <a class="cite" href="#ref-13">[13]</a>, and windows have grown since. And does the answer lie in documents at all? Positions, balances, trades and prices live in databases, and a query returns them exactly. RAG over a printed copy of a table is a slow way to misread it.</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="A decision path. If the corpus fits in the prompt and has one audience, skip RAG; if the data is structured, query it; otherwise start with hybrid search, reranking and titles in the chunks, and add a part only when a measured failure asks for it." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 16.</b> A decision path. If the corpus fits in the prompt and has one audience, skip RAG; if the data is structured, query it; otherwise start with hybrid search, reranking and titles in the chunks, and add a part only when a measured failure asks for it.</figcaption></figure>
+
+<p>If both answers point to retrieval, our recommendation is to begin with three things that are inexpensive and easy to audit: two that published evidence supports well, hybrid search and a reranker tested on the documents of the firm, and one cheap step that worked in our small lab, the document title, which in our corpus names the issuer, the kind of filing and, for reports, the period, in front of every chunk.</p>
+<p>We ran that combination in the lab. It scored 0.69, the same as the variant that used model-written context and the best of any pipeline, and it needed no model call at indexing time. It answered every lost-context and identifier question, and nothing about charts or two-step questions, which call for the parts below.</p>
+<p>After that, let failures choose. Collect a hundred real questions, mark where the evidence for each one is, and record for every miss whether the evidence was absent from the index, present and not retrieved, retrieved and ranked too low, or read and misunderstood. Each verdict points to a family.</p>
+<p>If the evidence is locked in charts, the answer is Multimodal. A link between two documents calls for Graph or, if such questions are rare, for an iterative search, and questions about the whole corpus need summaries. Where bad passages are accepted without complaint, add Corrective. Adaptive suits a mixture of trivial and hard questions, but only after the expensive path has proved its worth, and an agent, with a budget, suits chains of dependent steps. Multi-Query and HyDE come last on our list, to be tried when users are vague or when a new corpus has no search log, and to be removed if they do not pay.</p>
+<p>In a limited search we found no financial firm describing production use of Hierarchical RAG, GraphRAG, HyDE, Corrective or Adaptive RAG, which is a reason to test them on your own material before relying on them.</p>
+<p>Three combinations cover most of the cases we see. A policy or procedures assistant needs titles in the chunks, hybrid search, reranking and a refusal threshold, which must be calibrated and tested, since ours never fired. For research or credit work over filings, add page images for charts, and an iterative or agentic path for questions that compare issuers. A supervision or surveillance tool needs exact identifiers and complete recall more than elegant prose, so it leans on keyword search, on a graph of entities, and on a human who reads the passages. Surveillance also marks a limit: when a missed document has legal consequences, a system that returns the best five is the wrong instrument, however it is built.</p>
+<p>The twelve names will not stay fixed. Agents are absorbing several of them as tools, and models with longer memory make others unnecessary for small collections. The habit of asking which failure is being repaired will outlast them. A team that can say "a third of our misses are passages that do not name the issuer" can act on a specific remedy, while one that says "we should move to agentic RAG" has chosen a remedy before the diagnosis.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is for information only. It is not legal, regulatory, procurement, security or investment advice. Regulatory texts, product features and prices are stated as read in December 2026 and change often; readers should consult the primary sources and their own advisers before acting. Laboratory figures come from a small synthetic corpus of fictional issuers and one small open model running on one virtual machine; they illustrate how the methods behave and are not a benchmark of any product. All companies, people and identifiers in the lab corpus are invented, and any resemblance to real ones is accidental. Case-study figures are the claims of the organisations cited. xCoreng Technologies is not affiliated with the vendors and institutions mentioned.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with 30 years of experience in software engineering, trading and financial technology, data engineering and low-latency systems. The work of Alexandre at xCoreng concentrates on artificial intelligence for financial institutions, market data infrastructure and the architecture decisions that connect them to business outcomes.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">18 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Agent</strong>: a language model called in a loop, choosing which tool to use next and when to stop.</p><p><strong>ANBIMA, BCB, CMN, CVM</strong>: the Brazilian capital markets association, central bank, monetary council and securities commission.</p><p><strong>BM25</strong>: a keyword ranking function that rewards rare terms and adjusts for document length.</p><p><strong>Chunk</strong>: a piece of a document that is indexed and retrieved as a unit.</p><p><strong>Collapsed tree</strong>: a search over summaries and chunks together, without walking down the levels.</p><p><strong>Cross-encoder</strong>: a model that reads a question and a passage together and scores the pair.</p><p><strong>Dense retrieval</strong>: search by the distance between vectors that represent meaning.</p><p><strong>Entitlement</strong>: the right of a given user to see a given document.</p><p><strong>F1</strong>: a score that balances finding everything against including nothing wrong.</p><p><strong>Hit@k</strong>: the share of questions with at least one correct document among the first k results.</p><p><strong>HyDE</strong>: hypothetical document embeddings, a search that uses a drafted answer in place of the question.</p><p><strong>Late interaction</strong>: comparing every word of a question with every part of a document, and keeping the best matches.</p><p><strong>Multi-hop question</strong>: a question whose second search depends on what the first one found.</p><p><strong>nDCG</strong>: a measure of ranking quality that gives more credit to relevant results near the top.</p><p><strong>Personalised PageRank</strong>: a random walk over a graph that keeps returning to chosen starting points, used to rank nodes near them.</p><p><strong>Recall@k</strong>: the share of the required evidence that appears among the first k results.</p><p><strong>Reciprocal rank fusion</strong>: merging ranked lists by adding 1/(60 + rank) for each list in which a document appears.</p><p><strong>Reranker</strong>: a second, slower model that reorders the candidates of a first search.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">63 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Gao, Y. et al., "Retrieval-Augmented Generation for Large Language Models: A Survey", arXiv 2312.10997 v5 (27 Mar 2024). <a href="https://arxiv.org/abs/2312.10997" rel="noopener">https://arxiv.org/abs/2312.10997</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Singh, A. et al., "Agentic Retrieval-Augmented Generation: A Survey on Agentic RAG", arXiv 2501.09136 v4 (1 Apr 2026). <a href="https://arxiv.org/abs/2501.09136" rel="noopener">https://arxiv.org/abs/2501.09136</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Murtaza, S. S. et al. (Manulife; John Hancock), "Implementing Retrieval Augmented Generation Technique on Unstructured and Structured Data Sources in a Call Center of a Large Financial Institution", NAACL 2025 Industry Track, pp. 598 to 606. <a href="https://aclanthology.org/2025.naacl-industry.48" rel="noopener">https://aclanthology.org/2025.naacl-industry.48</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Lewis, P. et al., "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks", NeurIPS 2020; arXiv 2005.11401 (22 May 2020, v4 12 Apr 2021). <a href="https://arxiv.org/abs/2005.11401" rel="noopener">https://arxiv.org/abs/2005.11401</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Islam, P. et al. (Patronus AI), "FinanceBench: A New Benchmark for Financial Question Answering", arXiv 2311.11944 (20 Nov 2023). <a href="https://arxiv.org/abs/2311.11944" rel="noopener">https://arxiv.org/abs/2311.11944</a> . Dataset card, licence CC BY-NC 4.0: <a href="https://huggingface.co/datasets/PatronusAI/financebench" rel="noopener">https://huggingface.co/datasets/PatronusAI/financebench</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Sarthi, P. et al., "RAPTOR: Recursive Abstractive Processing for Tree-Organized Retrieval", ICLR 2024; arXiv 2401.18059 (Jan 2024). <a href="https://arxiv.org/abs/2401.18059" rel="noopener">https://arxiv.org/abs/2401.18059</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Jimenez Gutierrez, B. et al. (Ohio State; UIUC), "From RAG to Memory: Non-Parametric Continual Learning for Large Language Models" (HippoRAG 2), ICML 2025, PMLR 267; arXiv 2502.14802. <a href="https://arxiv.org/abs/2502.14802" rel="noopener">https://arxiv.org/abs/2502.14802</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Edge, D. et al. (Microsoft), "From Local to Global: A GraphRAG Approach to Query-Focused Summarization", arXiv 2404.16130 (24 Apr 2024, v2 19 Feb 2025). <a href="https://arxiv.org/abs/2404.16130" rel="noopener">https://arxiv.org/abs/2404.16130</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Han, H. et al., "RAG vs. GraphRAG: A Systematic Evaluation and Key Insights", KDD 2026; arXiv 2502.11371. <a href="https://arxiv.org/abs/2502.11371" rel="noopener">https://arxiv.org/abs/2502.11371</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Fan, D., Xue, Z., Liu, S., Tan, Q. (NYU Shanghai), "Do We Still Need GraphRAG? Benchmarking RAG and GraphRAG for Agentic Search Systems", arXiv 2604.09666 v1 (Apr 2026). <a href="https://arxiv.org/abs/2604.09666" rel="noopener">https://arxiv.org/abs/2604.09666</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Edge, D., Trinh, H., Larson, J., "LazyGraphRAG: Setting a new standard for quality and cost", Microsoft Research blog, 25 Nov 2024. <a href="https://www.microsoft.com/en-us/research/blog/lazygraphrag-setting-a-new-standard-for-quality-and-cost/" rel="noopener">https://www.microsoft.com/en-us/research/blog/lazygraphrag-setting-a-new-standard-for-quality-and-cost/</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Chen, L. et al. (AWS Generative AI Innovation Center; Cisco), "Is GraphRAG Needed? From Basic RAG to Graph-/Agentic Solutions with Context Optimization", arXiv 2606.25656 v1 (24 Jun 2026). <a href="https://arxiv.org/abs/2606.25656" rel="noopener">https://arxiv.org/abs/2606.25656</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Anthropic, "Introducing Contextual Retrieval", 19 Sep 2024. <a href="https://www.anthropic.com/engineering/contextual-retrieval" rel="noopener">https://www.anthropic.com/engineering/contextual-retrieval</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Akarsu, M., Karaman, R. K., Mierbach, C., "From BM25 to Corrective RAG: Benchmarking Retrieval Strategies for Text-and-Table Documents", arXiv 2604.01733 v1 (2 Apr 2026). <a href="https://arxiv.org/abs/2604.01733" rel="noopener">https://arxiv.org/abs/2604.01733</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Merola, C., Singh, J. (University of Bologna), "Reconstructing Context: Evaluating Advanced Chunking Strategies for Retrieval-Augmented Generation", arXiv 2504.19754 (Apr 2025), for a workshop at ECIR 2025. <a href="https://arxiv.org/abs/2504.19754" rel="noopener">https://arxiv.org/abs/2504.19754</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Faysse, M. et al., "ColPali: Efficient Document Retrieval with Vision Language Models", ICLR 2025; arXiv 2407.01449. <a href="https://arxiv.org/abs/2407.01449" rel="noopener">https://arxiv.org/abs/2407.01449</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Zhao, S. et al. (Peking University; CAS), "FinRAGBench-V: A Benchmark for Multimodal RAG with Visual Citation in the Financial Domain", arXiv 2505.17471 v2 (9 Sep 2025). <a href="https://arxiv.org/abs/2505.17471" rel="noopener">https://arxiv.org/abs/2505.17471</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Yang, S. et al. (Zhejiang University; Peking University; MYbank, Ant Group), "FinMRAGBench: A Realistic and Complex Benchmark for Multi-Modal RAG in Financial Document Analysis", Findings of ACL 2026, pp. 3822 to 3867. <a href="https://aclanthology.org/2026.findings-acl.187" rel="noopener">https://aclanthology.org/2026.findings-acl.187</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Manning, C. D., Raghavan, P., Schütze, H., "Introduction to Information Retrieval", Cambridge University Press, 2008, section on pseudo relevance feedback. <a href="https://nlp.stanford.edu/IR-book/html/htmledition/pseudo-relevance-feedback-1.html" rel="noopener">https://nlp.stanford.edu/IR-book/html/htmledition/pseudo-relevance-feedback-1.html</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Furnas, G. W., Landauer, T. K., Gomez, L. M., Dumais, S. T., "The Vocabulary Problem in Human-System Communication", Communications of the ACM 30(11), pp. 964 to 971, 1987. <a href="https://bibbase.org/network/publication/furnas-landauer-gomez-dumais-thevocabularyprobleminhumansystemcommunication-1987" rel="noopener">https://bibbase.org/network/publication/furnas-landauer-gomez-dumais-thevocabularyprobleminhumansystemcommunication-1987</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Rackauckas, Z. (Infineon Technologies), "RAG-Fusion: a New Take on Retrieval-Augmented Generation", arXiv 2402.03367 v2 (21 Feb 2024). <a href="https://arxiv.org/abs/2402.03367" rel="noopener">https://arxiv.org/abs/2402.03367</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Medrano, L., Verma, A., Chhabra, M. (Dell Technologies), "Scaling Retrieval Augmented Generation with RAG Fusion: Lessons from an Industry Deployment", arXiv 2603.02153 (Mar 2026). <a href="https://arxiv.org/abs/2603.02153" rel="noopener">https://arxiv.org/abs/2603.02153</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Gao, L., Ma, X., Lin, J., Callan, J., "Precise Zero-Shot Dense Retrieval without Relevance Labels" (HyDE), ACL 2023; arXiv 2212.10496. <a href="https://aclanthology.org/2023.acl-long.99" rel="noopener">https://aclanthology.org/2023.acl-long.99</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Strich, J. et al. (University of Hamburg; dida), "T2-RAGBench: Text-and-Table Benchmark for Evaluating Retrieval-Augmented Generation", EACL 2026 (2026.eacl-long.8); arXiv 2506.12071. <a href="https://aclanthology.org/2026.eacl-long.8/" rel="noopener">https://aclanthology.org/2026.eacl-long.8/</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Weller, O. et al. (Johns Hopkins; Allen AI), "When do Generative Query and Document Expansions Fail? A Comprehensive Study Across Methods, Retrievers, and Datasets", arXiv 2309.08541 v2 (Feb 2024). <a href="https://arxiv.org/abs/2309.08541" rel="noopener">https://arxiv.org/abs/2309.08541</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Yoon, Y., Jung, J., Yoon, S., Park, K., "Hypothetical Documents or Knowledge Leakage? Rethinking LLM-based Query Expansion", arXiv 2504.14175 v2 (4 Jun 2025). <a href="https://arxiv.org/abs/2504.14175" rel="noopener">https://arxiv.org/abs/2504.14175</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Spärck Jones, K., "A statistical interpretation of term specificity and its application in retrieval", Journal of Documentation 28(1), pp. 11 to 21, 1972 (reprinted 60(5), 2004, pp. 493 to 502). <a href="https://www.staff.city.ac.uk/~sb317/idfpapers/ksj_orig.pdf" rel="noopener">https://www.staff.city.ac.uk/~sb317/idfpapers/ksj_orig.pdf</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Robertson, S., Zaragoza, H., "The Probabilistic Relevance Framework: BM25 and Beyond", Foundations and Trends in Information Retrieval 3(4), pp. 333 to 389, 2009. <a href="https://nowpublishers.com/article/Details/INR-019" rel="noopener">https://nowpublishers.com/article/Details/INR-019</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Redis, "Raymond James" customer story (undated, read 25 Dec 2026). <a href="https://redis.io/customers/raymond-james/" rel="noopener">https://redis.io/customers/raymond-james/</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>AWS and Octus, "Transforming financial analysis with CreditAI on Amazon Bedrock: Octus's journey with AWS", AWS blog, 10 Mar 2025. <a href="https://aws.amazon.com/blogs/machine-learning/transforming-financial-analysis-with-creditai-on-amazon-bedrock-octuss-journey-with-aws" rel="noopener">https://aws.amazon.com/blogs/machine-learning/transforming-financial-analysis-with-creditai-on-amazon-bedrock-octuss-journey-with-aws</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Cormack, G. V., Clarke, C. L. A., Buettcher, S., "Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods", SIGIR 2009. <a href="https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf" rel="noopener">https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Bruch, S., Gai, S., Ingber, A. (Pinecone), "An Analysis of Fusion Functions for Hybrid Retrieval", arXiv 2210.11934 v2 (4 May 2023). <a href="https://arxiv.org/abs/2210.11934" rel="noopener">https://arxiv.org/abs/2210.11934</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Nogueira, R., Cho, K., "Passage Re-ranking with BERT", arXiv 1901.04085 (Jan 2019). <a href="https://arxiv.org/abs/1901.04085" rel="noopener">https://arxiv.org/abs/1901.04085</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Jacob, M. et al. (Databricks; UIUC), "Drowning in Documents: Consequences of Scaling Reranker Inference", ReNeuIR workshop at SIGIR 2025; arXiv 2411.11767. <a href="https://arxiv.org/abs/2411.11767" rel="noopener">https://arxiv.org/abs/2411.11767</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Yan, S.-Q. et al., "Corrective Retrieval Augmented Generation", arXiv 2401.15884 (29 Jan 2024, v3 7 Oct 2024). <a href="https://arxiv.org/abs/2401.15884" rel="noopener">https://arxiv.org/abs/2401.15884</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Asai, A. et al., "Self-RAG: Learning to Retrieve, Generate, and Critique through Self-Reflection", ICLR 2024; arXiv 2310.11511. <a href="https://arxiv.org/abs/2310.11511" rel="noopener">https://arxiv.org/abs/2310.11511</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Jeong, S. et al., "Adaptive-RAG: Learning to Adapt Retrieval-Augmented Large Language Models through Question Complexity", NAACL 2024; arXiv 2403.14403. <a href="https://arxiv.org/abs/2403.14403" rel="noopener">https://arxiv.org/abs/2403.14403</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Shu, Y., Liu, Y., Xie, Z. (Zhejiang University), "Agentic Retrieval-Augmented Generation for Financial Document Question Answering" (FinAgent-RAG), arXiv 2605.05409 (2026). <a href="https://arxiv.org/abs/2605.05409" rel="noopener">https://arxiv.org/abs/2605.05409</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>AWS and Jefferies, "Building Trade Assistant: how Jefferies optimized front office trading operations with AI", AWS blog, 23 Jul 2026. <a href="https://aws.amazon.com/blogs/machine-learning/building-trade-assistant-how-jefferies-optimized-front-office-trading-operations-with-ai/" rel="noopener">https://aws.amazon.com/blogs/machine-learning/building-trade-assistant-how-jefferies-optimized-front-office-trading-operations-with-ai/</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Cook, T. et al. (Mastercard; TU Dublin and others), "Retrieval Augmented Generation (RAG) for Fintech: Agentic Design and Evaluation", arXiv 2510.25518 v1 (29 Oct 2025). <a href="https://arxiv.org/abs/2510.25518" rel="noopener">https://arxiv.org/abs/2510.25518</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>FINRA Rule 2241, Research Analysts and Research Reports. <a href="https://www.finra.org/finramanual/rules/r2241" rel="noopener">https://www.finra.org/finramanual/rules/r2241</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>OWASP, "LLM09:2026 Vector and Embedding Weaknesses", 2026. <a href="https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/" rel="noopener">https://genai.owasp.org/llm2026/llm092026-vector-and-embedding-weaknesses/</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>SMBC Group, DX-link article on SMBC-GAI, 26 Mar 2026. <a href="https://www.smfg.co.jp/english/dx_link/article/0226.html" rel="noopener">https://www.smfg.co.jp/english/dx_link/article/0226.html</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Sommerfeld, M. (Deutsche Bank), Velez, C. (Google), "Deutsche Bank delivers AI-powered financial research with DB Lumina", Google Cloud blog, 23 Sep 2025. <a href="https://cloud.google.com/blog/topics/financial-services/deutsche-bank-delivers-ai-powered-financial-research-with-db-lumina" rel="noopener">https://cloud.google.com/blog/topics/financial-services/deutsche-bank-delivers-ai-powered-financial-research-with-db-lumina</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>FINRA, 2027 Annual Regulatory Oversight Report, 7 Dec 2026, sections on AI and third-party risk. <a href="https://www.finra.org/rules-guidance/guidance/reports/2027-finra-annual-regulatory-oversight-report/ai" rel="noopener">https://www.finra.org/rules-guidance/guidance/reports/2027-finra-annual-regulatory-oversight-report/ai</a> ; <a href="https://www.finra.org/rules-guidance/guidance/reports/2027-finra-annual-regulatory-oversight-report/third-party-risk" rel="noopener">https://www.finra.org/rules-guidance/guidance/reports/2027-finra-annual-regulatory-oversight-report/third-party-risk</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>SEC, 17 CFR 240.17a-4, records to be preserved by broker-dealers. <a href="https://www.law.cornell.edu/cfr/text/17/240.17a-4" rel="noopener">https://www.law.cornell.edu/cfr/text/17/240.17a-4</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Commission Delegated Regulation (EU) 2017/565, Articles 72 to 76 (MiFID II records). Consolidated version of 2 August 2022. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02017R0565-20220802" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:02017R0565-20220802</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>Regulation Tomorrow, "IOSCO final report: supervisory toolkit for AI use in capital markets", 26 May 2026. <a href="https://www.regulationtomorrow.com/2026/05/iosco-final-report-supervisory-toolkit-for-ai-use-in-capital-markets/" rel="noopener">https://www.regulationtomorrow.com/2026/05/iosco-final-report-supervisory-toolkit-for-ai-use-in-capital-markets/</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>OCC, News Release 2026-29, 17 Apr 2026, and Bulletin 2026-13 (with Federal Reserve and FDIC), revised model risk management guidance. <a href="https://occ.gov/news-issuances/news-releases/2026/nr-occ-2026-29.html" rel="noopener">https://occ.gov/news-issuances/news-releases/2026/nr-occ-2026-29.html</a> ; <a href="https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html" rel="noopener">https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>White &amp; Case, "EU AI Omnibus enters into force, amending the AI Act", Jul 2026, <a href="https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act" rel="noopener">https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act</a> ; Commission AI Act Service Desk, Annex III, <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/annex-3" rel="noopener">https://ai-act-service-desk.ec.europa.eu/en/ai-act/annex-3</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Regulation (EU) 2022/2554 (DORA), Article 30. <a href="https://www.springlex.eu/en/packages/dora/dora-regulation/article-30/" rel="noopener">https://www.springlex.eu/en/packages/dora/dora-regulation/article-30/</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>ESMA, "ESMA and national authorities to examine the use of AI in investment services", 1 Dec 2026. <a href="https://www.esma.europa.eu/press-news/esma-news/esma-and-national-authorities-examine-use-ai-investment-services" rel="noopener">https://www.esma.europa.eu/press-news/esma-news/esma-and-national-authorities-examine-use-ai-investment-services</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>FCA, "AI in financial services: good practice and areas for improvement", 19 Oct 2026, updated 1 Dec 2026. <a href="https://www.fca.org.uk/publications/good-and-poor-practice/ai-financial-services-good-practice-and-areas-improvement" rel="noopener">https://www.fca.org.uk/publications/good-and-poor-practice/ai-financial-services-good-practice-and-areas-improvement</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>Bank of England, "Summary of AI roundtables", published 16 Feb 2026, <a href="https://www.bankofengland.co.uk/minutes/2026/february/summary-of-ai-roundtables-feb-2026" rel="noopener">https://www.bankofengland.co.uk/minutes/2026/february/summary-of-ai-roundtables-feb-2026</a> ; PRA SS1/23, <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>MAS, "Guidelines on Artificial Intelligence Risk Management", 7 Oct 2026. <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>Hong Kong SFC, Circular 24EC55 on generative AI language models, 12 Nov 2024. <a href="https://apps.sfc.hk/edistributionWeb/api/circular/openFile?lang=EN&amp;refNo=24EC55" rel="noopener">https://apps.sfc.hk/edistributionWeb/api/circular/openFile?lang=EN&amp;refNo=24EC55</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>Japan FSA, "AI Discussion Paper", Mar 2025 (English Apr 2025), <a href="https://www.fsa.go.jp/en/news/2025/20250304/aidp_en.pdf" rel="noopener">https://www.fsa.go.jp/en/news/2025/20250304/aidp_en.pdf</a> ; Version 1.1 summary, 3 Mar 2026, <a href="https://www.fsa.go.jp/en/news/2026/20260303/aidp_version1.1_summary_en.pdf" rel="noopener">https://www.fsa.go.jp/en/news/2026/20260303/aidp_version1.1_summary_en.pdf</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>APRA, "APRA letter to industry on artificial intelligence (AI)", 30 Apr 2026. <a href="https://www.apra.gov.au/apra-letter-to-industry-on-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/apra-letter-to-industry-on-artificial-intelligence-ai</a></span></li><li id="ref-59"><span class="rn">[59]</span><span>CVM Resolution 35, 26 May 2021 (intermediaries), consolidated text as amended by Resolutions 134/22, 179/23 and 209/24. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-60"><span class="rn">[60]</span><span>CMN Resolution 4,893/2021, <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a> , amended by CMN Resolution 5,274/2025, <a href="https://www.legisweb.com.br/legislacao/?id=488277" rel="noopener">https://www.legisweb.com.br/legislacao/?id=488277</a></span></li><li id="ref-61"><span class="rn">[61]</span><span>Congresso em Foco, "Sem acordo, Câmara adia votação do marco da IA para 2027", 21 Dec 2026. <a href="https://www.congressoemfoco.com.br/noticia/132686/sem-acordo-camara-adia-votacao-do-marco-da-ia-para-2027" rel="noopener">https://www.congressoemfoco.com.br/noticia/132686/sem-acordo-camara-adia-votacao-do-marco-da-ia-para-2027</a></span></li><li id="ref-62"><span class="rn">[62]</span><span>Banco Central do Brasil, survey on AI in the financial system, BC Blog, 8 Dec 2026, <a href="https://www.bcb.gov.br/noticiablogbc/54/noticia" rel="noopener">https://www.bcb.gov.br/noticiablogbc/54/noticia</a> . Read through Finsiders Brasil, <a href="https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/" rel="noopener">https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/</a> and Let's Money, <a href="https://letsmoney.com.br/banco-central/bc-pesquisa-ia-sistema-financeiro-governanca/" rel="noopener">https://letsmoney.com.br/banco-central/bc-pesquisa-ia-sistema-financeiro-governanca/</a></span></li><li id="ref-63"><span class="rn">[63]</span><span>ANBIMA, AI survey of the Brazilian capital market, 11 Sep 2026. <a href="https://www.anbima.com.br/es_es/imprensa/pesquisa-inedita-da-anbima-aponta-que-92-das-instituicoes-do-mercado-de-capitais-ja-utilizam-inteligencia-artificial.htm" rel="noopener">https://www.anbima.com.br/es_es/imprensa/pesquisa-inedita-da-anbima-aponta-que-92-das-instituicoes-do-mercado-de-capitais-ja-utilizam-inteligencia-artificial.htm</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Twelve Kinds of RAG · figures and lab by xCoreng Technologies. Lab numbers come from one small machine and a synthetic corpus; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
