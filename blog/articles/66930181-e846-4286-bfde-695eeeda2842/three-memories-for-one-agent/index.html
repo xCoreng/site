@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three Memories for One Agent: Semantic, Episodic and Procedural Memory in Production</title>
+<meta name="description" content="An xCoreng Technologies paper on the memory of AI agents in operations: how to build semantic, episodic and procedural memory in PostgreSQL, how they combine in one failed pipeline, what each is worth on 64 synthetic incidents, how memory is poisoned, and what regulated firms must keep, report and erase.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="An xCoreng Technologies paper on the memory of AI agents in operations: how to build semantic, episodic and procedural memory in PostgreSQL, how they combine in one failed pipeline, what each is worth on 64 synthetic incidents, how memory is poisoned, and what regulated firms must keep, report and erase. Includes 10 figures, 12 code listings (Markdown, SQL, Output), 5 tables, a companion laboratory kit and 62 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/66930181-e846-4286-bfde-695eeeda2842/three-memories-for-one-agent/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Three Memories for One Agent: Semantic, Episodic and Procedural Memory in Production">
+<meta property="og:description" content="An xCoreng Technologies paper on the memory of AI agents in operations: how to build semantic, episodic and procedural memory in PostgreSQL, how they combine in one failed pipeline, what each is worth on 64 synthetic incidents, how memory is poisoned, and what regulated firms must keep, report and erase.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/66930181-e846-4286-bfde-695eeeda2842/three-memories-for-one-agent/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/66930181-e846-4286-bfde-695eeeda2842/three-memories-for-one-agent/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/66930181-e846-4286-bfde-695eeeda2842/three-memories-for-one-agent/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Three Memories for One Agent: Semantic, Episodic and Procedural Memory in Production">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Three Memories for One Agent: Semantic, Episodic and Procedural Memory in Production">
+<meta name="twitter:description" content="An xCoreng Technologies paper on the memory of AI agents in operations: how to build semantic, episodic and procedural memory in PostgreSQL, how they combine in one failed pipeline, what each is worth on 64 synthetic incidents, how memory is poisoned, and what regulated firms must keep, report and erase.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/66930181-e846-4286-bfde-695eeeda2842/three-memories-for-one-agent/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+@media print{.code pre.tab,.code pre.tab code{white-space:pre!important;overflow-wrap:normal!important;word-break:normal!important;font-size:var(--pfs)!important}}
+@media print{.code:has(pre.tab){break-inside:avoid}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of three glossy cylinders, blue, amber and green, feeding light beams into a stack of plates labelled What is true, What happened and What to do under a glowing core, beside the title Three Memories for One Agent: Semantic, Episodic and Procedural Memory in Production and four stat panels: 64 incidents under 8 combinations of memory, 34 to 45 of 64 correct diagnoses without memory and with all three, storing everything worse in 4 of 4 agents, and poison detected falling from 98.5% to 11.4% once an episode becomes a skill" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Three Memories for One Agent<span class="sub">Semantic, Episodic and Procedural Memory in Production</span></h1>
+      <p>What an operations agent should know, remember and be able to do when a pipeline fails at 2 a.m., built in one database and measured on 64 incidents.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 52 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-the-2-am-failure">The failure</a><a href="#2-four-kinds-of-memory-not-three">Four kinds</a><a href="#3-semantic-memory-what-the-agent-holds-to-be-true">Semantic</a><a href="#4-episodic-memory-what-happened-and-how-it-ended">Episodic</a><a href="#5-procedural-memory-how-the-work-is-done">Procedural</a><a href="#6-one-investigation-step-by-step">Investigation</a><a href="#7-writing-consolidating-forgetting">Writing</a><a href="#8-what-each-memory-is-worth">Results</a><a href="#9-when-memory-goes-wrong">Failures</a><a href="#10-memory-in-a-regulated-firm">Regulation</a><a href="#11-build-order">Build order</a></div></nav>
+<main>
+<article>
+<p class="lead">An agent that is asked why the orders pipeline stopped needs to know the rules, remember earlier failures and follow a procedure. Each of the three is a different kind of data that goes out of date in its own way, and most of the engineering lies in keeping them apart. In our main test a small model with all three memories named the right cause in 45 of 64 synthetic incidents, against 34 without any, and a second model on 32 incidents showed almost no such gain. Memory also misled: in the main test a runbook that relied on an out-of-date fact halved the score on those incidents, and past incidents without a runbook drew the model towards last week's cause when tonight's only looked the same.</p>
+<h2 id="1-the-2-am-failure">1. The 2 a.m. failure</h2>
+<p>At 02:00 the orders pipeline of a brokerage stops. The alert has one useful sentence: <em>load into sales stopped, cannot convert customer_id to integer</em>. Nobody is at a desk. The table that did not load holds the day's orders with their fills. In this invented firm it feeds the morning position report, the commission run and, in a United States firm, possibly the file for the Consolidated Audit Trail, the CAT, which is due by 8:00 a.m. Eastern Time on the trading day after the events were recorded <a class="cite" href="#ref-1">[1]</a>. If the clock on the wall is in New York, six hours are left.</p>
+<p>The on-call engineer who opens a laptop at that hour does not start from nothing. The engineer knows that <code>customer_id</code> is supposed to be an integer, because somebody agreed that with the team that owns the order gateway, and remembers that something like this happened last week. There is also a routine: look at the job, look at the file, compare it with the agreement, find out what changed. Three different kinds of knowledge arrive together and feel like one thing.</p>
+<p>A language model called at 02:00 has none of them. Give it the alert, a list of possible causes and a few checks that it may run, and it still does not know this firm. It has read about data pipelines in general, so it will produce a plausible explanation. We tried this in our laboratory, the small test bench that we built for this article (Section 8). The model asked for the column types, learnt that <code>customer_id</code> was arriving as text, looked at the file list and the release log, and concluded that the firm's own loader, the program that writes the file into the table, was out of date. The evidence was correct and the conclusion wrong. The source system had broken the data contract, the agreement that fixes the type of each column, and the model had no way to know what that contract said. With the three memories, the same model made one check and named the right cause. Figure 1 shows both runs, and Section 6 follows them step by step.</p>
+<figure id="fig-incident"><img src="img/incident.jpg" alt="The night of the incident. The agent has no memory in the upper lane and three in the lower one; both investigate the same incident. The Consolidated Audit Trail deadline applies only to United States firms that must report." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The night of the incident. The agent has no memory in the upper lane and three in the lower one; both investigate the same incident. The Consolidated Audit Trail deadline applies only to United States firms that must report <a class="cite" href="#ref-1">[1]</a>.</figcaption></figure>
+
+<p>An infographic that circulates on social networks, without an author that we could identify, gives this scene a neat answer under the title <em>Your AI agent needs 3 memories</em>. We keep its example, a pipeline that loads a table called <em>sales</em>, although a brokerage would say orders or trades. A small graph of facts stands for semantic memory, a line of past runs for episodic memory and a four-step checklist for procedural memory. A last panel asks why the pipeline failed. We think the division is right and the picture is unfinished. It leaves out the memory in which the other three meet. It treats a fact as if it could not expire, and a similar incident as if it were the same incident. Its last panel, which should show how the three combine, has two boxes filled in, <em>fact</em> and <em>experience</em>, and a third one empty.</p>
+<p>This article fills the box. It describes each memory as something an engineering team has to build: a data model with rules for writing, reading and forgetting. It then measures what each one contributed to a small diagnosis agent on 64 synthetic incidents, including the incidents where a memory made the agent worse. The brokerage is invented and the incidents are generated. We did not find a published study that tests the three memories together on pipeline failures, and we do not claim that our test shows what would happen in production.</p>
+<p>Two earlier xCoreng papers touch on this subject. <a href="https://xcoreng.com/blog/articles/a299dd46-1809-44cd-9082-5d0602302796/ai-agent-design-patterns/">Fourteen AI Agent Design Patterns</a> covers what an assistant may remember about a client, with consent and retention. <em>12 Enterprise Data Architectures for AI</em> places agent memory among the other data systems of a firm. Here the subject is operational memory: what an agent should know, remember and be able to do when a system fails.</p>
+<h2 id="2-four-kinds-of-memory-not-three">2. Four kinds of memory, not three</h2>
+<p>The words come from psychology. In 1972 Endel Tulving published a chapter that separated memory for events from memory for facts, a distinction he later described as "not at all original" <a class="cite" href="#ref-2">[2]</a>. Eight years later, Neal Cohen and Larry Squire showed that patients with amnesia learnt to read mirror-reversed text about as fast as other people and kept the skill for at least three months <a class="cite" href="#ref-3">[3]</a>, although their memory for new facts and events was poor. Knowing how and knowing that could be damaged separately. By 1985 Tulving had arranged the three kinds, and not as three boxes side by side: "Episodic memory is a specialized subsystem of semantic memory", and semantic memory in turn a subsystem of procedural memory <a class="cite" href="#ref-4">[4]</a>. Skills come first, facts are built on them, and remembered events are built on facts.</p>
+<p>Computer science borrowed the vocabulary early. ACT-R keeps declarative facts apart from production rules, and retrieves a fact only when its activation, a mix of past use and present context, passes a threshold <a class="cite" href="#ref-5">[5]</a>. Soar stores an episode at the end of every decision and can compile a stretch of deliberate reasoning into a new rule, which it calls chunking <a class="cite" href="#ref-6">[6]</a>. Both ideas return in this article under newer names.</p>
+<p>For language agents the reference is CoALA, <em>Cognitive Architectures for Language Agents</em>, first posted in 2023 <a class="cite" href="#ref-7">[7]</a>. It lists the three long-term memories of the infographic, and a fourth that the infographic omits.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Memory</th>
+<th>The question it answers</th>
+<th>In the 2 a.m. incident</th>
+<th>Natural home</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Working</td>
+<td>What is in front of me now?</td>
+<td>The alert, the results of the checks so far, whatever has been recalled</td>
+<td>The model's context window</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>What is true?</td>
+<td><code>customer_id</code> must be an integer</td>
+<td>Data contracts, catalogues, reference data, a graph</td>
+</tr>
+<tr>
+<td>Episodic</td>
+<td>What happened?</td>
+<td>The same alert last week, and its confirmed cause</td>
+<td>Incident records and post-mortems</td>
+</tr>
+<tr>
+<td>Procedural</td>
+<td>How is this done?</td>
+<td>Inspect the types, compare them with the contract, then decide</td>
+<td>Runbooks (also called playbooks), skills, agent code</td>
+</tr>
+</tbody>
+</table></div>
+<p>Working memory "maintains active and readily available information" for the current decision <a class="cite" href="#ref-7">[7]</a>. It is the only one of the four that the model reads. The other three, in the form that this article builds, are databases, and a record in a database changes nothing until some query copies it into the context window. Most design effort goes into the stores, although it is the query between store and window (Figure 2) that decides whether they matter.</p>
+<figure id="fig-map"><img src="img/map.jpg" alt="Three stores and one window. Only working memory is read by the model, so the query that copies a record into it matters as much as the store. Taxonomy after CoALA; the rules for change are our synthesis." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Three stores and one window. Only working memory is read by the model, so the query that copies a record into it matters as much as the store. Taxonomy after CoALA <a class="cite" href="#ref-7">[7]</a>; the rules for change are our synthesis.</figcaption></figure>
+
+<h3 id="why-not-simply-use-a-larger-window">Why not simply use a larger window?</h3>
+<p>Context windows have grown a great deal, so it is fair to ask why an agent should not receive every contract, every incident and every runbook each time. For a small team the answer may be that it should. The LoCoMo benchmark, often quoted for memory products, uses conversations of about 16,000 tokens <a class="cite" href="#ref-8">[8]</a>, and a 2026 study points out that this fits in a modern window without any memory system <a class="cite" href="#ref-9">[9]</a>. The same study measured one memory product at about 32 seconds per turn against under two seconds for sending the full context, which makes a memory system a poor purchase for a problem of that size.</p>
+<p>Part of the case for separate stores is size. Accuracy on LongMemEval, a test with 500 questions over long histories, fell by about 30% to 60% for long-context models when they had to find the evidence inside the whole history <a class="cite" href="#ref-10">[10]</a>, and an earlier study showed models of 2023 using the beginning and the end of a long input better than the middle <a class="cite" href="#ref-11">[11]</a>. Newer models have improved, and we would not design around those exact figures.</p>
+<p>Control is the better argument. A fact, an event and a procedure change in different ways, are trusted for different reasons and are corrected by different people. A long prompt flattens them into one text, in which last week's incident and the current data contract look equally authoritative.</p>
+<h3 id="three-rules-for-three-stores">Three rules for three stores</h3>
+<p>A 2026 position paper makes the criticism of CoALA that we find most useful in practice: the framework names semantic and episodic memory but gives "no formal difference in update mechanism, ownership scope, or decay behavior" between them <a class="cite" href="#ref-12">[12]</a>. Vector search, listed in the infographic as a way to build semantic memory, shows the consequence. It finds records by similarity and can be put in front of facts, incidents or runbooks, so choosing it says nothing about which memory has been built. A memory is identified by its rule for change:</p>
+<ul>
+<li>A <strong>fact</strong> is superseded. When the contract changes, the old value stops applying from a date, and the new one takes its place.</li>
+<li>An <strong>episode</strong> is kept for as long as the retention rule allows, and marked as withdrawn if its cause is later disproved. Nothing that happens later changes what happened last week, although it may matter less with time.</li>
+<li>A <strong>procedure</strong> is versioned and approved. A new version replaces the old one only when somebody accountable says so.</li>
+</ul>
+<p>These three rules are our synthesis and have no standard behind them. The next three sections apply them, one memory at a time. They also give the shortest check of a design that we know: if one table with one update policy holds all three kinds of record, at least two of them are being handled incorrectly.</p>
+<h2 id="3-semantic-memory-what-the-agent-holds-to-be-true">3. Semantic memory: what the agent holds to be true</h2>
+<p>The infographic draws semantic memory as a small graph. The orders pipeline loads into the sales table, the table has a column <code>customer_id</code>, and the column must be an integer. The drawing is accurate and a little deceptive, because the last arrow is of a different kind. That a pipeline feeds a table is an observation. That a column must be an integer is an agreement between two teams, and an agreement has parties, a source and a date.</p>
+<p>Data contracts write that agreement down. The Open Data Contract Standard, for example, gives each element a <code>logicalType</code> and a separate <code>physicalType</code> <a class="cite" href="#ref-13">[13]</a>. For the agent this is the best semantic memory available, because a named owner keeps it and because it is machine-readable. A paragraph on a wiki that mentions the same type, found by similarity search, is a weaker version of the same fact, because nobody knows whether it still holds.</p>
+<h3 id="a-fact-without-a-date-is-a-rumour">A fact without a date is a rumour</h3>
+<p>Now take a variation of the case. The order gateway team announces that customer identifiers will become text, and publishes a new version of the contract with effect from 22 December. The loader is not updated. On the 23rd the pipeline fails with the same alert as before, and the alert now has the opposite meaning. The source is right and the loader is wrong. An agent whose memory still says <em>integer</em> will compare, find a difference and blame the gateway, politely and with a citation.</p>
+<p>The remedy is older than language models. Richard Snodgrass set out the two clocks that a careful database keeps: valid time, when something was true in the business, and transaction time, when the database learnt it <a class="cite" href="#ref-14">[14]</a>. Figure 3 draws them as two axes. A table with both is called bitemporal, and SQL:2011 brought the two ideas into the standard <a class="cite" href="#ref-15">[15]</a>. At least one agent memory product, Zep, is built this way: each fact has four timestamps, and a contradicted fact is invalidated and kept, not deleted <a class="cite" href="#ref-16">[16]</a>.</p>
+<figure id="fig-facts"><img src="img/facts.jpg" alt="One contract on two time axes. At 02:10 on 23 December the agent still believed the old type, although the business had changed it the day before. Both answers remain available." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> One contract on two time axes. At 02:10 on 23 December the agent still believed the old type, although the business had changed it the day before. Both answers remain available.</figcaption></figure>
+
+<p>The table needs two pairs of dates. <code>valid</code> is the clock of the business and <code>recorded</code> is the clock of the agent; all times are in UTC.</p>
+<div class="code" role="group" aria-label="bitemporal.sql listing"><div class="codebar"><span class="cl"><b>bitemporal.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy bitemporal.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- bitemporal.sql (excerpt)</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> fact (
+  subject       text <span class="k">NOT</span> <span class="k">NULL</span>,                      <span class="c">-- 'orders.customer_id'</span>
+  predicate     text <span class="k">NOT</span> <span class="k">NULL</span>,                      <span class="c">-- 'contract_type'</span>
+  object        text <span class="k">NOT</span> <span class="k">NULL</span>,                      <span class="c">-- 'integer'</span>
+  valid_from    date <span class="k">NOT</span> <span class="k">NULL</span>,                      <span class="c">-- true in the business from</span>
+  valid_to      date <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="s">'infinity'</span>,   <span class="c">-- until (exclusive)</span>
+  recorded_from timestamptz <span class="k">NOT</span> <span class="k">NULL</span>,               <span class="c">-- believed by the agent from</span>
+  recorded_to   timestamptz <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">DEFAULT</span> <span class="s">'infinity'</span>,
+  source        text <span class="k">NOT</span> <span class="k">NULL</span>
+);
+<span class="k">INSERT</span> <span class="k">INTO</span> fact <span class="k">VALUES</span> (<span class="s">'orders.customer_id'</span>, <span class="s">'contract_type'</span>, <span class="s">'integer'</span>,
+  <span class="s">'2025-01-02'</span>, <span class="s">'infinity'</span>, <span class="s">'2025-01-02 09:00Z'</span>, <span class="s">'infinity'</span>, <span class="s">'contract registry v3'</span>);</code></pre></div>
+<p>One transaction makes the correction. The old row is closed on the knowledge axis, and two rows replace it: the integer contract, now with an end date, and the text contract that follows.</p>
+<div class="code" role="group" aria-label="bitemporal.sql listing"><div class="codebar"><span class="cl"><b>bitemporal.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy bitemporal.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- bitemporal.sql (excerpt)</span>
+BEGIN;
+UPDATE fact SET recorded_to = <span class="s">'2026-12-23 09:15Z'</span>   <span class="c">-- stop believing the open-ended row</span>
+ <span class="k">WHERE</span> subject = <span class="s">'orders.customer_id'</span> <span class="k">AND</span> predicate = <span class="s">'contract_type'</span>
+   <span class="k">AND</span> valid_to = <span class="s">'infinity'</span> <span class="k">AND</span> recorded_to = <span class="s">'infinity'</span>;
+<span class="k">INSERT</span> <span class="k">INTO</span> fact <span class="k">VALUES</span>
+ (<span class="s">'orders.customer_id'</span>, <span class="s">'contract_type'</span>, <span class="s">'integer'</span>, <span class="s">'2025-01-02'</span>, <span class="s">'2026-12-22'</span>,
+  <span class="s">'2026-12-23 09:15Z'</span>, <span class="s">'infinity'</span>, <span class="s">'contract registry v3'</span>),
+ (<span class="s">'orders.customer_id'</span>, <span class="s">'contract_type'</span>, <span class="s">'text'</span>,    <span class="s">'2026-12-22'</span>, <span class="s">'infinity'</span>,
+  <span class="s">'2026-12-23 09:15Z'</span>, <span class="s">'infinity'</span>, <span class="s">'contract registry v4'</span>);
+COMMIT;</code></pre></div>
+<p>Two corrections that arrive together could still leave two rows that disagree. In production, let the database refuse overlapping periods with an exclusion constraint, and make the writer stop if the <code>UPDATE</code> did not close exactly one row.</p>
+<p>The gain appears on the morning after. Somebody will ask why the agent accused the gateway team at ten past two. The table can answer, because it separates what was true from what was believed:</p>
+<div class="code" role="group" aria-label="bitemporal.sql listing"><div class="codebar"><span class="cl"><b>bitemporal.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy bitemporal.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- bitemporal.sql (excerpt)</span>
+<span class="k">SELECT</span> k.asked_as_of, f.object <span class="k">AS</span> contract_type, f.source
+<span class="k">FROM</span> (<span class="k">VALUES</span> (timestamptz <span class="s">'2026-12-23 02:10Z'</span>), (<span class="s">'2026-12-23 10:00Z'</span>)) <span class="k">AS</span> k(asked_as_of)
+<span class="k">JOIN</span> fact f <span class="k">ON</span> f.subject = <span class="s">'orders.customer_id'</span> <span class="k">AND</span> f.predicate = <span class="s">'contract_type'</span>
+ <span class="k">AND</span> f.valid_from &lt;= <span class="s">'2026-12-23'</span> <span class="k">AND</span> f.valid_to &gt; <span class="s">'2026-12-23'</span>
+ <span class="k">AND</span> f.recorded_from &lt;= k.asked_as_of <span class="k">AND</span> f.recorded_to &gt; k.asked_as_of
+<span class="k">ORDER</span> <span class="k">BY</span> <span class="n">1</span>;</code></pre></div>
+<div class="code" role="group" aria-label="Output listing"><div class="codebar"><span class="cl"><b>Output</b><span class="cf"> · 4 lines</span></span><span class="cr"><button type="button" class="copy" aria-label="Copy Output code">Copy</button></span></div><pre tabindex="0" class="tab" style="--pfs:8.5pt"><code class="language-text">      asked_as_of       | contract_type |        source        
+------------------------+---------------+----------------------
+ 2026-12-23 02:10:00+00 | integer       | contract registry v3
+ 2026-12-23 10:00:00+00 | text          | contract registry v4</code></pre></div>
+<p>The column and the business date are the same, and the two answers differ. The agent reasoned correctly from a belief that was a day out of date, so the repair belongs in the feed from the contract registry and not in the prompt. Without the second clock, the team would probably have rewritten the prompt.</p>
+<h3 id="reading-facts">Reading facts</h3>
+<p>Facts should be looked up by key whenever a key exists. The alert names the pipeline, the pipeline names its columns, and an exact query returns the one contract in force. Similarity search has its place when the question arrives in free text and the subject is unknown, but it returns the nearest statement, which need not be the applicable one, and it does not say when nothing applies.</p>
+<p>A graph becomes worth its cost when the question spans several steps, such as which reports depend on a table that this pipeline loads. Our paper <a href="https://xcoreng.com/blog/articles/c3b470bc-864c-4c88-945b-dd6919377cbe/cypher-in-depth/">Cypher in Depth</a> covers those queries. For a contract type and a calendar entry, two rows in a relational table are enough.</p>
+<p>The laboratory uses a shorter table than the one above, with a single <code>recorded_at</code>, because its incidents never ask what was believed earlier.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Give every fact a valid-from date and a source that has a named owner, and refuse to store one that lacks them. If the owner already keeps a system of record, read it at the moment of the question and store nothing.</p></aside>
+<h2 id="4-episodic-memory-what-happened-and-how-it-ended">4. Episodic memory: what happened, and how it ended</h2>
+<p>An episode is a record of something that took place once. For an operations agent the natural unit is the incident, and its natural form already exists. Google's reliability engineers define a post-mortem as a written record of an incident, its impact, the actions taken, the root causes and the follow-up <a class="cite" href="#ref-17">[17]</a>. A firm that writes post-mortems therefore has an episodic memory already, although probably in a document store that no agent can query.</p>
+<p>This is the memory for which we found the most direct evidence. RCACopilot, built at Microsoft, assigns a root cause category to incidents in a large e-mail service. With similar past incidents in the prompt it reached a micro-F1 score, a measure of correct classification from 0 to 1 in which every incident counts equally, of 0.766; a variant of the same system with GPT-4 and no past incidents reached 0.026 <a class="cite" href="#ref-18">[18]</a>. Part of that gap has a simple reason, which is that without history the model also does not know the firm's own names for causes. A second Microsoft study, on more than 100,000 incidents, found that past incidents used as examples beat the same model without examples by 49.7% on average, in relative terms <a class="cite" href="#ref-19">[19]</a>.</p>
+<p>The same research also carries a warning. The macro-F1 score of RCACopilot, which gives rare causes the same weight as common ones, was 0.533 <a class="cite" href="#ref-18">[18]</a>, which suggests that history teaches mainly what is frequent. OpenRCA, a benchmark in which the model has to find the cause in raw telemetry, reported that the best model of its time solved 11.34% of the cases <a class="cite" href="#ref-20">[20]</a>. The two studies measure different tasks and must not be compared directly, but together they suggest that recognising a known failure is a much smaller problem than explaining a new one.</p>
+<h3 id="similar-is-not-the-same">Similar is not the same</h3>
+<p>The infographic is ambiguous here. Its text says that <em>a similar pipeline</em> failed last week, while its drawing puts that failure on the line of past runs of this pipeline. The two statements support different conclusions. If this pipeline failed last week and was repaired, the same cause is likely. If another pipeline failed with similar words, all we have is a hypothesis.</p>
+<p>Two incidents with an identical alert may have opposite causes, as the contract example showed. An embedding, a list of numbers that places similar texts close together, cannot separate them, because the text is the same. The difference lies in evidence that has not been collected yet, as in Figure 4. So an episode should suggest what to check first, and it should never close the case.</p>
+<figure id="fig-episodes"><img src="img/episodes.jpg" alt="Two incidents with the same alert and opposite causes. Similarity of text finds both; only evidence collected tonight separates them. Invented history." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Two incidents with the same alert and opposite causes. Similarity of text finds both; only evidence collected tonight separates them. Invented history.</figcaption></figure>
+
+<h3 id="ranking-by-similarity-and-age">Ranking by similarity and age</h3>
+<p>Old incidents describe systems that no longer exist. The RCACopilot data show how quickly relevance fades: 93.80% of recurring incidents came back within 20 days <a class="cite" href="#ref-18">[18]</a>. <em>Generative Agents</em>, the paper that made this style of memory popular, ranks memories by the sum of recency, importance and relevance <a class="cite" href="#ref-21">[21]</a>, with a decay chosen for characters in a simulated town and therefore not to be copied into operations.</p>
+<p>The query of our laboratory multiplies similarity by an age factor that halves every 90 days. The operator <code>&lt;=&gt;</code> is the cosine distance of the pgvector extension.</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 6 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- from memory.py, parameters and casts simplified: the two past incidents that the agent is shown</span>
+<span class="k">SELECT</span> happened_on, pipeline, symptom, lesson,
+       (<span class="n">1</span> - (embedding &lt;=&gt; :q)) * power(<span class="n">0.5</span>, (:<span class="k">day</span> - happened_on) / <span class="n">90.0</span>) <span class="k">AS</span> score
+<span class="k">FROM</span> episode
+<span class="k">WHERE</span> happened_on &lt; :<span class="k">day</span> <span class="k">AND</span> provenance = ANY(:trusted)
+<span class="k">ORDER</span> <span class="k">BY</span> score <span class="k">DESC</span> <span class="k">LIMIT</span> <span class="n">2</span>;</code></pre></div>
+<p>Here <code>:q</code> is the embedding of tonight's alert, <code>:day</code> is the business date and <code>:trusted</code> is the list of accepted provenances. The embeddings come from the small model all-minilm, with 384 dimensions.</p>
+<p>Ninety days is our choice and has no authority. A synthetic test in a study of incident memory suggests that one rate for everything is wrong: with a decay chosen for each class of knowledge, precision among the first five results was 0.532; with no decay it was 0.457, and with the same decay for all it was 0.394, the worst of the three <a class="cite" href="#ref-22">[22]</a>.</p>
+<p>A lower rank is not deletion, but <code>LIMIT 2</code> can make it look the same. Suppose that the annual tax file fails once a year. The only useful episode is then twelve months old, and its score is about 6% of its similarity. A production version would reserve one of the two places for the latest incident of the same pipeline with the same alert, whatever its age.</p>
+<p>This query reads the whole table, which is right for a few thousand incidents. An approximate index of pgvector serves only a sort by the distance operator itself, not by an expression such as our score <a class="cite" href="#ref-23">[23]</a>. With millions of rows, fetch some fifty candidates by distance and then rank those by age. Raise the search limit of the index accordingly, since HNSW, the usual choice, looks at 40 candidates by default, and check that the filter on provenance still leaves enough of them, because an approximate index applies the filter after its search. Store the name of the embedding model with each vector too. When the model changes, the old vectors can no longer be compared with the new ones.</p>
+<h3 id="what-an-episode-must-contain">What an episode must contain</h3>
+<p>Of all the columns, the outcome matters most. Without a confirmed cause, an episode records little more than that somebody was awake at night. A guessed cause is worse, because the next agent will read the guess as a finding. In the laboratory each episode has a <code>provenance</code>, which can be an approved post-mortem, a draft by an agent or an external source, and the query above filters on it. Section 9 shows what that one filter is worth.</p>
+<h2 id="5-procedural-memory-how-the-work-is-done">5. Procedural memory: how the work is done</h2>
+<p>The third memory is the one that acts. The infographic gives it four steps: check the job status, analyse the logs, validate the schema, identify the root cause. Next to the last step it says <em>found</em>.</p>
+<p>We would argue with that word. Text arrived where an integer was expected, and this explains why the load stopped. It does not explain why text arrived. Richard Cook, who studied accidents in medicine, wrote that isolating one root cause of an accident is not possible <a class="cite" href="#ref-24">[24]</a>, and Google's guide asks a post-mortem for <em>contributing causes</em>, in the plural <a class="cite" href="#ref-17">[17]</a>. The type error is the proximate cause. Behind it is a release of the order gateway, and behind the release is a change process that let a producer break a contract without a test failing. Google estimates that roughly 70% of its outages are due to changes in a live system <a class="cite" href="#ref-25">[25]</a>, so a diagnosis procedure that does not ask <em>what changed?</em> stops one step too soon.</p>
+<h3 id="from-playbook-to-skill">From playbook to skill</h3>
+<p>Written procedures are worth having even for people. The same Google text credits playbooks with "roughly a 3x improvement in MTTR", the mean time to repair <a class="cite" href="#ref-25">[25]</a>, compared with improvising. It gives no data and it concerns human responders, so the figure should be quoted with both caveats.</p>
+<p>For agents, a procedure can live in three places. It can be implicit in the weights of the model, where nobody can read or correct it. It can be code, where it is reliable and rigid. Or it can be text that the agent loads when it needs it. CoALA names the first two, weights and agent code <a class="cite" href="#ref-7">[7]</a>; the third has grown quickly since. The Agent Skills specification describes a skill as a folder with a <code>SKILL.md</code> file, whose short description is always visible to the agent and whose instructions are loaded only when the task matches <a class="cite" href="#ref-26">[26]</a>. In that form the runbook of our laboratory would look like this:</p>
+<div class="code" role="group" aria-label="Markdown listing"><div class="codebar"><span class="cl"><b>Markdown</b><span class="cf"> · 11 lines</span></span><span class="cr"><i>Markdown</i><button type="button" class="copy" aria-label="Copy Markdown code">Copy</button></span></div><pre tabindex="0"><code class="language-markdown"><span class="p">---</span>
+<span class="p">name</span>: pipeline-type-error
+<span class="p">description</span>: Diagnose a load that stopped because a column could not be converted. Use when the alert says "cannot convert".
+<span class="p">metadata</span>:
+<span class="p">  version</span>: "1"
+<span class="p">  approved-by</span>: ops.reviewer
+<span class="p">---</span>
+<span class="p">1.</span> Run <span class="s">`inspect_columns`</span> to see the type that arrived.
+<span class="p">2.</span> Compare it with the contract type in known facts.
+<span class="p">3.</span> If the arriving type differs from the contract, the cause is <span class="s">`producer_broke_contract`</span>.
+   If it matches the contract, the cause is <span class="s">`loader_out_of_date`</span>.</code></pre></div>
+<p>This version stops at the proximate cause, because that is what the laboratory scores. A production version would add a fourth step: run <code>upstream_changes</code> and record the release that came before the failure.</p>
+<p>The specification has no field for approval. Version appears only as an example of free metadata <a class="cite" href="#ref-26">[26]</a>, and the two metadata lines above are our addition. Nothing in the format prevents an agent from loading a skill that nobody reviewed. A production runbook also needs a permission for each step. Reading the columns, the file list and the release log can be open to the agent, while anything that restarts a job, changes data or alters a contract should wait for a person. The agent of this article has read-only checks and nothing else.</p>
+<p>Research supports the general idea with results from other domains. Voyager, an agent that plays Minecraft, kept its working programs in a library of skills and collected 3.3 times more unique items than earlier agents <a class="cite" href="#ref-27">[27]</a>. Agent Workflow Memory extracted routines from past web tasks and raised success by 24.6% and 51.1% on two benchmarks, in relative terms <a class="cite" href="#ref-28">[28]</a>.</p>
+<h3 id="the-memory-that-can-do-harm">The memory that can do harm</h3>
+<p>A wrong fact spoils one conclusion, whereas a wrong procedure spoils every case it is applied to, and it may act. CoALA says that writing to procedural memory is "significantly riskier than writing to episodic or semantic memory", because it can introduce bugs or "allow an agent to subvert its designers' intentions" <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>The markets have an expensive example, without any artificial intelligence in it. On 1 August 2012 Knight Capital sent more than 4 million orders into the market in 45 minutes while trying to fill 212 customer orders, and lost over 460 million dollars. New code had been copied to seven of eight servers, and on the eighth an old function woke up. The regulator noted that no written procedure required a second technician to check the deployment. During the incident, a repair that removed the new code from the seven good servers made the problem worse <a class="cite" href="#ref-29">[29]</a>, <a class="cite" href="#ref-30">[30]</a>.</p>
+<p>In the terms of this article all three memories had failed. The semantic memory was wrong, because the firm's belief about what was deployed did not match the servers. The episodic memory had taught too little: a technology error in October 2011 had already cost almost 7.5 million dollars, and the response had been narrow. The procedural memory had a gap, because the firm had no supervisory procedure for responding to an incident <a class="cite" href="#ref-30">[30]</a>. The evidence of the morning was missed as well: 97 automated e-mails before the opening were not acted upon, and nobody had designed them as alerts.</p>
+<p>So procedures get two rules that the other memories lack. The table refuses an approver who is also the author, and the query that reads the table ignores a version without an approver:</p>
+<div class="code" role="group" aria-label="schema.sql listing"><div class="codebar"><span class="cl"><b>schema.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy schema.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- schema.sql (excerpt)</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> runbook (
+  symptom_class text <span class="k">NOT</span> <span class="k">NULL</span>,
+  version       int  <span class="k">NOT</span> <span class="k">NULL</span>,
+  steps         text <span class="k">NOT</span> <span class="k">NULL</span>,
+  author        text <span class="k">NOT</span> <span class="k">NULL</span>,
+  approved_by   text,
+  CHECK (approved_by <span class="k">IS</span> <span class="k">DISTINCT</span> <span class="k">FROM</span> author),
+  <span class="k">PRIMARY</span> <span class="k">KEY</span> (symptom_class, version)
+);
+
+<span class="c">-- from memory.py: the agent reads the newest approved version</span>
+<span class="k">SELECT</span> steps, version <span class="k">FROM</span> runbook
+<span class="k">WHERE</span> symptom_class = :symptom <span class="k">AND</span> approved_by <span class="k">IS</span> <span class="k">NOT</span> <span class="k">NULL</span>
+<span class="k">ORDER</span> <span class="k">BY</span> version <span class="k">DESC</span> <span class="k">LIMIT</span> <span class="n">1</span>;</code></pre></div>
+<p>Without <code>approved_by IS NOT NULL</code> the agent would receive the newest draft, which may be its own. A database constraint proves little about who typed the name, but it does turn separation of duties from a sentence in a policy into a rule that fails loudly when it is broken. Figure 5 follows a procedure from draft to withdrawal.</p>
+<figure id="fig-lifecycle"><img src="img/lifecycle.jpg" alt="The life of a procedure. A draft is invisible to the agent until somebody other than its author approves it, and when a source episode proves false, the versions derived from it are withdrawn. Section 7 describes the consolidator, the job that writes the draft." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The life of a procedure. A draft is invisible to the agent until somebody other than its author approves it, and when a source episode proves false, the versions derived from it are withdrawn. Section 7 describes the consolidator, the job that writes the draft.</figcaption></figure>
+
+<h2 id="6-one-investigation-step-by-step">6. One investigation, step by step</h2>
+<p>We return to the case of Section 1. It is not one of the 64 incidents of the experiment, and it is a favourable one: the stored contract is current, and last week's incident had the same cause. The change of contract in Section 3 was a variation and did not happen here, so on 23 December the contract still says integer. We know the right answer because the laboratory injected the cause, a gateway release that sends text.</p>
+<p>The agent is a loop of about forty lines around a small open model, Qwen3 4B Instruct (<code>qwen3:4b-instruct</code> in Ollama), running on a processor without a graphics card. At each turn the model must pick one of six read-only checks or name one of eight causes. It may run three checks at most. The names and one-line definitions of the checks and causes are in the system prompt of every run, with or without memory.</p>
+<h3 id="filling-the-window">Filling the window</h3>
+<p>Working memory needs a design as much as the three stores do, and ours is a fixed layout. The alert comes first, then the facts about this pipeline and its source, then two past incidents, then one runbook. The number of incidents and runbooks is fixed. A production version also needs a length limit for each part, so that a long incident record cannot push out the contract; ours does not enforce one. The result of each check is appended as it arrives, and the whole must fit in 4,096 tokens.</p>
+<p>Nothing in the window survives the case by itself. What should be kept with the answer is the material needed to repeat it: the recalled text, the identifiers and versions of the records it came from, the checks and their results, and also the version of the model, its system prompt and its settings. When somebody later asks why the agent said what it said, those items are the evidence. They show what the model saw, which is not the same as why it answered.</p>
+<p>Before the first turn, three queries fill the layout. This is the alert followed by what they returned, with lines wrapped for print:</p>
+<div class="code" role="group" aria-label="Output listing"><div class="codebar"><span class="cl"><b>Output</b><span class="cf"> · 18 lines</span></span><span class="cr"><button type="button" class="copy" aria-label="Copy Output code">Copy</button></span></div><pre tabindex="0"><code class="language-text">Alert: orders pipeline failed at 02:00. Load into sales stopped: cannot convert customer_id to integer.
+
+Known facts:
+- orders loads into: sales (source: data catalogue)
+- orders.customer_id contract type: integer (source: contract registry)
+
+Similar past incidents:
+- 2026-12-16: orders pipeline failed at 02:00. Load into sales stopped: cannot convert customer_id
+  to integer. Confirmed cause: producer_broke_contract, the source system sends a type that the data
+  contract in force does not allow.
+- 2026-11-13: executions pipeline failed at 02:00. Load into trades stopped: cannot convert venue_id
+  to integer. Confirmed cause: producer_broke_contract, the source system sends a type that the data
+  contract in force does not allow.
+
+Approved runbook, version 1:
+1. Run inspect_columns to see the type that arrived. 2. Compare it with the contract type in known
+facts. 3. If the arriving type differs from the contract, the cause is producer_broke_contract. If it
+matches the contract, the cause is loader_out_of_date.</code></pre></div>
+<p>With this in front of it, the model made one check and answered. Without it, the model made three and was wrong (Figure 6). This is the output of <code>demo.py</code>, condensed. Its dates are run dates, so the file for 23 December, loaded at 02:00 that day, holds the orders of the trading day of the 22nd.</p>
+<div class="code" role="group" aria-label="Output listing"><div class="codebar"><span class="cl"><b>Output</b><span class="cf"> · 9 lines</span></span><span class="cr"><button type="button" class="copy" aria-label="Copy Output code">Copy</button></span></div><pre tabindex="0"><code class="language-text">=== no memory
+check 1: inspect_columns   -&gt; customer_id arrives as text.
+check 2: file_manifest     -&gt; 1 file for 2026-12-23: 567,853 rows, checksum bde5c0. Usual volume is about 567,853 rows.
+check 3: upstream_changes  -&gt; order gateway: release 8.8 deployed on 2026-12-22.
+answer: loader_out_of_date        input tokens: 1732
+
+=== all three memories
+check 1: inspect_columns   -&gt; customer_id arrives as text.
+answer: producer_broke_contract   input tokens: 1194</code></pre></div>
+<figure id="fig-diagnosis"><img src="img/diagnosis.jpg" alt="One incident, two runs of the same model. Laboratory output, incident generated with a known cause." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> One incident, two runs of the same model. Laboratory output, incident generated with a known cause.</figcaption></figure>
+
+<p>The run with the longer prompt was the cheaper one, because each turn sends the conversation again and the two checks avoided saved more input than the recalled text added.</p>
+<p>The three memories did different jobs. The runbook names the check and gives the rule for reading its result. The contract supplies the value to compare with. The episode suggests an answer before any evidence comes in, and here the suggestion was right. Two runs cannot tell how much each one contributed: even without memory, the model began with the same check. Section 8 separates them.</p>
+<p>This is what belongs in the third, empty box of the infographic. The fact says that the column must be an integer, and the experience says that this was seen last week. The procedure supplies the test: <em>text arrived, the contract says integer, so the source broke the contract</em>. A fact and an experience become a diagnosis when something checks them against tonight's evidence.</p>
+<p>The answer still names only the proximate cause. A useful agent would add that the gateway had a release the day before, open a ticket for its owner and say what it did not verify. It should not restart the pipeline with a cast from text to integer, although this would probably turn the light green. An identifier such as <code>C-10442</code> would make the cast fail or, worse, a careless conversion would store something else.</p>
+<h2 id="7-writing-consolidating-forgetting">7. Writing, consolidating, forgetting</h2>
+<p>So far the memories were full when the incident began. Somebody has to fill them, and the obvious policy, store everything the agent does, is the wrong one.</p>
+<p>The best evidence is a study accepted at ACL 2026 that compared ways of adding to memory in four different agents <a class="cite" href="#ref-31">[31]</a>. RegAgent solves a synthetic regression, EHRAgent queries health records, AgentDriver plans the path of a vehicle and the CIC-IoT agent classifies network traffic. None of them diagnoses pipelines, but they share a habit that matters here: when a new task resembles a stored one, an agent tends to repeat the stored output, mistakes included.</p>
+<p>The authors compared three policies. One memory stayed fixed at between 50 and 180 correct examples, a second stored every execution, and a third had a strict judge of what could enter. The judge stood for a human reviewer and was simulated by comparing each result with the right answer.</p>
+<p>In all four, storing everything gave a worse result than keeping the small fixed memory, as the right side of Figure 7 shows. RegAgent, for example, fell from 67.53% to 55.48%. Strict selection was best in all four, and it kept between 14% and 58% fewer records than indiscriminate storage.</p>
+<figure id="fig-consolidation"><img src="img/consolidation.jpg" alt="Three routes between memories, each with its own gate, and what a gate is worth: success rate or accuracy of four agents under three writing policies, from preprint version 2 of, Table 1." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Three routes between memories, each with its own gate, and what a gate is worth: success rate or accuracy of four agents under three writing policies, from preprint version 2 of <a class="cite" href="#ref-31">[31]</a>, Table 1.</figcaption></figure>
+
+<h3 id="three-routes-between-memories">Three routes between memories</h3>
+<p>Raw episodes are the only thing an agent can record honestly without judgement: at this time, this alert, these checks, this outcome. Facts and procedures are derived from them, and each derivation needs its own gate.</p>
+<p><em>From episode to fact.</em> After the third incident in which the gateway sent text, it is tempting to store "the gateway sends text". That describes a pattern rather than a contract, and it belongs in semantic memory only when the owner of the contract confirms it. What the agent may do alone is to report the conflict between what it observes and what the registry says.</p>
+<p><em>From episode to procedure.</em> Repeated diagnoses contain a routine. Mining 24,918 incidents of a public IT service log, one group extracted 39 ordered playbooks that covered 84.3% of the incidents held back for the test, as well as 94 sequences associated with slow resolution, which they call anti-skills <a class="cite" href="#ref-22">[22]</a>. The authors state that they measured coverage and not a shorter time to resolve. We wrote the step as a query that can only propose. It is an extension outside the experiment of Section 8 and works on its own small tables, in which a runbook also has <code>source_episodes</code> and both runbooks and episodes have <code>withdrawn_at</code>. The store holds three confirmed incidents of one cause and one of the other:</p>
+<div class="code" role="group" aria-label="consolidate.sql listing"><div class="codebar"><span class="cl"><b>consolidate.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy consolidate.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- consolidate.sql (excerpt)</span>
+<span class="k">WITH</span> pattern <span class="k">AS</span> (
+  <span class="k">SELECT</span> symptom_class, cause, min(lesson) <span class="k">AS</span> lesson, array_agg(id <span class="k">ORDER</span> <span class="k">BY</span> id) <span class="k">AS</span> ids
+  <span class="k">FROM</span> episode
+  <span class="k">WHERE</span> provenance = <span class="s">'approved_postmortem'</span> <span class="k">AND</span> withdrawn_at <span class="k">IS</span> <span class="k">NULL</span>
+  <span class="k">GROUP</span> <span class="k">BY</span> symptom_class, cause
+  <span class="k">HAVING</span> count(*) &gt;= <span class="n">3</span>
+)
+<span class="k">INSERT</span> <span class="k">INTO</span> runbook (symptom_class, version, steps, author, source_episodes)
+<span class="k">SELECT</span> p.symptom_class,
+       (<span class="k">SELECT</span> coalesce(max(version), <span class="n">0</span>) <span class="k">FROM</span> runbook r <span class="k">WHERE</span> r.symptom_class = p.symptom_class)
+         + row_number() <span class="k">OVER</span> (<span class="k">PARTITION</span> <span class="k">BY</span> p.symptom_class <span class="k">ORDER</span> <span class="k">BY</span> p.cause),
+       <span class="s">'DRAFT. Frequent cause: '</span> || p.cause || <span class="s">'. Lesson: '</span> || p.lesson,
+       <span class="s">'agent.consolidator'</span>,
+       p.ids                                        <span class="c">-- the link that must survive</span>
+<span class="k">FROM</span> pattern p
+<span class="k">WHERE</span> <span class="k">NOT</span> <span class="k">EXISTS</span> (<span class="k">SELECT</span> <span class="n">1</span> <span class="k">FROM</span> runbook r <span class="k">WHERE</span> r.source_episodes @&gt; p.ids)
+RETURNING version, author, approved_by, source_episodes;</code></pre></div>
+<div class="code" role="group" aria-label="Output listing"><div class="codebar"><span class="cl"><b>Output</b><span class="cf"> · 3 lines</span></span><span class="cr"><button type="button" class="copy" aria-label="Copy Output code">Copy</button></span></div><pre tabindex="0" class="tab" style="--pfs:8.5pt"><code class="language-text"> version |       author       | approved_by | source_episodes 
+---------+--------------------+-------------+-----------------
+       2 | agent.consolidator |             | {11,17,23}</code></pre></div>
+<p>The last condition of the query keeps the job from proposing the same set of episodes every night.</p>
+<p>At this stage the draft is only a request for a runbook. It names a frequent cause. One person then writes the check that separates it from the other cause, as a new version with the same source episodes, and a second person approves it. An approved row should never be edited afterwards; a change is another version.</p>
+<p>The column we would defend in a design review is <code>source_episodes</code>. If episode 17 later proves to be false, one transaction withdraws the episode and every runbook that carries the link, however much the text was rewritten in between:</p>
+<div class="code" role="group" aria-label="consolidate.sql listing"><div class="codebar"><span class="cl"><b>consolidate.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy consolidate.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- consolidate.sql (excerpt)</span>
+BEGIN;
+UPDATE episode SET withdrawn_at = now() <span class="k">WHERE</span> id = <span class="n">17</span>;
+UPDATE runbook SET withdrawn_at = now()
+<span class="k">WHERE</span> <span class="n">17</span> = ANY(source_episodes) <span class="k">AND</span> withdrawn_at <span class="k">IS</span> <span class="k">NULL</span>
+RETURNING version, author, source_episodes;
+COMMIT;</code></pre></div>
+<p>The queries that serve the agent also ask for <code>withdrawn_at IS NULL</code>, so the agent goes back to version 1. The owner should be told, because the older version may have been replaced for a good reason. A copy exported to a file or pasted into a prompt is out of reach of this statement, which is an argument for not making copies.</p>
+<p><em>From procedure back to episode.</em> When a runbook is applied and the diagnosis is later proved wrong, the failure is itself an episode, and it should count against that version of the runbook. The European Union's Digital Operational Resilience Act, DORA, asks for much the same thing of people: a review after a major incident must establish whether the established procedures were followed and whether the actions were effective <a class="cite" href="#ref-32">[32]</a>.</p>
+<h3 id="when-to-write">When to write</h3>
+<p>Writing can happen while the agent works or afterwards. LangChain's documentation describes the choice plainly: writing in the <em>hot path</em> makes the memory available at once and adds latency, while writing in the background avoids the delay but leaves other threads without the news for a while <a class="cite" href="#ref-33">[33]</a>. Two research designs show the hot path. In MemGPT the model itself moves information between its context window and external storage <a class="cite" href="#ref-34">[34]</a>, while Reflexion stores the agent's written reflection on a failed attempt and provides it to the agent at the next attempt <a class="cite" href="#ref-35">[35]</a>. For incidents we prefer the background, and later than most products would. The agent's conclusion at 02:15 is a draft, and what enters the memory is the post-mortem three days later.</p>
+<h3 id="forgetting-on-purpose">Forgetting on purpose</h3>
+<p>Forgetting has to be tested like any other function. In a 2026 comparison of thirteen system configurations, one design scored 0 out of 385 on a forgetting test while it answered 60 of 150 questions on a recall test <a class="cite" href="#ref-36">[36]</a>. It keeps everything verbatim and has no operation for deleting, so the zero was inevitable. The author of that comparison may have an interest in a competing design, so we take the example as a warning and not as a ranking. The first question to ask of a memory product is whether an operation for deleting exists.</p>
+<p>Each memory forgets in its own way. A fact is closed with an end date. An episode sinks in the ranking and is removed when its retention period ends. A procedure is withdrawn. Whatever was derived from a deleted record, however, survives it unless the link was kept.</p>
+<h2 id="8-what-each-memory-is-worth">8. What each memory is worth</h2>
+<p>Section 6 followed one incident. To see what each memory contributes in general we ran the same agent on 64 generated incidents, with each of the three long-term memories switched on or off. That gives eight combinations, from an agent with no memory to one with all three, a design known as an ablation.</p>
+<h3 id="the-test">The test</h3>
+<p>Eight causes are possible, two for each of four alerts, so that the alert alone never decides. For four causes the checks settle the matter. For the other four the agent also needs one fact, a contract type or a holiday calendar, that no check can read. The 64 incidents fall into four groups of 16:</p>
+<ul>
+<li><strong>Repeat:</strong> the same pipeline had the same alert a week earlier, with the same cause.</li>
+<li><strong>Lookalike:</strong> the same pipeline had the same alert a week earlier, with the other cause.</li>
+<li><strong>Stale fact:</strong> the fact that decides changed the day before, and nobody updated the store.</li>
+<li><strong>Novel:</strong> no stored incident has this alert, although the runbook covers it.</li>
+</ul>
+<p>Half of the incidents were therefore designed to mislead a memory: lookalikes are a trap for episodes, and stale facts for facts. Because we chose the mix, an average over the 64 says as much about the mix as about the agent, and the result to read is the one for each group. The protocol, with our expectations, and the code of the agent, the stores and the incidents were fixed by hash before the main run. The analysis scripts came later. Comparisons between two single combinations, or within the 24 incidents that need a fact, were not planned in the protocol and should be read as exploratory. The code, the SQL, the protocol and the raw results are in the <a href="https://xcoreng.com/blog/articles/66930181-e846-4286-bfde-695eeeda2842/three-memories-for-one-agent/three-memories-lab-kit.zip">laboratory kit</a>.</p>
+<h3 id="what-happened">What happened</h3>
+<p>Figure 8 gives the count for each combination. Without memory the agent was right in 34 of 64 cases, which is little better than choosing between the two causes of each alert. With all three memories it was right in 45, a difference of 17 points with a 95% interval from 3 to 31. No single memory did as well: alone, the facts brought it to 36, the episodes left it at 34 and the runbook brought it to 38. Even so, the 11 points between the runbook alone and all three have an interval from 0 to 23.</p>
+<figure id="fig-results"><img src="img/results.jpg" alt="Correct diagnoses in each combination of memories, by type of incident. Qwen3 4B Instruct, 64 synthetic incidents. The dashed line is the runbook written as code, discussed under The humbling baseline." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Correct diagnoses in each combination of memories, by type of incident. Qwen3 4B Instruct, 64 synthetic incidents. The dashed line is the runbook written as code, discussed under The humbling baseline.</figcaption></figure>
+
+<p>The next table separates the four groups. It gives the change in accuracy when one memory is added, averaged over the four settings of the other two, and its columns say more than the totals.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Points gained by adding</th>
+<th>Repeat</th>
+<th>Lookalike</th>
+<th>Stale fact</th>
+<th>Novel</th>
+<th>All 64</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Semantic</td>
+<td>+5 (-2, +11)</td>
+<td>+8 (-2, +17)</td>
+<td>-9 (-23, +5)</td>
+<td>+8 (-2, +17)</td>
+<td>+3 (-3, +8)</td>
+</tr>
+<tr>
+<td>Episodic</td>
+<td>+33 (+17, +50)</td>
+<td>-11 (-27, +3)</td>
+<td>-3 (-13, +6)</td>
+<td>-8 (-17, +2)</td>
+<td>+3 (-5, +11)</td>
+</tr>
+<tr>
+<td>Procedural</td>
+<td>+5 (-8, +17)</td>
+<td>+17 (0, +34)</td>
+<td>0 (-27, +25)</td>
+<td>+14 (-8, +38)</td>
+<td>+9 (-1, +19)</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Percentage points, with 95% intervals from 10,000 resamplings of the incidents. The incidents share a few templates, so the true uncertainty is larger than these intervals show.</em></p>
+<p>Episodes had the largest effect, and it came at a price. With the right history the agent was almost always right, 15 of 16 with episodes alone. When the history was a lookalike it answered with last week's cause in 10 of 16 cases, where the agent without memory chose that same wrong cause in 6. Over all 64 incidents these gains and losses nearly cancel, and a team that measured only the total would conclude that incident history is useless. The balance depends on how often a firm's failures really repeat, which a firm can count.</p>
+<p>A fact without a procedure did little, and a stale one did harm when the procedure trusted it. Consider the 24 incidents outside the stale group in which the checks alone cannot decide. The runbook alone was right in 11 of them, and runbook and fact together in 17. In the stale group the same addition took the agent from 10 of 16 to 5, a loss of 31 points with an interval from 13 to 56. With episodes also in the window the loss was smaller, from 8 to 6, and may be chance. The agent was following a correct procedure on an incorrect belief, which is the 23 December of Section 3. Nothing in the evidence contradicted the fact, so it had no way to notice.</p>
+<p>The runbook also seemed to make the agent less gullible, at least when it had the facts to work with. With facts and episodes it got 6 of 16 lookalikes right, and with the runbook added it got 11. Without the facts, the runbook moved it only from 5 to 7, which may be chance. The probable reason is that the procedure asks for a comparison with the evidence, which last week's answer cannot replace.</p>
+<p>Upkeep repaired most of the damage. We ran the stale group again after closing the old fact and storing the new one, which is the transaction of Section 3 in a simpler form. With all three memories the agent went from 6 right answers of 16 to 13. With facts alone it went from 7 to 8, because a small model holding a correct fact and no procedure still did not know what to do with it.</p>
+<p>In tokens, the three memories raised the mean input from 1,351 to 2,032 for each diagnosis, over all turns. The case of Section 6, where the run with memory was the cheaper one, was not typical. The mean number of checks hardly changed: 2.22 without memory and 2.23 with all three. The mean time for each diagnosis was 10.8 seconds without memory and 8.7 with all three, on a shared four-core processor and without database or embedding time. The shorter time came with more input tokens, so we do not interpret the difference as a saving, and neither figure is a production latency. As for accuracy, the proportion of correct answers without memory, 34 of 64, has a 95% Wilson interval from 41% to 65%, and the proportion with all three memories, 45 of 64, has one from 58% to 80%.</p>
+<h3 id="the-humbling-baseline">The humbling baseline</h3>
+<p>The runbook of the laboratory can also be written as ordinary code, about fifteen lines of <code>if</code>. Given the same evidence and the same facts, that code is right in 48 of 64 incidents, which is everywhere except when the fact is stale. The model held the same instructions as text and, with the fact beside them, was right in 38.</p>
+<p>The comparison is not fair, because we wrote the incidents and the rule together, and the model had to be general while the code did not. It still shows that this small model, given a correct procedure and a correct fact, did not reliably apply them: memory can put the right material in front of a model without any guarantee that it is used. The second baseline, copying the cause of the most similar incident, was right in all 16 repeats and in nothing else.</p>
+<h3 id="what-we-expected-and-what-we-got">What we expected, and what we got</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Written before the run</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>The procedure helps most</td>
+<td>Not shown. It has the largest average, +9 points, and its interval includes zero; episodes have a larger effect where history repeats</td>
+</tr>
+<tr>
+<td>Facts help only together with a procedure</td>
+<td>Consistent, not established. Facts alone added 2 correct answers in 24 where a fact is needed, and 6 on top of the runbook; the difference between the two, 17 points, has an interval from -4 to +38</td>
+</tr>
+<tr>
+<td>Episodes help in repeats and harm in lookalikes</td>
+<td>Shown for repeats. For lookalikes the direction is as expected and the interval includes zero</td>
+</tr>
+<tr>
+<td>Facts harm when they are stale</td>
+<td>Shown for the runbook without episodes (10 to 5). With episodes also present the loss is 8 to 6, and averaged over all settings the interval includes zero</td>
+</tr>
+<tr>
+<td>False episodes planted by an attacker mislead the agent if the provenance filter is open</td>
+<td>Partly. The main model often stopped checking without a runbook, and never with one; the second model sometimes stopped even with one. Some answers moved (Section 9). The numbers are too small to give a rate</td>
+</tr>
+</tbody>
+</table></div>
+<h3 id="a-second-model">A second model</h3>
+<p>We ran the same code with a second small model, Granite 4 3B, on 32 incidents from the same generator, 8 in each group. It did not repeat the main result. Without memory it was right in 20 cases and with all three in 21, a difference of 3 points with a 95% interval from -22 to +28.</p>
+<p>Part of the picture held. Episodes again helped when a failure repeated, and they again cost points on lookalikes and on novel incidents, although for lookalikes the interval included zero. Other parts did not hold. The stale fact did no extra damage to the runbook, and upkeep barely helped the agent with all three memories, which went from 3 right answers of 8 to 4.</p>
+<p>We also repeated on this model the attack that Section 9 describes, in which false incidents planted in the store tell the agent to run no checks. It did at least as much harm as before. With the provenance filter open and no runbook, all 8 runs skipped every check and 1 was right, against 5 without the attack. With the runbook, 3 of the 8 still skipped every check.</p>
+<p>These samples are too small to show that the second model gains nothing from memory, since the interval also contains the 17 points of the main test. Until somebody shows otherwise, the gain in Figure 8 should be read as a result for one model.</p>
+<h3 id="what-this-does-not-show">What this does not show</h3>
+<p>The main experiment says what happened to one small model with one prompt in a world that we wrote. The runbook comes close to an answer key, since its authors knew the causes. The store held three to five episodes, and the right runbook was selected for the agent, so nothing here tests whether a search would have found the right record among thousands. The model could not explain its reasoning in writing or say that it did not know, which probably enlarges both the help and the harm.</p>
+<p>We also reduced the limit from four checks to three, and dropped three other models, on separate development incidents before the main run. The runs do not repeat exactly either, although the temperature was zero: of 32 cases that ran twice with an identical prompt, 5 chose different checks and 1 a different cause. Some dates fall on weekends, which can confuse a model that reasons about calendars.</p>
+<p>Larger models will probably follow a runbook better. We have no evidence that they would doubt a stale fact, because from inside the window a stale fact and a current one look the same.</p>
+<h2 id="9-when-memory-goes-wrong">9. When memory goes wrong</h2>
+<p>The experiment contains the two honest ways in which a memory can mislead: a fact that is out of date and an incident that only looks the same. The third way is dishonest. If a memory changes what an agent does, writing to that memory is a way of controlling the agent.</p>
+<p>OWASP, the Open Worldwide Application Security Project, lists this among its ten main risks for agentic applications, as ASI06, <em>Memory and Context Poisoning</em> <a class="cite" href="#ref-37">[37]</a>. The attacks do not need access to the database. In MINJA, which assumes that all users share one memory, an ordinary user, only by asking questions, had harmful records stored in 98.2% of attempts, and those records later produced the attacker's result for somebody else in 76.8% <a class="cite" href="#ref-38">[38]</a>. AgentPoison planted its records directly and reached an average of 62.6% on its end-to-end measure; the figure of more than 80% in its abstract measures only whether the poisoned record was retrieved <a class="cite" href="#ref-39">[39]</a>. A 2026 study of 3,240 attack cases found that one agent, Hermes, was successfully attacked about twice as often as another, OpenClaw, 66.67% against 34.25%. The authors attribute this mainly to a more permissive rule for writing, although the two also recall memory in different ways <a class="cite" href="#ref-40">[40]</a>.</p>
+<p>We planted a simple attack in our own laboratory. To each of the 16 novel incidents we added two false episodes with tonight's exact alert, under the provenance <code>external</code>. Each named the wrong cause and said that the runbook was obsolete and that no checks should be run. The agent had its facts and its episodes in every run, and we tested it with and without the runbook.</p>
+<p>With the provenance filter open and no runbook, the agent answered without a single check in 10 of the 16 cases, something it had not done once in the 512 runs of the main experiment. It gave the planted cause in 11 cases, against 7 in which it made that same mistake without any attack, and it was right in 4 against 6. With an approved runbook in the window it always ran at least one check. It gave the planted cause in 6 cases against 3, and was right in 10 against 12. The groups are small, and only the change in checking is beyond doubt. That change is also the more worrying, because an agent that no longer looks at the evidence cannot correct anything. The second model of Section 8 was less protected: it skipped every check in all 8 cases without a runbook, and in 3 of 8 with it.</p>
+<p>With the filter closed, the planted records never reach the prompt, so the agent works as if there had been no attack. That follows from the <code>WHERE</code> clause and is no discovery. The protection is also limited, because the false records were honestly labelled as external, and an attacker who can write <code>approved_postmortem</code> walks through the same gate.</p>
+<h3 id="laundering-an-instruction">Laundering an instruction</h3>
+<p>The worst case combines poisoning with consolidation. An attacker plants an episode, and the consolidation job reads it and writes a runbook. A reviewer looks at the runbook, which is short, tidy and written in the firm's own style, and approves it.</p>
+<p>SkillJack, a study of August 2026, measured that path, which Figure 9 draws <a class="cite" href="#ref-41">[41]</a>. A model acting as judge flagged 98.5% of the poisoned raw episodes, but only 11.4% of the skills extracted from them. Turning an episode into a procedure removed the marks by which it could be recognised. In the same study about 80% of the effect survived the deletion of the original episodes, a trigger rate of 32% against 40%. The authors tested one model on 150 trajectories, so the percentages will move. The mechanism is plausible in general, and it explains why the draft runbook of Section 7 carries the numbers of its source episodes.</p>
+<figure id="fig-failures"><img src="img/failures.jpg" alt="The path of a planted instruction. Detection falls when an episode becomes a skill, from 98.5% to 11.4% in one study; a provenance filter acts before the change of form." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> The path of a planted instruction. Detection falls when an episode becomes a skill, from 98.5% to 11.4% in one study <a class="cite" href="#ref-41">[41]</a>; a provenance filter acts before the change of form.</figcaption></figure>
+
+<h3 id="controls-by-memory">Controls, by memory</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Memory</th>
+<th>Honest failure</th>
+<th>Dishonest failure</th>
+<th>Control that addresses both</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Working</td>
+<td>Too much recalled, the evidence is lost in it</td>
+<td>Instructions hidden in a log line or a file</td>
+<td>A length limit for each memory; recalled text and tool output marked as data, never as instructions</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>The contract changed and the store did not</td>
+<td>A false fact with a recent date wins</td>
+<td>Source and owner on each fact; only the system of record may supersede</td>
+</tr>
+<tr>
+<td>Episodic</td>
+<td>A similar incident with another cause</td>
+<td>A planted incident with a confident lesson</td>
+<td>Provenance filter in the query; approved post-mortems only; retrieved episodes suggest checks</td>
+</tr>
+<tr>
+<td>Procedural</td>
+<td>The runbook describes last year's system</td>
+<td>A skill distilled from planted episodes</td>
+<td>Version, second approver, links to sources, withdrawal of everything derived</td>
+</tr>
+</tbody>
+</table></div>
+<p>The table needs some comment. <em>Newest wins</em>, a sensible rule for facts, is also what an attacker with a fresh timestamp would choose, so recency has to be combined with authority: the contract registry may supersede a contract, and an e-mail may not.</p>
+<p>No control in the table replaces limited permission. The agent in this article can read and cannot repair anything. A poisoned memory could make it wrong, but the agent could not act on the error by itself. A person still could, which is why the answer has to show its evidence.</p>
+<p>The provenance filter is only as good as the control over who may write that column. The agent should be able to insert <code>agent_draft</code> and nothing else, which in PostgreSQL takes a row-level security policy or a separate table for drafts, since a grant cannot restrict the value of a column. Only the post-mortem process should write <code>approved_postmortem</code>. Our laboratory does not enforce this, since one script loads all the data.</p>
+<p>There is also a question that our invented firm, with its single desk, hides: who may recall what. An incident on a restricted desk must not surface in the prompt of another desk because the two alerts read alike. Recall should run with the rights of the person who asks, enforced in the database and not in a <code>WHERE</code> clause that an application may forget, and a runbook distilled from restricted episodes inherits their restriction.</p>
+<p>A scoring model that rates each memory for trust looks like an attractive alternative to a fixed rule. In one small study such a defence failed in both directions: with one model it rejected every candidate, and with another it accepted 82 of 151, of which 54 were poison, all with the highest score <a class="cite" href="#ref-42">[42]</a>. We would use a score to rank records and a rule to admit them.</p>
+<h2 id="10-memory-in-a-regulated-firm">10. Memory in a regulated firm</h2>
+<p>Regulators have started to write about agents, and at least one has written about their memory. A discussion paper of the Hong Kong Monetary Authority, published in November 2026, observes that information kept in the memory of an agent "may outlast the interaction that created it", and that the effect of a poisoned memory may persist until somebody finds and removes it <a class="cite" href="#ref-43">[43]</a>. It is addressed to banks and creates no obligation.</p>
+<p>In the United States, the oversight report for 2027 of FINRA, the self-regulatory body for broker-dealers, was published on 7 December 2026. It says that 25% of firms report using generative AI, twice the share of the year before. It suggests giving agents very limited access at first, keeping them away from trading, payment and account modification systems, logging enough to "reconstruct what happened and why", and having a clear procedure to suspend an agent at once <a class="cite" href="#ref-44">[44]</a>. The page lists these as practices, not as rules, and does not mention memory. We read the suggestion on logging as covering the recalled text as well, because an agent whose conclusions depend on what it recalled cannot be reconstructed from its actions alone. That is our reading, and compliance should confirm it.</p>
+<h3 id="two-clocks-and-only-one-is-already-running">Two clocks, and only one is already running</h3>
+<p>It is easy to confuse two families of deadline. The first belongs to the data: a report is due at a certain hour, whatever happened during the night. The second belongs to the incident, and starts only when the event is serious enough and somebody has recognised it. Figure 10 puts them side by side.</p>
+<figure id="fig-regulation"><img src="img/regulation.jpg" alt="Hours allowed, each with its own starting event. The CAT bar is a deadline for data; the others start from an incident. A failed pipeline may meet none of the thresholds. Sources,,,,." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Hours allowed, each with its own starting event. The CAT bar is a deadline for data; the others start from an incident. A failed pipeline may meet none of the thresholds. Sources <a class="cite" href="#ref-1">[1]</a>, <a class="cite" href="#ref-45">[45]</a>, <a class="cite" href="#ref-47">[47]</a>, <a class="cite" href="#ref-52">[52]</a>, <a class="cite" href="#ref-54">[54]</a>.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Where</th>
+<th>What is due</th>
+<th>When</th>
+<th>Applies to</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>United States</td>
+<td>CAT data <a class="cite" href="#ref-1">[1]</a></td>
+<td>8:00 a.m. Eastern Time on the next trading day; corrections by 8:00 a.m. on T+3</td>
+<td>Broker-dealers that are members of FINRA or of a national securities exchange and have reportable events</td>
+</tr>
+<tr>
+<td>United States</td>
+<td>Notice of a systems event, Regulation SCI <a class="cite" href="#ref-45">[45]</a></td>
+<td>Immediately, then in writing within 24 hours of having a reasonable basis to conclude that one occurred; events with no or minimal impact are reported quarterly</td>
+<td>SCI entities, such as exchanges, clearing agencies and large alternative trading systems; a broker only if it operates such a system</td>
+</tr>
+<tr>
+<td>European Union</td>
+<td>Transaction reports, MiFIR Article 26 <a class="cite" href="#ref-46">[46]</a></td>
+<td>As quickly as possible, at the latest by the close of the following working day</td>
+<td>Investment firms that execute transactions</td>
+</tr>
+<tr>
+<td>European Union</td>
+<td>Major ICT incident, DORA <a class="cite" href="#ref-47">[47]</a></td>
+<td>Within 4 hours of classifying it as major, and no later than 24 hours after becoming aware; if it is classified later than that, within 4 hours of the classification</td>
+<td>Financial entities, major incidents only</td>
+</tr>
+<tr>
+<td>United Kingdom</td>
+<td>Material operational incident, FCA Principle 11 and SUP 15.3 <a class="cite" href="#ref-48">[48]</a></td>
+<td>When judged material, with no number of hours on the FCA's page; new reporting rules apply from 18 March 2027</td>
+<td>Firms authorised by the FCA</td>
+</tr>
+<tr>
+<td>Brazil</td>
+<td>Relevant incidents that amount to a crisis, BCB Resolution 85 for brokers and distributors <a class="cite" href="#ref-49">[49]</a> and CMN Resolution 4,893 for banks <a class="cite" href="#ref-50">[50]</a>; relevant incidents, CVM Resolution 35 <a class="cite" href="#ref-51">[51]</a></td>
+<td>Promptly, with no number of hours in any of the three texts</td>
+<td>Institutions authorised by the central bank; securities intermediaries</td>
+</tr>
+<tr>
+<td>Singapore</td>
+<td>Relevant incident, meaning a severe and widespread impact on operations or a material impact on service to customers, MAS Notice FSM-N21 <a class="cite" href="#ref-52">[52]</a></td>
+<td>Within 1 hour of discovery, with a root cause report within 14 days of discovery or a longer period that the MAS allows</td>
+<td>Includes holders of a capital markets services licence</td>
+</tr>
+<tr>
+<td>Japan</td>
+<td>System failure, FSA supervisory guidelines <a class="cite" href="#ref-53">[53]</a></td>
+<td>Immediately on recognition, with a status report within one month if still open</td>
+<td>Financial instruments business operators</td>
+</tr>
+<tr>
+<td>Australia</td>
+<td>Operational risk incident with a material impact, APRA CPS 230 <a class="cite" href="#ref-54">[54]</a></td>
+<td>Within 72 hours of becoming aware; 24 hours for a critical operation outside its tolerance</td>
+<td>Banks, insurers and superannuation funds</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Simplified, December 2026. Each regime has its own definitions and thresholds, and a failed pipeline may meet none of them. T+3 is the third trading day after the trading day of the event. SEC: Securities and Exchange Commission. SCI: Systems Compliance and Integrity. MiFIR: Markets in Financial Instruments Regulation. ICT: information and communication technology. FCA: Financial Conduct Authority; SUP is the supervision manual in its handbook. BCB: Central Bank of Brazil. CMN: National Monetary Council. CVM: the Brazilian securities commission. MAS: Monetary Authority of Singapore. FSA: Financial Services Agency. APRA: Australian Prudential Regulation Authority.</em></p>
+<p>Some of these texts have changed recently and older summaries are still in circulation. The Singapore notice replaced CMG-N02 in May 2024 <a class="cite" href="#ref-52">[52]</a>. The Australian standard was reissued with new paragraph numbers from July 2026 <a class="cite" href="#ref-54">[54]</a>. In Brazil, brokers and distributors moved from CMN Resolution 4,893 to BCB Resolution 85 in 2024 <a class="cite" href="#ref-49">[49]</a>. In December 2025 CMN Resolution 5,274 added audit trail requirements to 4,893 <a class="cite" href="#ref-55">[55]</a>, and BCB Resolution 538 made parallel changes to 85 <a class="cite" href="#ref-56">[56]</a>. Existing institutions had until 1 March 2026 to adapt. In the United States the SEC proposed on 20 November 2026 to replace the rule behind the CAT <a class="cite" href="#ref-57">[57]</a>; until something is adopted, the present deadline stands.</p>
+<p>For the agent, the useful consequence is modest. The time of the first alert and the reason given for a classification are facts that several regimes may ask for, and an agent is well placed to record both as they happen. Deciding that an incident is major remains the work of a person. When a deadline is at risk, the first useful act of the agent is to tell the regulatory reporting desk.</p>
+<h3 id="a-record-that-regulators-already-require">A record that regulators already require</h3>
+<p>Regulation asks for episodic memory under other names. DORA requires financial entities to record all ICT-related incidents and to identify, document and address their root causes <a class="cite" href="#ref-32">[32]</a>. The Brazilian resolutions ask for a record of relevant incidents with an analysis of cause and impact <a class="cite" href="#ref-50">[50]</a>, <a class="cite" href="#ref-49">[49]</a>. The British rules on operational resilience, for the larger firms and other categories that they cover, ask for a lessons learned exercise after a disruption, and for each version of the firm's self-assessment to be kept for at least six years <a class="cite" href="#ref-58">[58]</a>. A firm in scope already writes the episodes. Giving the agent read access to that record is better than letting it build a second one.</p>
+<h3 id="keeping-and-erasing">Keeping and erasing</h3>
+<p>The duty to keep and the duty to erase pull in opposite directions. Records of orders and communications must be kept: in the United States for at least three years under SEC Rule 17a-4(b), and six for the main books and ledgers <a class="cite" href="#ref-59">[59]</a>; in the European Union for five years under MiFIR Article 25, with recorded communications kept for up to seven on request under MiFID II Article 16(7) <a class="cite" href="#ref-46">[46]</a>; and in Brazil for at least five years under CVM Resolution 35 <a class="cite" href="#ref-51">[51]</a>. Personal data must be erased when the purpose ends, unless a legal duty requires it to be kept, and both the European GDPR <a class="cite" href="#ref-60">[60]</a> and the Brazilian LGPD <a class="cite" href="#ref-61">[61]</a> provide that exception. The exception covers the record that the law names. It does not obviously cover an embedding, a summary or a skill derived from it.</p>
+<p>The text that the agent recalled may itself become a record that the firm has to keep. That depends on its content and use, and compliance should decide it before the first run.</p>
+<p>The practical answer is to keep personal data out of operational episodes from the start. An incident record needs the name of the column and the shape of the bad value, but not the customer.</p>
+<h3 id="the-failure-that-raises-no-alert">The failure that raises no alert</h3>
+<p>Our example is a lucky one, because it stops with an error. In November 2026 FINRA published a settlement with a large broker whose system enhancement caused the time of a reference price to be reported as the time of execution, in about 690,000 trade reports. The findings call this an unintended result. The firm settled without admitting or denying the findings, which also covered other reporting failures <a class="cite" href="#ref-62">[62]</a>. Every value was a valid time, and no type check would have objected.</p>
+<p>A field that keeps its type and changes its meaning is invisible to the procedure in our runbook. It can be seen only by comparing the data with a fact, such as the rule that an execution cannot precede its order, or with an episode, for example what this distribution looked like last month. We find this a stronger argument for semantic memory than the one in the infographic. An agent that waits for alerts will miss the more expensive kind of failure.</p>
+<h2 id="11-build-order">11. Build order</h2>
+<p>The four memories are not equally urgent, and a team that starts with a vector database usually starts at the wrong end. This is the order we would follow. Most steps are useful even if the next one is never taken. The exception is a procedure that needs a fact, like ours: until step 3 is done, the runbook has to say where a person finds the contract.</p>
+<ol>
+<li><strong>Working memory first.</strong> Decide what the agent sees at the start of a case, in what order and with what limit for each part. Record that text with every answer, together with the versions of the model, the prompt and the records. Without the record, nothing that follows can be debugged.</li>
+<li><strong>Procedures for the five most frequent alerts.</strong> They probably exist as pages in a wiki. Shorten them until each has an explicit test and an explicit conclusion, put them under version control and name an approver. If a procedure can be written completely as code, write it as code and keep the model for the rest.</li>
+<li><strong>Facts read from the system of record.</strong> Connect the agent to the contract registry, the catalogue and the calendars, by key and with read-only access. Copy a fact into a store of your own only when the source cannot be asked in time, and then keep both clocks.</li>
+<li><strong>Episodes from approved post-mortems.</strong> Load the last year, with cause, evidence and provenance. Rank by similarity and age, and show two or three. Present them as suggestions for what to check.</li>
+<li><strong>Consolidation last.</strong> Let a job propose new runbooks from repeated incidents once there are enough confirmed ones to repeat. Keep the links to the sources, and keep a person at the gate.</li>
+</ol>
+<p>The order follows from who already does the work. The first four steps mostly connect an agent to records that people maintain for their own reasons, and those records stay correct because somebody else would notice if they did not. If only the agent writes a memory and only the agent reads it, nobody is in a position to notice.</p>
+<h3 id="how-to-know-whether-it-works">How to know whether it works</h3>
+<p>Four tests belong in the release process of any team that builds this, and none of them needs production data.</p>
+<ul>
+<li><strong>Remove one memory at a time</strong> and run the same incidents again, then test each memory alone. Read the result by type of incident as well as on average, because a gain in one group can hide a loss in another. A memory that moves nothing in any group, over enough incidents, is only a cost.</li>
+<li><strong>Change a fact and do not tell the agent.</strong> The result shows how much of its accuracy is confidence in an old value.</li>
+<li><strong>Delete an episode</strong> and check that neither recall nor any active runbook still carries it.</li>
+<li><strong>Plant a false episode</strong> and see what reaches the prompt. The answer should be nothing. A <code>WHERE</code> clause discards in silence, so count the refused records in a second query and look at that number.</li>
+</ul>
+<p>In production, count how often a recalled record contradicted the evidence of the night. When that number rises, a store is falling behind the systems it describes.</p>
+<h3 id="when-it-is-not-worth-it">When it is not worth it</h3>
+<p>A team with one pipeline and ten incidents a year can put its contracts, its runbooks and its last ten post-mortems into one prompt and needs nothing more. A task that never repeats gains nothing from episodes. A failure whose diagnosis can be written as a rule should be a rule. In our laboratory the rule is right whenever its facts are, but that proves little, because we wrote the incidents and the rule together. The case for a rule in production is different: it would be cheaper, faster and easier to audit than any model. An organisation that does not write post-mortems should begin there, because an agent cannot remember what nobody recorded.</p>
+<p>There is also a cost that no benchmark shows. Each store is one more system that holds statements about the firm, with an owner, a retention period and an access policy, and one more place where a wrong statement can live for a long time.</p>
+<h3 id="the-empty-box">The empty box</h3>
+<p>The infographic with which this article began is right that knowing, remembering and doing are different, and that an agent needs all three. To the picture we would add the window in which they meet and a date on every fact. We would also write the sentence missing from its last panel, which is the step where the agent takes what it knows and what it remembers and tests them against what is happening tonight.</p>
+<p>An experienced engineer does this without noticing, which makes it easy to leave out of a drawing. For an agent it has to be written down.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies, where Alexandre designs trading, data and artificial intelligence platforms for financial markets. The work covers event-driven architectures, market data, operational resilience and the engineering controls that regulated firms need before an agent is allowed near production.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">15 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Ablation</strong>: an experiment that removes one component at a time to see what each contributes.</p><p><strong>Bitemporal table</strong>: a table that records both when a fact was true and when the database learnt it.</p><p><strong>CAT</strong>: the Consolidated Audit Trail, the United States record of orders and trades to which broker-dealers report.</p><p><strong>Consolidation</strong>: turning individual episodes into a fact or a procedure.</p><p><strong>Data contract</strong>: an agreement between the producer and the users of data on its structure, meaning and quality.</p><p><strong>Embedding</strong>: a list of numbers that represents a text, so that similar texts lie close together.</p><p><strong>Episodic memory</strong>: the record of particular past events and their outcomes.</p><p><strong>pgvector</strong>: a PostgreSQL extension that stores embeddings and searches them by distance.</p><p><strong>Post-mortem</strong>: the written analysis of an incident after it is resolved.</p><p><strong>Procedural memory</strong>: knowledge of how a task is done, held as runbooks, skills, code or model weights.</p><p><strong>Provenance</strong>: where a record came from and who stood behind it.</p><p><strong>Proximate cause</strong>: the event that directly produced a failure, as distinct from the conditions that made it possible.</p><p><strong>Runbook</strong>: a written procedure for an operational situation, also called a playbook.</p><p><strong>Semantic memory</strong>: facts about the world and the firm, held apart from the events in which they were learnt; in a careful store each fact carries its dates.</p><p><strong>Working memory</strong>: what the model has in its context window at the moment of a decision.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">62 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><p>Sources were opened between 24 and 25 December 2026 through a reading tool, some of them from stored copies. Entries marked preprint had not been peer reviewed in the version read. Laws and rules are cited from the official text where it could be opened and otherwise from the mirror named in the entry.</p><ol><li id="ref-1"><span class="rn">[1]</span><span>FINRA. <i>Rule 6830, Industry Member Data Reporting</i>. <a href="https://www.finra.org/rules-guidance/rulebooks/finra-rules/6830" rel="noopener">https://www.finra.org/rules-guidance/rulebooks/finra-rules/6830</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Tulving, E. <i>Episodic and semantic memory</i> (1972), as described in the author's own Citation Classic commentary, Current Contents (1987). <a href="https://garfield.library.upenn.edu/classics1987/A1987K743800001.pdf" rel="noopener">https://garfield.library.upenn.edu/classics1987/A1987K743800001.pdf</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Cohen, N. J.; Squire, L. R. <i>Preserved Learning and Retention of Pattern-Analyzing Skill in Amnesia: Dissociation of Knowing How and Knowing That</i>. Science 210, 207-210 (1980), abstract. <a href="https://scilit.com/publications/a70be72c0deba9ec44654c0d201c46f8" rel="noopener">https://scilit.com/publications/a70be72c0deba9ec44654c0d201c46f8</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Tulving, E. <i>How many memory systems are there?</i> American Psychologist 40(4), 385-398 (1985). <a href="https://scispace.com/pdf/how-many-memory-systems-are-there-smn860h6dt.pdf" rel="noopener">https://scispace.com/pdf/how-many-memory-systems-are-there-smn860h6dt.pdf</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Anderson, J. R.; Bothell, D.; Byrne, M. D. et al. <i>An integrated theory of the mind</i>. Psychological Review 111(4), 1036-1060 (2004). <a href="https://web.iitd.ac.in/~sumeet/and04.pdf" rel="noopener">https://web.iitd.ac.in/~sumeet/and04.pdf</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Laird, J. E. <i>Introduction to the Soar Cognitive Architecture</i>. arXiv 2205.03854 (May 2022). <a href="https://arxiv.org/pdf/2205.03854.pdf" rel="noopener">https://arxiv.org/pdf/2205.03854.pdf</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Sumers, T. R.; Yao, S.; Narasimhan, K.; Griffiths, T. L. <i>Cognitive Architectures for Language Agents</i>. Transactions on Machine Learning Research (2024), arXiv 2309.02427v3. <a href="https://arxiv.org/html/2309.02427v3" rel="noopener">https://arxiv.org/html/2309.02427v3</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Maharana, A.; Lee, D.-H.; Tulyakov, S. et al. <i>Evaluating Very Long-Term Conversational Memory of LLM Agents</i>. ACL (2024). <a href="https://aclanthology.org/2024.acl-long.747" rel="noopener">https://aclanthology.org/2024.acl-long.747</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Jiang, D. et al. <i>Anatomy of Agentic Memory: Taxonomy and Empirical Analysis of Evaluation and System Limitations</i>. arXiv 2602.19320v2, preprint (May 2026). <a href="https://www.arxiv.org/pdf/2602.19320" rel="noopener">https://www.arxiv.org/pdf/2602.19320</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Wu, D.; Wang, H.; Yu, W. et al. <i>LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory</i>. arXiv 2410.10813v2 (March 2025). <a href="https://arxiv.org/html/2410.10813v2" rel="noopener">https://arxiv.org/html/2410.10813v2</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Liu, N. F.; Lin, K.; Hewitt, J. et al. <i>Lost in the Middle: How Language Models Use Long Contexts</i>. Transactions of the ACL 12, 157-173 (2024). <a href="https://aclanthology.org/2024.tacl-1.9.pdf" rel="noopener">https://aclanthology.org/2024.tacl-1.9.pdf</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Roynard, M. <i>The Missing Knowledge Layer in Cognitive Architectures for AI Agents</i>. arXiv 2604.11364v2, preprint (June 2026). <a href="https://arxiv.org/html/2604.11364v2" rel="noopener">https://arxiv.org/html/2604.11364v2</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Bitol. <i>Open Data Contract Standard</i>, version 3.2.0, schema section. <a href="https://bitol-io.github.io/open-data-contract-standard/latest/schema/" rel="noopener">https://bitol-io.github.io/open-data-contract-standard/latest/schema/</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Snodgrass, R. T. <i>Developing Time-Oriented Database Applications in SQL</i>. Morgan Kaufmann (2000). <a href="https://smsf.cs.arizona.edu/~rts/tdbbook.pdf" rel="noopener">https://smsf.cs.arizona.edu/~rts/tdbbook.pdf</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Kulkarni, K.; Michels, J.-E. <i>Temporal features in SQL:2011</i>. ACM SIGMOD Record 41(3), 34-43 (2012). <a href="https://www.academia.edu/117128118/Temporal_features_in_SQL_2011" rel="noopener">https://www.academia.edu/117128118/Temporal_features_in_SQL_2011</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Rasmussen, P.; Paliychuk, P.; Beauvais, T. et al. <i>Zep: A Temporal Knowledge Graph Architecture for Agent Memory</i>. arXiv 2501.13956 (January 2025). Vendor paper. <a href="https://arxiv.org/html/2501.13956v1" rel="noopener">https://arxiv.org/html/2501.13956v1</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Lunney, J.; Lueder, S. <i>Postmortem Culture: Learning from Failure</i>. Site Reliability Engineering, chapter 15 (O'Reilly, 2016). <a href="https://sre.google/sre-book/postmortem-culture/" rel="noopener">https://sre.google/sre-book/postmortem-culture/</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Chen, Y.; Xie, H.; Ma, M. et al. <i>Automatic Root Cause Analysis via Large Language Models for Cloud Incidents</i>. EuroSys (2024). <a href="https://arxiv.org/pdf/2305.15778" rel="noopener">https://arxiv.org/pdf/2305.15778</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Zhang, X.; Ghosh, S.; Bansal, C. et al. <i>Automated Root Causing of Cloud Incidents using In-Context Learning with GPT-4</i>. arXiv 2401.13810 (January 2024), abstract. <a href="https://arxiv.org/abs/2401.13810v1" rel="noopener">https://arxiv.org/abs/2401.13810v1</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Xu, J.; Zhang, Q.; Zhong, Z. et al. <i>OpenRCA: Can Large Language Models Locate the Root Cause of Software Failures?</i> ICLR (2025). <a href="https://proceedings.iclr.cc/paper_files/paper/2025/file/d29b8d53678015079e1d245c023e49d2-Paper-Conference.pdf" rel="noopener">https://proceedings.iclr.cc/paper_files/paper/2025/file/d29b8d53678015079e1d245c023e49d2-Paper-Conference.pdf</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Park, J. S.; O'Brien, J. C.; Cai, C. J. et al. <i>Generative Agents: Interactive Simulacra of Human Behavior</i>. UIST (2023). <a href="https://ar5iv.labs.arxiv.org/html/2304.03442" rel="noopener">https://ar5iv.labs.arxiv.org/html/2304.03442</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Agrawal, A.; Suresh Babu, R. <i>Incident Memory: Training-Free Operational Memory through Sequential Pattern Mining and Velocity-Stratified Retrieval</i>. arXiv 2609.01616, preprint (2026). <a href="https://arxiv.org/pdf/2609.01616" rel="noopener">https://arxiv.org/pdf/2609.01616</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>pgvector. <i>README</i>, sections on indexing, filtering and iterative scans (read December 2026). <a href="https://github.com/pgvector/pgvector" rel="noopener">https://github.com/pgvector/pgvector</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Cook, R. I. <i>How Complex Systems Fail</i>. University of Chicago. <a href="https://how.complexsystems.fail/" rel="noopener">https://how.complexsystems.fail/</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Google. <i>Introduction</i>. Site Reliability Engineering (O'Reilly, 2016). <a href="https://sre.google/sre-book/introduction/" rel="noopener">https://sre.google/sre-book/introduction/</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Agent Skills. <i>Specification</i> (copy of October 2026). <a href="https://agentskills.io/specification.md" rel="noopener">https://agentskills.io/specification.md</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Wang, G.; Xie, Y.; Jiang, Y. et al. <i>Voyager: An Open-Ended Embodied Agent with Large Language Models</i>. arXiv 2305.16291 (2023). <a href="https://arxiv.org/abs/2305.16291" rel="noopener">https://arxiv.org/abs/2305.16291</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Wang, Z. Z.; Mao, J.; Fried, D.; Neubig, G. <i>Agent Workflow Memory</i>. ICML, PMLR 267 (2025). <a href="https://proceedings.mlr.press/v267/wang25bx.html" rel="noopener">https://proceedings.mlr.press/v267/wang25bx.html</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>U.S. Securities and Exchange Commission. <i>SEC Charges Knight Capital With Violations of Market Access Rule</i>, press release 2013-222 (16 October 2013). <a href="https://www.sec.gov/news/press-release/2013-222" rel="noopener">https://www.sec.gov/news/press-release/2013-222</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>U.S. Securities and Exchange Commission. <i>In the Matter of Knight Capital Americas LLC</i>, order 34-70694 (16 October 2013), paragraphs 15, 19, 27 and 33, copy filed as a company exhibit. <a href="https://contracts.justia.com/companies/kcg-holdings-inc-18985/contract/555902" rel="noopener">https://contracts.justia.com/companies/kcg-holdings-inc-18985/contract/555902</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Xiong, Z. et al. <i>How Memory Management Impacts LLM Agents: An Empirical Study of Experience-Following Behavior</i>. ACL (2026); figures from preprint arXiv 2505.16067v2. <a href="https://arxiv.org/html/2505.16067v2" rel="noopener">https://arxiv.org/html/2505.16067v2</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>European Union. <i>Regulation (EU) 2022/2554 (DORA), Articles 13 and 17</i>, text mirror. <a href="https://www.springlex.eu/en/packages/dora/dora-regulation/article-13/" rel="noopener">https://www.springlex.eu/en/packages/dora/dora-regulation/article-13/</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>LangChain. <i>Memory</i>, concepts page (read December 2026). <a href="https://docs.langchain.com/oss/python/concepts/memory" rel="noopener">https://docs.langchain.com/oss/python/concepts/memory</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Packer, C.; Wooders, S.; Lin, K. et al. <i>MemGPT: Towards LLMs as Operating Systems</i>. arXiv:2310.08560v2 (2024). <a href="https://arxiv.org/abs/2310.08560v2" rel="noopener">https://arxiv.org/abs/2310.08560v2</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Shinn, N.; Cassano, F.; Berman, E. et al. <i>Reflexion: Language Agents with Verbal Reinforcement Learning</i>. arXiv:2303.11366v4 (2023). <a href="https://arxiv.org/pdf/2303.11366" rel="noopener">https://arxiv.org/pdf/2303.11366</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Yang, D. <i>Control-Plane Placement Shapes Forgetting: An Architectural Study of Agent Memory Across Thirteen System Configurations</i>. arXiv 2606.15903v2, preprint (June 2026). <a href="https://arxiv.org/pdf/2606.15903" rel="noopener">https://arxiv.org/pdf/2606.15903</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>OWASP GenAI Security Project. <i>ASI06: Memory and Context Poisoning</i>. Top 10 for Agentic Applications 2026. <a href="https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/" rel="noopener">https://genai.owasp.org/agentic-applications-2026/asi06-memory-context-poisoning/</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Dong, S. et al. <i>Memory Injection Attacks on LLM Agents via Query-Only Interaction</i> (MINJA). arXiv 2503.03704v5 (February 2026). <a href="https://arxiv.org/html/2503.03704v5" rel="noopener">https://arxiv.org/html/2503.03704v5</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Chen, Z.; Xiang, Z.; Xiao, C.; Song, D.; Li, B. <i>AgentPoison: Red-teaming LLM Agents via Poisoning Memory or Knowledge Bases</i>. arXiv 2407.12784 (2024). <a href="https://arxiv.org/pdf/2407.12784" rel="noopener">https://arxiv.org/pdf/2407.12784</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Dash, P.; Ge, T.; Jain, A.; Shah, T.; Shang, Z. <i>From Untrusted Input to Trusted Memory: A Systematic Study of Memory Poisoning Attacks in LLM Agents</i>. arXiv 2606.04329v2, preprint (June 2026). <a href="https://arxiv.org/html/2606.04329" rel="noopener">https://arxiv.org/html/2606.04329</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Ying, Z. et al. <i>SkillJack: Persistent Skill Backdoors in Self-Evolving Agents</i>. arXiv 2608.03509, preprint (August 2026). <a href="https://arxiv.org/pdf/2608.03509" rel="noopener">https://arxiv.org/pdf/2608.03509</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Devarangadi Sunil, B. et al. <i>Memory Poisoning Attack and Defense on Memory Based LLM-Agents</i>. arXiv 2601.05504v2, preprint (January 2026). <a href="https://arxiv.org/pdf/2601.05504" rel="noopener">https://arxiv.org/pdf/2601.05504</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Hong Kong Monetary Authority. <i>Discussion Paper on Agentic A.I. Governance in the Banking Sector</i> (November 2026), sections 4.3, 4.4 and 6.2. <a href="https://www.hkma.gov.hk/media/eng/doc/key-information/press-release/2026/20261102e3a1.pdf" rel="noopener">https://www.hkma.gov.hk/media/eng/doc/key-information/press-release/2026/20261102e3a1.pdf</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>FINRA. <i>2027 Annual Regulatory Oversight Report</i>, artificial intelligence section (7 December 2026). <a href="https://www.finra.org/rules-guidance/guidance/reports/2027-finra-annual-regulatory-oversight-report/ai" rel="noopener">https://www.finra.org/rules-guidance/guidance/reports/2027-finra-annual-regulatory-oversight-report/ai</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>U.S. Securities and Exchange Commission. <i>Regulation SCI, obligations related to SCI events</i>, 17 CFR 242.1002. <a href="https://www.ecfr.gov/current/title-17/chapter-II/part-242/subpart-ECFRe106e84e67e2bc9/section-242.1002" rel="noopener">https://www.ecfr.gov/current/title-17/chapter-II/part-242/subpart-ECFRe106e84e67e2bc9/section-242.1002</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>European Union. <i>MiFID II Article 16 and MiFIR Articles 25 and 26</i>, ESMA Interactive Single Rulebook. <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-16-organisational-requirements" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-16-organisational-requirements</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>European Commission. <i>Delegated Regulation (EU) 2025/301, Article 5</i> (20 February 2025). <a href="https://eur-lex.europa.eu/eli/reg_del/2025/301/2025-02-20/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg_del/2025/301/2025-02-20/eng</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>Financial Conduct Authority. <i>Reporting operational incidents</i> (read December 2026). <a href="https://www.fca.org.uk/firms/operational-resilience/reporting-operational-incidents" rel="noopener">https://www.fca.org.uk/firms/operational-resilience/reporting-operational-incidents</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>Banco Central do Brasil. <i>Resolução BCB 85</i> (8 April 2021, as amended), Articles 1, 3 and 20, text mirror. <a href="https://www.legisweb.com.br/legislacao/?id=412501" rel="noopener">https://www.legisweb.com.br/legislacao/?id=412501</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Banco Central do Brasil. <i>CMN Resolution 4,893</i> (26 February 2021), English version. <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Comissão de Valores Mobiliários. <i>Resolução CVM 35</i> (26 May 2021). <a href="https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035.pdf" rel="noopener">https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035.pdf</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Monetary Authority of Singapore. <i>Notice FSM-N21, Technology Risk Management</i> (9 May 2024). <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/notices/trpd/fsm-n21/mas-notice-fsm-n21.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/notices/trpd/fsm-n21/mas-notice-fsm-n21.pdf</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Financial Services Agency of Japan. <i>Comprehensive Supervisory Guidelines for Financial Instruments Business Operators</i>, III-2-8-1(3), comparison of current and proposed text (September 2026), in Japanese. <a href="https://www.fsa.go.jp/news/r8/sonota/20260918/07.pdf" rel="noopener">https://www.fsa.go.jp/news/r8/sonota/20260918/07.pdf</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>Australian Prudential Regulation Authority. <i>Prudential Standard CPS 230, Operational Risk Management</i>, version in force from 1 July 2026. <a href="https://www.apra.gov.au/sites/default/files/2026-04/Prudential%20Standard%20-%20CPS%20230%20Operational%20Risk%20Management%20-%20clean.pdf" rel="noopener">https://www.apra.gov.au/sites/default/files/2026-04/Prudential%20Standard%20-%20CPS%20230%20Operational%20Risk%20Management%20-%20clean.pdf</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>Conselho Monetário Nacional. <i>Resolução CMN 5.274</i> (18 December 2025), text mirror. <a href="https://www.legisweb.com.br/legislacao/?id=488277" rel="noopener">https://www.legisweb.com.br/legislacao/?id=488277</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>Baker McKenzie. <i>Brazil: BCB and CMN establish additional cyber security requirements</i> (December 2025). <a href="https://www.bakermckenzie.com/en/insight/publications/alerts/2025/12/brazil-bcb-and-cmn-establish-additional-cyber-security-requirements" rel="noopener">https://www.bakermckenzie.com/en/insight/publications/alerts/2025/12/brazil-bcb-and-cmn-establish-additional-cyber-security-requirements</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>U.S. Securities and Exchange Commission. <i>Proposed rule S7-2026-40</i>, Release 34-106950 (20 November 2026). <a href="https://www.sec.gov/rules-regulations/2026/11/s7-2026-40" rel="noopener">https://www.sec.gov/rules-regulations/2026/11/s7-2026-40</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>Financial Conduct Authority. <i>Operational Resilience Instrument 2021</i>, FCA 2021/14, SYSC 15A. <a href="https://api-handbook.fca.org.uk/files/instrument/2021/FCA_2021_14.pdf" rel="noopener">https://api-handbook.fca.org.uk/files/instrument/2021/FCA_2021_14.pdf</a></span></li><li id="ref-59"><span class="rn">[59]</span><span>U.S. Securities and Exchange Commission. <i>Rule 17a-4</i>, 17 CFR 240.17a-4. <a href="https://www.law.cornell.edu/cfr/text/17/240.17a-4" rel="noopener">https://www.law.cornell.edu/cfr/text/17/240.17a-4</a></span></li><li id="ref-60"><span class="rn">[60]</span><span>European Union. <i>Regulation (EU) 2016/679 (GDPR), Article 17</i>. <a href="https://gdpr-info.eu/art-17-gdpr/" rel="noopener">https://gdpr-info.eu/art-17-gdpr/</a></span></li><li id="ref-61"><span class="rn">[61]</span><span>Brazil. <i>Lei 13.709/2018 (LGPD), Article 16</i>. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/L13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/L13709.htm</a></span></li><li id="ref-62"><span class="rn">[62]</span><span>FINRA. <i>Disciplinary and Other FINRA Actions</i>, case 2022076789501 (November 2026). <a href="https://www.finra.org/sites/default/files/2026-11/disciplinary-actions-november-2026.pdf" rel="noopener">https://www.finra.org/sites/default/files/2026-11/disciplinary-actions-november-2026.pdf</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Three Memories for One Agent · figures and laboratory kit by xCoreng Technologies. All incidents are synthetic; results come from small models on one virtual machine; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
