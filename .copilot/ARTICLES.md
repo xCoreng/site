@@ -7,7 +7,7 @@
 ## Where an article lives
 - Path: `/blog/articles/{GUID}/{short-slug}/index.html` (new GUID per article, short semantic slug, e.g. `hft-on-fpga`).
 - Images sit next to it in `img/`; reference them with relative paths (`img/cover.jpg`).
-- Add a card for the article to `blog/articles/index.html`. Put it first in `ul.article-list` (newest first); `blog/pagination.js` paginates the list automatically (`data-page-size`, 6 per page).
+- Add a card for the article to `blog/articles/index.html`. Put it first in `ul.article-list` (newest first); `blog/library.js` monta busca, filtros e grupos a partir dela. O `<li>` leva `data-topic` (`AI agents`, `LLMs and machine learning`, `Data and graphs`, `Payments and trading` ou `Systems and hardware`), `data-tech` (nomes separados por `|`, pode ser vazio) e `data-code` (`yes` ou `no`, se há código ou laboratório). A imagem do cartão é `img/thumb.jpg` (720x405, reduzida de `img/cover.jpg`) com `alt=""`. O build falha se faltar algum destes.
 - Do not hand-write site navigation in the article: `build.js` injects the sticky site bar (Home / Articles / title, skip link) from `tools/site-nav.js`. See `.claude/agents/site-navigation.md`.
 - Do not hand-write the reading width either: `tools/site-nav.js` also injects `blog/article-layout.css` (text column fills the container up to 1176px at 1100px and wider, section menu wraps with no scroll bar). `build.js` runs `tools/check-articles.js` and stops if a section menu has more than 11 links or links to Summary, Author, Glossary or References.
 - Keep the article's own design; add only the meta tags below (site navigation is injected at build).
