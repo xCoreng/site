@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoRA+ on a Moving-Average Filter: Does a Faster B Matrix Matter?</title>
+<meta name="description" content="LoRA+ against LoRA on a five-moving-average crossover filter: five learning-rate ratios, a PEFT weight decay pitfall and an honest result on a simulated perpetual futures market.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="LoRA+ against LoRA on a five-moving-average crossover filter: five learning-rate ratios, a PEFT weight decay pitfall and an honest result on a simulated perpetual futures market. Includes 5 figures, 3 code listings (Python, Text), 4 tables, equations, a Python laboratory and 15 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/acb0a720-3543-43cc-8842-4b0821b1c519/loraplus-sma-crossover/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="LoRA+ on a Moving-Average Filter: Does a Faster B Matrix Matter?">
+<meta property="og:description" content="LoRA+ against LoRA on a five-moving-average crossover filter: five learning-rate ratios, a PEFT weight decay pitfall and an honest result on a simulated perpetual futures market.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/acb0a720-3543-43cc-8842-4b0821b1c519/loraplus-sma-crossover/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/acb0a720-3543-43cc-8842-4b0821b1c519/loraplus-sma-crossover/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/acb0a720-3543-43cc-8842-4b0821b1c519/loraplus-sma-crossover/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="LoRA+ on a Moving-Average Filter: Does a Faster B Matrix Matter?">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LoRA+ on a Moving-Average Filter: Does a Faster B Matrix Matter?">
+<meta name="twitter:description" content="LoRA+ against LoRA on a five-moving-average crossover filter: five learning-rate ratios, a PEFT weight decay pitfall and an honest result on a simulated perpetual futures market.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/acb0a720-3543-43cc-8842-4b0821b1c519/loraplus-sma-crossover/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="LoRA+ on a Moving-Average Filter: a frozen weight matrix beside a small matrix A and a taller matrix B that learns faster" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>LoRA+ on a Moving-Average Filter<span class="sub">Does a Faster B Matrix Matter?</span></h1>
+      <p>One hyperparameter, a controlled comparison with LoRA on a five-moving-average crossover filter, and a simulated perpetual futures market.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 15 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#the-question">Question</a><a href="#why-a-and-b-do-not-want-the-same-learning-rate">Why two rates</a><a href="#what-the-paper-shows-and-where-it-stops">Paper</a><a href="#implementation-with-peft">PEFT</a><a href="#the-experiment">Experiment</a><a href="#results">Results</a><a href="#reading-a-comparison-like-this-one">Reading it</a><a href="#operating-the-model-regulation-and-controls">Controls</a><a href="#when-not-to-use-lora">When not to</a></div></nav>
+<main>
+<article>
+<p class="lead">LoRA+ changes a single thing in LoRA: the matrix that starts at zero learns faster than the other one. It costs nothing extra per training step. This article tests it on a narrow trading question: can it make a small language model better at deciding which moving-average crossovers to trade? In this experiment the answer is no. Five learning-rate ratios reached the same validation loss, the differences in money stayed inside the spread between random seeds, and every version lost money after costs. Every price and profit figure here is synthetic.</p>
+<h2 id="the-question">The question</h2>
+<p>A trading desk has a narrower question than the machine learning paper does. Suppose a small language model decides whether to act on a moving-average crossover. Does this change produce a decision that is measurably better after costs, or only a loss curve that falls sooner?</p>
+<p>This article belongs to a series on five techniques. Its companion, <a href="https://xcoreng.com/blog/articles/3f53f85e-6f16-4f58-beb5-a3887a0fd9b4/lora-sma-crossover/">LoRA from Scratch: Filtering a Five-Moving-Average Crossover with a Small Model</a>, covers the data pipeline, the ClickHouse tables, the small model trained from random weights, the five-SMA signal, the trading rules and the path to Ollama. Everything that follows uses the same model, data split and evaluation and changes only the optimizer, so the next section recaps the lab briefly.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Treat LoRA+ as a training setting, not as a strategy. It can shorten training or nudge quality. It cannot add information that the candles do not contain.</p></aside>
+<h2 id="why-a-and-b-do-not-want-the-same-learning-rate">Why A and B do not want the same learning rate</h2>
+<p>LoRA keeps the pretrained weight matrix W frozen and learns a low-rank correction, W + (α/r) B A, where A has r rows and B has r columns <a class="cite" href="#ref-1">[1]</a>. The two matrices do not play symmetric roles. In the PEFT default, A starts from a random initialization and B starts at zero, so the correction is exactly zero before training and the model begins where the pretrained model ended.</p>
+<p>Let G be the gradient of the loss with respect to the output of the layer, computed for the current batch, and x its input. The gradients of the two factors are, up to the scaling α/r:</p>
+<div class="code" role="group" aria-label="Code listing"><div class="codebar"><span class="cl"><b>Code</b><span class="cf"> · 1 line</span></span><span class="cr"><i>Code</i><button type="button" class="copy" aria-label="Copy Code code">Copy</button></span></div><pre tabindex="0"><code class="language-text">grad_B = G (A x)^T        grad_A = B^T G x^T</code></pre></div>
+<p>At the first step B is zero, so the gradient of A is zero and only B moves. The direction in which the layer can change at first is therefore set by B's learning rate and by the random projection held in A. A small check with a two-layer random Llama confirms this behaviour under AdamW:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Step</th>
+<th>Largest change in A</th>
+<th>Largest change in B</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>0</td>
+<td>2.0e-3</td>
+</tr>
+<tr>
+<td>2</td>
+<td>3.7e-4</td>
+<td>2.0e-3</td>
+</tr>
+</tbody>
+</table></div>
+<p>The learning rate was 5e-4 with a ratio of 4, so the first AdamW step on B is exactly 2e-3 and A does not move. These numbers describe the mechanics only, not model quality.</p>
+<p>A second property explains why the ratio is a real degree of freedom. The product B A does not change if B is multiplied by a constant and A is divided by it, which means the split of size between the two factors is free. A single shared learning rate is one arbitrary choice among many.</p>
+<h2 id="what-the-paper-shows-and-where-it-stops">What the paper shows, and where it stops</h2>
+<p>Hayou, Ghosh and Yu analyse LoRA when the width of the network grows large <a class="cite" href="#ref-2">[2]</a>. With the usual initializations and one shared learning rate, the two factors cannot both learn features at a rate that stays of order one. Setting the learning rate of B to λ times that of A, with λ well above one, removes that imbalance. They report improvements of about 1 to 2 percent and speed-ups of up to about two times at the same computational cost as LoRA <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>Three qualifications matter before any of this is carried over to a trading model.</p>
+<p>The first is that the theory is asymptotic. The authors state that the best λ depends on constants that the theory does not describe, and they list this as a limitation <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>The second is that the empirical optimum is modest and depends on initialization. With B starting at zero, which is what PEFT does by default, the authors found ratios of about 4 to 8 for RoBERTa. For Llama models they found about 2 to 4. The value of about 16 that is often quoted belongs to the other initialization, where A starts at zero <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>The third concerns the task. The gains were larger on tasks that needed more adaptation and smaller on easier ones <a class="cite" href="#ref-2">[2]</a>. A model with about 16 million parameters answering a two-way question about a crossover sits far from the large width of the theory and far from the tasks in the experiments.</p>
+<p>A later study adds a caution about baselines. Across several LoRA variants and models from 0.6 to 13 billion parameters, once each method had its own learning-rate search, peak performance fell within about 1 to 2 percent of plain LoRA <a class="cite" href="#ref-3">[3]</a>. LoRA+ was not among the variants it compared, so the result does not settle this case. What it does is set the standard for the comparison: a tuned LoRA against a tuned LoRA+, not a default against a tuned method.</p>
+<figure id="fig-mechanism"><img src="img/mechanism.jpg" alt="LoRA+ changes one number. B learns λ times faster than A, and at the first step only B can move, because B starts at zero." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> LoRA+ changes one number. B learns λ times faster than A, and at the first step only B can move, because B starts at zero.</figcaption></figure>
+
+<h2 id="implementation-with-peft">Implementation with PEFT</h2>
+<p>PEFT ships a helper that builds the optimizer with separate parameter groups <a class="cite" href="#ref-4">[4]</a>. The model and the adapter configuration are those of the LoRA article, so the optimizer is the only thing that changes.</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 9 lines</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="k">from</span> peft.optimizers <span class="k">import</span> create_loraplus_optimizer
+
+optimizer = <span class="f">create_loraplus_optimizer</span>(
+    model,                       <span class="c"># the PEFT model</span>
+    torch.optim.AdamW,
+    lr=LR,                       <span class="c"># learning rate of A</span>
+    loraplus_lr_ratio=RATIO,     <span class="c"># lambda = lr_B / lr_A</span>
+    loraplus_weight_decay=WD,    <span class="c"># same value as the LoRA baseline</span>
+)</code></pre></div>
+<p>Pass the optimizer to the training loop, or to the Trainer through its <code>optimizers</code> argument. Two details are easy to miss, and the first concerns weight decay.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>The helper sets the weight decay of every decayed group from <code>loraplus_weight_decay</code>, which defaults to 0.0. A <code>weight_decay</code> argument passed the usual way is ignored. With PEFT 0.22, <code>weight_decay=0.01</code> produced groups with 0.0, while <code>loraplus_weight_decay=0.01</code> produced 0.01. A LoRA baseline trained with the AdamW default of 0.01 would then differ from LoRA+ in two things, not one.</p></aside>
+<p>The second detail is that one-dimensional parameters that require gradients are placed in the faster group together with B <a class="cite" href="#ref-4">[4]</a>. A classification head with a trainable bias would therefore have its bias trained at λ times the base rate. The guidance in the PEFT docstring is to lower the base rate somewhat, for example by half, when the ratio is large <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>The LoRA arm of this experiment used plain AdamW, which with one rate and zero weight decay applies the same update as λ = 1. When weight decay is not zero, the cleanest control is to build both arms with the same helper: λ = 1 gives LoRA with identical grouping, and λ &gt; 1 gives LoRA+. Print the groups and assert them before training:</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 5 lines</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code class="language-python">names = {<span class="f">id</span>(p): n <span class="k">for</span> n, p <span class="k">in</span> model.<span class="f">named_parameters</span>()}
+<span class="k">for</span> group <span class="k">in</span> optimizer.param_groups:
+    <span class="k">for</span> p <span class="k">in</span> group[<span class="s">"params"</span>]:
+        expected = LR * RATIO <span class="k">if</span> <span class="s">"lora_B"</span> <span class="k">in</span> names[<span class="f">id</span>(p)] <span class="k">else</span> LR
+        <span class="k">assert</span> <span class="f">abs</span>(group[<span class="s">"lr"</span>] - expected) &lt; <span class="n">1e-12</span>, names[<span class="f">id</span>(p)]</code></pre></div>
+<h2 id="the-experiment">The experiment</h2>
+<figure id="fig-split"><img src="img/split.jpg" alt="The simulated price path and the three periods. The test weeks are never used to choose anything." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The simulated price path and the three periods. The test weeks are never used to choose anything.</figcaption></figure>
+
+<p>The market is a simulated, BTCUSDT-like perpetual future. Its dates are labels on synthetic one-minute candles, and signals are read on five-minute bars. A signal is a crossover between adjacent pairs of the 5, 10, 20, 50 and 100 bar simple moving averages. A trade enters at the open of the next minute, takes profit at 1.5 ATR, stops at 1 ATR and lasts at most 240 minutes; if one minute touches both levels, the stop wins. Costs are a 0.05% taker fee and 0.01% slippage per side, plus funding every eight hours. The strategy trades at 1x its current equity, one position at a time. A trade is labelled a win when its net return is positive.</p>
+<p>Training runs from 1 August to 17 October 2026 (3,947 signals), validation from 18 to 31 October (753) and test from 1 November to 25 December (2,806 signals in eight weeks, the last with six days). The starting checkpoint is the small model that the LoRA article trains from random weights.</p>
+<p>The settings of the comparison are these. The last three are reading rules that were written into the plan of this article before any result existed.</p>
+<ul>
+<li>Same pretrained checkpoint, training window, labels, rank, α, batch order, number of steps and seeds for both arms.</li>
+<li>Rank 8, α = 16, no LoRA dropout, weight decay 0.0 in both arms, batch 32, 200 steps, seeds 1, 2 and 3.</li>
+<li>The adapters sit on the seven linear layers of each block (four attention projections and three feed-forward projections).</li>
+<li>The rate of A is 5e-4 in every arm. The rate of B is λ times 5e-4, with λ equal to 1 (LoRA), 2, 4, 8 and 16. The base rate is not lowered for large λ and is not searched separately, so both arms share one untuned base rate.</li>
+<li>The checkpoint, the decision threshold and λ are chosen only on 18 to 31 October. All values of λ are reported on the test weeks, which take no part in any of these choices.</li>
+<li>LoRA+ is called better only if its advantage is larger than the spread between seeds.</li>
+<li>Reaching the same loss in fewer steps is reported as a training speed result, never as a financial one.</li>
+<li>A tie or a loss is published as it comes out.</li>
+</ul>
+<p>Each test week reports accuracy, precision of accepted signals, number of trades and net profit after fees, slippage and funding. The reference points are the unfiltered crossover rule, a logistic regression, random decisions and buy and hold.</p>
+<p>One point of history belongs here. A first run, with a different pre-training, had already scored every λ on these test weeks before it was discarded. The pre-training was changed so that the models could answer in Ollama, not because of test profit, and only the second run is reported. The test window was therefore not opened only once.</p>
+<p>This design also falls short of the standard set above. Neither arm had its base rate searched, so the comparison isolates λ at one fixed rate and no more.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>All results in this article come from a simulated market. They show how the method behaves under controlled conditions and say nothing about the profitability of any strategy on a real exchange.</p></aside>
+<h2 id="results">Results</h2>
+<p>On this simulated market LoRA+ did not produce a better filter than LoRA. Taking each seed's best checkpoint, no value of λ moved the validation loss away from LoRA's by more than about a thousandth, and the differences in money sit inside the spread between seeds. Every filtered and unfiltered version of the rule lost money after costs.</p>
+<figure id="fig-curves"><img src="img/curves.jpg" alt="Validation log loss by training step for each λ, mean of three seeds. All arms stay at the level of a constant predictor." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Validation log loss by training step for each λ, mean of three seeds. All arms stay at the level of a constant predictor.</figcaption></figure>
+
+<h3 id="validation-nothing-to-separate">Validation: nothing to separate</h3>
+<p>A predictor that always answers with the training win rate of 39.8% has a validation log loss of about 0.676. The best checkpoints of every arm landed within about 0.001 of that value. The table shows each seed's best validation loss averaged over three seeds. The figure plots the mean at each checkpoint, where larger λ sits slightly higher.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>λ</th>
+<th>1 (LoRA)</th>
+<th>2</th>
+<th>4</th>
+<th>8</th>
+<th>16</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Best validation log loss</td>
+<td>0.6757</td>
+<td>0.6758</td>
+<td>0.6757</td>
+<td>0.6768</td>
+<td>0.6758</td>
+</tr>
+</tbody>
+</table></div>
+<p>Validation picks λ = 4 by less than one ten-thousandth, which is not a selection in any useful sense.</p>
+<p>A faster B did give a brief head start on the training batches. Over steps 1 to 10, the mean training loss was 0.695 for λ = 1 and between 0.688 and 0.681 for λ = 2 to 16. The order had reversed by steps 11 to 20, and at the first validation checkpoint, step 40, LoRA was already at least as close to the floor as any LoRA+ arm (0.678 for λ = 1, 0.681 for λ = 16). When a plain adapter reaches the floor within tens of steps, a faster B has little left to accelerate.</p>
+<h3 id="test-eight-weeks-in-november-and-december">Test: eight weeks in November and December</h3>
+<figure id="fig-compare"><img src="img/compare.jpg" alt="Test result of LoRA and LoRA+ over the same signals, 1 November to 25 December (simulated). Lines show the range over three seeds." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Test result of LoRA and LoRA+ over the same signals, 1 November to 25 December (simulated). Lines show the range over three seeds.</figcaption></figure>
+
+<p>Each filtered or unfiltered strategy starts with 10,000 USDT on 1 November. Model rows are means over three seeds; only one position is open at a time.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Filter on the same signals</th>
+<th>Trades</th>
+<th>Net result (USDT)</th>
+<th>Range over seeds</th>
+<th>Accuracy</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>None: the rule alone</td>
+<td>1,634</td>
+<td>-8,568</td>
+<td></td>
+<td>40.4%</td>
+</tr>
+<tr>
+<td>Random, keeps half (100 draws)</td>
+<td>1,008</td>
+<td>-7,027</td>
+<td>-7,622 to -6,278 (draws)</td>
+<td>50.0%</td>
+</tr>
+<tr>
+<td>Logistic regression</td>
+<td>199</td>
+<td>-2,811</td>
+<td></td>
+<td>56.8%</td>
+</tr>
+<tr>
+<td>LoRA (λ = 1)</td>
+<td>263</td>
+<td>-3,173</td>
+<td>-3,661 to -2,659</td>
+<td>56.9%</td>
+</tr>
+<tr>
+<td>LoRA+ λ = 2</td>
+<td>254</td>
+<td>-2,950</td>
+<td>-3,471 to -2,549</td>
+<td>57.0%</td>
+</tr>
+<tr>
+<td>LoRA+ λ = 4</td>
+<td>199</td>
+<td>-2,646</td>
+<td>-3,073 to -2,288</td>
+<td>57.3%</td>
+</tr>
+<tr>
+<td>LoRA+ λ = 8</td>
+<td>228</td>
+<td>-2,641</td>
+<td>-3,146 to -1,976</td>
+<td>57.3%</td>
+</tr>
+<tr>
+<td>LoRA+ λ = 16</td>
+<td>237</td>
+<td>-2,892</td>
+<td>-3,531 to -2,237</td>
+<td>57.2%</td>
+</tr>
+<tr>
+<td>No trading</td>
+<td>0</td>
+<td>0</td>
+<td></td>
+<td>59.6%</td>
+</tr>
+<tr>
+<td>Buy and hold, sum of weekly returns</td>
+<td></td>
+<td>+1,136</td>
+<td></td>
+<td></td>
+</tr>
+</tbody>
+</table></div>
+<p>The buy and hold row is context only: it adds eight separate weekly returns on 10,000 USDT, with funding but without fees or slippage.</p>
+<p>The validation choice, λ = 4, lost 527 USDT less than LoRA on average. The three LoRA seeds alone span 1,002 USDT. By the rule fixed before the results, LoRA+ is not better.</p>
+<p>The table needs three further readings. All models scored below the 59.6% accuracy of always predicting a loss. The area under the ROC curve, averaged by week, stayed between 0.49 and 0.50, which is what ranking signals at random gives. The filters lose less than the raw rule because they trade far less. Per trade, no filter improved on it: taking compounding into account, the rule lost about 0.12% of equity per trade, LoRA about 0.145% and λ = 4 about 0.15%. All three are about the 0.12% round-trip cost or more.</p>
+<figure id="fig-weekly"><img src="img/weekly.jpg" alt="Weekly net result of LoRA, LoRA+ with λ = 4 and the unfiltered rule (simulated, means of three seeds)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Weekly net result of LoRA, LoRA+ with λ = 4 and the unfiltered rule (simulated, means of three seeds).</figcaption></figure>
+
+<p>Week by week, the table shows LoRA and then λ = 4, as means of three seeds, followed by the rule alone and by the accuracy of always predicting a loss.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Week from</th>
+<th>Accuracy (%)</th>
+<th>Precision (%)</th>
+<th>Trades</th>
+<th>Net (USDT)</th>
+<th>Rule net (USDT)</th>
+<th>Always "loss" accuracy (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 Nov</td>
+<td>57.6 / 55.7</td>
+<td>41.3 / 28.6</td>
+<td>31.7 / 27.3</td>
+<td>-383 / -554</td>
+<td>-1,937</td>
+<td>59.4</td>
+</tr>
+<tr>
+<td>8 Nov</td>
+<td>59.7 / 59.5</td>
+<td>37.9 / 37.4</td>
+<td>29.7 / 29.3</td>
+<td>-378 / -377</td>
+<td>-2,088</td>
+<td>62.2</td>
+</tr>
+<tr>
+<td>15 Nov</td>
+<td>59.1 / 60.0</td>
+<td>40.7 / 39.7</td>
+<td>33.0 / 19.3</td>
+<td>-371 / -220</td>
+<td>-1,462</td>
+<td>60.9</td>
+</tr>
+<tr>
+<td>22 Nov</td>
+<td>56.8 / 56.7</td>
+<td>41.8 / 38.9</td>
+<td>38.0 / 27.0</td>
+<td>-379 / -359</td>
+<td>-937</td>
+<td>59.4</td>
+</tr>
+<tr>
+<td>29 Nov</td>
+<td>57.4 / 58.5</td>
+<td>29.3 / 27.2</td>
+<td>40.7 / 26.7</td>
+<td>-706 / -528</td>
+<td>-955</td>
+<td>62.2</td>
+</tr>
+<tr>
+<td>6 Dec</td>
+<td>52.8 / 54.2</td>
+<td>33.6 / 38.0</td>
+<td>31.3 / 26.3</td>
+<td>-389 / -261</td>
+<td>-484</td>
+<td>56.3</td>
+</tr>
+<tr>
+<td>13 Dec</td>
+<td>55.8 / 56.5</td>
+<td>45.2 / 47.4</td>
+<td>25.7 / 24.7</td>
+<td>-192 / -125</td>
+<td>-426</td>
+<td>56.8</td>
+</tr>
+<tr>
+<td>20 Dec</td>
+<td>55.2 / 57.2</td>
+<td>37.5 / 37.2</td>
+<td>33.0 / 18.0</td>
+<td>-377 / -223</td>
+<td>-278</td>
+<td>58.7</td>
+</tr>
+</tbody>
+</table></div>
+<p>No arm had a positive week on average. The simulator was built with no parameter fitted to exchange data, and it offers this strategy little or nothing to predict. That limits what the experiment can say. It shows that λ does not create signal where there is none, and it cannot show whether LoRA+ helps when there is some to learn.</p>
+<h3 id="in-ollama">In Ollama</h3>
+<p>The parity check of this series covers the LoRA model and the λ = 16 model, both with seed 1, and not the λ = 4 model that validation picked. Each was merged, converted to GGUF and served by Ollama for all 2,806 test signals. The λ = 16 model took the same decision as PyTorch on 98.29% of them, against 99.79% for LoRA. Its probabilities differed from PyTorch's by less than 0.0002, so the disagreements are signals very close to the threshold. The LoRA gaps were about as large, which suggests, though we did not measure it, that more of the λ = 16 probabilities lie near its threshold. It is a reason to test parity on decisions, not only on probabilities.</p>
+<h2 id="reading-a-comparison-like-this-one">Reading a comparison like this one</h2>
+<p>The literature on technical trading rules explains why one should be demanding. Brock, Lakonishok and LeBaron found predictive power in moving-average and trading-range rules on the Dow Jones index <a class="cite" href="#ref-5">[5]</a>. Sullivan, Timmermann and White then applied a data-snooping correction over a large universe of rules and found that the best rule did not keep its performance out of sample in the later period <a class="cite" href="#ref-6">[6]</a>. Bajgrowicz and Scaillet, controlling false discoveries, reported that an investor could not have selected future winners in advance and that transaction costs removed the in-sample gains <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>Choosing between LoRA and LoRA+, then choosing λ, then choosing a threshold, is also a search. Each choice adds to the number of trials, and the best of many trials looks better than it is. Bailey and co-authors formalize this as the probability of backtest overfitting <a class="cite" href="#ref-8">[8]</a>. The practical defence here is simple to state: fix the grid in advance, select on the validation window, open the test window once, and count every configuration that was tried.</p>
+<p>Seeds matter more than usual in this setting. With a small model and a few thousand signals, two runs that differ only in their random seed can trade differently. A difference between methods that is smaller than this spread is noise, whatever its sign.</p>
+<h2 id="operating-the-model-regulation-and-controls">Operating the model: regulation and controls</h2>
+<p>Changing the optimizer changes the weights, and that makes it a model change. A firm that validates its models should version the optimizer, the ratio, the base rate and the weight decay together with the data snapshot and the code.</p>
+<p>In the United States, the revised interagency guidance on model risk management, issued on 17 April 2026 as SR 26-2, replaced SR 11-7. It states that generative and agentic AI models are outside its scope, while its principles apply to traditional quantitative models and to non-generative, non-agentic AI, and it leaves institutions to govern what it does not cover with their own risk practices <a class="cite" href="#ref-9">[9]</a> <a class="cite" href="#ref-10">[10]</a>. A language model used as a trade filter should therefore get an explicit internal decision on which framework applies to it.</p>
+<p>The product matters as well. In the European Union, ESMA stated on 24 February 2026 that perpetual futures are likely to fall within the existing national product intervention measures on contracts for difference <a class="cite" href="#ref-11">[11]</a>. Where they do, retail limits apply, including 2:1 leverage for crypto underlyings <a class="cite" href="#ref-12">[12]</a>. In Brazil, Banco Central do Brasil Resolutions 519, 520 and 521 created the framework for virtual asset service providers, in force since 2 February 2026 <a class="cite" href="#ref-13">[13]</a>. They do not regulate derivatives such as perpetual futures, which are securities matters under the CVM. Rules in the United Kingdom, Japan, Singapore, Hong Kong and Australia differ again, and access to perpetual contracts must be checked for each jurisdiction and client type.</p>
+<p>Algorithmic order flow also needs controls that do not depend on the model. Good patterns for them are the pre-trade limits and monitoring of the SEC Market Access Rule, which covers securities <a class="cite" href="#ref-14">[14]</a>, and RTS 6, which adds a kill functionality for algorithmic trading firms under MiFID II <a class="cite" href="#ref-15">[15]</a>. Which rule binds depends on the instrument and the venue. The filter only proposes. The risk layer decides.</p>
+<h2 id="when-not-to-use-lora">When not to use LoRA+</h2>
+<p>LoRA+ will not repair weak data or a weak label. If the candles carry no information about the outcome of a crossover, a faster B matrix reaches the same uninformed answer sooner.</p>
+<p>Nor is it worth the trouble when the training run is already short and cheap, since a two-times speed-up on a run of minutes rarely repays the extra search over λ.</p>
+<p>The case for it is strongest when training time is a real constraint, when the adaptation is demanding, and when there is budget to tune both arms fairly.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This is an educational article about machine learning engineering. It is not investment advice. All market data and trading results in it are simulated, and simulated performance does not indicate real or future performance.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is the Founder and CEO/CTO of xCoreng Technologies, working on the architecture of data-intensive and financial systems, from market data and payments to the analytical platforms that observe them.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">6 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Adapter</strong>: the small trainable matrices added next to frozen weights.</p><p><strong>λ (ratio)</strong>: learning rate of B divided by learning rate of A.</p><p><strong>LoRA</strong>: low-rank adaptation, training A and B while W stays frozen.</p><p><strong>Rank (r)</strong>: the inner dimension shared by A and B.</p><p><strong>Seed</strong>: the number that fixes random initialization and data order.</p><p><strong>SMA crossover</strong>: a signal produced when one simple moving average crosses another.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">15 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>E. J. Hu et al., "LoRA: Low-Rank Adaptation of Large Language Models", arXiv:2106.09685, 2021. <a href="https://arxiv.org/abs/2106.09685" rel="noopener">https://arxiv.org/abs/2106.09685</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>S. Hayou, N. Ghosh, B. Yu, "LoRA+: Efficient Low Rank Adaptation of Large Models", ICML 2024, PMLR 235. <a href="https://proceedings.mlr.press/v235/hayou24a.html" rel="noopener">https://proceedings.mlr.press/v235/hayou24a.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Y.-A. Lee, C.-Y. Ko, P.-Y. Chen, M.-Y. Yeh, "Learning Rate Matters: Vanilla LoRA May Suffice for LLM Fine-tuning", arXiv:2602.04998, 2026. <a href="https://arxiv.org/abs/2602.04998" rel="noopener">https://arxiv.org/abs/2602.04998</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Hugging Face, PEFT 0.22.0, `peft/optimizers/loraplus.py` and LoRA developer guide. <a href="https://huggingface.co/docs/peft/developer_guides/lora" rel="noopener">https://huggingface.co/docs/peft/developer_guides/lora</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>W. Brock, J. Lakonishok, B. LeBaron, "Simple Technical Trading Rules and the Stochastic Properties of Stock Returns", Journal of Finance 47(5), 1992. <a href="https://doi.org/10.1111/j.1540-6261.1992.tb04681.x" rel="noopener">https://doi.org/10.1111/j.1540-6261.1992.tb04681.x</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>R. Sullivan, A. Timmermann, H. White, "Data-Snooping, Technical Trading Rule Performance, and the Bootstrap", Journal of Finance 54(5), 1999. <a href="https://researchonline.lse.ac.uk/id/eprint/119144" rel="noopener">https://researchonline.lse.ac.uk/id/eprint/119144</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>P. Bajgrowicz, O. Scaillet, "Technical Trading Revisited: False Discoveries, Persistence Tests, and Transaction Costs", Journal of Financial Economics 106(3), 2012. <a href="https://ideas.repec.org/a/eee/jfinec/v106y2012i3p473-491.html" rel="noopener">https://ideas.repec.org/a/eee/jfinec/v106y2012i3p473-491.html</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>D. H. Bailey, J. Borwein, M. López de Prado, Q. J. Zhu, "The Probability of Backtest Overfitting", Journal of Computational Finance, 2017. <a href="https://www.risk.net/journal-of-computational-finance/2471206/the-probability-of-backtest-overfitting" rel="noopener">https://www.risk.net/journal-of-computational-finance/2471206/the-probability-of-backtest-overfitting</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Board of Governors of the Federal Reserve System, SR 26-2, 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Office of the Comptroller of the Currency, Bulletin 2026-13, attachment. <a href="https://www.occ.treas.gov/news-issuances/bulletins/2026/bulletin-2026-13a.pdf" rel="noopener">https://www.occ.treas.gov/news-issuances/bulletins/2026/bulletin-2026-13a.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>ESMA, public statement ESMA35-243228190-8024, 24 February 2026. <a href="https://www.esma.europa.eu/sites/default/files/2026-02/ESMA35-243228190-8024_-_Public_statement_on_derivatives_in_scope_of_the_CFD_product_intervention_measures.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2026-02/ESMA35-243228190-8024_-_Public_statement_on_derivatives_in_scope_of_the_CFD_product_intervention_measures.pdf</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>ESMA, Decision (EU) 2018/796 on contracts for differences. <a href="https://eur-lex.europa.eu/eli/dec/2018/796/oj" rel="noopener">https://eur-lex.europa.eu/eli/dec/2018/796/oj</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Banco Central do Brasil, Resolutions BCB 519, 520 and 521, November 2025, summarized by Chambers and Partners. <a href="https://chambers.com/articles/new-regulatory-framework-for-virtual-asset-service-providers-in-brazil" rel="noopener">https://chambers.com/articles/new-regulatory-framework-for-virtual-asset-service-providers-in-brazil</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>U.S. Securities and Exchange Commission, Rule 15c3-5 (Market Access Rule). <a href="https://www.ecfr.gov/current/title-17/section-240.15c3-5" rel="noopener">https://www.ecfr.gov/current/title-17/section-240.15c3-5</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Commission Delegated Regulation (EU) 2017/589 (MiFID II RTS 6). <a href="https://eur-lex.europa.eu/eli/reg_del/2017/589/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg_del/2017/589/oj</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>LoRA+ on a Moving-Average Filter · figures and laboratory by xCoreng Technologies. Simulated market. Not investment advice.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
