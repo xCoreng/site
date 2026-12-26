@@ -61,7 +61,11 @@ function injectSiteNav(html) {
 
     // article-layout.css carries the reading width and section menu rules for every article,
     // so a page built from an older template still gets the current layout.
-    const head = '<link rel="stylesheet" href="/blog/site-nav.css">' +
+    // Same favicon as the rest of the site, unless the page already declares one.
+    const hasIcon = /<link\b[^>]*\brel\s*=\s*["']?(?:shortcut )?icon["'\s>]/i.test(html);
+
+    const head = (hasIcon ? '' : '<link rel="icon" type="image/png" href="/img/Logo.png">') +
+        '<link rel="stylesheet" href="/blog/site-nav.css">' +
         (isArticleHtml(html) ? '<link rel="stylesheet" href="/blog/article-layout.css">' : '') +
         '<script src="/blog/site-nav.js" defer></script>';
     let out = /<\/head>/i.test(html)
