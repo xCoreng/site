@@ -110,6 +110,9 @@ Site navigation and article list (owned by the Site Navigation agent, spec in `.
 - Dash grep = 0 in MD, HTML and post text.
 - After deploy, run the article URL through LinkedIn Post Inspector (https://www.linkedin.com/post-inspector/) and confirm the large card with the cover.
 
+## 6.1 Final QA Reviewer (mandatory gate, Alexandre 18 Dec 2026)
+Before anything is published, a separate Final QA Reviewer agent checks the whole delivery against the approved plan and this skill, using the brief in `.claude/agents/final-qa-reviewer.md`: (A) plan scope and length, (B) cover and figures, including a visible title block on the cover and correct figure sources, (C) text facts, citations and the no-dash rule, (D) page, PDF and tags, (E) LinkedIn post text, (F) repo and PR. It returns VERDICT PASS or REDO with numbered findings. On REDO the Writer or builder fixes every finding and the QA runs again; publish only on PASS. If an article waits more than a few days before publishing, re-check time-sensitive facts (ownership, product names, release status) and run the QA again.
+
 ## 7. Deliver
 - Publish on the company site following `.copilot/ARTICLES.md` in xCoreng/site (path `/blog/articles/{GUID}/{slug}/`, blog listing card, og-cover, Pages deploy): work on a branch, open a PR, then merge and deploy without asking once the final review passes (section 9.1). Canonical URL: https://xcoreng.com/blog/articles/<uuid>/<slug>/.
 - Optionally also publish a review copy as a Claude artifact (private until Alexandre shares it).
