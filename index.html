@@ -1369,5 +1369,42 @@
         }
     }
     </script>
+    <script>
+    // Lab carousel: advances by itself; stops on hover, focus, touch, off screen or "Pause".
+    // With reduced motion it only moves when asked. Without JavaScript the row just scrolls.
+    for (const box of document.querySelectorAll('.lab-carousel')) {
+        const track = box.querySelector('.lab-track'), ctrl = box.querySelector('.lab-ctrl'), pause = ctrl.querySelector('[data-pause]');
+        const still = matchMedia('(prefers-reduced-motion: reduce)');
+        let paused = false, hover = false, focus = false, visible = false, touchedAt = 0;
+        const step = (dir) => {
+            const card = track.firstElementChild.getBoundingClientRect().width + 16;
+            const max = track.scrollWidth - track.clientWidth;
+            let to = track.scrollLeft + dir * card;
+            if (dir > 0 && track.scrollLeft >= max - 4) to = 0;
+            if (dir < 0 && track.scrollLeft <= 4) to = max;
+            track.scrollTo({ left: to, behavior: still.matches ? 'auto' : 'smooth' });
+        };
+        ctrl.hidden = false;
+        pause.hidden = still.matches;
+        ctrl.addEventListener('click', (e) => {
+            const b = e.target.closest('button');
+            if (!b) return;
+            if (b === pause) {
+                paused = !paused;
+                pause.textContent = paused ? 'Play' : 'Pause';
+                pause.setAttribute('aria-label', (paused ? 'Play' : 'Pause') + ' the carousel');
+            } else { touchedAt = Date.now(); step(Number(b.dataset.step)); }
+        });
+        track.addEventListener('mouseenter', () => { hover = true; });
+        track.addEventListener('mouseleave', () => { hover = false; });
+        track.addEventListener('focusin', () => { focus = true; });
+        track.addEventListener('focusout', () => { focus = false; });
+        track.addEventListener('touchstart', () => { touchedAt = Date.now(); }, { passive: true });
+        new IntersectionObserver(([e]) => { visible = e.isIntersecting; }, { threshold: 0.5 }).observe(track);
+        setInterval(() => {
+            if (!paused && !hover && !focus && visible && !document.hidden && !still.matches && Date.now() - touchedAt > 8000) step(1);
+        }, 3500);
+    }
+    </script>
 </body>
 </html>
