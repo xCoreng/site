@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conservation and Flow: The Continuity Equation on EUR/USD</title>
+<meta name="description" content="Can the continuity equation trade EUR/USD? A ClickHouse laboratory on 4.16 million quoted seconds: an exact check on derived data, and no trading edge once an assumed cost is charged.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="Can the continuity equation trade EUR/USD? A ClickHouse laboratory on 4.16 million quoted seconds: an exact check on derived data, and no trading edge once an assumed cost is charged. Includes 10 figures, 1 code listings (SQL), 7 tables, equations, a ClickHouse laboratory and 27 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/193a9d8d-c998-4670-b67c-0095328a4454/forex-continuity-equation/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Conservation and Flow: The Continuity Equation on EUR/USD">
+<meta property="og:description" content="Can the continuity equation trade EUR/USD? A ClickHouse laboratory on 4.16 million quoted seconds: an exact check on derived data, and no trading edge once an assumed cost is charged.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/193a9d8d-c998-4670-b67c-0095328a4454/forex-continuity-equation/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/193a9d8d-c998-4670-b67c-0095328a4454/forex-continuity-equation/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/193a9d8d-c998-4670-b67c-0095328a4454/forex-continuity-equation/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Conservation and Flow: The Continuity Equation on EUR/USD">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta property="article:published_time" content="2026-12-26">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Conservation and Flow: The Continuity Equation on EUR/USD">
+<meta name="twitter:description" content="Can the continuity equation trade EUR/USD? A ClickHouse laboratory on 4.16 million quoted seconds: an exact check on derived data, and no trading edge once an assumed cost is charged.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/193a9d8d-c998-4670-b67c-0095328a4454/forex-continuity-equation/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D illustration of a narrowing glass pipe with flowing particles, beside the title Conservation and Flow and four statistics panels" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Conservation and Flow<span class="sub">The Continuity Equation on EUR/USD</span></h1>
+      <p>A short video about flow in a narrowing pipe suggests a way to trade currencies. We built the laboratory, kept the arithmetic honest and found where the analogy holds.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 35 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-the-reel-and-the-law-behind-the-pipe">The reel</a><a href="#2-what-a-market-conserves-and-what-it-does-not">Conservation</a><a href="#3-the-data-and-what-is-missing-from-it">Data</a><a href="#4-the-clickhouse-laboratory">Laboratory</a><a href="#5-one-day-read-as-a-pipe">One day</a><a href="#6-what-the-measurements-say">Results</a><a href="#7-net-of-cost-month-by-month">Net of cost</a><a href="#8-how-we-would-apply-the-equation">How to apply</a><a href="#9-brazil-and-the-rules-elsewhere">Rules</a><a href="#10-what-this-does-not-show">Limits</a></div></nav>
+<main>
+<article>
+<p><em>The continuity equation says that what accumulates in a region is what flows in minus what flows out. It is one of the most reliable statements in physics. This article asks what survives of it when the fluid is replaced by 4,155,591 seconds of EUR/USD quotes, and answers with a ClickHouse laboratory, ten figures and a result that a trader should read before risking money on the idea.</em> The short answer for a trader: the equation gives an exact check on derived data, and the rule built on the analogy showed no trading edge after an assumed 0.8 pip round trip.</p>
+<h2 id="1-the-reel-and-the-law-behind-the-pipe">1. The reel, and the law behind the pipe</h2>
+<p>The reel's caption opens with a plain statement: "Mass can't appear or vanish, and one equation says so" <a class="cite" href="#ref-1">[1]</a>. It then describes two panels. The first reads "Top: water in a narrowing pipe". The second reads "Bottom: gas in the same nozzle. Pulses and a pump surge change the density, and the mass in the box changes by exactly what flows in minus what flows out. Once it is steady, rho1A1v1 = rho2A2v2." The top panel is therefore the incompressible case, where the product of area and velocity is the same at every cut. The bottom panel is the compressible case, where density varies and the balance has to be written for mass.</p>
+<p>In its general, local form the law reads</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><mrow><mi mathvariant="normal">∂</mi><mi>ρ</mi></mrow><mrow><mi mathvariant="normal">∂</mi><mi>t</mi></mrow></mfrac><mo>+</mo><mi mathvariant="normal">∇</mi><mo>⋅</mo><mo stretchy="false">(</mo><mi>ρ</mi><mi mathvariant="bold">v</mi><mo stretchy="false">)</mo><mo>=</mo><mn>0.</mn></mrow><annotation encoding="application/x-tex">\frac{\partial \rho}{\partial t} + \nabla \cdot (\rho \mathbf{v}) = 0 .</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.0574em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal">t</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord" style="margin-right:0.0556em;">∂</span><span class="mord mathnormal">ρ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord">∇</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal">ρ</span><span class="mord mathbf" style="margin-right:0.016em;">v</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">0.</span></span></span></span></span></div>
+<p>Here <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi></mrow><annotation encoding="application/x-tex">\rho</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span></span></span></span> is density, the amount of stuff per unit of volume, and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="bold">v</mi></mrow><annotation encoding="application/x-tex">\mathbf{v}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4444em;"></span><span class="mord mathbf" style="margin-right:0.016em;">v</span></span></span></span> is the velocity of that stuff. The first term is how fast the density at a point is changing. The second is the divergence of the flux <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi><mi mathvariant="bold">v</mi></mrow><annotation encoding="application/x-tex">\rho \mathbf{v}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6389em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span><span class="mord mathbf" style="margin-right:0.016em;">v</span></span></span></span>, which measures how much more leaves a small box than enters it. The two cancel, so nothing appears and nothing vanishes.</p>
+<p>The pipe is easier to picture. Take the section between two cuts, the first with cross-sectional area <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>1</mn></msub></mrow><annotation encoding="application/x-tex">A_1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>, the second with area <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">A_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>. The mass inside changes according to</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mfrac><mrow><mi>d</mi><mi>m</mi></mrow><mrow><mi>d</mi><mi>t</mi></mrow></mfrac><mo>=</mo><msub><mi>ρ</mi><mn>1</mn></msub><msub><mi>A</mi><mn>1</mn></msub><msub><mi>v</mi><mn>1</mn></msub><mo>−</mo><msub><mi>ρ</mi><mn>2</mn></msub><msub><mi>A</mi><mn>2</mn></msub><msub><mi>v</mi><mn>2</mn></msub><mi mathvariant="normal">.</mi></mrow><annotation encoding="application/x-tex">\frac{dm}{dt} = \rho_1 A_1 v_1 - \rho_2 A_2 v_2 .</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.0574em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="mord mathnormal">t</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="mord mathnormal">m</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">ρ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">ρ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">.</span></span></span></span></span></div>
+<p>While the gas in the reel is pulsing, the left side is not zero and the box fills or empties. When the flow becomes steady, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>ρ</mi><mn>1</mn></msub><msub><mi>A</mi><mn>1</mn></msub><msub><mi>v</mi><mn>1</mn></msub><mo>=</mo><msub><mi>ρ</mi><mn>2</mn></msub><msub><mi>A</mi><mn>2</mn></msub><msub><mi>v</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">\rho_1 A_1 v_1 = \rho_2 A_2 v_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">ρ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8778em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">ρ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>. For water, whose density hardly changes, the densities cancel and what remains is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>1</mn></msub><msub><mi>v</mi><mn>1</mn></msub><mo>=</mo><msub><mi>A</mi><mn>2</mn></msub><msub><mi>v</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">A_1 v_1 = A_2 v_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>. A garden hose pinched at the end throws water faster for this reason. NASA's educational pages give the same statement as a mass flow rate, density times velocity times area, that stays constant through a tube <a class="cite" href="#ref-2">[2]</a>.</p>
+<figure id="fig-pipe"><img src="img/pipe.jpg" alt="Conservation of mass in a narrowing pipe, the incompressible case of the reel&#x27;s top panel: the product of area and velocity is the same at both cuts." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Conservation of mass in a narrowing pipe, the incompressible case of the reel&#x27;s top panel: the product of area and velocity is the same at both cuts <a class="cite" href="#ref-1">[1]</a> <a class="cite" href="#ref-2">[2]</a>.</figcaption></figure>
+
+<p>Two conditions are doing the work, and both will matter later. The first is that mass is conserved: the law says nothing about a system where matter is created or destroyed inside the box. The second, for the short form <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>A</mi><mn>1</mn></msub><msub><mi>v</mi><mn>1</mn></msub><mo>=</mo><msub><mi>A</mi><mn>2</mn></msub><msub><mi>v</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">A_1 v_1 = A_2 v_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>, is steady flow of an incompressible fluid. Physicists have carried the same bookkeeping well outside fluids. Lighthill and Whitham used it in 1955 to describe traffic on a long road, where the conserved quantity is the number of vehicles <a class="cite" href="#ref-3">[3]</a>. Traffic is a good precedent, because cars are not molecules and yet they cannot evaporate between two cameras.</p>
+<p>So the question to ask of a market is simple to state. What, exactly, is conserved?</p>
+<h2 id="2-what-a-market-conserves-and-what-it-does-not">2. What a market conserves, and what it does not</h2>
+<p>The tempting answer is money, or orders, or liquidity. None of them survives inspection. Resting orders are submitted and cancelled continuously, so the content of an order book changes without any flow through its boundaries. Dealers quote prices that never trade. A currency pair has two legs, and a trade moves ownership without creating a stock of "EUR/USD" that could pile up anywhere. A law that requires nothing to be created or destroyed has no natural object in an order book.</p>
+<p>There is one object that is conserved, and it is very small. The price in a data file is a single point. At any instant it sits somewhere on the price axis, and it can only get from one side of a level to the other by crossing it. Treat the price as one particle, define <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ρ</mi></mrow><annotation encoding="application/x-tex">\rho</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ρ</span></span></span></span> as 1 where the particle is and 0 elsewhere, and the continuity equation holds exactly in one dimension. Over a day, for any level <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi></mrow><annotation encoding="application/x-tex">L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span>,</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>U</mi><mi>L</mi></msub><mo>−</mo><msub><mi>D</mi><mi>L</mi></msub><mo>=</mo><mn mathvariant="double-struck">1</mn><mo stretchy="false">[</mo><mtext>close</mtext><mo>≥</mo><mi>L</mi><mo stretchy="false">]</mo><mo>−</mo><mn mathvariant="double-struck">1</mn><mo stretchy="false">[</mo><mtext>open</mtext><mo>≥</mo><mi>L</mi><mo stretchy="false">]</mo><mo separator="true">,</mo></mrow><annotation encoding="application/x-tex">U_L - D_L = \mathbb{1}[\text{close} \geq L] - \mathbb{1}[\text{open} \geq L],</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">L</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">L</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mopen">[</span><span class="mord text"><span class="mord">close</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">L</span><span class="mclose">]</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mopen">[</span><span class="mord text"><span class="mord">open</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">L</span><span class="mclose">]</span><span class="mpunct">,</span></span></span></span></span></div>
+<p>where <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>U</mi><mi>L</mi></msub></mrow><annotation encoding="application/x-tex">U_L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">U</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.109em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">L</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> counts upward crossings of the level and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>D</mi><mi>L</mi></msub></mrow><annotation encoding="application/x-tex">D_L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3283em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">L</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> downward crossings. The right side is 1 if the day ended at or above a level it started below, -1 in the opposite case and 0 if the price finished on the side where it began. This is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mi>m</mi><mi mathvariant="normal">/</mi><mi>d</mi><mi>t</mi><mo>=</mo><mtext>in</mtext><mo>−</mo><mtext>out</mtext></mrow><annotation encoding="application/x-tex">dm/dt = \text{in} - \text{out}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">d</span><span class="mord mathnormal">m</span><span class="mord">/</span><span class="mord mathnormal">d</span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7512em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">in</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord text"><span class="mord">out</span></span></span></span></span> for the region from <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi></mrow><annotation encoding="application/x-tex">L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> upwards, with a mass of one.</p>
+<p>A toy path shows the whole idea. Measure price in pips from the open and let it visit 0, +2, +1, -1, +3 and +1. A move from price <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">a</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span></span></span></span> to price <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span> crosses every level above the smaller and up to the larger. The table counts them.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Level L</th>
+<th>Up crossings</th>
+<th>Down crossings</th>
+<th>Up minus down</th>
+<th>Open at or above L</th>
+<th>Close at or above L</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>3</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td>2</td>
+<td>2</td>
+<td>2</td>
+<td>0</td>
+<td>no</td>
+<td>no</td>
+</tr>
+<tr>
+<td>1</td>
+<td>2</td>
+<td>1</td>
+<td>1</td>
+<td>no</td>
+<td>yes</td>
+</tr>
+<tr>
+<td>0</td>
+<td>1</td>
+<td>1</td>
+<td>0</td>
+<td>yes</td>
+<td>yes</td>
+</tr>
+</tbody>
+</table></div>
+<p>The path made six upward and five downward level crossings, eleven events in all, and ended one pip above its start. Only level 1, the single boundary between the opening price and the closing price, carries a net crossing. Every other excursion cancels.</p>
+<p>Extend the idea to a band between two levels and you recover the pipe: the change in whether the price is inside the band equals the net crossings at the lower edge minus the net crossings at the upper edge. In the toy path, the band from level 1 up to level 3 started empty and ended occupied, and the net crossings are 1 at the lower edge and 0 at the upper one. The identity is correct. It is also true of any sequence of numbers, including a random one, which is why it cannot forecast anything.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>An equation that holds by construction cannot be a trading signal. If a backtest seems to profit from the identity itself, look for a look-ahead error before looking for a discovery.</p></aside>
+<p>Everything beyond this point is analogy. A count of activity can play the part of flow rate, the price range can play the part of velocity, and a ratio of the two can be called an area. Those are definitions that we choose, and each has to earn its keep against data. Figure 2 records the mapping we used, with its status.</p>
+<figure id="fig-mapping"><img src="img/mapping.jpg" alt="What carries over from the pipe to the price, and with what status. Only the first two rows are exact." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> What carries over from the pipe to the price, and with what status. Only the first two rows are exact.</figcaption></figure>
+
+<p>It helps to check the units before trusting any of this, a habit borrowed from the physics side. Q is measured in observations per bar, v in pips per bar and A in observations per pip, so Q divided by A comes out in pips per bar, the same unit as v. The signed count divided by A therefore also comes out in pips. The formula is dimensionally sound, which is necessary and far from sufficient: many wrong models have correct units.</p>
+<p>There is also a tautology to avoid. If the area of a bar were computed from that same bar, as Q divided by v, then A times v would equal Q by definition and every "test" of the relation would pass. Taking the area from earlier bars turns the definition into a statement that could be wrong, because it says that the recent ratio of activity to range carries into the present.</p>
+<p>The idea that activity and price movement belong together is old. Karpoff's 1987 survey reviews the evidence that trading volume rises with the size of price changes <a class="cite" href="#ref-4">[4]</a>, and Jones, Kaul and Lipson found in 1994 that the number of transactions carries much of the relation between volume and volatility <a class="cite" href="#ref-5">[5]</a>. Microstructure theory adds a sharper version. In Kyle's model of 1985, the price moves in proportion to net order flow, and the coefficient of proportionality measures how illiquid the market is <a class="cite" href="#ref-6">[6]</a>. Cont, Kukanov and Stoikov showed on United States equities that, over short intervals, price changes are close to linear in the imbalance of order flow at the best quotes, with a slope that is inversely related to depth <a class="cite" href="#ref-7">[7]</a>. In that literature the inverse of our "area" is what an impact coefficient tries to measure, with far better inputs than we have.</p>
+<h2 id="3-the-data-and-what-is-missing-from-it">3. The data, and what is missing from it</h2>
+<p>Any conclusion here is bounded by the file it came from, so the file comes before the results. We used the dataset published by Fatouros and Tripodi on Zenodo <a class="cite" href="#ref-8">[8]</a> under the <a href="https://creativecommons.org/licenses/by/4.0/">Creative Commons Attribution 4.0 licence</a>. The record covers several major pairs from March 2020 to September 2022; we took EUR/USD for the nine complete months from April to December 2021. We changed the data, as the licence asks us to state: we selected that pair and period, merged two overlapping archives, kept one row per timestamp, used the Close column as the price, added an inferred side and aggregated the result.</p>
+<p>The source rows are one-second records with Open, High, Low, Close, Up and Down columns. In every row of the period we used, the four prices are identical and Up and Down are zero, so each row amounts to one price. The file does not say whether that price is a bid, an ask, a mid or a last trade. This matters. A series of bids, of mids and of trade prices can tick in different directions in the same second, which affects both the inferred side and any faint tendency of the price to reverse.</p>
+<p>The result is 4,155,591 observations, the first at the start of 1 April and the last late on 31 December. What does not arrive is the list of things a trader would want next. There is no traded volume, no spread and no record of which side initiated anything. The broker or platform that produced the quotes is not named, and neither is the time zone of the timestamps. Clock times in this article are the ones stored in the file.</p>
+<p><strong>Repeated timestamps.</strong> The same second often appears more than once. The first archive holds 129,640 rows that repeat a timestamp, and in 97,177 cases the price differs from the preceding row for that second. The second archive holds 11,021 repeats, of which 9,273 differ. The largest difference within one second is 11.1 pips. The two archives also share 712,108 seconds, and in 190,484 of them their prices differ by 0.1 pip. The laboratory keeps the last row it reads, which means the last row of a second within an archive and the later archive where the two overlap. That is a choice, so we repeated the whole analysis keeping the first row instead; Section 7 reports what changed.</p>
+<p><strong>A break in activity.</strong> The feed does not behave the same way throughout. On weekdays, the weekly average number of observations in a five minute bar ran between about 80 and 113 up to the week of 5 July. It was about 67 to 71 for the rest of July, between 54 and 74 from August to early December, and 45 to 52 in the last two weeks of the year. We do not know the cause. It may lie in the source and not in the market, and it means that a count of quoted seconds is not comparable across the whole sample.</p>
+<p><strong>Days and weekdays.</strong> The file has 236 distinct dates, among them 39 short Sunday sessions that start at 23:00 and hold 10 to 12 bars each. In this article "weekday" means Monday to Friday by the date as stored. Scaling, correlations and trading signals use weekday bars only. The Sunday bars are still in the bar table, so they enter the backward looking area window of the first bars of Monday.</p>
+<p>Two further consequences follow. First, every "volume" below is a count of quoted seconds. A five minute bar holds 300 seconds, so Q can never exceed 300; the largest value observed was 289 and the median 69. Second, the side of each observation has to be inferred. We used the tick rule: an observation above the previous price counts as a buy, one below as a sell, and an unchanged price inherits the last direction. Unchanged prices make up 894,906 of the observations, so inheritance is common.</p>
+<p>The tick rule has a respectable history, including the classification method of Lee and Ready in equities <a class="cite" href="#ref-9">[9]</a>, and well documented errors, especially when quotes move faster than the data can order them <a class="cite" href="#ref-10">[10]</a>. Here it is applied to quotes, which is weaker than applying it to trades. When this article says "buying", read "the quoted price ticked up".</p>
+<p>The authors of the dataset released free data that anyone can check, and these gaps reflect the spot market itself. Foreign exchange trades over the counter, across many venues and dealers, and there is no consolidated tape. The Bank for International Settlements measured average turnover of $9.6 trillion a day in April 2025, of which spot was about $3 trillion, or 31% <a class="cite" href="#ref-11">[11]</a>. A retail feed is a tiny and particular window on that flow. King, Osler and Rime describe how the structure fragmented as electronic trading spread and new kinds of participants arrived <a class="cite" href="#ref-12">[12]</a>.</p>
+<h2 id="4-the-clickhouse-laboratory">4. The ClickHouse laboratory</h2>
+<p>We wanted a laboratory that a reader can run with Docker and Python, with no external Python libraries, and that stops when its own accounting breaks. ClickHouse suits the job because every transformation is a SQL statement over millions of rows, and the statements document the method. The instance used here reported version 26.12.7.8. The laboratory code, without the data files, is available here: <a href="forex-continuity-lab.zip">download the laboratory (zip)</a>. It produces the integrity checks, the pooled scaling fit, the rank correlations and the monthly results of the trading rule. The monthly scaling table, the worked examples, the single day figures, the data quality counts, the pooled averages and the keep first rerun came from further queries and runs that are not in the download. The data are fetched from Zenodo on the first run and verified against their published checksums.</p>
+<figure id="fig-pipeline"><img src="img/pipeline.jpg" alt="The ClickHouse laboratory: raw observations, five minute bars, level crossings, a feature view and two checks that stop the run." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> The ClickHouse laboratory: raw observations, five minute bars, level crossings, a feature view and two checks that stop the run.</figcaption></figure>
+
+<p>The pipeline has four steps. Times quoted below come from a single run on a machine with 4 virtual CPUs and 15 GB of memory, and are orders of magnitude only.</p>
+<h3 data-n="1" class="bh" id="block-1-load-the-raw-layer">Block 1. Load the raw layer</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>Reads both archives, keeps one price per timestamp, infers the side with the tick rule and inserts 4,155,591 rows into <code>fx.trades</code>, ordered by symbol and sequence number.</p></div><div class="bi"><span>Key detail</span><p>The table uses the ReplacingMergeTree engine, so a second load of the same file does not double the data once rows are merged. Delta-of-delta and Gorilla encodings bring it to 39.25 MiB on disk against 134.76 MiB uncompressed.</p></div><div class="bi"><span>Latency or cost</span><p>About 27 seconds to parse and insert, after the download of about 158 MB of archives.</p></div><div class="bi"><span>Pitfall</span><p>ClickHouse removes duplicates during background merges at a time it does not promise, so a query that needs the exact answer must add <code>FINAL</code> <a class="cite" href="#ref-13">[13]</a>. Every transformation in the laboratory does.</p></div></div><h3 data-n="2" class="bh" id="block-2-transform-into-bars-and-crossings">Block 2. Transform into bars and crossings</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>Builds <code>fx.bars_5m</code>, 56,511 five minute bars with open, high, low, close and signed counts, and <code>fx.level_day</code>, 12,308 rows with the upward and downward crossings of each 1 pip level on each day.</p></div><div class="bi"><span>Key detail</span><p>Open and close come from <code>argMin</code> and <code>argMax</code> over the sequence number, which keeps the result deterministic when two records share a time. A jump of several pips is expanded with <code>arrayJoin</code> into one crossing of every level passed.</p></div><div class="bi"><span>Latency or cost</span><p>Under 1 second for both tables, which are emptied and rebuilt on every run.</p></div><div class="bi"><span>Pitfall</span><p>A materialized view that adds rows as they arrive would count a replayed message before the raw table had merged it away. The batch rebuild avoids that.</p></div></div><h3 data-n="3" class="bh" id="block-3-check-the-books">Block 3. Check the books</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>Stops the run unless observation counts are identical in raw, bars and levels, and unless every level and day satisfies the continuity identity.</p></div><div class="bi"><span>Key detail</span><p>The count check compares integers, with no tolerance, and all differences were zero. The identity was examined at 12,308 boundaries with 0 violations.</p></div><div class="bi"><span>Latency or cost</span><p>About half a second, with no reference data.</p></div><div class="bi"><span>Pitfall</span><p>The identity check compares <code>fx.level_day</code> with daily opens and closes recomputed from the raw table. It never reads <code>fx.bars_5m</code>, and it cannot see a message that a feed replayed or dropped.</p></div></div><h3 data-n="4" class="bh" id="block-4-derive-features-and-analyse">Block 4. Derive features and analyse</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>Creates the view <code>fx.features</code> with activity, range, area, pressure and forward returns, then runs the scaling fit, the rank correlations and the trading rule.</p></div><div class="bi"><span>Key detail</span><p>The area looks only at the 12 preceding bars, so the number available at the close of a bar uses no later data. A forward return is filled only when the future bar exists at exactly the expected time.</p></div><div class="bi"><span>Latency or cost</span><p>About a third of a second for one test month; six months are six runs.</p></div><div class="bi"><span>Pitfall</span><p>The view is recomputed by each query and the threshold depends on the test month. Reading a row marked <code>train</code> as if it were out of sample flatters the rule.</p></div></div><p>The listing shows the two statements that carry the method.</p>
+<div class="code" role="group" aria-label="sql/04_analysis.sql listing"><div class="codebar"><span class="cl"><b>sql/04_analysis.sql</b><span class="cf"> · excerpt: feature view, continuity check</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy sql/04_analysis.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- sql/04_analysis.sql (excerpt): feature view, continuity check</span>
+<span class="k">CREATE</span> <span class="k">OR</span> REPLACE <span class="k">VIEW</span> fx.features <span class="k">AS</span>
+<span class="k">SELECT</span> b.symbol <span class="k">AS</span> symbol, t, close,
+       buy_vol + sell_vol <span class="k">AS</span> q,
+       (high - low) / s.pip <span class="k">AS</span> v_pips,
+       buy_vol - sell_vol <span class="k">AS</span> net_flow,
+       (close - open) / s.pip <span class="k">AS</span> move_pips,
+       sum(buy_vol + sell_vol) <span class="k">OVER</span> w
+           / nullIf(sum((high - low) / s.pip) <span class="k">OVER</span> w, <span class="n">0</span>) <span class="k">AS</span> area,
+       net_flow / area <span class="k">AS</span> pressure_pips,
+       <span class="k">if</span>(leadInFrame(t, <span class="n">1</span>) <span class="k">OVER</span> f = t + <span class="n">300</span>,
+          (leadInFrame(close, <span class="n">1</span>) <span class="k">OVER</span> f - close) / s.pip, <span class="k">NULL</span>) <span class="k">AS</span> fwd_5m,
+       <span class="k">if</span>(leadInFrame(t, <span class="n">3</span>) <span class="k">OVER</span> f = t + <span class="n">900</span>,
+          (leadInFrame(close, <span class="n">3</span>) <span class="k">OVER</span> f - close) / s.pip, <span class="k">NULL</span>) <span class="k">AS</span> fwd_15m,
+       <span class="k">if</span>(leadInFrame(t, <span class="n">12</span>) <span class="k">OVER</span> f = t + <span class="n">3600</span>,
+          (leadInFrame(close, <span class="n">12</span>) <span class="k">OVER</span> f - close) / s.pip, <span class="k">NULL</span>) <span class="k">AS</span> fwd_60m
+<span class="k">FROM</span> fx.bars_5m <span class="k">AS</span> b
+<span class="k">INNER</span> <span class="k">JOIN</span> (<span class="k">SELECT</span> symbol, pip <span class="k">FROM</span> fx.symbols <span class="k">FINAL</span>) <span class="k">AS</span> s <span class="k">ON</span> s.symbol = b.symbol
+WINDOW w <span class="k">AS</span> (<span class="k">PARTITION</span> <span class="k">BY</span> b.symbol <span class="k">ORDER</span> <span class="k">BY</span> t
+             <span class="k">ROWS</span> <span class="k">BETWEEN</span> <span class="n">12</span> <span class="k">PRECEDING</span> <span class="k">AND</span> <span class="n">1</span> <span class="k">PRECEDING</span>),
+       f <span class="k">AS</span> (<span class="k">PARTITION</span> <span class="k">BY</span> b.symbol <span class="k">ORDER</span> <span class="k">BY</span> t
+             <span class="k">ROWS</span> <span class="k">BETWEEN</span> <span class="k">CURRENT</span> <span class="k">ROW</span> <span class="k">AND</span> UNBOUNDED <span class="k">FOLLOWING</span>);
+
+<span class="c">-- sql/03_checks.sql (excerpt): the discrete continuity equation</span>
+<span class="k">SELECT</span> count() <span class="k">AS</span> boundaries_checked,
+       countIf(toInt64(l.up_cross) - toInt64(l.down_cross)
+               != toInt64(d.close_lvl &gt;= l.level)
+                - toInt64(d.open_lvl &gt;= l.level)) <span class="k">AS</span> violations
+<span class="k">FROM</span> fx.level_day <span class="k">AS</span> l
+<span class="k">JOIN</span>
+(
+    <span class="k">SELECT</span> symbol, toDate(t.ts) <span class="k">AS</span> <span class="k">day</span>,
+           toInt32(round(argMin(price, trade_id) / any(s.pip))) <span class="k">AS</span> open_lvl,
+           toInt32(round(argMax(price, trade_id) / any(s.pip))) <span class="k">AS</span> close_lvl
+    <span class="k">FROM</span> fx.trades <span class="k">AS</span> t <span class="k">FINAL</span>
+    <span class="k">INNER</span> <span class="k">JOIN</span> (<span class="k">SELECT</span> symbol, pip <span class="k">FROM</span> fx.symbols <span class="k">FINAL</span>) <span class="k">AS</span> s
+            <span class="k">ON</span> s.symbol = t.symbol
+    <span class="k">GROUP</span> <span class="k">BY</span> t.symbol <span class="k">AS</span> symbol, <span class="k">day</span>
+) <span class="k">AS</span> d <span class="k">USING</span> (symbol, <span class="k">day</span>);</code></pre></div>
+<p>Reading the view from the top, <code>q</code> is the number of observations in the bar, <code>v_pips</code> the range and <code>net_flow</code> the buys minus the sells. The window <code>w</code> covers the 12 rows before the current one and excludes it; dividing the summed activity by the summed range gives the area, and <code>nullIf</code> leaves it empty if those bars had no range at all. The window <code>f</code> looks forward. <code>leadInFrame</code> fetches the bar 1, 3 or 12 rows ahead, and the <code>if</code> keeps its close only when its timestamp is exactly 300, 900 or 3,600 seconds later, so that a horizon never jumps across a weekend or a gap.</p>
+<p>The check joins each level and day with the opening and closing level of that day, taken from the raw table, and counts the rows where net crossings differ from the change of side. It examines the rows that <code>fx.level_day</code> holds. It would catch a stale level table, left behind after the raw data changed, or an error in the transformation that rounds, partitions or counts direction wrongly. It would not notice a boundary missing altogether. Both layers descend from the same raw rows, so a price that was replayed or dropped upstream appears consistently in each and the books still balance. Detecting that needs a control at the source, such as the sequence numbers that exchange feeds publish. This quote file has none.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Run the count and crossing checks after every load and every schema change. Treat a pass as evidence that derived tables agree with the raw table, and check the raw table against its source separately.</p></aside>
+<p>To run the laboratory, start the server with <code>docker compose up -d</code> and then use one script.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Command</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>python lab.py all</code></td>
+<td>download, load, transform, check and analyse December at 0.8 pip</td>
+</tr>
+<tr>
+<td><code>python lab.py transform</code></td>
+<td>rebuild the bars and the level table</td>
+</tr>
+<tr>
+<td><code>python lab.py check</code></td>
+<td>run both checks</td>
+</tr>
+<tr>
+<td><code>python lab.py analyze --test-month 202107</code></td>
+<td>hold out July; repeat for 202108 to 202112</td>
+</tr>
+</tbody>
+</table></div>
+<p>A successful run of the article's configuration should report the values below.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Output</th>
+<th>Expected value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Rows and unique identifiers</td>
+<td>4,155,591 and 4,155,591</td>
+</tr>
+<tr>
+<td>Raw minus bars, raw minus levels</td>
+<td>0 and 0</td>
+</tr>
+<tr>
+<td>Boundaries checked, violations</td>
+<td>12,308 and 0</td>
+</tr>
+<tr>
+<td>Scaling exponent, correlation, bars</td>
+<td>0.864, 0.767, 55,862</td>
+</tr>
+<tr>
+<td>Rank correlation, December, same bar and next 5, 15, 60 minutes</td>
+<td>0.66, -0.011, 0.000, 0.022</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="5-one-day-read-as-a-pipe">5. One day, read as a pipe</h2>
+<p>Averages hide what the quantities look like, so we picked a day by rule, the first Wednesday of December, the month held out for testing. On 1 December 2021 the file has 22,045 observations. The price opened at 1.13389 and closed at 1.13181, after trading between 1.13027 and 1.13598.</p>
+<p>The level view shows the difference between gross flux and net flux better than any definition. Over 58 boundaries the price made 2,439 upward and 2,460 downward crossings. Almost all of that movement cancels. The net is 21 downward crossings, one for each boundary that separates the opening level from the closing level, which is the day's net change. The busiest boundary alone was crossed 245 times, 122 up and 123 down.</p>
+<figure id="fig-flux"><img src="img/flux.jpg" alt="EUR/USD on 1 December 2021: the price path and the upward and downward crossings of each 1 pip boundary. The net of 21 downward crossings equals the move from open to close. Data: Fatouros and Tripodi, CC BY 4.0, processed." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> EUR/USD on 1 December 2021: the price path and the upward and downward crossings of each 1 pip boundary. The net of 21 downward crossings equals the move from open to close. Data: Fatouros and Tripodi, CC BY 4.0, processed.</figcaption></figure>
+
+<p>Across the whole sample of 236 dates the same picture repeats at scale: 375,257 upward and 375,630 downward crossings, a difference of 373. A market can be extraordinarily busy and go almost nowhere, and the identity accounts for every step of it.</p>
+<p>The five minute view is where the analogy lives. For each bar we compute Q, the number of quoted seconds, and v, the range in pips. The area is total Q over the previous 12 bars divided by total range over the same bars, so it reads as "observations needed to span one pip, recently". Pressure is the signed count of the current bar divided by that area:</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>A</mi><mi>t</mi></msub><mo>=</mo><mfrac><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>12</mn></munderover><msub><mi>Q</mi><mrow><mi>t</mi><mo>−</mo><mi>i</mi></mrow></msub></mrow><mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mn>12</mn></munderover><msub><mi>v</mi><mrow><mi>t</mi><mo>−</mo><mi>i</mi></mrow></msub></mrow></mfrac><mo separator="true">,</mo><mspace width="2em"/><msub><mi>p</mi><mi>t</mi></msub><mo>=</mo><mfrac><mrow><msub><mtext>buys</mtext><mi>t</mi></msub><mo>−</mo><msub><mtext>sells</mtext><mi>t</mi></msub></mrow><msub><mi>A</mi><mi>t</mi></msub></mfrac><mi mathvariant="normal">.</mi></mrow><annotation encoding="application/x-tex">A_t = \frac{\sum_{i=1}^{12} Q_{t-i}}{\sum_{i=1}^{12} v_{t-i}}, \qquad p_t = \frac{\text{buys}_t - \text{sells}_t}{A_t} .</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.7874em;vertical-align:-1.1437em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.6437em;"><span style="top:-2.156em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.954em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">12</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mathnormal mtight">i</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.6897em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.954em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">12</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">Q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">t</span><span class="mbin mtight">−</span><span class="mord mathnormal mtight">i</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2083em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.1437em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.2074em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord text"><span class="mord">buys</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1864em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2441em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord text"><span class="mord">sells</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mord">.</span></span></span></span></span></div>
+<p>A pressure of 1 pip means that, if the net imbalance of this bar were absorbed at the recent rate, the price would be expected to move about one pip. This is the pipe formula turned into a hypothesis: for a given flow, a smaller area should mean more movement.</p>
+<p>Consider two bars from that day, fifteen minutes apart. The first, stamped 09:00, was the busiest of the day with 136 observations and a range of 21.3 pips. Its area was 14.4 observations per pip and its pressure only -0.14, because buys and sells nearly balanced, yet the bar closed 12.8 pips higher than it opened. The second, stamped 09:15, had 100 observations, an area of 11.3, a pressure of -2.11 and a fall of 11 pips. One bar agrees with the story and the other does not, so no single chart can settle the matter.</p>
+<figure id="fig-session"><img src="img/session.jpg" alt="The same day in five minute bars: activity Q, range v, area A and pressure. Dashed lines mark the signal threshold of 0.708 pip. Data: Fatouros and Tripodi, CC BY 4.0, processed." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The same day in five minute bars: activity Q, range v, area A and pressure. Dashed lines mark the signal threshold of 0.708 pip. Data: Fatouros and Tripodi, CC BY 4.0, processed.</figcaption></figure>
+
+<p>The definition has one wrinkle. The twelve preceding bars are twelve rows, and rows do not always cover one hour: around weekends and quiet gaps they span longer. That happens for 2,051 of the 56,054 weekday bars. We left it as it is in the reviewed method and report it here.</p>
+<h2 id="6-what-the-measurements-say">6. What the measurements say</h2>
+<p>The first question is whether activity and speed behave like flow and velocity at all. If the area of the pipe were constant, doubling the flow would double the velocity. To test that, we took the natural logarithm of Q and of v for every weekday bar in which both are above zero and fitted a straight line by ordinary least squares, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ln</mi><mo>⁡</mo><mi>v</mi><mo>=</mo><mi>a</mi><mo>+</mo><mi>k</mi><mi>ln</mi><mo>⁡</mo><mi>Q</mi></mrow><annotation encoding="application/x-tex">\ln v = a + k \ln Q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">Q</span></span></span></span>. Logarithms turn a power law, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi><mo>∝</mo><msup><mi>Q</mi><mi>k</mi></msup></mrow><annotation encoding="application/x-tex">v \propto Q^{k}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∝</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.0435em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">Q</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span></span></span></span></span></span></span></span></span>, into a line whose slope is the exponent. A constant area means <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">k = 1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span>. Over 55,862 bars the fitted slope is 0.864, with a correlation of 0.767 between the two logarithms.</p>
+<figure id="fig-scaling"><img src="img/scaling.jpg" alt="Range against activity in 20 equal groups of weekday bars. The pooled slope is 0.864, between a random walk reference of 0.5 and the constant area value of 1; monthly slopes run from 0.85 to 1.09. Data: Fatouros and Tripodi, CC BY 4.0, processed." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Range against activity in 20 equal groups of weekday bars. The pooled slope is 0.864, between a random walk reference of 0.5 and the constant area value of 1; monthly slopes run from 0.85 to 1.09. Data: Fatouros and Tripodi, CC BY 4.0, processed.</figcaption></figure>
+
+<p>A slope of 0.864 means that a bar with twice the activity has a fitted range about 1.82 times as large. For comparison, a random walk with steps of fixed size has a range that grows roughly with the square root of the number of steps, a slope of 0.5, which would give 1.41 times. The measured value sits well above that. It should not be confused with the square-root law of market impact, which relates the price displacement caused by a large order split over time to the size of that order <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>The pooled number hides something, which the monthly fits show. The table gives the slope and correlation of each month, the average activity of its bars and, in the last four columns, the rank correlation of pressure with the price move.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Month</th>
+<th>Slope</th>
+<th>Correlation</th>
+<th>Mean Q</th>
+<th>Same bar</th>
+<th>Next 5 min</th>
+<th>Next 15 min</th>
+<th>Next 60 min</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>April</td>
+<td>0.918</td>
+<td>0.787</td>
+<td>94.7</td>
+<td>0.649</td>
+<td>-0.049</td>
+<td>-0.002</td>
+<td>0.021</td>
+</tr>
+<tr>
+<td>May</td>
+<td>0.885</td>
+<td>0.794</td>
+<td>99.8</td>
+<td>0.652</td>
+<td>-0.026</td>
+<td>-0.001</td>
+<td>0.007</td>
+</tr>
+<tr>
+<td>June</td>
+<td>0.852</td>
+<td>0.816</td>
+<td>93.9</td>
+<td>0.660</td>
+<td>-0.013</td>
+<td>0.003</td>
+<td>0.004</td>
+</tr>
+<tr>
+<td>July</td>
+<td>0.865</td>
+<td>0.775</td>
+<td>78.4</td>
+<td>0.635</td>
+<td>-0.042</td>
+<td>-0.012</td>
+<td>-0.015</td>
+</tr>
+<tr>
+<td>August</td>
+<td>0.925</td>
+<td>0.799</td>
+<td>57.4</td>
+<td>0.662</td>
+<td>-0.046</td>
+<td>-0.032</td>
+<td>-0.026</td>
+</tr>
+<tr>
+<td>September</td>
+<td>0.939</td>
+<td>0.803</td>
+<td>58.1</td>
+<td>0.674</td>
+<td>-0.023</td>
+<td>-0.020</td>
+<td>-0.045</td>
+</tr>
+<tr>
+<td>October</td>
+<td>0.926</td>
+<td>0.797</td>
+<td>63.2</td>
+<td>0.678</td>
+<td>-0.011</td>
+<td>0.025</td>
+<td>0.017</td>
+</tr>
+<tr>
+<td>November</td>
+<td>1.089</td>
+<td>0.778</td>
+<td>66.8</td>
+<td>0.672</td>
+<td>-0.018</td>
+<td>-0.013</td>
+<td>-0.033</td>
+</tr>
+<tr>
+<td>December</td>
+<td>1.034</td>
+<td>0.744</td>
+<td>57.3</td>
+<td>0.660</td>
+<td>-0.011</td>
+<td>0.000</td>
+<td>0.022</td>
+</tr>
+</tbody>
+</table></div>
+<p>Month by month the slope runs from 0.85 to 1.09, mostly closer to 1 than the pooled figure and twice above it. The pooled line mixes periods with different levels of activity. Observations per pip of range fell from about 32 in April to June to about 19 in December, partly because of the break described in Section 3 and partly because ranges widened again in November and December while activity stayed low. Fitting one line through such a mixture flattens it, in our reading. So the safe statement is that range rises strongly with quoted activity, nearly in proportion within a month, and that the ratio between them is not stable from one month to another. The area is a local quantity, which is a reason to estimate it from the previous hour and a reason to distrust any single value of it.</p>
+<p>Before the second question, two definitions are needed, because the study uses two designs. In the first design, April to November is the training sample and December is held out; it supplies the correlations summarised below and the December threshold. In the second, a walk-forward test, each month from July to December is held out in turn and everything it needs is set from the months before it; Section 7 uses it for the trading rule.</p>
+<p>The second question is the one that matters to a trader: does pressure say anything about what comes next? We measured rank correlations. Each variable is replaced by its position in the sorted list, and the ordinary correlation of those positions is taken. The result asks only whether larger pressure tends to go with larger moves, from -1 to 1, and a few violent bars cannot dominate it. Only bars with all three forward returns available are used.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Sample</th>
+<th>Same bar</th>
+<th>Next 5 min</th>
+<th>Next 15 min</th>
+<th>Next 60 min</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>April to November</td>
+<td>0.66</td>
+<td>-0.028</td>
+<td>-0.006</td>
+<td>-0.008</td>
+</tr>
+<tr>
+<td>December</td>
+<td>0.66</td>
+<td>-0.011</td>
+<td>0.000</td>
+<td>0.022</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-ranks"><img src="img/ranks.jpg" alt="Rank correlation of pressure with the move in the same bar and in the following 5, 15 and 60 minutes. The first pair of bars is mechanical. Data: Fatouros and Tripodi, CC BY 4.0, processed." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Rank correlation of pressure with the move in the same bar and in the following 5, 15 and 60 minutes. The first pair of bars is mechanical. Data: Fatouros and Tripodi, CC BY 4.0, processed.</figcaption></figure>
+
+<p>The first column is striking and should be discounted entirely. The side of each observation comes from the direction of the price change, so the signed count of a bar is largely a count of its own up and down ticks. A bar with more up ticks than down ticks will usually close higher. The correlation of 0.66 is the price correlating with a summary of itself. Its stability across all nine months is what one would expect of an arithmetic link. With traded volume and a true aggressor flag the same calculation would be informative, as it was for Evans and Lyons, who explained daily moves in major exchange rates with interdealer order flow and reported an explanatory power above 50%, against less than 10% for typical macroeconomic models <a class="cite" href="#ref-15">[15]</a>. Their regression explains a day's move with the flow of the same day, and it rests on signed transactions that a retail quote file does not contain.</p>
+<p>The other three columns are the tradeable ones, and they are indistinguishable from nothing for practical purposes. Over the individual months they stay between -0.049 and 0.025. The five minute column is negative in every month, a faint sign of reversal that Section 7 measures in pips. Bouchaud, Farmer and Lillo argue that order flow is highly persistent while prices remain hard to predict, because liquidity adapts to the flow <a class="cite" href="#ref-16">[16]</a>. Our proxy is too crude to test their mechanism, but the outcome is consistent with a market that has already absorbed a five minute imbalance by the time the bar closes.</p>
+<h2 id="7-net-of-cost-month-by-month">7. Net of cost, month by month</h2>
+<p>A correlation near zero can still hide a profitable tail, so we tested the extreme readings directly. The rule is as simple as we could make it. The threshold is the 90th percentile of the absolute pressure over the weekday bars of all months before the test month; for December it was 0.708 pip. A signal occurs when a bar reaches it. Because the threshold comes from the past, the share of bars that signal in the test month is not fixed at 10%: it ranged from 7.8% to 14.0% in the six test months, and was about 13% to 14% in November and December. At the close of a signal bar, "follow" takes the direction of the pressure and "fade" takes the opposite. The position is closed 5, 15 or 60 minutes later. Each round trip is charged 0.8 pip, an assumption that stands in for spread and commission, since the data carry neither.</p>
+<p>Three signals from the morning of 1 December show the accounting. The December threshold applies, and 40 of the 287 bars of that day with an area reached it.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Bar</th>
+<th>Pressure</th>
+<th>Follow</th>
+<th>Net at 5 min</th>
+<th>Net at 15 min</th>
+<th>Net at 60 min</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>08:55</td>
+<td>2.09</td>
+<td>buy</td>
+<td>11.1</td>
+<td>-3.3</td>
+<td>-33.9</td>
+</tr>
+<tr>
+<td>09:15</td>
+<td>-2.11</td>
+<td>sell</td>
+<td>0.4</td>
+<td>17.3</td>
+<td>4.9</td>
+</tr>
+<tr>
+<td>09:30</td>
+<td>1.94</td>
+<td>buy</td>
+<td>1.2</td>
+<td>-6.3</td>
+<td>14.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Take the 09:15 bar. It closed at 1.13282, and the pressure was negative, so following means selling. Five minutes later the price was 1.2 pips lower: a gross gain of 1.2 pips and a net gain of 0.4 after the 0.8 pip charge. At 15 minutes the fall was 18.1 pips, net 17.3, and at 60 minutes 5.7 pips, net 4.9. The neighbouring signals include losses, one of them of 33.9 pips, and the averages below are built from thousands of such outcomes.</p>
+<p>We walked forward, testing July, August, September, October, November and December one at a time. That gives 18 results, six months by three holding periods. The table shows the follow rule before cost, in pips per signal; the figure after it shows the same cells once the 0.8 pip has been paid.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Test month</th>
+<th>Next 5 min</th>
+<th>Next 15 min</th>
+<th>Next 60 min</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>July</td>
+<td>-0.484</td>
+<td>-0.757</td>
+<td>-1.148</td>
+</tr>
+<tr>
+<td>August</td>
+<td>-0.297</td>
+<td>-0.022</td>
+<td>-0.582</td>
+</tr>
+<tr>
+<td>September</td>
+<td>-0.174</td>
+<td>-0.324</td>
+<td>-1.145</td>
+</tr>
+<tr>
+<td>October</td>
+<td>-0.022</td>
+<td>0.348</td>
+<td>1.467</td>
+</tr>
+<tr>
+<td>November</td>
+<td>0.001</td>
+<td>-0.060</td>
+<td>-0.311</td>
+</tr>
+<tr>
+<td>December</td>
+<td>-0.069</td>
+<td>0.096</td>
+<td>0.537</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-months"><img src="img/months.jpg" alt="Follow the pressure, net of an assumed 0.8 pip round trip, in pips per signal for six held-out months and three holding periods. Data: Fatouros and Tripodi, CC BY 4.0, processed." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Follow the pressure, net of an assumed 0.8 pip round trip, in pips per signal for six held-out months and three holding periods. Data: Fatouros and Tripodi, CC BY 4.0, processed.</figcaption></figure>
+
+<p>Before costs, following the pressure earned money in 5 of the 18. After costs it earned money in 1, the 60 minute horizon in October, at 0.667 pip per signal. Fading the pressure was positive after costs in 2 cells, both at 60 minutes, in July and in September, at about 0.35 pip. No horizon was positive in most months in either direction. The month that looked best for following was followed by November, when the same rule lost 1.111 pip per signal.</p>
+<p>The months used only for training tell the same story, although their figures are in sample, since the December run sets its threshold on April to November. From April to June the follow rule lost before costs at 5 and 15 minutes in all three months, was close to zero or positive at 60 minutes (0.341, 0.033 and -0.034 pip), and was negative after costs in all nine cells. Fading was also negative after costs in all nine.</p>
+<p><strong>Reading the t-statistics.</strong> Signals inside a day overlap and are not independent, so we first average the gross signed result of each day. The daily t-statistic is the mean of those daily averages divided by its standard error, the standard deviation of the daily averages over the square root of the number of days, about 22. Values beyond about 2 in either direction would be unusual if the true mean were zero and only one test had been run. For October at 60 minutes the value is 1.16, and it refers to the gross daily means. Net of cost, the mean of the daily results is only about 0.04 pip, with a t-statistic of about 0.06. The figure of 0.667 pip per signal is larger because it weights days by their number of signals.</p>
+<p>The negative values deserve attention. At 5 minutes the daily mean of following was below zero in all six test months, with t-statistics of -2.43 in July and -2.68 in August and much weaker values later (-1.41, -0.36, -0.27 and -0.88). July at 15 minutes reached -3.25. These are gross numbers. They suggest that in the summer the price tended to give back part of a strong burst, by less than half a pip at 5 minutes, which is below the assumed cost. And with 18 cells and two directions, some extreme values are expected by chance. Choosing the winning cell after seeing the table is the most common way a backtest misleads its author.</p>
+<p>Pooling the six test months, weighted by the number of signals, the gross result of following was -0.150 pip at 5 minutes, -0.105 at 15 and -0.174 at 60. To profit from fading it, the all-in round trip would have to cost less than 0.10 to 0.17 pip, depending on the horizon, before any allowance for slippage or for the delay between the close of the bar and the fill.</p>
+<figure id="fig-cost"><img src="img/cost.jpg" alt="Net result of fading the pressure as the assumed round-trip cost changes, pooled over the six test months. Fading breaks even between 0.10 and 0.17 pip, depending on the horizon. Data: Fatouros and Tripodi, CC BY 4.0, processed." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Net result of fading the pressure as the assumed round-trip cost changes, pooled over the six test months. Fading breaks even between 0.10 and 0.17 pip, depending on the horizon. Data: Fatouros and Tripodi, CC BY 4.0, processed.</figcaption></figure>
+
+<p><strong>Sensitivity to repeated timestamps.</strong> We loaded the data again into a separate database, keeping the first row of each repeated second instead of the last, and reran every step. The scaling exponent stayed at 0.864, the same-bar correlation of the test months lay between 0.641 and 0.678, and the forward correlations stayed between -0.046 and 0.025. The level table had 12,307 rows, again with no violations. Following was still positive net of cost in 1 of 18 cells, October at 60 minutes, at 0.686 pip. The two positive fading cells disappeared: fading was positive in 0 of 18. Pooled gross results for following were -0.117, -0.119 and -0.106 pip, and some monthly signal counts moved by as many as 76. The conclusion holds under both choices. The individual cells are fragile, which is one more reason not to select one.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>The laboratory found no trading edge. A rule whose gross result is a small fraction of its cost is not improved by more leverage, which multiplies the loss along with the position.</p></aside>
+<p>The test is also generous to the rule in ways a live account would not be. It fills at the closing price of the signal bar with no delay, uses a single price where a real trade pays the ask and receives the bid, and charges the same cost in quiet and fast markets alike. Every one of these choices flatters the result.</p>
+<h2 id="8-how-we-would-apply-the-equation">8. How we would apply the equation</h2>
+<p>The question that started this work was how to apply the equation to a Forex trade. Our answer is that it can be applied as an instrument of measurement, in five steps. Here they are on one real bar, the one stamped 09:15 on 1 December 2021.</p>
+<ol>
+<li><strong>Build the bar</strong> from your own ticks, with timestamps in UTC where you control them. In our file the 09:15 bar opened at 1.13392, reached 1.13411 and 1.13276, and closed at 1.13282.</li>
+<li><strong>Record activity and range.</strong> Q is 100 observations. The range is 13.5 pips. Buys numbered 38 and sells 62.</li>
+<li><strong>Compute the area from the previous 12 bars only,</strong> here 08:15 to 09:10. They hold 1,186 observations over 104.5 pips of summed range, so A is 1,186 divided by 104.5, or 11.35 observations per pip.</li>
+<li><strong>Compute the pressure.</strong> The net signed count is 38 minus 62, or -24. Divided by 11.35 it gives -2.11 pips. Note the spread you would pay at that moment; our file cannot tell us.</li>
+<li><strong>Compare with a threshold set earlier, and with the record.</strong> The pressure is well beyond 0.708 pip. The record says that readings like this one, followed or faded, did not pay an assumed 0.8 pip consistently. The correct action on this evidence is no trade, even though this particular bar would have won.</li>
+</ol>
+<p>What this gives a desk is context. A falling area says that less activity than usual is going with each pip, a reasonable prompt to widen stops, reduce size or wait, although we did not test those uses and offer them as hypotheses. A check that crossings balance says that the derived tables agree with the raw data. Neither tells you the direction of the next move.</p>
+<p>There are also things a desk should not do with these numbers. Do not treat the area as market depth, since no order book was observed. Do not compare areas or activity across months or providers without checking that the feed behaves the same way, as the break in this file shows. Do not select the holding period or month that worked and size a position on it. Do not add leverage to compensate for a small gross result. And do not read a passing continuity check as proof that the feed is complete.</p>
+<p>Moving from a batch laboratory to a live desk changes the engineering more than the mathematics. Bars must be closed on a clock that handles late and out of order messages, the area has to be read from a window that excludes the bar still forming, and a restart must not count replayed ticks twice. ClickHouse can maintain such aggregates incrementally as rows arrive, but a deduplication that happens at merge time does not protect an aggregate that already counted the duplicate at insert time, so the deduplication has to happen before the insert or the aggregate has to be rebuilt. The batch design here avoids the problem by truncating and recomputing, which is adequate for research.</p>
+<p>The laboratory accepts your own file, either bid and ask quotes or trades with a side column, under its own symbol, and reruns the same transformations and checks. If you have traded volume and an aggressor flag from a venue, the pressure measure becomes a genuinely different quantity, and the test deserves to be repeated. We would expect the same-bar relation to remain and would not assume a forecast until a held-out sample showed one.</p>
+<p>Retail experience is a caution of its own. Ben-David, Birru and Prokopenya studied retail Forex day traders and found that past performance did not predict future success, while traders nonetheless increased their risk after winning weeks, as if the wins had been skill <a class="cite" href="#ref-17">[17]</a>.</p>
+<h2 id="9-brazil-and-the-rules-elsewhere">9. Brazil, and the rules elsewhere</h2>
+<p>Before the arithmetic of any signal comes the question of where it may legally be traded, and the answer differs sharply by country.</p>
+<figure id="fig-world"><img src="img/world.jpg" alt="Retail Forex and CFD rules cited in the text for six jurisdictions." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Retail Forex and CFD rules cited in the text for six jurisdictions <a class="cite" href="#ref-18">[18]</a> <a class="cite" href="#ref-19">[19]</a> <a class="cite" href="#ref-21">[21]</a> <a class="cite" href="#ref-22">[22]</a> <a class="cite" href="#ref-24">[24]</a> <a class="cite" href="#ref-25">[25]</a> <a class="cite" href="#ref-26">[26]</a> <a class="cite" href="#ref-23">[23]</a>.</figcaption></figure>
+
+<p><strong>Brazil.</strong> The securities commission, CVM, stated in its 2024 alert that no offer related to CFDs, Forex included, is registered with it, and that offers made in Brazil, including by foreign firms over the internet, are irregular. A licence from a foreign regulator does not authorise intermediation here. The same alert separates that from a resident who, on their own initiative, invests abroad, which remains subject to Central Bank and tax rules <a class="cite" href="#ref-18">[18]</a>. Foreign exchange operations themselves may be carried out only through institutions authorised by the Banco Central do Brasil, under Law 14,286 of 2021 <a class="cite" href="#ref-19">[19]</a>. For exposure to the euro on a local exchange, B3 lists a euro future quoted in dollars, code EUP, with a contract of EUR 10,000, financial settlement and a minimum price step of USD 0.05 per EUR 1,000 <a class="cite" href="#ref-20">[20]</a>. By our arithmetic that step is half a pip. We did not examine its liquidity or cost, and nothing in the laboratory was run on B3 data.</p>
+<p><strong>United States.</strong> Retail off-exchange Forex falls under CFTC rules, with a minimum security deposit of 2% of notional for major currencies and 5% for others, and firms must disclose each quarter the percentage of non-discretionary accounts that were profitable <a class="cite" href="#ref-21">[21]</a>. A 2% deposit corresponds to leverage of up to 50 to 1, by our arithmetic.</p>
+<p><strong>European Union and United Kingdom.</strong> In 2018 ESMA restricted the sale of CFDs to retail clients, including a leverage cap of 30 to 1 on major currency pairs, and cited national analyses in which 74% to 89% of retail accounts typically lost money <a class="cite" href="#ref-22">[22]</a>. Those measures were temporary by law and renewed in three month periods. ESMA ceased renewing them and they expired at the end of 31 July 2019, by which time most national authorities had adopted permanent national measures at least as strict <a class="cite" href="#ref-23">[23]</a>. The rule that applies today in a given European Union country is therefore the national one. The Financial Conduct Authority made its own restrictions permanent in 2019, with limits between 30 to 1 and 2 to 1 and a mandatory warning stating the share of the firm's retail accounts that lose money <a class="cite" href="#ref-24">[24]</a>.</p>
+<p><strong>Asia.</strong> In Japan, individuals trading FX on margin must post at least 4% of the notional, a ceiling of 25 times since August 2011 <a class="cite" href="#ref-25">[25]</a>. Singapore and Hong Kong matter as trading centres: by location of sales desks they handled 11.8% and 7.0% of global turnover in April 2025, behind the United Kingdom at about 38% and the United States at about 19% <a class="cite" href="#ref-11">[11]</a>.</p>
+<p><strong>Oceania.</strong> Australia's regulator, ASIC, restricts retail CFDs through a product intervention order due to expire on 23 May 2027, and on 12 October 2026 it proposed extending it to 1 April 2031. ASIC reports that aggregate net losses of retail accounts fell 91%, from A$372 million to A$33 million a quarter, within six months of the original order <a class="cite" href="#ref-26">[26]</a>.</p>
+<p>Across all of these, the wholesale market is guided by the FX Global Code, a set of 55 principles of good practice that was updated in December 2024, with changes to five of them <a class="cite" href="#ref-27">[27]</a>. It is a code for market conduct and it does not turn a retail quote feed into a consolidated market.</p>
+<h2 id="10-what-this-does-not-show">10. What this does not show</h2>
+<p>The limits of the study are wide, and they matter as much as the results. It covers one currency pair, nine months and one unnamed source. The period, 2021, is five years old at the time of writing. The activity measure is a count of quoted seconds with a ceiling of 300, and its level breaks during the sample for reasons we do not know. The side is inferred from a price whose type is not stated. Repeated timestamps had to be resolved by a rule of our own. The cost is assumed. The time zone is unknown, so we make no claim about trading sessions, and the weekday filter is applied to the dates as stored. The rule has a single form; we did not search over bar length, threshold or lookback, which would have produced better looking numbers and weaker evidence.</p>
+<p>The integrity checks have limits too. They show that the derived tables agree with the raw table. They do not establish that the raw table is complete or free of replays, the continuity check does not read the bar table, and it examines only the boundaries that the level table holds.</p>
+<p>It follows that the results do not show that order flow is uninformative, that physics has nothing to offer markets, or that no one can trade EUR/USD profitably. They show that this translation of the continuity equation, on these data, did not produce an edge that survives an assumed cost.</p>
+<p>A test that could change our mind would need four things: transactions with size and aggressor side from an identified venue, the best bid and ask on the same clock so that fills and spread are observed, timestamps with a stated time zone, and a sample long enough that a positive cell can be confirmed on months nobody has looked at. With those, the area could be replaced by measured depth and the question would move from analogy to the order flow literature, where it has a serious chance of being answered. We have not run that test.</p>
+<p>The exercise leaves three usable results: an invariant for checking a derived market data table, a compact local measure of how much quoted activity goes with each pip, and a clear example of the line between a law and a metaphor. In the pipe, conservation constrains what happens next, because squeezing the area forces the fluid to speed up. In the market, the only conserved object we found is the position of the price itself, and its conservation constrains the past exactly and leaves the next move open.</p>
+<p>Readers with better data are invited to repeat the test. The laboratory is small, the commands are listed in Section 4 and the conditions that would count as a failure are written into it.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is educational material about market data and method. It is not investment advice, an offer or a solicitation. Leveraged currency products carry a high risk of losing money. The results describe one historical dataset with an assumed trading cost and say nothing about future returns.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies, working on market data platforms, trading systems and software architecture.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">12 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Continuity equation</strong>: the local statement of conservation, that the change of density in a region equals the net flux through its boundary.</p><p><strong>Flux</strong>: the amount crossing a surface or a level per unit of time.</p><p><strong>Pip</strong>: for EUR/USD, a price change of 0.0001.</p><p><strong>Tick rule</strong>: inferring the side of an observation from whether the price rose or fell.</p><p><strong>Order flow</strong>: transaction volume signed by the side that initiated it.</p><p><strong>Range</strong>: the highest price of a bar minus the lowest.</p><p><strong>Rank correlation</strong>: correlation computed on the ordering of values instead of the values themselves.</p><p><strong>Daily t-statistic</strong>: the mean of the daily average results divided by its standard error, using one value per day.</p><p><strong>Walk-forward test</strong>: repeated testing in which each period is evaluated with parameters set only from earlier periods.</p><p><strong>Round-trip cost</strong>: the total cost of opening and closing a position.</p><p><strong>CFD</strong>: contract for difference, a leveraged contract that settles the change in a price without delivery.</p><p><strong>ReplacingMergeTree</strong>: a ClickHouse table engine that removes rows with the same sorting key during merges.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">27 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>@mathemetica, Instagram reel on the continuity equation and flow in a narrowing pipe. <a href="https://www.instagram.com/reel/Dg7myvioods/" rel="noopener">https://www.instagram.com/reel/Dg7myvioods/</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>NASA Glenn Research Center, <i>Mass Flow Choking</i>, Beginner's Guide to Aeronautics. <a href="https://www.grc.nasa.gov/WWW/k-12/airplane/mflchk.html" rel="noopener">https://www.grc.nasa.gov/WWW/k-12/airplane/mflchk.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>M. J. Lighthill and G. B. Whitham, "On kinematic waves II. A theory of traffic flow on long crowded roads", <i>Proceedings of the Royal Society A</i> 229, 1955. <a href="https://doi.org/10.1098/rspa.1955.0089" rel="noopener">https://doi.org/10.1098/rspa.1955.0089</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>J. M. Karpoff, "The relation between price changes and trading volume: a survey", <i>Journal of Financial and Quantitative Analysis</i> 22(1), 1987. <a href="https://ideas.repec.org/a/cup/jfinqa/v22y1987i01p109-126_01.html" rel="noopener">https://ideas.repec.org/a/cup/jfinqa/v22y1987i01p109-126_01.html</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>C. M. Jones, G. Kaul and M. L. Lipson, "Transactions, volume, and volatility", <i>Review of Financial Studies</i> 7(4), 1994. <a href="https://econpapers.repec.org/RePEc:oup:rfinst:v:7:y:1994:i:4:p:631-51" rel="noopener">https://econpapers.repec.org/RePEc:oup:rfinst:v:7:y:1994:i:4:p:631-51</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>A. S. Kyle, "Continuous auctions and insider trading", <i>Econometrica</i> 53(6), 1985. <a href="https://www.econometricsociety.org/publications/econometrica/browse/1985/11/01/continuous-auctions-and-insider-trading" rel="noopener">https://www.econometricsociety.org/publications/econometrica/browse/1985/11/01/continuous-auctions-and-insider-trading</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>R. Cont, A. Kukanov and S. Stoikov, "The price impact of order book events", <i>Journal of Financial Econometrics</i> 12(1), 2014. <a href="https://arxiv.org/abs/1011.6402" rel="noopener">https://arxiv.org/abs/1011.6402</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>G. Fatouros and K. Tripodi, <i>High frequency (tick data) of historical FOREX prices</i>, Zenodo, 2022, CC BY 4.0 (<a href="https://creativecommons.org/licenses/by/4.0/)" rel="noopener">https://creativecommons.org/licenses/by/4.0/)</a>. <a href="https://doi.org/10.5281/zenodo.7411078" rel="noopener">https://doi.org/10.5281/zenodo.7411078</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>C. M. C. Lee and M. J. Ready, "Inferring trade direction from intraday data", <i>Journal of Finance</i> 46(2), 1991. <a href="https://ideas.repec.org/a/bla/jfinan/v46y1991i2p733-46.html" rel="noopener">https://ideas.repec.org/a/bla/jfinan/v46y1991i2p733-46.html</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>S. Jurkatis, "Inferring trade directions in fast markets", Bank of England Staff Working Paper, 2020. <a href="https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2020/inferring-trade-directions-in-fast-markets.pdf" rel="noopener">https://www.bankofengland.co.uk/-/media/boe/files/working-paper/2020/inferring-trade-directions-in-fast-markets.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Bank for International Settlements, <i>OTC foreign exchange turnover in April 2025</i>, 30 September 2025. <a href="https://www.bis.org/statistics/rpfx25_fx.htm" rel="noopener">https://www.bis.org/statistics/rpfx25_fx.htm</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>M. R. King, C. Osler and D. Rime, "Foreign exchange market structure, players and evolution", Norges Bank Working Paper 10/2011. <a href="https://www.norges-bank.no/en/news-events/publications/Working-Papers/2011/WP-201110/" rel="noopener">https://www.norges-bank.no/en/news-events/publications/Working-Papers/2011/WP-201110/</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>ClickHouse documentation, <i>ReplacingMergeTree table engine</i>. <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/replacingmergetree</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>B. Tóth, Y. Lempérière, C. Deremble, J. de Lataillade, J. Kockelkoren and J.-P. Bouchaud, "Anomalous price impact and the critical nature of liquidity in financial markets", <i>Physical Review X</i> 1, 021006, 2011. <a href="https://arxiv.org/abs/1105.1694" rel="noopener">https://arxiv.org/abs/1105.1694</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>M. D. D. Evans and R. K. Lyons, "Order flow and exchange rate dynamics", <i>Journal of Political Economy</i> 110(1), 2002; NBER Working Paper 7317. <a href="https://www.nber.org/papers/w7317" rel="noopener">https://www.nber.org/papers/w7317</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>J.-P. Bouchaud, J. D. Farmer and F. Lillo, "How markets slowly digest changes in supply and demand", 2008. <a href="https://arxiv.org/abs/0809.0822" rel="noopener">https://arxiv.org/abs/0809.0822</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>I. Ben-David, J. Birru and V. Prokopenya, "Uninformative feedback and risk taking: evidence from retail forex trading", <i>Review of Finance</i> 22(6), 2018. <a href="https://www.nber.org/papers/w22146" rel="noopener">https://www.nber.org/papers/w22146</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Comissão de Valores Mobiliários (Brazil), <i>Alerta CVM: Forex</i>, 2024. <a href="https://www.gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf/@@download/file" rel="noopener">https://www.gov.br/investidor/pt-br/educacional/publicacoes-educacionais/alertas/alerta_cvm_forex_2024.pdf/@@download/file</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Brazil, Law No. 14,286 of 29 December 2021 (foreign exchange market). <a href="https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/Lei/L14286.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/Lei/L14286.htm</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>B3, <i>Euro futures quoted in US dollars (EUP)</i>. <a href="https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/moedas/futuro-de-euro-em-usd.htm" rel="noopener">https://www.b3.com.br/pt_br/produtos-e-servicos/negociacao/moedas/futuro-de-euro-em-usd.htm</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Commodity Futures Trading Commission, <i>Final rule on retail foreign exchange, fact sheet</i>, 2010. <a href="https://cftc.gov/CFTC/PressRoom/PressReleases/forexfinalrulefactsheet" rel="noopener">https://cftc.gov/CFTC/PressRoom/PressReleases/forexfinalrulefactsheet</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>European Securities and Markets Authority, press release ESMA71-98-128, 27 March 2018. <a href="https://www.esma.europa.eu/sites/default/files/library/esma71-98-128_press_release_product_intervention.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/library/esma71-98-128_press_release_product_intervention.pdf</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>European Securities and Markets Authority, <i>ESMA ceases renewal of product intervention measures relating to contracts for differences</i>, 2019. <a href="https://www.esma.europa.eu/press-news/esma-news/esma-ceases-renewal-product-intervention-measures-relating-contracts" rel="noopener">https://www.esma.europa.eu/press-news/esma-news/esma-ceases-renewal-product-intervention-measures-relating-contracts</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Financial Conduct Authority, <i>FCA confirms permanent restrictions on the sale of CFDs and CFD-like options to retail consumers</i>, 2019. <a href="https://www.fca.org.uk/news/press-releases/fca-confirms-permanent-restrictions-sale-cfds-and-cfd-options-retail-consumers" rel="noopener">https://www.fca.org.uk/news/press-releases/fca-confirms-permanent-restrictions-sale-cfds-and-cfd-options-retail-consumers</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Financial Futures Association of Japan, <i>Regulation: individual customers</i>. <a href="https://www.ffaj.or.jp/en/regulation/customers" rel="noopener">https://www.ffaj.or.jp/en/regulation/customers</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Australian Securities and Investments Commission, release 26-239MR, 12 October 2026. <a href="https://asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-239mr-asic-moves-to-extend-and-strengthen-cfd-consumer-protections" rel="noopener">https://asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-239mr-asic-moves-to-extend-and-strengthen-cfd-consumer-protections</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Global Foreign Exchange Committee, press release on the updated FX Global Code, 24 January 2025. <a href="https://www.globalfxc.org/press-p250124/" rel="noopener">https://www.globalfxc.org/press-p250124/</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Conservation and Flow · figures and ClickHouse laboratory by xCoreng Technologies. Educational material, not investment advice.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
