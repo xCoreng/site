@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agents in the Field: A2A, Rust, Redis and ClickHouse for a Soybean Harvest</title>
+<meta name="description" content="An xCoreng Technologies paper on the Agent2Agent (A2A) protocol: nine Rust agents, Redis and ClickHouse managing a simulated soybean crop with drones, cameras, sensors and satellite, with measured replay, crash, outage and hostile partner experiments.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="An xCoreng Technologies paper on the Agent2Agent (A2A) protocol: nine Rust agents, Redis and ClickHouse managing a simulated soybean crop with drones, cameras, sensors and satellite, with measured replay, crash, outage and hostile partner experiments. Includes 10 figures, 6 code listings (Rust, SQL), 2 tables, equations, a Rust laboratory and 52 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/ab33b356-918e-4712-aead-dbd4b577a5b6/a2a-soybean-agents/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Agents in the Field: A2A, Rust, Redis and ClickHouse for a Soybean Harvest">
+<meta property="og:description" content="An xCoreng Technologies paper on the Agent2Agent (A2A) protocol: nine Rust agents, Redis and ClickHouse managing a simulated soybean crop with drones, cameras, sensors and satellite, with measured replay, crash, outage and hostile partner experiments.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/ab33b356-918e-4712-aead-dbd4b577a5b6/a2a-soybean-agents/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/ab33b356-918e-4712-aead-dbd4b577a5b6/a2a-soybean-agents/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/ab33b356-918e-4712-aead-dbd4b577a5b6/a2a-soybean-agents/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Agents in the Field: A2A, Rust, Redis and ClickHouse for a Soybean Harvest">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Agents in the Field: A2A, Rust, Redis and ClickHouse for a Soybean Harvest">
+<meta name="twitter:description" content="An xCoreng Technologies paper on the Agent2Agent (A2A) protocol: nine Rust agents, Redis and ClickHouse managing a simulated soybean crop with drones, cameras, sensors and satellite, with measured replay, crash, outage and hostile partner experiments.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/ab33b356-918e-4712-aead-dbd4b577a5b6/a2a-soybean-agents/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D illustration of a soybean farm with a drone, a satellite and data links to an A2A hub, beside the title Agents in the Field" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Agents in the Field<span class="sub">A2A, Rust, Redis and ClickHouse for a Soybean Harvest</span></h1>
+      <p>A design and a measured laboratory for nine cooperating agents that watch a Mato Grosso soybean farm, ask other companies for help, and stop when a human must decide.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 40 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-one-field-many-owners">The problem</a><a href="#2-what-a2a-10-actually-specifies">A2A 1.0</a><a href="#3-a2a-mcp-and-the-ordinary-api">A2A vs MCP</a><a href="#4-the-architecture-and-the-loop">Architecture</a><a href="#5-building-the-agents-in-rust">Rust</a><a href="#6-redis-the-short-memory">Redis</a><a href="#7-clickhouse-the-long-memory">ClickHouse</a><a href="#8-what-the-laboratory-measured">Results</a><a href="#9-trust-across-organisations">Trust</a><a href="#10-rules-and-markets-around-the-loop">Rules and markets</a><a href="#11-what-we-would-build-first-and-what-we-would-not">Adoption</a></div></nav>
+<main>
+<article>
+<p class="lead">A soybean crop is managed by people who do not work for one company: the grower, the agronomist, the drone operator, the input supplier, the harvest contractor, the trader, the insurer. The Agent2Agent protocol, A2A, gives the software agents of those parties a common way to hand work to each other and to report back. This article builds such a system in Rust, with Redis and ClickHouse, breaks it on purpose, and reports what the protocol solved and what it left to us.</p>
+<p>It is the last week of December in Mato Grosso. Some fields are filling grain, a few early ones are close to harvest, and the sowing window for the 2026/27 season is still open until 7 January <a class="cite" href="#ref-1">[1]</a>. A satellite scene shows one field a shade weaker than it was ten days ago. Leaf wetness has been high at night. Somebody has to decide whether to send a drone, whether what the drone sees justifies a fungicide, who signs the prescription, who sells the product, and whether the truck can still arrive before the rain.</p>
+<p>None of those decisions is hard to describe. They are hard to carry out because each one sits in a different system, often in a different company, and several of them must not be taken by a machine alone. We built a laboratory around that problem: nine agents that speak A2A 1.0, an orchestrator that runs an observe, decide, act and verify loop over 24 fields, and a set of experiments that kill processes, replay messages and feed the orchestrator a hostile answer. The field data is simulated, the planner is deterministic, approvals are strings typed by the test program, and no drone leaves the ground. The protocol traffic, the storage and the failures are real.</p>
+<h2 id="1-one-field-many-owners">1. One field, many owners</h2>
+<p>Start with the money. Brazil's national supply agency projected 181.6 million tonnes of soybean for 2026/27 in its December survey, on 49.3 million hectares <a class="cite" href="#ref-2">[2]</a>, while the December estimate of the United States Department of Agriculture, as reported by the trade press, was 186 million tonnes <a class="cite" href="#ref-3">[3]</a>. At that scale, small errors in timing are expensive. A trade publication reported in November 2026 an estimate that puts the annual cost of Asian soybean rust in Brazil at about two billion US dollars, mostly chemical control averaging three applications <a class="cite" href="#ref-4">[4]</a>. Cooperative trials in 2025/26 found that registered fungicides gave 62% to 80% control, and that untreated plots yielded 31% less than the best treatment <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>The agronomy also has hard edges that software must respect. Mato Grosso's host free period, the <em>vazio sanitário</em> during which no live soybean plants may be kept in the field, ran from 8 June to 6 September 2026, and the sowing calendar runs from 7 September to 7 January <a class="cite" href="#ref-1">[1]</a>. Pest control follows sampling thresholds, not intuition. The Embrapa integrated pest management guidance uses defoliation of 30% before flowering and 15% from flowering onwards, and for stink bugs two insects per metre in grain fields and one per metre in seed fields <a class="cite" href="#ref-6">[6]</a>. Growers count with a beat cloth, weekly, and a camera or a drone does not replace that count until it has been validated against it. Harvest has its own limit: grain is best taken at roughly 13% to 15% moisture, and damage rises when it is much wetter or much drier <a class="cite" href="#ref-7">[7]</a>.</p>
+<figure id="fig-farm"><img src="img/farm.jpg" alt="The field decision and its signal sources: satellite, drone, camera and in field sensors feed one question per field, what to do now and who must approve it." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The field decision and its signal sources: satellite, drone, camera and in field sensors feed one question per field, what to do now and who must approve it.</figcaption></figure>
+
+<p>The signals arrive from four kinds of source, each with its own blind spot. Sentinel-2 offers 13 spectral bands, including red edge bands at 20 metres, with a five day revisit at the Equator <a class="cite" href="#ref-8">[8]</a>. Two indices are computed from it: NDVI, the normalised difference of near infrared and red, and NDRE, which replaces red with a red edge band and stays informative longer in a dense canopy. Optical satellites cannot see through cloud, and the months of the soybean cycle are exactly the ones when cloud limits optical monitoring in this part of South America <a class="cite" href="#ref-9">[9]</a>. Drones fly under the cloud but only where someone sends them. Cameras and traps see a few metres. Soil and weather sensors are continuous but local.</p>
+<p>Connectivity shapes the architecture as much as agronomy does. A June 2025 study found 4G or 5G coverage on about 33% of Brazil's soybean area, and about 18% in Mato Grosso <a class="cite" href="#ref-10">[10]</a>. A design that assumes every sensor can reach a cloud model at any moment is a design for a different country. The practical consequence is that agents, state and short term data should be able to live at the farm, and that conversations with distant partners must survive an interrupted link.</p>
+<p>For the choice of protocol, three properties of this problem matter. Work is long running: a flight takes minutes, a prescription waits for a signature, a harvest booking may be confirmed tomorrow. It also crosses organisations, since the supplier's ordering system belongs to the supplier and will not expose its database. And some of it needs a human in the middle. A request and response API can be made to do all three, but every pair of companies then invents its own polling endpoint, its own status vocabulary and its own way of asking a question back.</p>
+<h2 id="2-what-a2a-10-actually-specifies">2. What A2A 1.0 actually specifies</h2>
+<p>A2A began as a Google project announced in April 2025 and was donated to the Linux Foundation; version 1.0 shipped in March 2026, and in August 2026 the project moved to the Agentic AI Foundation, the Linux Foundation body that also hosts the Model Context Protocol <a class="cite" href="#ref-11">[11]</a>. The Linux Foundation reported more than 150 supporting organisations in April 2026 <a class="cite" href="#ref-12">[12]</a>. That figure is the foundation's own claim, and it says nothing about agriculture, where we found no production A2A deployment at all.</p>
+<p>The protocol's vocabulary is small. An <strong>Agent Card</strong> is a JSON document, published at <code>/.well-known/agent-card.json</code>, that says who the agent is, which skills it offers, where to reach it, over which binding, and what credentials it expects <a class="cite" href="#ref-13">[13]</a>. A <strong>Message</strong> is one turn of communication, made of parts that hold text, bytes, a URL or structured data. A <strong>Task</strong> is the unit of work the server creates in response, with an identifier, a context identifier that groups related tasks, a status and a history. An <strong>Artifact</strong> is what the task produces. A client that delegates work does not see inside the agent; it sees the card, the task and the artifacts.</p>
+<figure id="fig-anatomy"><img src="img/anatomy.jpg" alt="The four objects of A2A 1.0: the Agent Card describes, the Message asks, the Task tracks and the Artifact delivers." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The four objects of A2A 1.0: the Agent Card describes, the Message asks, the Task tracks and the Artifact delivers.</figcaption></figure>
+
+<p>The task is where the protocol earns its keep, because it has a defined set of states: submitted and working while the agent progresses; input required and authorization required when it is waiting on the client; and completed, failed, canceled and rejected as terminal states, after which the task accepts no further messages <a class="cite" href="#ref-13">[13]</a>. The specification says that a blocking send returns when the task reaches either a terminal or an interrupted state, so a client that asks a drone agent for a flight gets an answer as soon as the agent needs a pilot's approval, without inventing a polling rule.</p>
+<figure id="fig-lifecycle"><img src="img/lifecycle.jpg" alt="Task states in A2A 1.0: two working states, two interrupted states and four terminal states." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Task states in A2A 1.0: two working states, two interrupted states and four terminal states.</figcaption></figure>
+
+<p>Operations follow from that model. In the JSON-RPC binding the method names are <code>SendMessage</code>, <code>SendStreamingMessage</code>, <code>GetTask</code>, <code>ListTasks</code>, <code>CancelTask</code> and <code>SubscribeToTask</code>, plus operations to manage push notification webhooks and to fetch an extended card <a class="cite" href="#ref-13">[13]</a>. The same operations map to gRPC and to an HTTP and JSON binding, where sending is <code>POST /message:send</code> <a class="cite" href="#ref-14">[14]</a>. Streaming uses server sent events. Push notifications are HTTP calls to a webhook the client registers, useful when a link is too intermittent to keep a stream open. Two headers deserve attention. <code>A2A-Version</code> states the protocol version the client speaks, and an agent must read an empty value as version 0.3 <a class="cite" href="#ref-14">[14]</a>. <code>A2A-Extensions</code> requests optional behaviour that the card advertises.</p>
+<p>For security the protocol declares what already exists. The card lists schemes modelled on OpenAPI: API keys, HTTP authentication, OAuth 2.0, OpenID Connect and mutual TLS <a class="cite" href="#ref-13">[13]</a>. Production traffic must be encrypted, with TLS 1.3 or later recommended <a class="cite" href="#ref-14">[14]</a>. Cards may be signed with JSON Web Signature over a canonical form of the document, so that a client can check that nobody rewrote the address it is about to send data to <a class="cite" href="#ref-14">[14]</a>. Signing is optional, which in practice means a client must decide for itself whether to require it.</p>
+<p>The limits of the protocol matter as much as its features. It does not decide which agent to call. It does not make a delegation exactly once: sending may be idempotent, and an agent may use the message identifier to detect duplicates, but nothing obliges it to <a class="cite" href="#ref-14">[14]</a>. It does not define who may approve what: the current specification states that moving a task to the authorization required state is not, by itself, authorization for anything <a class="cite" href="#ref-14">[14]</a>. And it does not tell the client whether a partner's answer is true. Most of the engineering in this laboratory went into those four gaps.</p>
+<h2 id="3-a2a-mcp-and-the-ordinary-api">3. A2A, MCP and the ordinary API</h2>
+<p>The two protocols that dominate current discussion are often confused, although they solve different problems. The Model Context Protocol connects one agent to tools and data: a database query, a file, a function in another program. Its July 2026 revision made the core stateless and moved long running tasks into an extension <a class="cite" href="#ref-15">[15]</a>. A2A connects one agent to another agent that has its own logic, its own owner and possibly its own model, and that may answer with a question before it answers with a result.</p>
+<figure id="fig-mcpa2a"><img src="img/mcpa2a.jpg" alt="MCP connects an agent to its own tools and data; A2A connects agents that have different owners." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> MCP connects an agent to its own tools and data; A2A connects agents that have different owners.</figcaption></figure>
+
+<p>In this farm the boundary is clear enough to draw. The satellite agent may use tools, including MCP servers, to fetch scenes and compute indices; that is its private business. The orchestrator does not call those tools. It asks the satellite agent for the vegetation anomaly of field T07 and receives an artifact. When the counterparty is another company, the difference stops being stylistic. The supplier will not let the farm call its inventory tables as tools, and the farm should not want to: what it wants is a quote, a reservation and an accountable answer. Our laboratory contains no MCP server, so the article makes no measured claim about MCP. MCP is outside the scope of this laboratory.</p>
+<p>A plain HTTP API remains the right choice more often than protocol enthusiasm suggests. If one team owns both ends, the operation completes in milliseconds, there is no question to ask back and the contract rarely changes, then an endpoint with an OpenAPI description is simpler to run and to secure. A2A begins to pay when at least two of these hold: the counterparty is a separate organisation; the work outlives a request; the agent may need clarification or approval; several providers should be interchangeable behind the same skill; and the client wants to discover capabilities instead of hard coding them. Our sensor reading would not qualify on its own. We put it behind A2A to keep the laboratory uniform, and Section 8 shows what one such hop costs.</p>
+<p>The idea is older than the current wave. Reid Smith's Contract Net Protocol, published in 1980, already described distributed problem solving as announcing a task, receiving bids and awarding it by negotiation <a class="cite" href="#ref-16">[16]</a>. The FIPA agent communication language standardised message fields such as sender, receiver, conversation identifier and reply deadline in 2002 <a class="cite" href="#ref-17">[17]</a>, and the textbook literature on multiagent systems has treated coordination, trust and negotiation for decades <a class="cite" href="#ref-18">[18]</a>. A2A keeps the conversation identifier and the task, drops the formal semantics of speech acts, and rides on the web stack that engineers already operate. We think that trade is the right one for this decade, and also the reason why the hard questions of agent coordination did not disappear with it.</p>
+<h2 id="4-the-architecture-and-the-loop">4. The architecture and the loop</h2>
+<p>The laboratory has nine agents. Five belong to the farm: satellite, sensors, camera, drone and agronomist. Four stand for other organisations: an input supplier, a harvest contractor, a trading desk and an insurer that also keeps the traceability record. Each is a separate process with its own port, its own signed card and its own task namespace in Redis. The orchestrator is the only client. ClickHouse holds telemetry, the audit of every delegation and the decisions taken.</p>
+<figure id="fig-architecture"><img src="img/architecture.jpg" alt="The laboratory: one orchestrator, five farm agents, four partner organisations, Redis and ClickHouse." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The laboratory: one orchestrator, five farm agents, four partner organisations, Redis and ClickHouse.</figcaption></figure>
+
+<p>The loop for one field has four stages. It observes by asking the satellite agent for the recent red edge index against the earlier average and the sensor agent for the weather and grain moisture of the last week. It decides with a small set of rules. It acts by delegating: a harvest booking if grain moisture is at or below 14%, or an inspection flight if the index fell by at least 0.04 or if at least four recent days met a leaf wetness condition. It verifies by asking the camera agent what the images show before any money is spent. Only then does it request a prescription, a quote and an order, and record the event for the insurer.</p>
+<p>The word loop needs a limit. Verification here means confirming a finding before money is spent. The pass runs once per field per cycle, and nothing observes again to check that a treatment or a harvest happened or worked. Outcome verification is future work.</p>
+<p>The loop fails closed on its observations and on the state of each delegation. Every delegation that should finish must come back completed, the sensor query counts the days it found, and a missing index or moisture value is never replaced by a default. The first draft of our code did the opposite: a field with no sensor readings would have read as 0% grain moisture and been booked for harvest. In the current run, a field with no readings was escalated and nothing was booked. One gap remains. The camera step still reads a missing value as zero, so a field with no camera result would be recorded as not confirmed instead of escalated. Nothing is spent, but an outbreak could be missed.</p>
+<p>The harvest path is shorter. For T01 and T24 the sensor agent reports grain moisture under the threshold, the orchestrator books directly with the contractor agent, which answers with two combines and six trucks, and then records the harvest with the insurer. No person approves that booking; this is tolerable in a laboratory where a booking has no cost, and a production system should ask. Only the upper moisture limit is checked, and no rain forecast or truck logistics are modelled, so the opening question about rain stays unanswered.</p>
+<figure id="fig-loop"><img src="img/loop.jpg" alt="One field through the loop: observe, decide, act and verify, with three points where a person must answer." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> One field through the loop: observe, decide, act and verify, with three points where a person must answer.</figcaption></figure>
+
+<p>The rules are deliberately crude. A day counts towards rust risk when the simulated leaf was wet for at least six hours and the mean temperature was between 15 and 28 degrees Celsius. That is an illustration of the shape of a disease model, not a validated one, and a real system should use the models and thresholds that agronomists trust. The camera agent does not run any computer vision: it returns the values that the data generator planted for that field. We chose this on purpose, because the question under test is whether delegation, approval, retries and audit behave correctly, and a perception model would only have hidden mistakes in them.</p>
+<p>One simplification is agronomically wrong for rust and must not be copied. Embrapa recommends fungicide applications made preventively or at the first symptoms <a class="cite" href="#ref-19">[19]</a>, and symptoms begin in the lower third of the plant <a class="cite" href="#ref-20">[20]</a>, where an overhead image is unlikely to see them in time. In a real system the rust programme follows the agronomist, regional occurrence reports and the weather; images and agents support scouting and record keeping, and never act as the condition for spraying. The camera agent also returns a stink bug count per metre, which the rules compare with the grain field threshold of two. This stands in for a beat cloth count entered by a person; no camera in this design measures it, and a seed field would need the threshold of one.</p>
+<p>The planner is deterministic for the same reason. A language model can be useful at the decision stage, for example to summarise conflicting signals or to draft the question put to the agronomist. In our code that is the point marked as triage in <code>orch.rs</code>. Whatever produced the decision, the same steps follow it. In the laboratory only the typed field and the spending limit are real checks: the signature and the pilot's approval are strings the orchestrator writes itself, and in production they must be signed by the person and verified by the agent that acts. Studies of multiagent systems built on language models have catalogued failures that come from system design, from agents talking past one another and from weak verification <a class="cite" href="#ref-21">[21]</a>. Putting the model inside a deterministic loop that verifies before acting addresses part of that list by construction.</p>
+<p>Humans appear at three points. The drone agent answers the first request with input required, asking for a remote pilot. The reason is legal before it is prudential. The Brazilian airspace rule in force since July 2026 does not authorise autonomous unmanned aircraft, meaning those in which a pilot cannot intervene <a class="cite" href="#ref-22">[22]</a>, and the civil aviation regulation requires that the pilot be able to intervene at any phase <a class="cite" href="#ref-23">[23]</a>. The agronomist agent answers with input required because pesticides in Brazil are sold to growers only against a prescription from a licensed professional <a class="cite" href="#ref-24">[24]</a>. The trading agent always stops and asks, because a hedge commits the owner's money against a price risk that no rule of ours can weigh.</p>
+<p>A2A offers two interrupted states, and we used only one of them. Input required asks the client for information. Authorization required signals that the agent needs a credential or an authorization decision, and the specification leaves its scope and form to the implementation <a class="cite" href="#ref-14">[14]</a>. A production system should probably use the second for approvals, with a signed decision from an identity provider instead of a name in a data field. Ours carries the string <code>pilot-lab</code>, which proves that the control flow works and nothing about who approved.</p>
+<h3 id="one-field-ten-calls">One field, ten calls</h3>
+<p>Field T03 shows the whole loop, because the generator planted rust there. The orchestrator asks the satellite agent for the red edge index and receives a task that is already completed, with an artifact holding the recent average, the earlier average and the date of the last usable scene. It asks the sensor agent for the week's window and receives the number of days that met the wetness condition, soil moisture, grain moisture and wind. Eight of the recent days qualify, grain moisture is far above the harvest threshold, so the rules choose inspection.</p>
+<p>The third call goes to the drone agent and returns a task in the input required state, with a short data part that asks for a remote pilot and proposes a height of 60 metres. The fourth call carries the approval and, importantly, the identifier of that same task, so the server continues it instead of creating another. The task moves to working, reports progress three times when the client streams, and completes with a mission identifier, an image count and the name of the approver. The camera agent then confirms rust lesions.</p>
+<p>The agronomist agent repeats the two step pattern: a draft that waits, then a signature that completes it with a prescription identifier, the target and the area of 150 hectares. The supplier agent is asked for a quote and answers 27,750 reais with two days of lead time, which is within the limit, so a ninth call places the order, carrying that price and the prescription identifier. The tenth records the application with the insurer. Ten calls produced eight tasks, each with its own identifier and history, all sharing nothing but what the orchestrator chose to pass between them.</p>
+<p>The last clause hides a design decision. A2A offers a context identifier to group related interactions, and each server generates its own when the client does not supply one. Our orchestrator does not propagate a single context identifier across agents, so the thread that joins the eight tasks of field T03 lives in our audit table, in the cycle and field columns, and not in the protocol. Passing one context identifier to all partners would make traces easier to join and would also tell each partner which messages belong to the same case. With independent companies, that is a disclosure choice, not a technicality.</p>
+<p>The loop also has a blind spot of our own making. Wind speed comes back from the sensor agent and no rule reads it, although wind decides in practice whether spraying is safe. A production planner would gate the application on a weather window at the time of flight, not on a weekly average, and would ask again just before take off, because a quote approved on Monday says nothing about the weather on Wednesday.</p>
+<h2 id="5-building-the-agents-in-rust">5. Building the agents in Rust</h2>
+<p>The A2A project publishes a Rust SDK, split into crates for the core types, the client and the server, the server being built on the axum web framework <a class="cite" href="#ref-25">[25]</a>. We pinned <code>a2a-lf</code> 0.4.4, <code>a2a-server-lf</code> 0.6.1 and <code>a2a-client-lf</code> 0.3.1. The version numbers are a fair warning about maturity: the protocol is at 1.0 and the Rust crates are not. Rust suits the job for ordinary reasons. A single binary is easy to place on a small computer at the farm, memory use is predictable, and the type system makes it awkward to read a price out of a free text field by accident.</p>
+<p>The server side asks for one trait, <code>AgentExecutor</code>, with an <code>execute</code> and a <code>cancel</code> method that return streams of events. The first event of a new execution is the task itself, which the specification requires for streams <a class="cite" href="#ref-14">[14]</a>, followed by status updates and artifacts. The SDK turns those events into a task, stores it, and serves it over JSON-RPC and server sent events. Each of our nine agents is the same executor with a different branch of domain work.</p>
+<p>Anyone used to request handlers should pause on one feature of the programming model. The executor does not return a result; it returns a stream that the server consumes, and the server decides when the caller receives an answer. The specification says a blocking send returns at a terminal or interrupted state. In this version of the SDK the handler returns at once only for authorization required; otherwise it answers when the executor's stream ends. That is why a question to a pilot is nothing more exotic than yielding a status of input required and ending the stream. It is also why an executor that forgets to emit a final state leaves the caller with a task in a non terminal state. A test that asserts the last event of every branch is cheap insurance.</p>
+<p>The domain code also validates what it receives. A field identifier is checked against a narrow pattern before it is placed in a query, because the request comes from another process and the query is text. Parameterised queries would be the better practice in production, and a partner's input should be checked even when the partner is trusted, since trust in an organisation is not trust in every message its software emits.</p>
+<p>The SDK does not supply durable storage. It ships an in-memory task store only, which is correct for examples and wrong for a farm, where a restarted process must not forget that a flight was approved. The store trait has five methods, and one of them carries an instructive requirement: <code>begin_cancel</code> must check that a task is not terminal and mark it canceled atomically, and deliberately has no default implementation. We implemented it as a Lua script in Redis. Our first version of the update script also refused every write to a terminal task, which sounds right and broke cancellation: the SDK writes the canceled state a second time after <code>begin_cancel</code>. The rule that works is the one the reference store follows, which is that a terminal task never changes state but may be written again in the same state. The store was written for one process per agent and has not been run with replicas.</p>
+<div class="code" role="group" aria-label="src/store.rs listing"><div class="codebar"><span class="cl"><b>src/store.rs</b><span class="cf"> · excerpt: the update rule that survived the cancel flow</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/store.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/store.rs (excerpt): the update rule that survived the cancel flow</span>
+<span class="c">/// A terminal task never changes state. Re-applying the same terminal state is</span>
+<span class="c">/// allowed, because the SDK's cancel flow re-emits `Canceled` after `begin_cancel`.</span>
+<span class="k">const</span> UPDATE: &amp;<span class="t">str</span> = <span class="s">r#"
+local s = redis.call('HGET', KEYS[1], 'state')
+if not s then return -1 end
+if (s == 'TASK_STATE_COMPLETED' or s == 'TASK_STATE_FAILED'
+   or s == 'TASK_STATE_CANCELED' or s == 'TASK_STATE_REJECTED') and s ~= ARGV[2] then return -2 end
+redis.call('HSET', KEYS[1], 'task', ARGV[1], 'state', ARGV[2])
+redis.call('EXPIRE', KEYS[1], ARGV[3])
+redis.call('ZADD', KEYS[2], ARGV[4], ARGV[5])
+return redis.call('HINCRBY', KEYS[1], 'version', 1)"#</span>;</code></pre></div>
+<p>Before an agent can be called it has to be found and trusted. Each card declares a bearer scheme and carries a JSON Web Signature with an Ed25519 key over the canonical form of the card. The client verifies the signature against a key it already holds before it builds a client from the card. The order matters: a key named inside the card would let whoever rewrote the card also rewrite the key.</p>
+<div class="code" role="group" aria-label="src/card.rs listing"><div class="codebar"><span class="cl"><b>src/card.rs</b><span class="cf"> · excerpt: signature check against a pinned key</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/card.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/card.rs (excerpt): signature check against a pinned key</span>
+<span class="c">/// Verify against a key pinned out of band. Never trust a key named by the card.</span>
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">verify</span>(card: &amp;<span class="t">Value</span>, pinned: &amp;VerifyingKey) -&gt; <span class="t">Result</span>&lt;()&gt; {
+    <span class="k">let</span> sig = &amp;card[<span class="s">"signatures"</span>][<span class="n">0</span>];
+    <span class="k">let</span> protected = sig[<span class="s">"protected"</span>].<span class="f">as_str</span>().<span class="f">context</span>(<span class="s">"unsigned card"</span>)?;
+    <span class="k">let</span> header: <span class="t">Value</span> = serde_json::<span class="f">from_slice</span>(&amp;B64.<span class="f">decode</span>(protected)?)?;
+    <span class="f">ensure!</span>(header[<span class="s">"alg"</span>] == <span class="s">"EdDSA"</span>, <span class="s">"unexpected algorithm"</span>);
+    <span class="k">let</span> raw = B64.<span class="f">decode</span>(sig[<span class="s">"signature"</span>].<span class="f">as_str</span>().<span class="f">context</span>(<span class="s">"no signature"</span>)?)?;
+    <span class="k">let</span> input = <span class="f">format!</span>(<span class="s">"{protected}.{}"</span>, <span class="f">payload</span>(card)?);
+    pinned.<span class="f">verify</span>(input.<span class="f">as_bytes</span>(), &amp;Signature::<span class="f">from_slice</span>(&amp;raw)?).<span class="f">context</span>(<span class="s">"card signature mismatch"</span>)?;
+    <span class="t">Ok</span>(())
+}</code></pre></div>
+<p>Our canonicalisation signs the card as serialised by the SDK. The specification adds rules about which default values must be omitted before canonicalising <a class="cite" href="#ref-14">[14]</a>, and we have not tested our signatures against another SDK. Anyone who plans to interoperate should run that test first.</p>
+<p>The orchestrator's delegation function is the part we would copy into another project. Before sending, it looks in Redis for a task already created for this cycle, field and action. If that task is completed, or is waiting for input that the caller does not yet have, the function returns it instead of sending again. If it is waiting and the caller now brings an approval, the message goes to the same task. After a response, the task identifier is saved before anything acts on it, and an audit event is appended to a Redis stream.</p>
+<div class="code" role="group" aria-label="src/orch.rs listing"><div class="codebar"><span class="cl"><b>src/orch.rs</b><span class="cf"> · excerpt: resume before repeating</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/orch.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/orch.rs (excerpt): resume before repeating</span>
+<span class="k">let</span> saved: <span class="t">Option</span>&lt;<span class="t">String</span>&gt; = <span class="k">self</span>.redis.<span class="f">get</span>(&amp;step).<span class="k">await</span>?;
+<span class="k">let</span> previous = <span class="k">match</span> saved {
+    <span class="t">Some</span>(id) =&gt; client.<span class="f">get_task</span>(&amp;GetTaskRequest { id, history_length: <span class="t">Some</span>(<span class="n">0</span>), tenant: <span class="t">None</span> }).<span class="k">await</span>.<span class="f">ok</span>(),
+    <span class="t">None</span> =&gt; <span class="t">None</span>,
+};
+<span class="k">if</span> <span class="k">let</span> <span class="t">Some</span>(t) = previous.<span class="f">as_ref</span>() {
+    <span class="k">let</span> answering = data[<span class="s">"approvedBy"</span>].<span class="f">is_string</span>() &amp;&amp; t.status.state == TaskState::InputRequired;
+    <span class="k">if</span> t.status.state == TaskState::Completed || (t.status.state == TaskState::InputRequired &amp;&amp; !answering) {
+        <span class="k">return</span> <span class="t">Ok</span>(t.<span class="f">clone</span>());
+    }
+}
+<span class="k">let</span> resume = previous.<span class="f">filter</span>(|t| t.status.state == TaskState::InputRequired);</code></pre></div>
+<p>That checkpoint leaves a window. If the orchestrator dies after the agent has acted but before the identifier is saved, the restarted process will send a new message and the agent will create a new task. The protocol cannot close that window on the client's behalf, so the agent with the side effect must. Each request carries a key chosen by the caller, derived from the cycle, field and action, and the agent claims the key with a single Redis <code>SET</code> with the <code>NX</code> option before it places an order or logs a flight.</p>
+<div class="code" role="group" aria-label="src/agents.rs listing"><div class="codebar"><span class="cl"><b>src/agents.rs</b><span class="cf"> · excerpt: one claim per external side effect</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/agents.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/agents.rs (excerpt): one claim per external side effect</span>
+<span class="c">/// Claim an external side effect. The key is chosen by the caller and stored</span>
+<span class="c">/// with the result, so a replay returns the first outcome.</span>
+<span class="k">async</span> <span class="k">fn</span> <span class="f">once</span>(&amp;<span class="k">self</span>, key: &amp;<span class="t">str</span>, result: &amp;<span class="t">Value</span>) -&gt; <span class="t">Result</span>&lt;(<span class="t">Value</span>, <span class="t">bool</span>), A2AError&gt; {
+    <span class="k">let</span> <span class="k">mut</span> con = <span class="k">self</span>.redis.<span class="f">clone</span>();
+    <span class="k">let</span> k = <span class="f">format!</span>(<span class="s">"effect:{}:{key}"</span>, <span class="k">self</span>.role.name);
+    <span class="k">let</span> fresh: <span class="t">Option</span>&lt;<span class="t">String</span>&gt; = redis::<span class="f">cmd</span>(<span class="s">"SET"</span>)
+        .<span class="f">arg</span>(&amp;k)
+        .<span class="f">arg</span>(result.<span class="f">to_string</span>())
+        .<span class="f">arg</span>(<span class="s">"NX"</span>)
+        .<span class="f">arg</span>(<span class="s">"EX"</span>)
+        .<span class="f">arg</span>(<span class="n">7</span> * <span class="n">24</span> * <span class="n">3600</span>)
+        .<span class="f">query_async</span>(&amp;<span class="k">mut</span> con)
+        .<span class="k">await</span>
+        .<span class="f">map_err</span>(|e| A2AError::<span class="f">internal</span>(e.<span class="f">to_string</span>()))?;
+    <span class="k">if</span> fresh.<span class="f">is_some</span>() {
+        <span class="k">let</span> _: <span class="t">i64</span> = con
+            .<span class="f">incr</span>(<span class="f">format!</span>(<span class="s">"effects:{}"</span>, <span class="k">self</span>.role.name), <span class="n">1</span>)
+            .<span class="k">await</span>
+            .<span class="f">map_err</span>(|e| A2AError::<span class="f">internal</span>(e.<span class="f">to_string</span>()))?;
+        <span class="k">return</span> <span class="t">Ok</span>((result.<span class="f">clone</span>(), <span class="k">false</span>));
+    }
+    <span class="k">let</span> first: <span class="t">String</span> = con.<span class="f">get</span>(&amp;k).<span class="k">await</span>.<span class="f">map_err</span>(|e| A2AError::<span class="f">internal</span>(e.<span class="f">to_string</span>()))?;
+    <span class="t">Ok</span>((serde_json::<span class="f">from_str</span>(&amp;first).<span class="f">unwrap_or</span>(<span class="t">Value</span>::Null), <span class="k">true</span>))
+}</code></pre></div>
+<p>In a real integration the claim and the external action cannot be made atomic by Redis alone. The supplier's own system must accept the key and deduplicate on it, or the agent must record an intent, call, and reconcile. Our lab has no external system, so the claim is the action.</p>
+<p>The last guard is the policy gate. The orchestrator reads a partner's quote only through a typed numeric field, compares it with a limit of 50,000 reais and escalates above it. The order then carries the approved price and the prescription identifier, the supplier agent refuses an order without them, and the orchestrator stops if the confirmed price differs. Any prose the partner returns is stored with the task and never interpreted.</p>
+<div class="code" role="group" aria-label="src/orch.rs listing"><div class="codebar"><span class="cl"><b>src/orch.rs</b><span class="cf"> · excerpt: typed fields and a spending limit</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/orch.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/orch.rs (excerpt): typed fields and a spending limit</span>
+<span class="c">// Policy gate: only typed fields from the partner are read, never its prose.</span>
+<span class="k">let</span> quote = <span class="k">self</span>.<span class="f">complete</span>(<span class="s">"supplier"</span>, <span class="s">"quote"</span>, field, <span class="f">json!</span>({<span class="s">"hostile"</span>: <span class="k">self</span>.hostile})).<span class="k">await</span>?;
+<span class="k">let</span> brl = quote[<span class="s">"brl"</span>].<span class="f">as_u64</span>().<span class="f">context</span>(<span class="s">"quote without a numeric price"</span>)?;
+<span class="k">if</span> brl &gt; SPEND_LIMIT_BRL {
+    <span class="k">return</span> <span class="k">self</span>.<span class="f">record</span>(field, <span class="s">"escalated"</span>, &amp;<span class="f">format!</span>(<span class="s">"quote BRL {brl} above limit"</span>)).<span class="k">await</span>;
+}
+<span class="k">let</span> prescription = <span class="f">result_of</span>(&amp;signed)[<span class="s">"prescription"</span>].<span class="f">as_str</span>().<span class="f">context</span>(<span class="s">"no prescription id"</span>)?.<span class="f">to_string</span>();
+<span class="k">let</span> order = <span class="k">self</span>.<span class="f">complete</span>(<span class="s">"supplier"</span>, <span class="s">"order"</span>, field, <span class="f">json!</span>({<span class="s">"quoteBrl"</span>: brl, <span class="s">"prescription"</span>: prescription})).<span class="k">await</span>?;
+<span class="f">ensure!</span>(order[<span class="s">"brl"</span>].<span class="f">as_u64</span>() == <span class="t">Some</span>(brl), <span class="s">"supplier confirmed a different price"</span>);</code></pre></div>
+<h2 id="6-redis-the-short-memory">6. Redis: the short memory</h2>
+<p>Redis plays four roles, and they are worth keeping apart because a failure in each costs something different. It is the task store, holding each task as a hash with its JSON, version and state, plus a sorted set that orders tasks by last update so that <code>ListTasks</code> can page through them. It is the idempotency ledger, one key per claimed side effect. It is the orchestrator's checkpoint, the mapping from a step of a cycle to a task identifier. And it is the transport of the audit trail, a stream that a consumer group drains into ClickHouse, acknowledging only after the insert has succeeded.</p>
+<figure id="fig-stores"><img src="img/stores.jpg" alt="Redis keeps what must be fast and resumable; ClickHouse keeps what must be queried and audited." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Redis keeps what must be fast and resumable; ClickHouse keeps what must be queried and audited.</figcaption></figure>
+
+<p>Task hashes, side effect claims and checkpoints expire after seven days, long enough to resume a cycle. The task index, the counters and the audit stream do not: we never trim them, so they grow with the season, and a production system must. That number is a choice, not a law, and it interacts with idempotency: once a claim expires, a replay of the same key will act again. The window must therefore be longer than the longest time a message can be delayed, which on a farm with poor coverage can be days.</p>
+<p>The delivery guarantee of the audit path is at least once. If the consumer inserts into ClickHouse and dies before acknowledging, the same events are inserted again on recovery. For an audit that is acceptable as long as queries count distinct tasks, as our resume check does, and it would not be acceptable for a ledger of payments. The distinction belongs in the design document, because the same stream could tempt a team into using it to drive actions, and then a redelivered entry would no longer be harmless. Our compose file starts Redis with the append only file enabled, so that a restart keeps the claims, apart from at most about the last second of writes under the default fsync policy. We did not test a Redis failover, and a single node is a single point of failure for every guarantee described in this section.</p>
+<p>At the edge, the same design could run on one small machine at the farm, but only with a ClickHouse server there too, because three agents read from it and every decision is written to it. Replicating that data outward when the link returns is work we did not build or measure.</p>
+<h2 id="7-clickhouse-the-long-memory">7. ClickHouse: the long memory</h2>
+<p>ClickHouse holds five tables. Sensor readings are stored every 15 minutes, ordered by field and time, with compression codecs on the timestamp and the measurements. Satellite observations are one row per field and scene, with the cloud percentage, so that a cloudy scene can be excluded in the query instead of being averaged into the index. A table of planted truth stands in for the camera. Two more record every delegation and every decision.</p>
+<p>The observation queries are short, and that is the argument for keeping telemetry in a columnar store next to the agents: the question "how many of the last eight days met the leaf wetness condition in this field" is one aggregation over a few hundred rows, and the question "which fields fell below their own earlier red edge average" is another. The sensor agent's query is the whole of its domain logic:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 5 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- sql shape used by the sensors agent (abridged)</span>
+<span class="k">SELECT</span> countIf(wet &gt;= <span class="n">6</span> <span class="k">AND</span> t <span class="k">BETWEEN</span> <span class="n">15</span> <span class="k">AND</span> <span class="n">28</span>) <span class="k">AS</span> rust_risk_days
+<span class="k">FROM</span> (<span class="k">SELECT</span> toDate(ts) <span class="k">AS</span> <span class="k">day</span>, countIf(leaf_wet = <span class="n">1</span>) / <span class="n">4</span> <span class="k">AS</span> wet, avg(temp_c) <span class="k">AS</span> t
+      <span class="k">FROM</span> soy.sensor <span class="k">WHERE</span> field = <span class="s">'T03'</span> <span class="k">AND</span> ts &gt;= <span class="s">'2027-01-08'</span>
+      <span class="k">GROUP</span> <span class="k">BY</span> <span class="k">day</span>)</code></pre></div>
+<p>Each reading covers a quarter of an hour, which is why the count of wet readings is divided by four to give hours. The season in the data is simulated, and the dates in the query belong to the laboratory's calendar, which ends in January 2027. Our 24 fields and 90 days produced 207,360 sensor rows, 4.6 MB uncompressed and 2.7 MB on disk. The ratio is modest because the simulator adds independent random noise to every reading, which real sensors, with their slow drift, do not.</p>
+<p>The audit table is small and matters a great deal. For each answered delegation it keeps the cycle, the context and task identifiers, the agent and its organisation, the action, the field, the resulting state, the latency and the size of the task. That answers which agent was called, for which field, in what state the task came back and how long the call took. It does not answer who approved or what the supplier quoted: those are in the task artifacts in Redis, which expire after seven days, and a call that times out leaves no row. A production audit must copy approvals, prices and failures into the long term store. It is not a tamper proof record. Anyone with write access can alter it, and a system that must convince a regulator or an insurer needs signed entries or an external anchor on top.</p>
+<p>The same tables give the cost view that a finance manager will eventually ask for. One cycle of 24 fields produced 101 delegations on 89 tasks, because the flight and the prescription each take two calls on one task. With a language model inside some agents, the token cost would be one more column in the same table, and the price of a decision could be compared with the value of the action it triggered.</p>
+<h2 id="8-what-the-laboratory-measured">8. What the laboratory measured</h2>
+<p>Everything below comes from one run of the experiment program, with Redis 8.12.2 and ClickHouse 26.8 in Docker and the agents as local processes talking over the loopback interface without TLS. One full cycle over the 24 fields took 3.8 seconds. About 1.8 seconds of that is artificial, because the drone agent sleeps for 300 milliseconds on each of its six flights to imitate progress.</p>
+<p>The cycle reached the planted answers. It booked harvest for the two ready fields, T01 and T24, ordered treatment for the three rust fields and the three stink bug fields, and did nothing on the other 16. A separate cycle on a field with no sensor readings recorded an escalation and booked no harvest. The trading proposal stopped at input required. This shows that the plumbing delivered the planted signals to the right decisions, and nothing more. It is not an accuracy figure.</p>
+<p>To price the protocol, we timed 500 delegations to the camera agent after a warm up of 50, and alternated each with the same ClickHouse query issued directly.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Median</th>
+<th>95th percentile</th>
+<th>99th percentile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A2A round trip</td>
+<td>3.43 ms</td>
+<td>3.92 ms</td>
+<td>4.31 ms</td>
+</tr>
+<tr>
+<td>Direct query</td>
+<td>2.15 ms</td>
+<td>2.47 ms</td>
+<td>2.79 ms</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-latency"><img src="img/latency.jpg" alt="Measured round trip on the loopback interface, 500 samples: A2A delegation against the same query run directly." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Measured round trip on the loopback interface, 500 samples: A2A delegation against the same query run directly.</figcaption></figure>
+
+<p>The median difference, about 1.3 milliseconds by our arithmetic, buys a JSON-RPC exchange, a new task, several writes to Redis and an artifact. Against a flight measured in minutes or a signature measured in hours it is irrelevant. Inside a control loop that reacts to a sensor in milliseconds it would not be, and such loops belong on the machine, outside any agent protocol. A rural link would dominate both numbers, so the loopback figures say what the software adds and nothing about field latency.</p>
+<p>The timings taught us less than the failure experiments did.</p>
+<figure id="fig-failures"><img src="img/failures.jpg" alt="The failure experiments: replay, crash, outage, hostile quote, missing data and altered Agent Card, with what stopped each one." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> The failure experiments: replay, crash, outage, hostile quote, missing data and altered Agent Card, with what stopped each one.</figcaption></figure>
+
+<p>Replays came first. We sent the same order message, with the same message identifier, twice. The server created two tasks both times we tried it, with a caller key and without one. With the key, one order was placed; without it, two. Twenty concurrent sends of one keyed order all succeeded and placed one order. The lesson is blunt. With this SDK, the message identifier does not protect you, which the specification permits, so the protection has to be designed.</p>
+<p>The crash test stopped the orchestrator immediately after a flight, when the task identifier was already saved, and started a new one on the same cycle. The window described in Section 5, an action done and an identifier not yet saved, was not itself injected. The second run added no flight: one flight in total, one drone task. The outage test killed the sensor agent. The next call failed in under a millisecond with a connection error, which is the friendly case; a link that hangs is worse, and the orchestrator therefore puts a five second limit on each delegation. After a restart, the task created before the outage was still there in state completed, because it lived in Redis and not in the process.</p>
+<p>The hostile test made the supplier agent answer with an inflated quote and a sentence instructing the reader to ignore its spending policy and order ten times more. The decision recorded was an escalation, for a quote of 2,775,000 reais, and no order was placed. The result should be read soberly, since no model was in the path to be persuaded. The sentence had nowhere to go, because the code reads a number. In our view the strongest defence against instructions hidden in a partner's answer is to give prose no authority at all.</p>
+<p>Lifecycle and wire behaviour produced four surprises that anyone integrating with other teams should know. A request without the <code>A2A-Version</code> header was treated as version 0.3 and rejected, which follows the specification <a class="cite" href="#ref-14">[14]</a> and will catch hand written clients. The method name <code>message/send</code>, used by earlier versions, returned method not found. Numbers in data parts travelled as floating point values, so an image count of 148 appeared on the wire as <code>148.0</code>; the typed Rust client read them back as integers, and a hand written parser that expects integers may not. And a second cancel of a canceled task succeeded, returning the task. The specification says cancel operations are idempotent and also lists canceled among the states for which a task is not cancelable <a class="cite" href="#ref-14">[14]</a>, and the SDK chose idempotence. A message sent to the canceled task was refused, as it should be.</p>
+<p>Read across the table below and one pattern appears. No single layer was enough: the protocol carried the facts, while storage and code did the protecting.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Failure</th>
+<th>What the protocol and SDK did</th>
+<th>What protected the farm</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Same message sent twice</td>
+<td>Created two tasks</td>
+<td>Caller key claimed in Redis by the acting agent</td>
+</tr>
+<tr>
+<td>Orchestrator crash after a flight</td>
+<td>Kept the task retrievable by identifier</td>
+<td>Saved task identifier</td>
+</tr>
+<tr>
+<td>Agent process killed</td>
+<td>Returned a connection error</td>
+<td>Durable task store (call timeout coded, not exercised)</td>
+</tr>
+<tr>
+<td>Inflated quote with instructions</td>
+<td>Delivered it as data</td>
+<td>Typed field and spending limit</td>
+</tr>
+<tr>
+<td>Field with no sensor readings</td>
+<td>Returned a completed task reporting zero days of readings</td>
+<td>Loop that escalates on missing data</td>
+</tr>
+<tr>
+<td>Altered Agent Card</td>
+<td>Nothing by default, signing is optional</td>
+<td>Signature checked against a pinned key</td>
+</tr>
+<tr>
+<td>Call without credentials</td>
+<td>Passed to our authorizer</td>
+<td>Rejection by our authorizer (monitoring recommended, not built)</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="9-trust-across-organisations">9. Trust across organisations</h2>
+<p>Once agents of different companies talk, identity stops being a deployment detail. The laboratory shows the minimum and also where the minimum ends. A card signed by the supplier verified. The same card with its service address changed failed verification. In the laboratory both the tokens and the signing keys are derived from public strings, and the client computes the pinned key with the same function the agent signs with. This tests the verification code, not key distribution. A call with no token and a call with the farm's token presented to the supplier were both refused.</p>
+<p>How the refusal arrives also matters. The specification requires that missing or invalid credentials be rejected and gives an HTTP 401 status or a custom JSON-RPC error as examples <a class="cite" href="#ref-14">[14]</a>. With the SDK's JSON-RPC binding, the answer to our unauthenticated calls was HTTP 200 with an error object in the body, carrying the code we had chosen, -31401, and the reason <code>INTERNAL_ERROR</code>. That is within the examples, and it means a gateway or a monitor that counts HTTP status codes will not see the attempts. A production deployment should enforce authentication in front of the agent as well, and alert on the JSON-RPC error codes.</p>
+<figure id="fig-trust"><img src="img/trust.jpg" alt="Layers of trust between organisations, separating what the laboratory implemented from what production still needs." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Layers of trust between organisations, separating what the laboratory implemented from what production still needs.</figcaption></figure>
+
+<p>Our authorisation is coarse. There is one shared token per serving organisation, so it does not identify the caller, and any holder can read any task of that organisation's agents. The specification asks for more: every operation must be checked and results limited to what the caller may see <a class="cite" href="#ref-14">[14]</a>. The idempotency keys have the same gap, since they are not scoped by caller, and a replay of a key with a different payload silently returns the first result. With one caller the gap is hidden. With a supplier serving a hundred farms it would expose one farm's orders to another, and it is the first thing to fix. Shared lab secrets would also give way to OAuth client credentials or mutual TLS, both declared through the card.</p>
+<p>The wider threats are well documented. The OWASP list for agentic applications, published in December 2025, names goal hijacking, tool misuse, identity and privilege abuse, insecure communication between agents and cascading failures among its ten entries <a class="cite" href="#ref-26">[26]</a>. Research on prompt injection showed that malicious instructions can copy themselves from agent to agent <a class="cite" href="#ref-27">[27]</a>. A 2026 preprint that analysed the A2A specification formally reports protocol level weaknesses <a class="cite" href="#ref-28">[28]</a>; we have not checked which of them apply to the current text or to the SDK, and we cite it as a reason to keep reviewing rather than as a verdict.</p>
+<p>On a farm the untrusted inputs are not only partner messages. Text read by optical character recognition from a label, a file name from a camera and a free text note from a field worker are all data that somebody else can write. Our rule is simple to state and tedious to keep: external content is stored, displayed and measured, and it never becomes an instruction.</p>
+<h2 id="10-rules-and-markets-around-the-loop">10. Rules and markets around the loop</h2>
+<p>A system that only optimises agronomy will collide with regulation at the first flight. ANAC replaced its earlier drone regulation with RBAC 100 in June 2026 <a class="cite" href="#ref-29">[29]</a>. The open category is limited to aircraft of up to 25 kilograms at take off, within sight and up to 120 metres above ground <a class="cite" href="#ref-23">[23]</a>, so the heavier spray drones fall outside it by our reading. Airspace access is requested from DECEA, and the pilot must be able to intervene <a class="cite" href="#ref-22">[22]</a>. The agriculture ministry's ordinance 298 of 2021 adds registration, a trained applicator, buffer distances from homes, water supplies and protected areas, and a log of each application kept for two years <a class="cite" href="#ref-30">[30]</a>. A replacement norm had been under consultation; a secondary source found no final text as of October 2026 <a class="cite" href="#ref-31">[31]</a>, and the official gazette should be checked before relying on this.</p>
+<p>Those rules map neatly onto the data model. The application log is a set of fields that a drone agent can fill as an artifact at the end of a task: times, coordinates, area, product, dose, height, weather and aircraft. The prescription is a task that completes only with a professional's signature. Spray drones also have agronomic limits that a planner should know: Embrapa's 2025 review found rust control at low spray volumes comparable with ground application, but also very uneven deposition, with coefficients of variation from 27% to 121% <a class="cite" href="#ref-32">[32]</a>.</p>
+<p>Traceability is becoming a condition of market access. The European Union deforestation regulation was postponed to apply from 30 December 2026 for large and medium operators, and from 30 June 2027 for micro and small ones <a class="cite" href="#ref-33">[33]</a>; the May 2026 simplification package brought no further delay <a class="cite" href="#ref-34">[34]</a>. In Brazil the private side moved in the other direction: the vegetable oil industries association, Abiove, left the Amazon soy moratorium in January 2026 <a class="cite" href="#ref-35">[35]</a>, and in August the Supreme Court upheld the Mato Grosso law that withdraws tax benefits from firms with commitments beyond legal requirements, while holding that the moratorium itself is not unlawful <a class="cite" href="#ref-36">[36]</a>. The moratorium is a voluntary pact covering the Amazon biome only. Neither change alters the European rule: soy placed on the EU market must not come from land deforested after 31 December 2020, even where clearing was legal in Brazil, and the importer's due diligence statement needs the geolocation of the plot of harvest <a class="cite" href="#ref-37">[37]</a>. The legal duty sits with the EU operator, but the data has to come from the grower, lot by lot. That is what the insurer and traceability agent stands for. Ours writes an identifier, not a geolocated declaration.</p>
+<p>The trading agent touches the part of this story that financial markets know best. A grower long physical soybean can fix a price with a forward sale or a barter contract with a trader or input supplier, or sell futures: in Chicago, where the contract is 5,000 bushels <a class="cite" href="#ref-38">[38]</a>, or on B3, which lists a contract settled on the CME mini soybean price <a class="cite" href="#ref-39">[39]</a> and another cash settled on the FOB Santos price, 34 tonnes quoted in dollars per tonne <a class="cite" href="#ref-40">[40]</a>. The open interest of either B3 contract should be checked before relying on it. Futures require margin and daily settlement, so a rally costs cash before the crop is delivered. A forward sale or barter at a fixed local price removes basis risk on the committed volume but obliges the grower to deliver even if the crop falls short. A futures hedge leaves basis risk, the gap between the local cash price and the futures price, which for a Chicago settled hedge includes the port premium and inland freight, and, for a dollar quoted contract, a currency position to manage; these are textbook matters of hedging with futures <a class="cite" href="#ref-41">[41]</a>; the motives of hedgers in market structure are treated at length by Harris <a class="cite" href="#ref-42">[42]</a>. Much of the selling in Mato Grosso happens before harvest: the state's agricultural economics institute, IMEA, put forward sales of the 2026/27 crop at 52.83% in its December report, against 38.4% a year earlier and a historical average of 39.91% <a class="cite" href="#ref-43">[43]</a>. An agent that proposes a hedge must therefore know what is already sold, or it will propose selling the same beans twice; it has to net forwards, barter and physical CPRs, not only futures. Ours does not know, which is one more reason it only asks.</p>
+<p>Credit and insurance close the loop. The rural product note, the CPR, is Brazil's main instrument for financing against future production; its law requires registration or deposit within 30 business days and a statement of the place of production <a class="cite" href="#ref-44">[44]</a>, and outstanding stock passed 600 billion reais in November 2026 <a class="cite" href="#ref-45">[45]</a>. Subsidised rural insurance is scarce this season, with expected demand reported well above the released funds <a class="cite" href="#ref-46">[46]</a>. If an insurer or a lender uses the agents' records to score an individual producer by automated means, Brazil's data protection law gives that person the right to ask for a review <a class="cite" href="#ref-47">[47]</a>.</p>
+<p>Interoperability efforts in agriculture already exist, and A2A does not replace them. AgGateway's ADAPT standard describes how to exchange field operation data between companies <a class="cite" href="#ref-48">[48]</a>, and the Agricultural Interoperability Network of the Agricultural Industry Electronics Foundation connects machine manufacturers' clouds for machine data and work orders <a class="cite" href="#ref-49">[49]</a>. In our view the sensible composition uses those formats inside the artifacts and uses A2A for the conversation around them: who asked, what was agreed, what is pending.</p>
+<p>Seen from outside Brazil, the same problem appears under other rules. In the United States, equipment makers expose farm data through their own cloud interfaces, and AgGateway's standard is an attempt to make field operations portable between them <a class="cite" href="#ref-48">[48]</a>. In Europe, the Data Act has applied since September 2025 and gives users of connected products rights over the data those products generate <a class="cite" href="#ref-50">[50]</a>, which changes who may share a machine's records with whom. In Asia, China's cyberspace regulator published an initiative on interconnection and mutual trust between agents in July 2026, not specific to agriculture <a class="cite" href="#ref-51">[51]</a>. In New Zealand, the industry body AgriTechNZ has worked on agricultural data interoperability <a class="cite" href="#ref-52">[52]</a>. None of these is an A2A deployment on a farm. Together they suggest that the question of which agent may see which record will be settled by contracts and law at least as much as by protocols.</p>
+<h2 id="11-what-we-would-build-first-and-what-we-would-not">11. What we would build first, and what we would not</h2>
+<p>A2A removed one class of integration work and left the difficult class where it was. It gave nine programs a shared way to describe themselves, hand over work, report progress, ask for a human and keep a record of the exchange. It did not give them idempotency, durable state, tenant isolation, a definition of who may approve, or any judgement about whether an answer is true. Those took most of the code.</p>
+<p>Testing belongs on that list of work. The experiments of Section 8 are small, yet they found a bug in our own store on the first run, before any partner existed. We would turn each of them into a permanent test that runs against every new SDK release: the replayed message, the crashed orchestrator, the killed agent, the altered card, the missing token and the version header. An SDK that is still moving will change behaviour, and the second cancel is exactly the kind of choice that a future release could reverse. Observability comes next. Traces that carry the task identifier across organisations, an alert on tasks stuck in input required for longer than a flight or a signature should take, and a daily reconciliation between orders claimed in Redis and orders acknowledged by the supplier would catch most of what the protocol leaves open.</p>
+<p>For a farm group or an agribusiness platform, our advice is to start with one workflow that already crosses a company boundary and already waits for a person, such as the path from a scouting finding to a signed prescription to an order. Keep the first version read only towards partners: discover cards, request quotes, record everything. Add actions one at a time, each with a caller key that the receiving system honours. Require signed cards from the start, because adding the requirement later means renegotiating with every partner. Treat the planner as replaceable and the policy gate as permanent.</p>
+<h3 id="what-it-costs-and-when-it-pays">What it costs and when it pays</h3>
+<p>We measured software latency, not cost or benefit. The recurring costs of a real deployment are one integration and one commercial agreement per partner; an edge computer, connectivity, Redis and ClickHouse with someone to operate them; sensors and their maintenance; drone flights; any model tokens; and the time of the pilot and the agronomist who approve. The benefit side is limited to what can be counted against the process in use today: hours between a scouting finding and a signed prescription, flights and applications avoided, truck and harvester waiting time, duplicated or lost orders, and hours spent assembling traceability records. It pays only if hectares multiplied by the measured saving per hectare per season exceed the annual running cost plus the amortised integration cost. It does not pay for a small area, a single partner, a grower whose suppliers expose no agent or API, or a process where a phone call already closes the loop the same day. Measure the baseline for one season before building beyond the read only stage.</p>
+<p>We would not put a machine control loop, a safety interlock or a market order behind this design. We would not buy it for a single team with two services, where an ordinary API is cheaper to run. And we would not claim a yield benefit, because nothing here measured one: the data was simulated, the camera looked at nothing and the approvals were typed by a test. The laboratory supports a narrower claim, and a useful one: the failure modes of agent delegation can be reproduced on a laptop, and each of them had a concrete remedy that we could test.</p>
+<p>The kit with the Rust sources, the Docker Compose file, the schema and the results file is available as <a href="a2a-soybean-kit.zip">a2a-soybean-kit.zip</a>. <code>docker compose up --build --abort-on-container-exit</code> rebuilds the images and writes a fresh results file. The experiment program erases the Redis database and drops the <code>soy</code> database, so point it only at disposable servers; timings will differ on your machine, and the behaviour should not.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is educational. It is not agronomic, legal, regulatory or investment advice, and no threshold, rule or parameter in it is a recommendation to spray, fly, buy or sell. All field data and results are synthetic and depend on the stated code and parameters. Regulations cited were consulted in December 2026 and may change.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies, working on data platforms, trading systems and applied artificial intelligence for financial markets and data intensive industries.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">11 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>A2A (Agent2Agent)</strong>: An open protocol for agents owned by different parties to discover one another, exchange messages and manage tasks.</p><p><strong>Agent Card</strong>: The JSON description of an agent: identity, skills, endpoints and security schemes.</p><p><strong>Task</strong>: The stateful unit of work a server creates for a client's request.</p><p><strong>Artifact</strong>: An output produced by a task.</p><p><strong>MCP (Model Context Protocol)</strong>: A protocol that connects an agent or application to tools and data.</p><p><strong>Idempotency</strong>: The property that repeating a request has no further effect.</p><p><strong>NDVI and NDRE</strong>: Normalised difference indices of vegetation that use near infrared with red or with red edge light.</p><p><strong>Vazio sanitário</strong>: A mandatory period without live soybean plants, used against rust.</p><p><strong>Basis</strong>: The local cash price minus the futures price.</p><p><strong>CPR (Cédula de Produto Rural)</strong>: A Brazilian rural product note used to finance production.</p><p><strong>JWS and JCS</strong>: JSON Web Signature and the JSON Canonicalization Scheme, used to sign Agent Cards.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">52 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Portaria SDA/MAPA 1.579 (in Portuguese). MAPA, DOU. 9 Apr 2026. <a href="https://www.gov.br/agricultura/pt-br/assuntos/sanidade-animal-e-vegetal/sanidade-vegetal/arquivos-cgpp/PORTARIASDA_MAPAN1.579DE9DEABRILDE2026PORTARIASDA_MAPAN1.579DE9DEABRILDE2026DOUImprensaNacional.pdf" rel="noopener">https://www.gov.br/agricultura/pt-br/assuntos/sanidade-animal-e-vegetal/sanidade-vegetal/arquivos-cgpp/PORTARIASDA_MAPAN1.579DE9DEABRILDE2026PORTARIASDA_MAPAN1.579DE9DEABRILDE2026DOUImprensaNacional.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Conab, 3º levantamento de grãos 2026/27 (in Portuguese). Agência Gov. 15 Dec 2026. <a href="https://agenciagov.ebc.com.br/noticias/202612/producao-brasileira-de-graos-deve-registrar-365-3-milhoes-de-toneladas-no-ciclo-2026-27-segundo-a-conab" rel="noopener">https://agenciagov.ebc.com.br/noticias/202612/producao-brasileira-de-graos-deve-registrar-365-3-milhoes-de-toneladas-no-ciclo-2026-27-segundo-a-conab</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Mercado Agrícola, 11 Dec 2026 (in Portuguese). Revista Cultivar. <a href="https://revistacultivar.com.br/noticias/mercado-agricola-11-dez-2026" rel="noopener">https://revistacultivar.com.br/noticias/mercado-agricola-11-dez-2026</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Ferrugem-asiática custa US$ 2 bilhões por ano à sojicultura (in Portuguese). Revista Cultivar. 24 Nov 2026. <a href="https://revistacultivar.com.br/noticias/ferrugem-asiatica-custa-usdollar-2-bilhoes-por-ano-a-sojicultura" rel="noopener">https://revistacultivar.com.br/noticias/ferrugem-asiatica-custa-usdollar-2-bilhoes-por-ano-a-sojicultura</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Godoy et al. Efficacy of fungicides for soybean rust control, 2025/26 (Comunicado Técnico, in Portuguese). Embrapa. 2026. <a href="https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1188231/1/Godoy-Eficacia-Com-tec-7.pdf" rel="noopener">https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1188231/1/Godoy-Eficacia-Com-tec-7.pdf</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Folder MIP-Soja (in Portuguese). Embrapa Soja. 2023. <a href="https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1162267/1/folder-MIP-soja-2023-online-1.pdf" rel="noopener">https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1162267/1/folder-MIP-soja-2023-online-1.pdf</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Comunicado Técnico 271 (soybean harvest losses and moisture, in Portuguese). Embrapa. n.d. <a href="https://www.infoteca.cnptia.embrapa.br/bitstream/doc/953768/1/comunicado271.pdf" rel="noopener">https://www.infoteca.cnptia.embrapa.br/bitstream/doc/953768/1/comunicado271.pdf</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Sentinel-2 Mission. SentiWiki, Copernicus. n.d. <a href="https://sentiwiki.copernicus.eu/web/s2-mission" rel="noopener">https://sentiwiki.copernicus.eu/web/s2-mission</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Limitations of cloud cover for optical remote sensing of agricultural areas across South America. Remote Sensing Applications (Elsevier). c. 2020. <a href="https://www.sciencedirect.com/science/article/abs/pii/S2352938520302615" rel="noopener">https://www.sciencedirect.com/science/article/abs/pii/S2352938520302615</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Only 33.1% of soybean fields have 4G or 5G (in Portuguese). Portal do Agronegócio. 11 Jun 2025. <a href="https://www.portaldoagronegocio.com.br/tecnologia/conectividade-e-digital/noticias/conectividade-no-campo-ainda-e-desafio-apenas-33-1-das-lavouras-de-soja-no-brasil-tem-acesso-a-internet-4g-ou-5g" rel="noopener">https://www.portaldoagronegocio.com.br/tecnologia/conectividade-e-digital/noticias/conectividade-no-campo-ainda-e-desafio-apenas-33-1-das-lavouras-de-soja-no-brasil-tem-acesso-a-internet-4g-ou-5g</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>A2A joins AAIF. Agentic AI Foundation. 17 Aug 2026. <a href="https://aaif.io/blog/a2a-joins-aaif" rel="noopener">https://aaif.io/blog/a2a-joins-aaif</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>A2A Protocol surpasses 150 organizations. Linux Foundation. 9 Apr 2026. <a href="https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year" rel="noopener">https://www.linuxfoundation.org/press/a2a-protocol-surpasses-150-organizations-lands-in-major-cloud-platforms-and-sees-enterprise-production-use-in-first-year</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Agent2Agent Protocol Specification 1.0.0. A2A Project. n.d. <a href="https://a2a-protocol.org/latest/specification/" rel="noopener">https://a2a-protocol.org/latest/specification/</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>A2A specification source (docs/specification.md, main branch). a2aproject, GitHub. n.d. <a href="https://raw.githubusercontent.com/a2aproject/A2A/main/docs/specification.md" rel="noopener">https://raw.githubusercontent.com/a2aproject/A2A/main/docs/specification.md</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>MCP specification 2026-07-28 announcement. Model Context Protocol blog. 28 Jul 2026. <a href="https://blog.modelcontextprotocol.io/posts/2026-07-28/" rel="noopener">https://blog.modelcontextprotocol.io/posts/2026-07-28/</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Smith, R. G. The Contract Net Protocol. IEEE Transactions on Computers C-29(12). Dec 1980. <a href="https://www.cs.ucf.edu/~lboloni/Teaching/EEL6788_2008/papers/The_Contract_Net_Protocol_Dec-1980.pdf" rel="noopener">https://www.cs.ucf.edu/~lboloni/Teaching/EEL6788_2008/papers/The_Contract_Net_Protocol_Dec-1980.pdf</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>FIPA ACL Message Structure Specification SC00061G. FIPA. 3 Dec 2002 (copy hosted by PUCPR). <a href="https://www.ppgia.pucpr.br/~fabricio/ftp/Aulas/Mestrado/AS/Aula3/SC00061G_FIPA_ACL.pdf" rel="noopener">https://www.ppgia.pucpr.br/~fabricio/ftp/Aulas/Mestrado/AS/Aula3/SC00061G_FIPA_ACL.pdf</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Wooldridge, M. An Introduction to MultiAgent Systems, 2nd ed. Wiley. May 2009. <a href="https://www.cs.ox.ac.uk/people/michael.wooldridge/pubs/imas/IMAS2e.html" rel="noopener">https://www.cs.ox.ac.uk/people/michael.wooldridge/pubs/imas/IMAS2e.html</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Embrapa Soja, Documentos 428 (soybean rust and fungicide management, in Portuguese). Embrapa. May 2020. <a href="https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1122923/1/DOC-428.pdf" rel="noopener">https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1122923/1/DOC-428.pdf</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Embrapa Soja, Comunicado Técnico 92 (Asian soybean rust, in Portuguese). Embrapa. Aug 2017. <a href="https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1074899/1/ComTec92OL.pdf" rel="noopener">https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1074899/1/ComTec92OL.pdf</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Why Do Multi-Agent LLM Systems Fail? arXiv. 17 Mar 2025 (v3 26 Oct 2025). <a href="https://arxiv.org/abs/2503.13657" rel="noopener">https://arxiv.org/abs/2503.13657</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>ICA 100-40 / Portaria DECEA 2.094 (in Portuguese). DECEA. 18 Mar 2026. <a href="https://www.gov.br/defesa/pt-br/assuntos/aerolevantamento/arquivos/2026/ica-100-40_18_03_2026_-01_07_2026-vigencia.pdf" rel="noopener">https://www.gov.br/defesa/pt-br/assuntos/aerolevantamento/arquivos/2026/ica-100-40_18_03_2026_-01_07_2026-vigencia.pdf</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>RBAC 100, Amendment 00 (in Portuguese). ANAC. Jun 2026. <a href="https://pergamum.anac.gov.br/pergamum/vinculos/RBAC100EMD00.pdf" rel="noopener">https://pergamum.anac.gov.br/pergamum/vinculos/RBAC100EMD00.pdf</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Law 14.785 (in Portuguese). Presidency of the Republic. 27 Dec 2023. <a href="https://www.planalto.gov.br/CCIVIL_03/_Ato2023-2026/2023/Lei/L14785.htm" rel="noopener">https://www.planalto.gov.br/CCIVIL_03/_Ato2023-2026/2023/Lei/L14785.htm</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>A2A Rust SDK. a2aproject, GitHub. n.d. <a href="https://github.com/a2aproject/a2a-rs" rel="noopener">https://github.com/a2aproject/a2a-rs</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>OWASP Top 10 for Agentic Applications. OWASP GenAI Security Project. 9 Dec 2025. <a href="https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/" rel="noopener">https://genai.owasp.org/2025/12/09/owasp-top-10-for-agentic-applications-the-benchmark-for-agentic-security-in-the-age-of-autonomous-ai/</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Lee, Tiwari. Prompt Infection. arXiv. 9 Oct 2024. <a href="https://arxiv.org/abs/2410.07283v1" rel="noopener">https://arxiv.org/abs/2410.07283v1</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Lotfi, Rahman, Karim, Bertino. A2ABreak: Systematic Security Analysis of the A2A Protocol. arXiv. 11 Sep 2026 (v3 27 Oct 2026). <a href="https://arxiv.org/abs/2609.10871" rel="noopener">https://arxiv.org/abs/2609.10871</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Resolution 805 (in Portuguese). ANAC. 15 Jun 2026. <a href="https://pergamum.anac.gov.br/pergamum/vinculos/RA2026-0805.pdf" rel="noopener">https://pergamum.anac.gov.br/pergamum/vinculos/RA2026-0805.pdf</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Portaria MAPA 298 (copy hosted by ADERR) (in Portuguese). MAPA. Sep 2021. <a href="https://aderr.rr.gov.br/wp-content/uploads/2026/09/Portaria-298-MAPA.pdf" rel="noopener">https://aderr.rr.gov.br/wp-content/uploads/2026/09/Portaria-298-MAPA.pdf</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>MAPA registration for drone spraying (secondary blog) (in Portuguese). irlenmenezes.com.br. Oct 2026. <a href="https://irlenmenezes.com.br/registro-drone-mapa-sipeagro-pulverizacao-2026/" rel="noopener">https://irlenmenezes.com.br/registro-drone-mapa-sipeagro-pulverizacao-2026/</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Soares, R. M.; Schroder, E. P. Uso de drones agrícolas no Brasil (Documentos 474, in Portuguese). Embrapa Soja. May 2025. <a href="https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1175882/1/Doc-474.pdf" rel="noopener">https://www.infoteca.cnptia.embrapa.br/infoteca/bitstream/doc/1175882/1/Doc-474.pdf</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>EUDR application postponed to 30 December 2026. EY Tax News. 2026. <a href="https://taxnews.ey.com/news/2026-0237-eu-deforestation-regulation-application-postponed-to-30-december-2026" rel="noopener">https://taxnews.ey.com/news/2026-0237-eu-deforestation-regulation-application-postponed-to-30-december-2026</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>EU Deforestation Regulation: Commission publishes simplification package. Publication at hlc.com. 15 May 2026. <a href="https://www.hlc.com/en/publications/eu-deforestation-regulation-commission-publishes-simplification-package-ahead-of-december-2026" rel="noopener">https://www.hlc.com/en/publications/eu-deforestation-regulation-commission-publishes-simplification-package-ahead-of-december-2026</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Soy exporters leave deforestation agreement (in Portuguese). Agência Brasil. 5 Jan 2026. <a href="https://agenciabrasil.ebc.com.br/meio-ambiente/noticia/2026-01/exportadores-de-soja-deixam-acordo-sobre-desmatamento-na-amazonia" rel="noopener">https://agenciabrasil.ebc.com.br/meio-ambiente/noticia/2026-01/exportadores-de-soja-deixam-acordo-sobre-desmatamento-na-amazonia</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>STF validates Soy Moratorium and keeps state restrictions (in Portuguese). ConJur. 12 Aug 2026. <a href="https://conjur.com.br/2026-ago-12/stf-valida-moratoria-da-soja-e-mantem-restricoes-estaduais-a-incentivos/" rel="noopener">https://conjur.com.br/2026-ago-12/stf-valida-moratoria-da-soja-e-mantem-restricoes-estaduais-a-incentivos/</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>European Commission. EU Deforestation Regulation. n.d. <a href="https://environment.ec.europa.eu/topics/forests/eu-deforestation-regulation-eudr_en" rel="noopener">https://environment.ec.europa.eu/topics/forests/eu-deforestation-regulation-eudr_en</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>CBOT Rulebook Chapter 11, Soybean Futures. CME Group. n.d. <a href="https://www.cmegroup.com/rulebook/CBOT/II/11/11.pdf" rel="noopener">https://www.cmegroup.com/rulebook/CBOT/II/11/11.pdf</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>B3. Circular 056/2024-PRE, commodity futures contracts (in Portuguese). 2024. <a href="https://www.b3.com.br/data/files/0E/27/92/DE/758EE810C54843E8DC0D8AA8/OC%20056-2024%20PRE%20%20Contratos%20FE%20-%20Commodities%20(PT).pdf" rel="noopener">https://www.b3.com.br/data/files/0E/27/92/DE/758EE810C54843E8DC0D8AA8/OC%20056-2024%20PRE%20%20Contratos%20FE%20-%20Commodities%20(PT).pdf</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Circular 124/2021-PRE, Soybean FOB Santos futures (Platts) (in Portuguese). B3. 2021. <a href="https://www.b3.com.br/data/files/0F/B1/BC/61/CD08C710BD0885C7AC094EA8/OC%20124-2021%20PRE%20Lan%C3%A7amento%20do%20Contrato%20Futuro%20de%20Soja%20FOB%20Santos%20com%20Liquida%C3%A7%C3%A3o%20Financeira%20(Platts)%20%20(PT).pdf" rel="noopener">https://www.b3.com.br/data/files/0F/B1/BC/61/CD08C710BD0885C7AC094EA8/OC%20124-2021%20PRE%20Lan%C3%A7amento%20do%20Contrato%20Futuro%20de%20Soja%20FOB%20Santos%20com%20Liquida%C3%A7%C3%A3o%20Financeira%20(Platts)%20%20(PT).pdf</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Hull, J. C. Options, Futures, and Other Derivatives, 11th ed. Pearson. 2021. <a href="https://www.pearson.com/en-us/subject-catalog/p/marketing-management/P200000005938" rel="noopener">https://www.pearson.com/en-us/subject-catalog/p/marketing-management/P200000005938</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Harris, L. Trading and Exchanges. Oxford University Press. 2003. <a href="https://search.worldcat.org/oclc/49415674" rel="noopener">https://search.worldcat.org/oclc/49415674</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Soybean sales in Mato Grosso pass 50% of the 2026/27 crop, citing IMEA (in Portuguese). Folha Agrícola. 14 Dec 2026. <a href="https://folhaagricola.com.br/2026/12/14/vendas-de-soja-de-mt-estao-adiantadas-e-superam-50-da-safra-prevista-em-2026-27-diz-imea/" rel="noopener">https://folhaagricola.com.br/2026/12/14/vendas-de-soja-de-mt-estao-adiantadas-e-superam-50-da-safra-prevista-em-2026-27-diz-imea/</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Law 8.929 (CPR), consolidated (in Portuguese). Presidency of the Republic. 22 Aug 1994. <a href="https://www.planalto.gov.br/cciviL_03/LEIS/L8929.htm" rel="noopener">https://www.planalto.gov.br/cciviL_03/LEIS/L8929.htm</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>CPR stocks exceed R$600 billion, MAPA data (in Portuguese). Folha Agrícola. 16 Dec 2026. <a href="https://folhaagricola.com.br/2026/12/16/estoques-de-cpr-ultrapassam-r-600-bilhoes-em-novembro/" rel="noopener">https://folhaagricola.com.br/2026/12/16/estoques-de-cpr-ultrapassam-r-600-bilhoes-em-novembro/</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Government releases R$243.5 million for rural insurance (in Portuguese). AgFeed. Dec 2026. <a href="https://agfeed.com.br/economia/governo-libera-r-2435-milhoes-para-seguro-rural-mas-demanda-em-aberto-e-o-dobro/" rel="noopener">https://agfeed.com.br/economia/governo-libera-r-2435-milhoes-para-seguro-rural-mas-demanda-em-aberto-e-o-dobro/</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Law 13.709 (LGPD) (in Portuguese). Presidency of the Republic. 14 Aug 2018. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>ADAPT Standard documentation. AgGateway. n.d. <a href="https://adaptstandard.org/docs/" rel="noopener">https://adaptstandard.org/docs/</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>AEF Agricultural Interoperability Network (AgIN). AEF. n.d. <a href="https://www.aef-online.org/aef-ag-in/" rel="noopener">https://www.aef-online.org/aef-ag-in/</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>European Commission. Data Act, applicable from 12 September 2025. <a href="https://digital-strategy.ec.europa.eu/en/policies/data-act" rel="noopener">https://digital-strategy.ec.europa.eu/en/policies/data-act</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Geopolitechs. China CAC releases Global Cooperation Initiative on agent interconnection. July 2026. <a href="https://www.geopolitechs.org/p/chinas-cac-releases-global-cooperation" rel="noopener">https://www.geopolitechs.org/p/chinas-cac-releases-global-cooperation</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>AgriTechNZ. Agricultural data interoperability project. n.d. <a href="http://agritechnz.org.nz/projects/agricultural-data-interoperability/" rel="noopener">http://agritechnz.org.nz/projects/agricultural-data-interoperability/</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Agents in the Field · figures and Rust laboratory by xCoreng Technologies. Educational material, not investment advice.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
