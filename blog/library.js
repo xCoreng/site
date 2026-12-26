@@ -9,9 +9,9 @@
 
     const PER_GROUP = 3;
     const STEP = 12;
-    // "Popular" quick links: each one is a search query. The five with the most articles show.
+    // "Popular" quick links: each one is a search query. The seven with the most articles show.
     // Candidates are these subjects plus every technology in data-tech.
-    const QUICK = 5;
+    const QUICK = 7;
     const SUBJECTS = [['Machine learning', 'machine learning'], ['AI agents', 'agent'], ['Payments', 'payment']];
     const NOT_A_SUBJECT = ['Docker']; // how the labs run, not what an article is about
     const TIMES = { short: ['Under 45 min', (m) => m < 45], medium: ['45 to 60 min', (m) => m >= 45 && m <= 60], long: ['Over 60 min', (m) => m > 60] };
