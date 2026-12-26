@@ -1,4 +1,4 @@
-// xCoreng article library: search, filters, topic groups and reading paths
+// xCoreng article library: search, filters, topic groups and quick links
 // (progressive enhancement). Without JavaScript every article stays listed.
 // Each <li> in ul.article-list carries data-topic, data-tech ("A|B") and data-code (yes|no).
 (() => {
@@ -9,11 +9,11 @@
 
     const PER_GROUP = 3;
     const STEP = 12;
-    const PATHS = [
-        { id: 'agents', name: 'Build AI agents', slugs: ['rag-explained', 'ai-agent-protocols', 'ai-harness', 'ai-agent-design-patterns'] },
-        { id: 'llm', name: 'Inside an LLM', slugs: ['math-for-machine-learning', 'mathematics-of-transformers', 'how-llms-run-locally', 'kv-cache-paged-attention'] },
-        { id: 'graphs', name: 'Graphs with Neo4j', slugs: ['neo4j-in-practice', 'cypher-in-depth', 'neo4j-recommendations-fraud-graph-algorithms', 'neo4j-certification'] },
-    ];
+    // "Popular" quick links: each one is a search query. The five with the most articles show.
+    // Candidates are these subjects plus every technology in data-tech.
+    const QUICK = 5;
+    const SUBJECTS = [['Machine learning', 'machine learning'], ['AI agents', 'agent'], ['Payments', 'payment']];
+    const NOT_A_SUBJECT = ['Docker']; // how the labs run, not what an article is about
     const TIMES = { short: ['Under 45 min', (m) => m < 45], medium: ['45 to 60 min', (m) => m >= 45 && m <= 60], long: ['Over 60 min', (m) => m > 60] };
 
     const el = (tag, attrs = {}, ...kids) => {
@@ -47,7 +47,17 @@
     const topics = [...new Set(articles.map((a) => a.topic))].sort((a, b) => count((x) => x.topic === b) - count((x) => x.topic === a));
     const techs = [...new Set(articles.flatMap((a) => a.tech))].sort((a, b) => a.localeCompare(b));
 
-    const defaults = { q: '', topic: '', tech: '', time: '', code: '', sort: 'new', view: 'topics', path: '' };
+    const defaults = { q: '', topic: '', tech: '', time: '', code: '', sort: 'new', view: 'topics' };
+    // Every word of a query must start a word of the article ("rust" does not match "trust").
+    const wordStarts = (query) => fold(query).split(/\s+/).filter(Boolean)
+        .map((t) => new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
+    const hits = (a, query) => wordStarts(query).every((re) => re.test(a.text));
+    const quick = [...SUBJECTS, ...techs.filter((t) => t.length > 1 && !NOT_A_SUBJECT.includes(t)).map((t) => [t, fold(t)])]
+        .map(([label, q]) => ({ label, q, n: count((a) => hits(a, q)) }))
+        .filter((l) => l.n)
+        .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label))
+        .slice(0, QUICK);
+
     const fromUrl = () => {
         const p = new URLSearchParams(location.search);
         const s = {};
@@ -71,21 +81,21 @@
     const chips = el('div', { class: 'lib-chips', role: 'group', 'aria-label': 'Topic' },
         ...['', ...topics].map((t) => el('button', { type: 'button', 'data-topic': t }, el('span', {}, t || 'All'), el('b', {}))));
     const bar = el('div', { class: 'lib-bar' }, el('div', { class: 'lib-row' }, search, toggle, panel), chips);
-    const paths = el('div', { class: 'lib-paths' }, el('span', { class: 'lib-label' }, 'Start here'),
-        ...PATHS.map((p) => el('button', { type: 'button', 'data-path': p.id }, p.name)));
+    const links = el('div', { class: 'lib-quick', role: 'group', 'aria-label': 'Popular searches' },
+        el('span', { class: 'lib-label', 'aria-hidden': 'true' }, 'Popular'),
+        ...quick.map((l) => el('button', { type: 'button', 'data-q': l.q }, l.label, el('b', {}, String(l.n)))));
     const status = el('p', { class: 'lib-status', 'aria-live': 'polite' });
     const clear = el('button', { type: 'button', class: 'lib-link' }, 'Clear all');
     const views = el('div', { class: 'lib-views', role: 'group', 'aria-label': 'Grouping' },
         el('button', { type: 'button', 'data-view': 'topics' }, 'By topic'),
         el('button', { type: 'button', 'data-view': 'all' }, 'All, newest'));
-    controls.append(paths, bar, el('div', { class: 'lib-head' }, status, clear, views));
+    controls.append(links, bar, el('div', { class: 'lib-head' }, status, clear, views));
     list.hidden = true;
 
     // ---------- Rendering ----------
     const filtered = () => Boolean(state.q || state.topic || state.tech || state.time || state.code);
     const matches = (a, skip) => {
-        const terms = fold(state.q).split(/\s+/).filter(Boolean);
-        return terms.every((t) => a.text.includes(t))
+        return hits(a, state.q)
             && (skip === 'topic' || !state.topic || a.topic === state.topic)
             && (!state.tech || a.tech.includes(state.tech))
             && (!state.time || TIMES[state.time][1](a.minutes))
@@ -96,7 +106,6 @@
     const plural = (n) => `${n} article${n === 1 ? '' : 's'}`;
 
     const render = () => {
-        const path = PATHS.find((p) => p.id === state.path);
         if (search.value !== state.q) search.value = state.q;
         tech.value = state.tech;
         time.value = state.time;
@@ -104,26 +113,18 @@
         codeBox.checked = Boolean(state.code);
         chips.querySelectorAll('button').forEach((b) => {
             const t = b.dataset.topic;
-            b.setAttribute('aria-pressed', String(!path && state.topic === t));
+            b.setAttribute('aria-pressed', String(state.topic === t));
             b.querySelector('b').textContent = count((a) => matches(a, 'topic') && (!t || a.topic === t));
         });
-        paths.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(state.path === b.dataset.path)));
+        links.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(state.q === b.dataset.q)));
         const active = [state.tech, state.time, state.code].filter(Boolean).length + (state.sort !== 'new' ? 1 : 0);
         toggle.textContent = active ? `Filters (${active})` : 'Filters';
 
         view.replaceChildren();
-        const grouped = !path && !filtered() && state.sort === 'new' && state.view === 'topics';
-        views.hidden = Boolean(path) || filtered() || state.sort !== 'new';
+        const grouped = !filtered() && state.sort === 'new' && state.view === 'topics';
+        views.hidden = filtered() || state.sort !== 'new';
         views.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === state.view)));
-        clear.hidden = !(path || filtered() || state.sort !== 'new');
-
-        if (path) {
-            const items = path.slugs.map((s) => articles.find((a) => a.slug === s)).filter(Boolean);
-            const minutes = items.reduce((n, a) => n + a.minutes, 0);
-            status.textContent = `${path.name}: ${plural(items.length)} in reading order, about ${Math.round(minutes / 60)} hours`;
-            view.append(grid(items, { 'data-numbered': '' }));
-            return;
-        }
+        clear.hidden = !(filtered() || state.sort !== 'new');
 
         const result = articles.filter((a) => matches(a));
         if (state.sort === 'short') result.sort((a, b) => a.minutes - b.minutes);
@@ -163,21 +164,21 @@
         history[push ? 'pushState' : 'replaceState'](null, '', url);
         render();
     };
-    const reset = { q: '', topic: '', tech: '', time: '', code: '', sort: 'new', path: '' };
+    const reset = { q: '', topic: '', tech: '', time: '', code: '', sort: 'new' };
 
-    search.addEventListener('input', () => update({ q: search.value, path: '' }, false));
-    tech.addEventListener('change', () => update({ tech: tech.value, path: '' }));
-    time.addEventListener('change', () => update({ time: time.value, path: '' }));
-    sort.addEventListener('change', () => update({ sort: sort.value, path: '' }));
-    codeBox.addEventListener('change', () => update({ code: codeBox.checked ? '1' : '', path: '' }));
+    search.addEventListener('input', () => update({ q: search.value }, false));
+    tech.addEventListener('change', () => update({ tech: tech.value }));
+    time.addEventListener('change', () => update({ time: time.value }));
+    sort.addEventListener('change', () => update({ sort: sort.value }));
+    codeBox.addEventListener('change', () => update({ code: codeBox.checked ? '1' : '' }));
     toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(bar.classList.toggle('open'))));
     chips.addEventListener('click', (e) => {
         const b = e.target.closest('button');
-        if (b) update({ topic: b.dataset.topic, path: '' });
+        if (b) update({ topic: b.dataset.topic });
     });
-    paths.addEventListener('click', (e) => {
+    links.addEventListener('click', (e) => {
         const b = e.target.closest('button');
-        if (b) update({ ...reset, path: state.path === b.dataset.path ? '' : b.dataset.path });
+        if (b) update({ ...reset, q: state.q === b.dataset.q ? '' : b.dataset.q });
     });
     views.addEventListener('click', (e) => {
         const b = e.target.closest('button');
