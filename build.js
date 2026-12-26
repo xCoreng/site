@@ -64,7 +64,7 @@ if (fs.existsSync('./css')) {
 }
 
 // Copiar e otimizar HTML
-let htmlContent = fs.readFileSync('./index.html', 'utf8');
+let htmlContent = require('./tools/lab').renderHome(fs.readFileSync('./index.html', 'utf8'));
 // Remove espaços extras entre tags
 htmlContent = htmlContent.replace(/>\s+</g, '><').trim();
 fs.writeFileSync(path.join(distDir, 'index.html'), htmlContent);
@@ -98,6 +98,10 @@ if (fs.existsSync('./blog')) {
     // Barra de navegação fixa (Home / Articles / título) em todas as páginas de artigo.
     // Fonte única: tools/site-nav.js (também usada pelo server.js no preview local).
     const { injectSiteNav, isArticlePage } = require('./tools/site-nav');
+    const { readLibrary, injectContinue, normalizeTopics } = require('./tools/lab');
+    const listPage = path.join(distDir, 'blog', 'articles', 'index.html');
+    fs.writeFileSync(listPage, normalizeTopics(fs.readFileSync(listPage, 'utf8')));
+    const library = readLibrary();
     const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
         const p = path.join(dir, e.name);
         return e.isDirectory() ? walk(p) : [p];
@@ -105,7 +109,7 @@ if (fs.existsSync('./blog')) {
     let navCount = 0;
     walk(path.join(distDir, 'blog')).filter(isArticlePage).forEach((file) => {
         const html = fs.readFileSync(file, 'utf8');
-        const out = injectSiteNav(html);
+        const out = injectContinue(injectSiteNav(html), file, library);
         if (out !== html) { fs.writeFileSync(file, out); navCount++; }
     });
     console.log(`${colors.green}✓${colors.reset} Navegação do site aplicada a ${navCount} artigo(s)`);
