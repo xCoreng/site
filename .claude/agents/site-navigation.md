@@ -36,7 +36,7 @@ catalogue grows. The agent owns these components and keeps them consistent acros
 1. One `<li data-topic data-tech data-code>` per article in `ul.article-list`, newest first, card image `img/thumb.jpg`. `tools/check-articles.js` fails the build otherwise.
 2. Without JavaScript every article is listed.
 3. Default view: latest article, then up to 3 per topic with "See all". "All, newest" or any filter gives one flat list, 12 at a time with "Show more".
-4. "Popular" quick links: the 5 search queries with the most articles, among `SUBJECTS` and the technologies (not Docker). A query matches at the start of words.
+4. "Popular" quick links: the 7 search queries with the most articles, among `SUBJECTS` and the technologies (not Docker). A query matches at the start of words.
 5. Filters: search (title, summary, topic, technology; key `/`), topic chips with counts, technology, reading time, code or lab, sort.
 6. State in the URL (`q`, `topic`, `tech`, `time`, `code`, `sort`, `view`); back and forward work.
 7. Result count in an `aria-live` region; toggle buttons use `aria-pressed`; controls at least 40px high.
