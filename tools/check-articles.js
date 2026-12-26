@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const { isArticlePage } = require('./site-nav');
+const { TOPICS, LEGACY_TOPICS } = require('./lab');
 
 const BANNED_TOC = /^(summary|executive summary|key takeaways|author|about the author|glossary|references)$/i;
 
@@ -22,7 +23,6 @@ function checkArticle(file, html) {
 }
 
 // The library page (blog/library.js) groups and filters cards by these attributes.
-const TOPICS = ['AI agents', 'LLMs and machine learning', 'Data and graphs', 'Payments and trading', 'Systems and hardware'];
 function checkList(html) {
     const errors = [];
     const list = html.match(/<ul class="article-list">([\s\S]*?)<\/ul>/);
@@ -30,7 +30,8 @@ function checkList(html) {
     (list[1].match(/<li\b[\s\S]*?<\/li>/g) || []).forEach((li) => {
         const href = (li.match(/href="([^"]+)"/) || [])[1];
         const topic = (li.match(/data-topic="([^"]*)"/) || [])[1];
-        if (!TOPICS.includes(topic)) errors.push(`${href}: data-topic must be one of ${TOPICS.join(', ')}`);
+        if (LEGACY_TOPICS[topic]) console.log(`  ⚠ ${href}: old topic "${topic}", published as "${LEGACY_TOPICS[topic]}"`);
+        else if (!TOPICS.includes(topic)) errors.push(`${href}: data-topic must be one of ${TOPICS.join(', ')}`);
         if (!/data-tech="/.test(li)) errors.push(`${href}: missing data-tech (may be empty)`);
         if (!/data-code="(yes|no)"/.test(li)) errors.push(`${href}: data-code must be yes or no`);
         const thumb = (li.match(/<img src="([^"]+)"/) || [])[1];

@@ -36,6 +36,7 @@
         const h2 = body.querySelector('h2').textContent;
         return {
             li, order, topic, tech,
+            series: li.dataset.series || '',
             code: li.dataset.code === 'yes',
             minutes: parseInt((meta.textContent.match(/(\d+) min/) || [])[1], 10) || 0,
             slug: li.querySelector('a').getAttribute('href').split('/').filter(Boolean).pop(),
@@ -47,7 +48,7 @@
     const topics = [...new Set(articles.map((a) => a.topic))].sort((a, b) => count((x) => x.topic === b) - count((x) => x.topic === a));
     const techs = [...new Set(articles.flatMap((a) => a.tech))].sort((a, b) => a.localeCompare(b));
 
-    const defaults = { q: '', topic: '', tech: '', time: '', code: '', sort: 'new', view: 'topics' };
+    const defaults = { q: '', topic: '', tech: '', time: '', code: '', series: '', sort: 'new', view: 'topics' };
     // Every word of a query must start a word of the article ("rust" does not match "trust").
     const wordStarts = (query) => fold(query).split(/\s+/).filter(Boolean)
         .map((t) => new RegExp(`(^|[^a-z0-9])${t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`));
@@ -63,6 +64,8 @@
         const s = {};
         Object.keys(defaults).forEach((k) => { s[k] = p.get(k) || defaults[k]; });
         if (!TIMES[s.time]) s.time = '';
+        // Links shared before the topics were renamed.
+        s.topic = { 'LLMs and machine learning': 'Artificial intelligence', 'Data and graphs': 'Technology', 'Systems and hardware': 'Technology', 'Payments and trading': 'Financial markets' }[s.topic] || s.topic;
         return s;
     };
     let state = fromUrl();
@@ -93,13 +96,14 @@
     list.hidden = true;
 
     // ---------- Rendering ----------
-    const filtered = () => Boolean(state.q || state.topic || state.tech || state.time || state.code);
+    const filtered = () => Boolean(state.q || state.topic || state.tech || state.time || state.code || state.series);
     const matches = (a, skip) => {
         return hits(a, state.q)
             && (skip === 'topic' || !state.topic || a.topic === state.topic)
             && (!state.tech || a.tech.includes(state.tech))
             && (!state.time || TIMES[state.time][1](a.minutes))
-            && (!state.code || a.code);
+            && (!state.code || a.code)
+            && (!state.series || a.series === state.series);
     };
     const card = (a) => a.li.cloneNode(true);
     const grid = (items, attrs = {}) => el('ul', { class: 'lib-grid', ...attrs }, ...items.map(card));
@@ -129,7 +133,7 @@
         const result = articles.filter((a) => matches(a));
         if (state.sort === 'short') result.sort((a, b) => a.minutes - b.minutes);
         else if (state.sort === 'long') result.sort((a, b) => b.minutes - a.minutes);
-        status.textContent = plural(result.length);
+        status.textContent = plural(result.length) + (state.series ? ` in the ${state.series} series` : '');
 
         if (grouped) {
             const newest = articles[0];
@@ -164,7 +168,7 @@
         history[push ? 'pushState' : 'replaceState'](null, '', url);
         render();
     };
-    const reset = { q: '', topic: '', tech: '', time: '', code: '', sort: 'new' };
+    const reset = { q: '', topic: '', tech: '', time: '', code: '', series: '', sort: 'new' };
 
     search.addEventListener('input', () => update({ q: search.value }, false));
     tech.addEventListener('change', () => update({ tech: tech.value }));
