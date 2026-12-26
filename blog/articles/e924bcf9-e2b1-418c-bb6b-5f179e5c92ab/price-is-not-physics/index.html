@@ -1,0 +1,711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Price Is Not Physics: First Principles Thinking for Engineers and Markets</title>
+<meta name="description" content="An xCoreng Technologies paper on first principles thinking: telling prices from physical limits, with worked cases on battery packs, rockets, network latency, futures pricing and order systems, and where not to use the method.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="An xCoreng Technologies paper on first principles thinking: telling prices from physical limits, with worked cases on battery packs, rockets, network latency, futures pricing and order systems, and where not to use the method. Includes 10 figures, a Python calculation and 48 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/e924bcf9-e2b1-418c-bb6b-5f179e5c92ab/price-is-not-physics/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Price Is Not Physics: First Principles Thinking for Engineers and Markets">
+<meta property="og:description" content="An xCoreng Technologies paper on first principles thinking: telling prices from physical limits, with worked cases on battery packs, rockets, network latency, futures pricing and order systems, and where not to use the method.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/e924bcf9-e2b1-418c-bb6b-5f179e5c92ab/price-is-not-physics/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/e924bcf9-e2b1-418c-bb6b-5f179e5c92ab/price-is-not-physics/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/e924bcf9-e2b1-418c-bb6b-5f179e5c92ab/price-is-not-physics/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Price Is Not Physics: First Principles Thinking for Engineers and Markets">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Price Is Not Physics: First Principles Thinking for Engineers and Markets">
+<meta name="twitter:description" content="An xCoreng Technologies paper on first principles thinking: telling prices from physical limits, with worked cases on battery packs, rockets, network latency, futures pricing and order systems, and where not to use the method.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/e924bcf9-e2b1-418c-bb6b-5f179e5c92ab/price-is-not-physics/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D illustration of a tall red price column taken apart into small blocks and rebuilt, beside the title Price Is Not Physics and four statistics panels" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Price Is Not Physics<span class="sub">First Principles Thinking for Engineers and Markets</span></h1>
+      <p>What a price tells you, what a law of nature tells you, and how to keep the two apart when you design systems, budgets and trades.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 38 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-reasoning-by-analogy-and-what-it-costs">Analogy</a><a href="#2-what-a-first-principle-is">Principle</a><a href="#3-facts-assumptions-and-the-origin-of-each-limit">Limits</a><a href="#4-the-method-in-three-moves">Method</a><a href="#5-the-battery-pack-revisited">Battery</a><a href="#6-the-rocket-and-what-a-ratio-leaves-out">Rocket</a><a href="#7-latency-from-physics">Latency</a><a href="#8-markets-where-first-principles-are-right-and-the-price-disagrees">Markets</a><a href="#9-the-algorithm-applied-to-an-order-system">Algorithm</a><a href="#10-when-not-to-use-it">Judgement</a><a href="#conclusion">Conclusion</a></div></nav>
+<main>
+<article>
+<p class="lead">A quoted price records what somebody will pay or accept today. It does not record what the thing must cost. Engineers confuse the two when they treat a vendor quotation, a latency figure or a rule inherited from an old system as a property of the universe. Markets teach the opposite error, the belief that a relation proved on paper must hold on the screen. This article sets out a plain method for separating what is fixed from what is merely current, and applies it to batteries, rockets, network latency, futures pricing and order systems, including the places where the method should not be used.</p>
+<h2 id="1-reasoning-by-analogy-and-what-it-costs">1. Reasoning by analogy, and what it costs</h2>
+<p>The last system used a message queue, so this one will. A competitor quotes a certain response time, so that becomes the target. The broker next door charges a certain fee, so ours must be close to it. Most engineering decisions are made this way, by resemblance, and none of that is foolish. Resemblance is fast, it carries the experience of people who have already paid for their mistakes, and on an ordinary day it is right often enough to be the sensible default.</p>
+<p>The cost appears when the thing being copied was shaped by conditions that no longer apply. A batch window exists because a mainframe once needed the night to itself. A desk reconciles positions at the end of the day because settlement used to be slow. Each was a good answer to a question that may have changed, and analogy copies the answer without carrying the question along.</p>
+<p>Elon Musk, in an interview with Kevin Rose in 2012, said that it is "mentally easier to reason by analogy rather than from first principles" <a class="cite" href="#ref-1">[1]</a>. He used the arrival of the car to make the point: people accustomed to horses could list many reasons to keep them <a class="cite" href="#ref-1">[1]</a>. Such reasons are drawn from the world as it is, and say little about what an engine could become.</p>
+<p>The second cost is harder to see, because an analogy brings a price with it. When a team says that a data platform of a given size costs a given amount per month, the figure usually arrives from a comparable company, a vendor proposal or last year's budget. It then anchors every later discussion. People negotiate a discount of a tenth and feel that they have done well, without ever having asked what the storage, the compute, the network and the labour would cost if each were counted separately. The anchored number may well be fair. The trouble is that nobody knows.</p>
+<p>Anyone who has built a replacement order gateway will recognise the pattern. The firm often carries the retry logic and the recovery procedure across intact, including workarounds for a venue fault fixed long ago. The code is correct with respect to the old system, so review passes it.</p>
+<p>We do not want to oversell the remedy, since the opposite mistake is just as real. A young engineer who reasons everything from scratch will rediscover, expensively, why clocks drift, why networks reorder packets and why exchanges reject duplicate identifiers. The useful skill is to know which of the two modes a decision deserves. A choice that is cheap to reverse, well covered by experience and close to what others do can be made by analogy. A choice that is expensive, hard to reverse or dependent on a number nobody has checked deserves to be taken apart.</p>
+<figure id="fig-analogy"><img src="img/analogy.jpg" alt="Reasoning by analogy copies an answer; reasoning from first principles rebuilds it from the question. Both have a proper use." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Reasoning by analogy copies an answer; reasoning from first principles rebuilds it from the question. Both have a proper use.</figcaption></figure>
+
+<h2 id="2-what-a-first-principle-is">2. What a first principle is</h2>
+<p>The idea is far older than any technology company. Aristotle, listing the senses of the word "beginning" in Book V of the Metaphysics, gathered them under one idea: in the translation by W. D. Ross, the "first point from which a thing either is or comes to be" or is known <a class="cite" href="#ref-2">[2]</a>. Two features of that sentence matter to an engineer. A beginning can be a beginning of existence, of change or of knowledge. And it is first relative to something: it is the point from which the rest follows, inside the matter under study.</p>
+<p>Descartes, in 1637, turned the concern into a procedure. The first of the four rules in the second part of the Discourse on Method is "never to accept anything for true" that he did not clearly know to be so <a class="cite" href="#ref-3">[3]</a>. The other three ask the reader to divide each difficulty into as many parts as possible, to proceed in order from the simplest objects to the more complex, and to review so thoroughly that nothing is left out <a class="cite" href="#ref-3">[3]</a>. Read today, those four rules look like the agenda of a decent design review, one that distrusts, decomposes, builds up in order and checks that nothing was missed.</p>
+<p>Physics gives the term its strictest sense. A calculation is called first principles, or ab initio, when it starts from established laws of nature without extra assumptions or fitted models <a class="cite" href="#ref-4">[4]</a>. A materials scientist who computes a property from quantum mechanics is doing this. A scientist who fits a curve to measurements and extrapolates is doing something else, which may well be more accurate for the purpose at hand. The strict sense is useful because it sets a standard that business use of the phrase rarely meets.</p>
+<p>Musk's version, taken from the 2012 interview and not from later retellings, is looser and more practical. He described first principles as "kind of a physics way of looking at the world" <a class="cite" href="#ref-1">[1]</a>. The method, as he explained it, is to boil a question down to the most fundamental truths one can find and then reason upward from them, and he added that doing so "takes a lot more mental energy" than copying <a class="cite" href="#ref-1">[1]</a>. In a Wired interview the same year, reproduced in a later repost that we relied on because we could not read the original, he again set reasoning from first principles against reasoning by analogy and credited physics with teaching the habit <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>These uses differ greatly in rigour, and we think the difference matters. A theorem rests on stated axioms and a physical calculation on severely tested laws, while a business analysis mixes a few physical facts with many observed prices, several legal duties and a great many habits. Calling the result first principles upgrades none of those ingredients.</p>
+<p>We therefore work with a modest definition. A first principle, for our purpose, is a statement that the current analysis does not need to derive from anything else and that the analyst can defend with evidence appropriate to its kind. The speed of light qualifies. So does a clause in a regulation, within its jurisdiction and while it stands. The sentence "this is how the industry does it" does not qualify, although it may well be a clue that something underneath does.</p>
+<p>One consequence is easy to miss. Principles are local, because the analyst chooses where to stop digging. A network engineer can treat the refractive index of a fibre as given. A fibre manufacturer cannot, since changing it is part of the job, and hollow designs exist precisely to move light through something other than solid glass. Stopping is legitimate when going deeper would not change the decision, and it should be stated, because an unstated stopping point is exactly where an inherited assumption likes to hide.</p>
+<h2 id="3-facts-assumptions-and-the-origin-of-each-limit">3. Facts, assumptions and the origin of each limit</h2>
+<p>Ask a team why something cannot be done and the answers come in the same grammatical form. It is not possible to get under that latency. We cannot send the order without that check. The exchange does not allow it. We never deploy on that day. All four sound like walls, yet they are built of very different materials.</p>
+<p>Our habit is to sort every limit into one of four kinds according to where it comes from. This is our own working framework and not an established taxonomy. A physical limit follows from the laws of nature and the geometry of the problem. A regulatory limit follows from law or from the rules of a supervisor. A contractual limit follows from an agreement that the parties could, in principle, renegotiate: a venue subscription, a cloud commitment, a service level. A habitual limit follows from nothing more than the way things have been done.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Kind of limit</th>
+<th>Example from trading technology</th>
+<th>How to test it</th>
+<th>Who can move it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Physical</td>
+<td>Light in optical fibre takes a minimum time per kilometre <a class="cite" href="#ref-6">[6]</a></td>
+<td>Calculate it</td>
+<td>Nobody, although the path and medium can change</td>
+</tr>
+<tr>
+<td>Regulatory</td>
+<td>A broker must apply pre-trade controls to client orders <a class="cite" href="#ref-7">[7]</a></td>
+<td>Read the current text</td>
+<td>The regulator or legislator</td>
+</tr>
+<tr>
+<td>Contractual</td>
+<td>A venue caps the message rate of a session</td>
+<td>Read the agreement</td>
+<td>The counterparties</td>
+</tr>
+<tr>
+<td>Habitual</td>
+<td>Releases happen only at the weekend</td>
+<td>Ask who decided and why</td>
+<td>The team</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-facts"><img src="img/facts.jpg" alt="Four origins of a limit, how to test each and who can move it. Our own working framework." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Four origins of a limit, how to test each and who can move it. Our own working framework <a class="cite" href="#ref-6">[6]</a> <a class="cite" href="#ref-7">[7]</a>.</figcaption></figure>
+
+<p>A physical limit is a design input. Arguing with it wastes time, but it is often narrower than people think: the speed of light bounds a signal along a path, and says nothing about whether the path must be that one. A regulatory limit is binding and must be read in the original, because what survives in a team's memory is usually a paraphrase of a paraphrase, sometimes stricter than the text and sometimes looser. A contractual limit, in our view, is a price wearing the costume of a rule. A habitual limit is the cheapest to remove and, curiously, the one most fiercely defended, since it is tied to how people see their own competence.</p>
+<p>Assumptions are a different object from limits. An assumption is a statement treated as true without having been checked for the case at hand. Some are excellent. A capacity plan may assume that peak message rates will be a multiple of the average, and it has to assume something. The trouble begins when the assumption loses its label. After two meetings it is a figure in a slide, after two quarters it is a requirement, and after two years nobody remembers that it was a guess.</p>
+<p>Facts age too. A measured round trip belongs to a route on a date, and a regulation stands until it is amended. So each entry in an honest analysis carries its kind, its source and its date beside the number, and whoever reopens the question can see which entries may have expired.</p>
+<p>The sorting pays off on a claim heard on many desks: "We need the risk check to add no latency." Taken apart, the sentence contains a physical statement (a check that executes must take some time), a regulatory one (certain checks are required before an order reaches the market <a class="cite" href="#ref-7">[7]</a>), a contractual one (a client may have been promised a response figure) and a habit (the check has always run in a separate process). The demand for zero is impossible on the first count. The separate process, which may account for most of the delay, is open to change. The requirement that the check exist is not.</p>
+<p>None of the four labels says how important a limit is, only where it comes from. A habit can protect the firm (a second person reading every production change is one), and a regulation can be obsolete in spirit while binding in law. Classify first, and decide what to do afterwards.</p>
+<h2 id="4-the-method-in-three-moves">4. The method, in three moves</h2>
+<p>The whole method fits on one page. It has three moves, it compresses ideas that are much older, and it claims no novelty.</p>
+<p>The first move is to state the question in terms of an outcome, with a unit. "Modernise the gateway" cannot be decomposed. "Acknowledge a client order within a stated time at the ninety-ninth percentile, at a stated cost per month" can. If the unit cannot be named, the work has not started, and the hours that follow will be spent comparing tastes.</p>
+<p>The second move is to decompose the outcome until each part is either a measured fact, a calculable quantity, a binding rule or a named assumption. For a cost, the parts are quantities multiplied by unit prices. For a delay, they are stages that add. For a risk, they are events, their triggers and the controls between them. Decomposition is finished when further splitting would not change what anyone does.</p>
+<p>The third move is to rebuild from the parts and compare the result with the figure that started the discussion. The gap between the two is the finding. A rebuilt cost far below the quotation says that there is margin, waste, risk transfer or something that the decomposition forgot. A rebuilt delay far below the measurement says that the time is going somewhere that has not been modelled. In neither case does the gap say which. It is a list of questions, ranked by size.</p>
+<p>The second move is where people stall, because assumptions do not announce themselves. We flush them out with five questions, in our own wording.</p>
+<p>The first is the bluntest: who would be surprised if this were false? If the honest answer is nobody in particular, the statement is probably inherited. A requirement that matters has someone who would notice its absence.</p>
+<p>Next, ask what was true when the matter was first decided. Hardware, message volumes, regulation and headcount are usually what has moved since, and when the original conditions are gone, the decision deserves a fresh look even if it turns out to survive.</p>
+<p>Then price the thing at the level of its ingredients, which works for money, time and people alike: a monthly invoice becomes gigabytes and core hours, and a four second report becomes queries, network trips and rendering.</p>
+<p>The fourth question splits almost every engineering figure: which part of this number is a law, and which part is a price? The answer is rarely all one or all the other.</p>
+<p>Finally, what observation would change our mind, and can we make it cheaply? An assumption that can be tested in an afternoon should not be debated for a week.</p>
+<figure id="fig-moves"><img src="img/moves.jpg" alt="The method in three moves, with five questions that expose assumptions." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> The method in three moves, with five questions that expose assumptions.</figcaption></figure>
+
+<p>Suppose a team is told that keeping a year of market data is too expensive. Decomposing the claim means asking for messages per day, bytes per message, compression, number of copies, storage price by access tier and operating labour, each measured, read from a price list or marked as a guess. If the rebuilt figure agrees with the discouraging one, the matter closes with better evidence. If it does not, the gap may turn out to be redundant copies on the fastest tier that nobody remembers requesting.</p>
+<p>The catch is that the method consumes the attention of senior people, usually the scarcest resource in the room, and applied to every choice it would stop the organisation. Section 10 gives the test for where to spend it.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Write the decomposition as a small table in the design document, with one row per part and columns for value, kind, source and date. A reviewer can then attack a single row instead of the whole argument, and a successor can update one row without redoing the work.</p></aside>
+<h2 id="5-the-battery-pack-revisited">5. The battery pack, revisited</h2>
+<p>The modern example that people cite most is a battery. In the 2012 interview with Kevin Rose, Musk described a sceptic who would say that battery packs had historically cost about US$600 per kilowatt hour and would always be expensive <a class="cite" href="#ref-1">[1]</a>. His answer was to list the constituents, among them cobalt, nickel, aluminium, carbon, polymers and a steel can, to price them as commodities and to arrive at about US$80 per kilowatt hour <a class="cite" href="#ref-1">[1]</a>. The figure of 600 was the sceptic's historical price inside a thought experiment, not a measured survey of the 2012 market, and 80 referred to raw materials, not to a finished pack.</p>
+<p>The ratio between the two is 7.5 (our arithmetic). It is the space in which manufacturing, design and scale have to work. The argument was never that a pack could be sold at 80. It was that nothing in the chemistry required it to stay at 600.</p>
+<p>Fourteen years later there is something to compare that with. BloombergNEF reported in December 2026 a volume-weighted average pack price of US$117 per kilowatt hour <a class="cite" href="#ref-8">[8]</a>. That average rose 5 per cent in real terms over the previous year, only the second annual rise since 2010 <a class="cite" href="#ref-8">[8]</a>. A reader who carries the sentence "battery prices keep falling" should revise it. Press coverage of the same survey gives the 2025 figure as US$108, the 2026 average cell price as US$80, up 5 per cent, and the average cell using lithium iron phosphate (LFP) as US$58, and lists storage demand, metal costs, changes in Chinese policy and United States tariffs as causes <a class="cite" href="#ref-9">[9]</a>. The same survey expects prices to fall again in 2027 <a class="cite" href="#ref-8">[8]</a>, to a forecast of US$112 <a class="cite" href="#ref-9">[9]</a>.</p>
+<p>The reappearance of the number 80 invites a mistake. The 2012 figure of 80 was a sum of materials. The 2026 figure of 80 is the average price of a manufactured cell. They describe different objects, in different years, with a different mix of chemistries, and in money of different purchasing power, since we have not adjusted for inflation. Matching digits prove nothing. What can be said is that the lowest LFP cell price reported in China for 2026 was US$38 <a class="cite" href="#ref-9">[9]</a>, a finished product selling for less than the old estimate of raw ingredients for a different chemistry.</p>
+<p>A closer comparison for the materials comes from Argonne National Laboratory, whose 2026 cost model gives a pack cost of about US$96 per kilowatt hour for both a nickel manganese cobalt (NMC) design and an LFP design, at an assumed 200,000 packs a year <a class="cite" href="#ref-10">[10]</a>. In that model materials including overhead account for 61.7 per cent of the NMC pack cost and 56.7 per cent of the LFP pack cost <a class="cite" href="#ref-10">[10]</a>. Divided by pack energy, that is about US$59 per kilowatt hour for NMC and US$54 for LFP (our arithmetic from the Argonne figures). This is the best estimate of a material cost that we found. It is a modelled cost at current prices. It sits below the BloombergNEF average chiefly because it counts materials only; it is also a model and not a market price, and it is not a physical floor.</p>
+<figure id="fig-battery"><img src="img/battery.jpg" alt="Battery figures of 2012 and 2026. Different objects, chemistries and years; not adjusted for inflation." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Battery figures of 2012 and 2026. Different objects, chemistries and years; not adjusted for inflation <a class="cite" href="#ref-1">[1]</a> <a class="cite" href="#ref-8">[8]</a> <a class="cite" href="#ref-9">[9]</a> <a class="cite" href="#ref-10">[10]</a>.</figcaption></figure>
+
+<p>That last point is, to us, the real lesson of the revisit. A materials sum depends on which materials are chosen, how much of each the design needs per unit of energy and what each costs on the day. All three move. The International Energy Agency reports that cathode active material makes up 40 to 50 per cent of NMC cell cost and 25 to 30 per cent for LFP, on Chinese figures for 2024, and that lithium in early 2026 cost more than double what it did a year earlier while remaining about 70 per cent below its 2022 peak <a class="cite" href="#ref-11">[11]</a>. A floor that rises and falls with a commodity market is a price. The 2012 estimate was a useful argument against treating 600 as permanent. It would have been a poor argument for treating 80 as the limit, and the modelled materials figure now stands below it, subject to the differences of basis just described.</p>
+<p>The ratio today between the market pack average and the modelled NMC materials figure is 117 to 59, or about 2.0 (our arithmetic), against 7.5 for the 2012 pair. The two ratios use different bases and should be read as an indication that much of the easy distance has been covered, not as a measurement.</p>
+<h3 id="how-fast-does-distance-close">How fast does distance close?</h3>
+<p>Decomposition says how far a price could travel and nothing about how fast it will get there. To estimate the pace, engineers borrow an empirical regularity. T. P. Wright reported in 1936 that in aircraft production the labour needed per aircraft fell by about 20 per cent with each doubling of cumulative output, a result we read only in a secondary summary and which concerned labour, not battery prices <a class="cite" href="#ref-12">[12]</a>. A study of 62 technologies later compared several such laws and concluded that "Wright's law produces the best forecasts, but Moore's law is not far behind" <a class="cite" href="#ref-13">[13]</a>. For lithium-ion cells, one study finds that the real price per kilowatt hour of capacity fell about 97 per cent after 1991 <a class="cite" href="#ref-14">[14]</a>. The December 2026 survey puts the fall in pack prices since 2010 at 92 per cent in real terms, with a learning rate of 17 per cent, one point lower than before <a class="cite" href="#ref-9">[9]</a>.</p>
+<p>The arithmetic of a learning rate is short.</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 5 lines</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="k">from</span> math <span class="k">import</span> log
+
+<span class="k">def</span> <span class="f">doublings</span>(p_from, p_to, learning_rate):
+    <span class="s">"""Wright's law: price falls by learning_rate per doubling of cumulative output."""</span>
+    <span class="k">return</span> <span class="f">log</span>(p_to / p_from) / <span class="f">log</span>(<span class="n">1</span> - learning_rate)</code></pre></div>
+<p>At a 17 per cent rate, going from 117 to 59.4 would take 3.64 doublings, or about twelve times the cumulative output to date (our arithmetic). This is an illustration and not a forecast. It applies a rate fitted on the whole pack to a target that is itself a moving materials figure, and the only two annual increases since 2010 show how far a single year can depart from the curve.</p>
+<figure id="fig-wright"><img src="img/wright.jpg" alt="Illustration of a 17 per cent learning rate applied from the 2026 pack average to the modelled NMC materials cost. Not a forecast." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Illustration of a 17 per cent learning rate applied from the 2026 pack average to the modelled NMC materials cost. Not a forecast <a class="cite" href="#ref-8">[8]</a> <a class="cite" href="#ref-9">[9]</a> <a class="cite" href="#ref-10">[10]</a>.</figcaption></figure>
+
+<aside class="note prac"><span class="nl">In practice</span><p>A decomposition of cost tells you whether a supplier price has room to fall. A learning curve suggests how quickly it might, if volume keeps growing. A contract signed this year is governed by neither: it is exposed to commodity prices, tariffs and the capacity of one supplier. Budget on the quotation and use the other two to shape the term and the renegotiation clause.</p></aside>
+<h2 id="6-the-rocket-and-what-a-ratio-leaves-out">6. The rocket, and what a ratio leaves out</h2>
+<p>The second famous example is a rocket. In the Wired interview, as reproduced in the repost we used, Musk asked what a rocket is made of, named aerospace-grade aluminium alloys with some titanium, copper and carbon fibre, and put the value of those materials at around 2 per cent of the typical price of a rocket <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>The sentence deserves to be read exactly. It gives materials as a share of a typical market price. It is not the cost of any particular company, it does not imply a margin of 98 per cent and it is not an achievable price. The distance between the materials and the product contains engines and the manufacture of thousands of parts, skilled labour, tooling, test stands, launch range services, insurance against failure, research and development, the cost of capital and fixed costs spread over however few flights take place each year. That list is our own analysis. The ratio shows where to look, not what will be found.</p>
+<p>What has happened to launch prices since is better documented, within limits. A NASA Ames paper from 2018 puts the cost of reaching low Earth orbit on the Space Shuttle at US$54,500 per kilogram, on Falcon 9 at US$2,720 and the historical average from 1970 to 2000 at about US$18,500 <a class="cite" href="#ref-15">[15]</a>. The Shuttle figure is not adjusted for inflation, and a companion paper by the same author gives a different one <a class="cite" href="#ref-15">[15]</a>. We use a single paper's figure and note that the other exists. The ratio of Shuttle to Falcon 9 is about 20 (our arithmetic).</p>
+<p>The Falcon 9 figure in that paper rests on a list price of US$62 million and an expendable payload of 22,800 kilograms <a class="cite" href="#ref-15">[15]</a>. By 2026 the list price had reached US$74 million, with a payload of 22,800 kilograms when the booster is expended and 17,500 kilograms when it lands on a drone ship <a class="cite" href="#ref-16">[16]</a>. Dividing the new price by the expendable payload gives about US$3,250 per kilogram, and dividing it by the recovery payload gives about US$4,230 (our arithmetic). The first of these mixes a price for a flight that reuses hardware with a payload for a flight that does not. Neither is a cost. Published estimates from 2024 put the internal cost of a flight between US$15 million and US$28 million <a class="cite" href="#ref-16">[16]</a>, and they are estimates by outsiders.</p>
+<figure id="fig-rocket"><img src="img/rocket.jpg" alt="Cost or price per kilogram to low Earth orbit, on differing bases, and what a materials ratio leaves out." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Cost or price per kilogram to low Earth orbit, on differing bases, and what a materials ratio leaves out <a class="cite" href="#ref-15">[15]</a> <a class="cite" href="#ref-16">[16]</a> <a class="cite" href="#ref-5">[5]</a>.</figcaption></figure>
+
+<p>Anyone who likes to use this example in a meeting should keep its limits in mind. The improvement came from a long engineering programme with failures along the way; the decomposition gave a reason to attempt it and did none of the work, and one booster had reached 37 flights by December 2026 <a class="cite" href="#ref-16">[16]</a>. A list price reflects competition and demand as well as cost. Cost per kilogram also depends on the orbit, the recovery mode and how full the vehicle flies.</p>
+<p>Software teams have their own version of the two per cent, and we have sympathy for whoever has to answer it. The servers for a system may be a small part of its annual cost, and someone will point this out as proof of waste. Sometimes it is. Often the remainder is people who keep the system running, licences, market data, connectivity, audit and the standby capacity that is idle by design. The honest use of the ratio is to ask for the breakdown of the rest of the cost, one row at a time.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>A materials ratio is most persuasive to the people who know least about the product. Before repeating one, list what it omits and ask someone who has built the thing to add to the list.</p></aside>
+<h2 id="7-latency-from-physics">7. Latency from physics</h2>
+<p>An order that leaves a server in Brazil for Chicago cannot arrive sooner than light allows. Latency is where first principles are least ambiguous, because part of the answer really is a law of nature. The speed of light in vacuum is exactly 299,792,458 metres per second <a class="cite" href="#ref-17">[17]</a>. In optical fibre light travels more slowly by a factor called the group index, which for one widely used single-mode fibre is 1.4682 at a wavelength of 1550 nanometres <a class="cite" href="#ref-6">[6]</a>. That gives about 204,000 kilometres per second, or 4.90 microseconds for each kilometre in one direction (our arithmetic).</p>
+<h3 id="distances-from-sao-paulo">Distances from São Paulo</h3>
+<p>B3 runs its main data centre in Santana de Parnaíba, in São Paulo state <a class="cite" href="#ref-18">[18]</a>. Using approximate coordinates and a spherical Earth, the great circle distance from there to Aurora, Illinois, where CME hosts its colocation <a class="cite" href="#ref-19">[19]</a>, is about 8,408 kilometres. To Carteret, New Jersey, taken here as the Nasdaq site, it is about 7,659 kilometres (both our arithmetic). The corresponding one-way floors along the surface of the Earth are shown below, all our arithmetic.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Distance (km)</th>
+<th>One way, vacuum</th>
+<th>One way, fibre</th>
+<th>Round trip, fibre</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B3 to Aurora</td>
+<td>8,408</td>
+<td>28.0 ms</td>
+<td>41.2 ms</td>
+<td>82.4 ms</td>
+</tr>
+<tr>
+<td>B3 to Carteret</td>
+<td>7,659</td>
+<td>25.5 ms</td>
+<td>37.5 ms</td>
+<td>75.0 ms</td>
+</tr>
+<tr>
+<td>Aurora to Carteret</td>
+<td>1,179</td>
+<td>3.93 ms</td>
+<td>5.77 ms</td>
+<td>11.5 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>No cable follows the great circle, and the history of one route shows what that costs. A study of the Chicago to New York corridor gives the same 1,179 kilometres and vacuum minimum of 3.93 milliseconds, and reports one-way fibre times of 7.25 to 7.95 milliseconds before 2010, about 6.65 and later 6.55 milliseconds on a straighter route built in 2010, and about 4.2 to 5.2 milliseconds by microwave <a class="cite" href="#ref-20">[20]</a>. That corridor is a compact demonstration of the method. The physical floor stayed where it was. The route changed, then the medium changed, and each time the measurement moved toward the floor.</p>
+<p>For Brazil we have one published measurement. In November 2017 Seaborn Networks announced a measured round trip of 105.05 milliseconds between Carteret and B3 over its Seabras-1 submarine cable system <a class="cite" href="#ref-21">[21]</a>. Against the ideal fibre figure of 75.0 milliseconds, that is a ratio of 1.40 (our arithmetic). The difference is route and equipment, not a property of the distance between the two cities. The figure is a 2017 round trip and should not be quoted as a current one, nor halved and presented as a one-way time. In 2019 Seaborn and Anova announced a route from São Paulo to Chicago combining the submarine cable with microwave from Carteret, without publishing a latency figure on that page <a class="cite" href="#ref-22">[22]</a>.</p>
+<figure id="fig-distance"><img src="img/distance.jpg" alt="Great circle floors from B3 and the 2017 measured round trip to Carteret. Distances are our arithmetic." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Great circle floors from B3 and the 2017 measured round trip to Carteret. Distances are our arithmetic <a class="cite" href="#ref-6">[6]</a> <a class="cite" href="#ref-18">[18]</a> <a class="cite" href="#ref-21">[21]</a>.</figcaption></figure>
+
+<p>For a Brazilian firm the conclusion is blunt. A strategy that needs to react to a price in Chicago from a server in Santana de Parnaíba is at least 28 milliseconds late in vacuum along the surface of the Earth (a straight line through the planet, which nobody can use for this, would be about 26) and about 41 in ideal fibre (our arithmetic), and real routes are longer. No amount of software work changes this. The choices are to place the decision near the source of the information, to accept the delay and design a strategy that tolerates it, or not to play that game.</p>
+<h3 id="putting-bits-on-a-wire">Putting bits on a wire</h3>
+<p>A second floor is serialisation, the time needed to push a frame onto a link, which depends on the length of the frame and the line rate. Ethernet requires a gap between frames of at least 96 bit times <a class="cite" href="#ref-23">[23]</a>, and with the preamble each frame occupies 20 bytes more than its own length (our arithmetic). A minimum frame of 64 bytes therefore takes 67.2 nanoseconds at 10 gigabits per second and 26.9 at 25. A full frame of 1,518 bytes takes about 1.23 microseconds and 0.49 microseconds respectively (our arithmetic). These are the times each frame occupies on a busy link, gap included. A lone frame has fully arrived 12 byte times earlier (9.6 nanoseconds at 10 gigabits per second), too little to change the budget below. A store-and-forward switch waits for the whole frame and pays this again at every hop. A cut-through switch or a hardware parser can act before the frame has ended, which is why designers care about where in a message the interesting field sits.</p>
+<h3 id="a-tick-to-trade-budget">A tick-to-trade budget</h3>
+<p>The exercise we find most useful is to add up the path from the arrival of a market data message to the departure of an order. The budget below is for an illustrative colocated software system. Apart from the wire and cable rows, every value is an estimate chosen to show the method. It is not a measurement of any product, venue or firm of ours.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Time (µs)</th>
+<th>Basis</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Inbound frame of 256 bytes on 10 GbE</td>
+<td>0.22</td>
+<td>our arithmetic</td>
+</tr>
+<tr>
+<td>Inbound fibre, 100 m</td>
+<td>0.49</td>
+<td>our arithmetic, assumed length</td>
+</tr>
+<tr>
+<td>Switch, inbound</td>
+<td>0.50</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Network card and receive path</td>
+<td>1.00</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Decode market data</td>
+<td>0.50</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Update order book</td>
+<td>0.50</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Strategy decision</td>
+<td>1.00</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Pre-trade risk checks</td>
+<td>0.50</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Encode order</td>
+<td>0.30</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Send path and network card</td>
+<td>1.00</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Outbound frame of 128 bytes on 10 GbE</td>
+<td>0.12</td>
+<td>our arithmetic</td>
+</tr>
+<tr>
+<td>Switch, outbound</td>
+<td>0.50</td>
+<td>estimate</td>
+</tr>
+<tr>
+<td>Outbound fibre, 100 m</td>
+<td>0.49</td>
+<td>our arithmetic, assumed length</td>
+</tr>
+<tr>
+<td>Total</td>
+<td>7.12</td>
+<td>sum of the rows</td>
+</tr>
+</tbody>
+</table></div>
+<p>Serialisation and fibre come to about 1.3 microseconds of the total, and the estimated processing and switching to about 5.8 (our arithmetic). The exchange gateway and matching engine are outside the budget. The one-way fibre floor to Chicago, 41.2 milliseconds, is nearly 5,800 times this whole local path (our arithmetic). A team that shaves half a microsecond from a decoder has done real work for a strategy that competes inside the data centre, and nothing detectable for a strategy that waits on Aurora.</p>
+<figure id="fig-latency"><img src="img/latency.jpg" alt="An illustrative tick-to-trade budget. Processing and switching stages are estimates; wire and fibre times are our arithmetic." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> An illustrative tick-to-trade budget. Processing and switching stages are estimates; wire and fibre times are our arithmetic <a class="cite" href="#ref-6">[6]</a> <a class="cite" href="#ref-23">[23]</a>.</figcaption></figure>
+
+<p>A budget like this is valuable before it is accurate. It gives each stage an owner and a number that a measurement can contradict. When the measurements arrive, taken with hardware timestamps at defined points and reported as a distribution and not as an average, the rows that were wrong become visible, and so does the time that belongs to no row: queueing, cache misses, interrupts, a garbage collector, a lock. That unexplained remainder is often the largest finding.</p>
+<h2 id="8-markets-where-first-principles-are-right-and-the-price-disagrees">8. Markets: where first principles are right and the price disagrees</h2>
+<p>Finance has a first principle of its own, and it is a good one. Two portfolios that deliver the same cash flows in every state of the world should cost the same, because otherwise someone could buy the cheap one, sell the dear one and keep the difference. From this idea of no arbitrage follows much of the pricing of derivatives.</p>
+<p>The cleanest case is a future on a financial asset that can be bought, stored and lent or sold short. Buy the asset today with borrowed money, pay to keep it, collect whatever income it yields and deliver it at expiry. That sequence reproduces a forward contract, so the two prices should agree; a futures price is close to a forward price but is margined daily. Writing S for the spot price, r for the financing rate, u for the storage cost rate, y for the income or convenience yield and T for the time to expiry, all as continuously compounded annual rates, the fair futures price is F = S e^((r + u - y) T). For a financial asset held for investment, where y is observable cash income, the equality is enforced from both sides, and the formula is bookkeeping on a strategy that anyone with the required access could carry out. For a commodity that people need in hand, such as oil, the convenience yield cannot be borrowed, earned in cash or observed by the arbitrageur. The trade only caps the futures price at S e^((r + u) T), and y is the name given to the shortfall, usually backed out from the market price.</p>
+<p>Even in the clean case, the difficulty sits in the phrase about required access. In Brazil, a desk that compares a dollar future at B3 with spot plus the interest differential has to ask which interest rate it can actually borrow at, what the onshore dollar rate costs it, how much margin the position consumes and whether it can hold the position to expiry. The formula is the same for everyone. The strategy that enforces it is not equally available.</p>
+<p>Andrei Shleifer and Robert Vishny made the point in 1997. The abstract of their paper opens with the sentence "Textbook arbitrage in financial markets requires no capital and entails no risk" and goes on to describe why actual arbitrage is different <a class="cite" href="#ref-24">[24]</a>. It needs capital, it carries risk and it is largely done by specialists using other people's money. When prices move further from fair value, the specialist shows a loss, the providers of money may withdraw, and the position has to be closed when it is most attractive <a class="cite" href="#ref-24">[24]</a>.</p>
+<p>The familiar illustration is Long-Term Capital Management. Leveraged about 30 to 1 at the end of 1997, the fund lost 44 per cent in August 1998 and was recapitalised that September with US$3.6 billion from 14 firms, with no Federal Reserve money <a class="cite" href="#ref-25">[25]</a>. A view about where prices must converge is of no use to an investor who cannot survive the path there.</p>
+<p>Nor does it take a crisis for prices to diverge. Covered interest parity is about as close to a textbook arbitrage as currency markets offer. Wenxin Du, Alexander Tepper and Adrien Verdelhan documented "large, persistent, and systematic arbitrage opportunities" against it after 2008, not explained away by credit risk or transaction costs, stronger at quarter ends and connected with bank regulation <a class="cite" href="#ref-26">[26]</a>. The principle was not refuted. It assumed that balance sheet space is free, and it is not. In digital assets, a Bank for International Settlements working paper finds that the gap between futures and spot prices can reach about 60 per cent a year and averages above 10 per cent, and explains it through leveraged demand from smaller, trend-chasing investors meeting scarce arbitrage capital, which shows up as a large and volatile convenience yield <a class="cite" href="#ref-27">[27]</a>.</p>
+<p>Then there is the day the sign changed. On 20 April 2020, the day before expiry, the May contract for West Texas Intermediate crude fell from US$17.73 and settled at minus US$37.63 <a class="cite" href="#ref-28">[28]</a>, having traded as low as minus US$40.32 <a class="cite" href="#ref-29">[29]</a>. Storage at the delivery point in Cushing was about 76 per cent full on 17 April, and only about 1 per cent of contracts normally go to delivery <a class="cite" href="#ref-29">[29]</a>. A negative price sounds like a violation of common sense. The proportional formula above cannot produce one, since it only rescales a positive spot price, however large u becomes. That is a modelling choice which treats storage as a percentage of value. Storage is really a cost in money, so write it as a sum U for the period, paid today. Leaving aside any benefit of holding, carry then says that today's barrel is worth the later price F, discounted, less that cost: S = F e^(-rT) - U. When a holder has nowhere to put the barrels, U can exceed the discounted later price, and getting rid of them is worth paying for. Close to expiry, both the contract and the barrels it delivers can then be worth less than nothing. An analyst who had assumed that a commodity price cannot be negative, for instance by modelling it as lognormal, had a habitual limit inside the model, and software built on the same assumption would have had it inside the validation rules.</p>
+<p>A price field declared unsigned, a risk check that computes exposure as price times quantity and treats the result as positive, or a chart that takes logarithms of prices all encode a belief about markets. None of these is a law. Each should appear in the assumption table with its own label.</p>
+<p>The general shape of these cases is worth keeping. A first principle of markets states what would hold if a certain strategy could be run without friction. The observed gap measures the friction: funding, margin, capacity, regulation, delivery, the risk of being early. The gap is information and not an invitation. Before treating it as profit, list what would have to be true for you, specifically, to collect it.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>When a proposal says that a price is wrong and must correct, ask three things: who else can see it, what stops them from acting and whether that obstacle also applies to us. If nobody can name the obstacle, the analysis is unfinished.</p></aside>
+<h2 id="9-the-algorithm-applied-to-an-order-system">9. The Algorithm applied to an order system</h2>
+<p>Musk has described a sequence for improving a design or a process that he calls the algorithm. In a 2021 interview at the SpaceX site in Texas, the steps included "Make the requirements less dumb.", then "Try very hard to delete the part or process.", then simplifying and optimising what remains <a class="cite" href="#ref-30">[30]</a>. He warned against optimising something that should not exist, and against accepting a requirement merely because of who gave it <a class="cite" href="#ref-30">[30]</a>. An account drawn from Walter Isaacson's biography gives five steps: question every requirement, delete, simplify and optimise, accelerate the cycle time and automate <a class="cite" href="#ref-31">[31]</a>. The order matters. Automating first preserves every unnecessary step and makes it run faster.</p>
+<p>A story told by Musk, which we read in a compilation and could not trace to the original interview, concerns fiberglass mats on top of a battery pack <a class="cite" href="#ref-32">[32]</a>. A team automated the gluing of the mats and then optimised it. Asked what the mats were for, the battery group thought they reduced noise and the noise group thought they protected against fire. A test showed no difference without them, and both the mats and a robotic step worth about US$2 million were removed <a class="cite" href="#ref-32">[32]</a>. The same account draws the rule that a requirement should be traceable to a named person <a class="cite" href="#ref-32">[32]</a>.</p>
+<p>The sequence translates naturally to an order system. Take every step between the client and the venue and write beside it the requirement it serves and the person who owns that requirement. A field validation that duplicates one performed earlier in the same process is a candidate for deletion. So is an enrichment that no downstream consumer reads, a synchronous write to a second database kept for a report that was retired, a retry path for a venue protocol that was replaced, a feature flag whose two branches have behaved identically for a year. Then simplify what is left, make it faster to change and only then automate its deployment and testing.</p>
+<figure id="fig-algorithm"><img src="img/algorithm.jpg" alt="The five steps applied to an order path, with the controls that stay." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> The five steps applied to an order path, with the controls that stay <a class="cite" href="#ref-7">[7]</a> <a class="cite" href="#ref-30">[30]</a> <a class="cite" href="#ref-31">[31]</a> <a class="cite" href="#ref-33">[33]</a> <a class="cite" href="#ref-34">[34]</a> <a class="cite" href="#ref-35">[35]</a> <a class="cite" href="#ref-40">[40]</a>.</figcaption></figure>
+
+<p>The interview offers a sharp measure of whether deletion is serious: if parts are not being put back at least one time in ten, not enough is being removed <a class="cite" href="#ref-30">[30]</a>. That may suit hardware on a test stand. It should not be imported into a live trading path as it stands, where putting something back can mean an incident with client money. Deletion there is tried in replay and simulation first, with recorded market data, and released with a way back.</p>
+<h3 id="controls-you-do-not-delete">Controls you do not delete</h3>
+<p>Some steps look like friction and are obligations. In the United States, SEC Rule 15c3-5 requires a broker with market access to have controls that prevent orders exceeding pre-set credit or capital thresholds and that reject orders which exceed price or size parameters or appear to be duplicates, and those controls must be "under the direct and exclusive control of the broker or dealer", subject to a limited exception <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>In Europe, the technical standard known as RTS 6 lists price collars, maximum order values, maximum order volumes and maximum message limits, and requires a kill function: the firm "shall be able to cancel immediately, as an emergency measure" unexecuted orders, and be able to identify the algorithm and trader responsible <a class="cite" href="#ref-33">[33]</a> <a class="cite" href="#ref-34">[34]</a>. The text we read is the copy retained in United Kingdom law. A revocation enacted in 2023 is noted there but had not taken effect when we checked. Anyone relying on the European Union obligation should read the version on EUR-Lex.</p>
+<p>In Brazil, CVM Resolution 35, as consolidated with a last amendment shown in August 2024, requires intermediaries offering direct electronic access to "manter sistema de controle de gerenciamento de riscos pré-operacionais", that is, to keep a pre-trade risk management control system, together with traceability of order origin, and it requires every order to be registered with its time and client <a class="cite" href="#ref-35">[35]</a>. B3 provides LiNe, through which participants set pre-trade limits, integrated with its PUMA trading system <a class="cite" href="#ref-36">[36]</a>. According to the conceptual manual we read in part, some metrics, such as maximum order size tests, are evaluated before the order goes to the matching core, while others are evaluated after receipt <a class="cite" href="#ref-36">[36]</a>. B3 also describes broker-set limits for certain direct access clients, including maximum order size, long and short position limits and a panic button <a class="cite" href="#ref-37">[37]</a>.</p>
+<p>In Asia and the Pacific, the Japanese Financial Services Agency guideline for high-speed traders, in the July 2026 English text, expects hard and soft limits with monitoring to stop unintended orders, a kill switch that can cancel abnormal orders, system testing, qualified control staff and a contingency plan <a class="cite" href="#ref-38">[38]</a>. The Australian regulator announced in September 2026 amended rules on trading systems and automated trading that address algorithms, artificial intelligence and machine learning, apply system requirements to manual and automated orders and take effect in 2028 <a class="cite" href="#ref-39">[39]</a>.</p>
+<p>For an engineer the point is narrow. These controls belong in the regulatory column of the table. The method may question how a check is implemented, where it runs and how long it takes. It may not question whether it exists.</p>
+<h3 id="knight-capital">Knight Capital</h3>
+<p>One case shows both sides of deletion. According to the SEC order, on 1 August 2012 new code had been deployed to seven of the eight servers of an order router, with no second person reviewing the deployment <a class="cite" href="#ref-40">[40]</a>. On the eighth, a repurposed flag activated an old function called Power Peg that was no longer meant to be used. In about 45 minutes, 212 parent orders produced more than 4 million executions in 154 stocks, for more than 397 million shares, and the firm lost more than US$460 million <a class="cite" href="#ref-40">[40]</a>. Before the market opened, 97 automated messages referring to the problem had been generated and were not acted on <a class="cite" href="#ref-40">[40]</a>. The SEC imposed a penalty of US$12 million, in its first enforcement action under Rule 15c3-5, and the firm neither admitted nor denied the findings <a class="cite" href="#ref-40">[40]</a>.</p>
+<p>Read through the algorithm, the dead code was the part that should have been deleted years before. The pre-trade control, the deployment review and somebody answering the alerts were the parts that had to be kept, or added. A team that hears only "delete" learns half the lesson, and it is the more dangerous half to learn alone.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Give every control an entry that names the rule or incident it answers, its owner and the test that proves it fires. Controls with an entry are not candidates for deletion in a performance exercise. Steps without one are candidates for investigation, which is not the same as removal.</p></aside>
+<h2 id="10-when-not-to-use-it">10. When not to use it</h2>
+<p>A method that is good at dissolving inherited answers can dissolve knowledge along with them, and this is where we think enthusiasts most often go wrong. Sometimes analogy, experience or plain restraint is the better instrument.</p>
+<p>Analogy is not a lesser form of thought. Dedre Gentner describes it as the case where the same system of relations holds across different sets of elements, a process by which knowledge moves to new domains and which has been central to scientific creativity, Kepler and Maxwell among the examples <a class="cite" href="#ref-41">[41]</a>. Douglas Hofstadter and Emmanuel Sander go further, and the publisher of their book summarises the thesis in the sentence "Analogy is the core of all thinking." <a class="cite" href="#ref-42">[42]</a>. The difficulty lies less in using analogies than in finding the right one. Classic experiments by Mary Gick and Keith Holyoak found that a story about attacking a fortress helped people solve a medical problem about radiation, mainly when they were told to use it <a class="cite" href="#ref-43">[43]</a>. The good distinction is between copying a surface and carrying over a structure. An engineer who recognises that a message backlog behaves like any queue whose arrivals exceed its service rate is reasoning by analogy, and doing it well.</p>
+<p>Experienced judgement deserves the same care. Gary Klein and Daniel Kahneman, who came from opposing research traditions, agreed that intuition can be trusted when it was formed in an environment regular enough to be learned and with feedback that allowed learning <a class="cite" href="#ref-44">[44]</a>. Kahneman's caution in that conversation was that "you should not take your intuitions at face value" <a class="cite" href="#ref-44">[44]</a>, and the two set out their agreement in an academic paper whose citation we checked but which we did not read <a class="cite" href="#ref-45">[45]</a>. A network engineer who has watched a thousand failovers has a trained intuition about the next one. The same engineer predicting next quarter's market volume does not, however confident the voice.</p>
+<p>Harder is the thing whose purpose is not visible. G. K. Chesterton, writing in 1929, imagined a reformer who finds a fence across a road and wants it removed because he sees no use for it. The wiser reply in his parable begins "Go away and think.", and permission may follow once the reformer can say what the use was <a class="cite" href="#ref-46">[46]</a>. In software the fence is the sleep call before a reconnect, the odd rounding step, the check that has never fired. Some are rubbish. Others record an incident that nobody wrote down. The cost of investigating is usually small against the cost of learning the reason a second time in production.</p>
+<p>Some systems resist design from the ground up altogether. John Gall observed in 1975 that working complex systems are found to have grown out of simpler ones that already worked <a class="cite" href="#ref-47">[47]</a>. A clean rewrite has often not yet met the venue that sends messages out of order or the client that reuses identifiers. Grow it instead: a thin path that works end to end, run beside the old system on the same inputs.</p>
+<p>Finally, the habit travels badly into fields where the relevant knowledge is practical, local and political. The historian Adam Tooze argued in a 2025 column that carrying an engineering style of first principles into government was "likely to be bad physics" <a class="cite" href="#ref-48">[48]</a>. The column is a political one, and we cite it for a narrow point only: institutions hold knowledge that does not reduce to a bill of materials, and the person doing the reduction may not be able to see what was lost.</p>
+<p>Three questions settle most cases. Is the decision large enough to repay the analysis, whether because of the sum involved, because reversal is difficult or because the same inherited number is about to be copied into many places? Is the environment irregular enough, or new enough, that experience is a weak guide? Can the conclusion be tried at small scale before it is applied at full scale? If the answer to all three is yes, take the thing apart. If the decision is large and the ground unfamiliar but no small trial is possible, decompose it all the same, move slowly and find out why each inherited safeguard is there. If the environment is regular, the experienced people agree and reversal is cheap, copy what works and spend the saved attention elsewhere.</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="When to decompose and when to follow precedent. Our own guide." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> When to decompose and when to follow precedent. Our own guide <a class="cite" href="#ref-44">[44]</a> <a class="cite" href="#ref-46">[46]</a>.</figcaption></figure>
+
+<p>One last warning concerns manners as much as method. The phrase "from first principles" can be used to silence colleagues who know something but cannot derive it on the spot. Treat their objection as an unlabelled fact until it has been examined.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>A price is a measurement of a market on a date. A law of nature is a constraint that holds on every date. Most of the numbers that govern an engineering or trading decision lie between the two: costs that depend on design, delays that depend on route, rules that depend on a jurisdiction and habits that depend on who is in the room. The work is to sort them, and the sorting is less glamorous than the slogan suggests.</p>
+<p>We have condensed the method into a checklist that can be copied into a design review.</p>
+<ol>
+<li>State the outcome with a unit and a date.</li>
+<li>Split it into parts until further splitting would change no action.</li>
+<li>Label each part as physical, regulatory, contractual or habitual, or as an open assumption.</li>
+<li>Record the source and date of every number, and mark estimates as estimates.</li>
+<li>Calculate the floor where one exists, and say what kind of floor it is.</li>
+<li>Rebuild the total and compare it with the figure that started the discussion.</li>
+<li>Treat the gap as a list of questions, largest first.</li>
+<li>Ask what the analysis omits, and ask someone who has built or run the thing.</li>
+<li>Read binding rules in the original, and keep the controls that answer them.</li>
+<li>Before deleting anything, find out why it was there, try the change at small scale and keep a way back.</li>
+<li>Decide in advance what observation would change the conclusion.</li>
+</ol>
+<p>The method will not make a team right. It makes the team's reasons visible, so that an error can be found by someone other than the person who made it. In our experience that is worth the afternoon.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is educational material. It is not investment advice, an offer or a recommendation to buy or sell any instrument or to adopt any strategy. Regulatory descriptions are a summary for engineering purposes and are not legal advice. The latency budget is illustrative and does not describe any product or venue. xCoreng Technologies and the author have no affiliation with Tesla or SpaceX, and neither company reviewed or endorsed this text. Company and product names belong to their owners.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is a software engineer and technology executive whose work is tied to trading systems and technology for financial markets. Alexandre Brandão Lustosa is the Founder and CEO/CTO of xCoreng Technologies.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">11 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Ab initio</strong>: a calculation that starts from established physical laws without fitted assumptions.</p><p><strong>Carry</strong>: the net cost or benefit of holding an asset over time, including financing, storage and income.</p><p><strong>Convenience yield</strong>: the benefit of holding the physical asset instead of a claim on it.</p><p><strong>Covered interest parity</strong>: the relation linking the forward exchange rate to the spot rate and two interest rates.</p><p><strong>Group index</strong>: the factor by which a light pulse travels more slowly in a medium than in vacuum.</p><p><strong>Kill switch</strong>: a function that cancels resting orders and stops new ones at once.</p><p><strong>Learning rate</strong>: the proportional fall in price or cost for each doubling of cumulative output.</p><p><strong>LFP and NMC</strong>: lithium iron phosphate and nickel manganese cobalt, two families of lithium-ion cathode.</p><p><strong>Pre-trade control</strong>: a check applied to an order before it reaches the market.</p><p><strong>Serialisation delay</strong>: the time needed to place the bits of a frame onto a link.</p><p><strong>Tick-to-trade</strong>: the time from the arrival of market data to the departure of the resulting order.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">48 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Elon Musk Archive, "Foundation with Kevin Rose: Elon Musk" (interview transcript), Elon Musk Archive, 8 September 2012. <a href="https://elonmuskarchive.org/video/foundation-kevin-rose-2012-09-08" rel="noopener">https://elonmuskarchive.org/video/foundation-kevin-rose-2012-09-08</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Aristotle, "Metaphysics, Book V, Part 1", translated by W. D. Ross, MIT Internet Classics Archive. <a href="https://classics.mit.edu/Aristotle/metaphysics.5.v.html" rel="noopener">https://classics.mit.edu/Aristotle/metaphysics.5.v.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Descartes, R., "A Discourse on Method, Part II" (1637), translated by J. Veitch, Project Gutenberg. <a href="https://gutenberg.org/files/59/59-h/59-h.htm" rel="noopener">https://gutenberg.org/files/59/59-h/59-h.htm</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Wikipedia contributors, "Ab initio", Wikipedia, retrieved 2026. <a href="https://en.wikipedia.org/wiki/Ab_initio" rel="noopener">https://en.wikipedia.org/wiki/Ab_initio</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Anderson, C., "Elon Musk's Mission to Mars" (WIRED, 2012), excerpt reposted by Mars Artists Community, 22 October 2012. <a href="https://factualfiction.com/marsartists/?p=386" rel="noopener">https://factualfiction.com/marsartists/?p=386</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Corning, "SMF-28 Ultra Optical Fiber product information PI-1424", Corning, February 2024. <a href="https://csmedia.corning.com/media/worldwide/coc/documents/Fiber/product-information-sheets/PI-1424-AEN.pdf" rel="noopener">https://csmedia.corning.com/media/worldwide/coc/documents/Fiber/product-information-sheets/PI-1424-AEN.pdf</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>US Securities and Exchange Commission, "17 CFR 240.15c3-5, Risk management controls for brokers or dealers with market access", Electronic Code of Federal Regulations, 2026. <a href="https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFRc8401dcba174f73/section-240.15c3-5" rel="noopener">https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFRc8401dcba174f73/section-240.15c3-5</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>BloombergNEF, "Battery Pack Prices Rise 5% to $117 per Kilowatt-Hour, as Storage Demand and Policy Changes Push Up Costs", BloombergNEF, 1 December 2026. <a href="https://about.bnef.com/insights/clean-transport/battery-pack-prices-rise-5-to-117-per-kilowatt-hour-as-storage-demand-and-policy-changes-push-up-costs-bloombergnef/" rel="noopener">https://about.bnef.com/insights/clean-transport/battery-pack-prices-rise-5-to-117-per-kilowatt-hour-as-storage-demand-and-policy-changes-push-up-costs-bloombergnef/</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Energy-Storage.news, "Battery pack prices rise for only second time on record", Energy-Storage.news, December 2026. <a href="https://www.energy-storage.news/battery-pack-prices-rise-for-only-second-time-on-record-as-bnef-reports-5-increase-in-2026/" rel="noopener">https://www.energy-storage.news/battery-pack-prices-rise-for-only-second-time-on-record-as-bnef-reports-5-increase-in-2026/</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Knehr, K.; Kubal, J.; Effat, M.; Ahmed, S., "Estimated Cost of EV Batteries: 2019-2026", Argonne National Laboratory, 19 August 2026. <a href="https://www.anl.gov/sites/www/files/2026-09/GPRA2026%202026-08-19.pdf" rel="noopener">https://www.anl.gov/sites/www/files/2026-09/GPRA2026%202026-08-19.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>International Energy Agency, "Global EV Outlook 2026: Electric vehicle batteries", IEA, 2026. <a href="https://www.iea.org/reports/global-ev-outlook-2026/electric-vehicle-batteries" rel="noopener">https://www.iea.org/reports/global-ev-outlook-2026/electric-vehicle-batteries</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Wikipedia contributors, "Experience curve effect" (summarising T. P. Wright, "Factors Affecting the Cost of Airplanes", 1936), Wikipedia, retrieved 2026. <a href="https://en.wikipedia.org/wiki/Experience_curve_effect" rel="noopener">https://en.wikipedia.org/wiki/Experience_curve_effect</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Nagy, B.; Farmer, J. D.; Bui, Q. M.; Trancik, J., "Statistical Basis for Predicting Technological Progress", PLOS ONE 8(2), 28 February 2013. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3585312" rel="noopener">https://pmc.ncbi.nlm.nih.gov/articles/PMC3585312</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Ziegler, M.; Trancik, J., "Re-examining rates of lithium-ion battery technology improvement and cost decline", Energy &amp; Environmental Science 14(4), 2021. <a href="https://dspace.mit.edu/handle/1721.1/132660" rel="noopener">https://dspace.mit.edu/handle/1721.1/132660</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Jones, H. W., "The Impact of Lower Launch Cost on Space Life Support", NASA Ames Research Center, 2018 (companion paper ICES-2018-81 at ntrs.nasa.gov/api/citations/20200001093). <a href="https://ntrs.nasa.gov/api/citations/20180007067/downloads/20180007067.pdf" rel="noopener">https://ntrs.nasa.gov/api/citations/20180007067/downloads/20180007067.pdf</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Wikipedia contributors, "Falcon 9", Wikipedia, copy retrieved 14 December 2026. <a href="https://en.wikipedia.org/wiki/Falcon_9" rel="noopener">https://en.wikipedia.org/wiki/Falcon_9</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>National Institute of Standards and Technology, "CODATA value: speed of light in vacuum", NIST, retrieved 2026. <a href="https://physics.nist.gov/cuu/Constants/Value/c.html" rel="noopener">https://physics.nist.gov/cuu/Constants/Value/c.html</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>B3, "Data Center", B3, retrieved 2026. <a href="https://www.b3.com.br/en_us/solutions/hosting-colocation/data-center/data-center" rel="noopener">https://www.b3.com.br/en_us/solutions/hosting-colocation/data-center/data-center</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>CME Group, "Co-Location", CME Group, retrieved 2026. <a href="https://www.cmegroup.com/colo" rel="noopener">https://www.cmegroup.com/colo</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Laughlin, G.; Aguirre, A.; Grundfest, J., "Information transmission between financial markets in Chicago and New York", arXiv 1302.5966, 2013. <a href="https://arxiv.org/pdf/1302.5966" rel="noopener">https://arxiv.org/pdf/1302.5966</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Seaborn Networks, "Seaborn Networks entrega rotas SeaSpeed ULL entre centrais de trocas de dados do Brasil e EUA", PR Newswire, 9 November 2017. <a href="https://www.prnewswire.com/news-releases/seaborn-networks-entrega-rotas-seaspeed-ull-entre-centrais-de-trocas-de-dados-do-brasil-e-eua-656455353.html" rel="noopener">https://www.prnewswire.com/news-releases/seaborn-networks-entrega-rotas-seaspeed-ull-entre-centrais-de-trocas-de-dados-do-brasil-e-eua-656455353.html</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Seaborn Networks, "Seaborn Networks and Anova Financial Networks partner to provide the fastest path to trade between Chicago and São Paulo", Seaborn Networks, 24 October 2019. <a href="https://seabornnetworks.com/seaborn-networks-and-anova-financial-networks-partner-to-provide-the-fastest-path-to-trade-between-chicago-usa-and-sao-paulo-brazil/" rel="noopener">https://seabornnetworks.com/seaborn-networks-and-anova-financial-networks-partner-to-provide-the-fastest-path-to-trade-between-chicago-usa-and-sao-paulo-brazil/</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Wikipedia contributors, "Interpacket gap", Wikipedia, retrieved 2026. <a href="https://en.wikipedia.org/wiki/Interpacket_gap" rel="noopener">https://en.wikipedia.org/wiki/Interpacket_gap</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Shleifer, A.; Vishny, R., "The Limits of Arbitrage", Journal of Finance 52(1), 1997. <a href="https://ideas.repec.org/a/bla/jfinan/v52y1997i1p35-55.html" rel="noopener">https://ideas.repec.org/a/bla/jfinan/v52y1997i1p35-55.html</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Fleming, M.; Liu, W., "Near Failure of Long-Term Capital Management", Federal Reserve History, 2013. <a href="https://www.federalreservehistory.org/essays/ltcm-near-failure" rel="noopener">https://www.federalreservehistory.org/essays/ltcm-near-failure</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Du, W.; Tepper, A.; Verdelhan, A., "Deviations from Covered Interest Rate Parity", Journal of Finance 73(3), 2018. <a href="https://ideas.repec.org/a/bla/jfinan/v73y2018i3p915-957.html" rel="noopener">https://ideas.repec.org/a/bla/jfinan/v73y2018i3p915-957.html</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Schmeling, M.; Schrimpf, A.; Todorov, K., "Crypto carry", BIS Working Paper 1087, 4 April 2023. <a href="https://www.bis.org/publ/work1087.pdf" rel="noopener">https://www.bis.org/publ/work1087.pdf</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Commodity Futures Trading Commission, "Release 8315-20: interim staff report on WTI crude contract trading", CFTC, November 2020. <a href="https://www.cftc.gov/PressRoom/PressReleases/8315-20" rel="noopener">https://www.cftc.gov/PressRoom/PressReleases/8315-20</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>US Energy Information Administration, "Today in Energy", EIA, 27 April 2020. <a href="https://www.eia.gov/TodayinEnergy/detail.php?id=43495" rel="noopener">https://www.eia.gov/TodayinEnergy/detail.php?id=43495</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Everyday Astronaut, "Starbase tour and interview with Elon Musk", Everyday Astronaut, 11 August 2021. <a href="https://everydayastronaut.com/starbase-tour-and-interview-with-elon-musk/" rel="noopener">https://everydayastronaut.com/starbase-tour-and-interview-with-elon-musk/</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Fortune, "Elon Musk's management and manufacturing algorithm" (from W. Isaacson, "Elon Musk"), Fortune, 13 September 2023. <a href="https://fortune.com/2023/09/13/elon-musk-management-manufacturing-philosophy-the-algorithm/" rel="noopener">https://fortune.com/2023/09/13/elon-musk-management-manufacturing-philosophy-the-algorithm/</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Jorgenson, E., "The Algorithm", in The Book of Elon Musk, online edition, retrieved 2026. <a href="https://www.elonmuskbook.org/the-book-of-elon-musk-free-online-version/the-algorithm" rel="noopener">https://www.elonmuskbook.org/the-book-of-elon-musk-free-online-version/the-algorithm</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>European Commission, "Commission Delegated Regulation (EU) 2017/589, Article 15", UK retained copy, legislation.gov.uk. <a href="https://www.legislation.gov.uk/eur/2017/589/article/15/data.htm" rel="noopener">https://www.legislation.gov.uk/eur/2017/589/article/15/data.htm</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>European Commission, "Commission Delegated Regulation (EU) 2017/589, Article 12", UK retained copy, legislation.gov.uk. <a href="https://www.legislation.gov.uk/eur/2017/589/article/12/data.htm" rel="noopener">https://www.legislation.gov.uk/eur/2017/589/article/12/data.htm</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Comissão de Valores Mobiliários, "Resolução CVM 35, consolidated text", CVM, 26 May 2021. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>B3, "LiNe: Manual Conceitual, version 3.2", B3, 9 December 2024. <a href="https://www.b3.com.br/data/files/AA/20/21/90/104E29106EEC8429AC094EA8/LiNe%20-%20Manual%20Conceitual%203.2.pdf" rel="noopener">https://www.b3.com.br/data/files/AA/20/21/90/104E29106EEC8429AC094EA8/LiNe%20-%20Manual%20Conceitual%203.2.pdf</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>B3, "LiNe EntryPoint pre-trade risk", B3, retrieved 2026. <a href="https://www.b3.com.br/pt_br/solucoes/plataformas/puma-trading-system/para-participantes-e-traders/ferramentas-para-traders/risco-pre-negociacao-line/" rel="noopener">https://www.b3.com.br/pt_br/solucoes/plataformas/puma-trading-system/para-participantes-e-traders/ferramentas-para-traders/risco-pre-negociacao-line/</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Financial Services Agency of Japan, "Guidelines for Supervision of High-Speed Traders", FSA, July 2026. <a href="https://www.fsa.go.jp/common/law/guide/hft/hft_eng_202607.pdf" rel="noopener">https://www.fsa.go.jp/common/law/guide/hft/hft_eng_202607.pdf</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Australian Securities and Investments Commission, "26-226MR ASIC strengthens AI trading safeguards and streamlines market integrity rules", ASIC, 24 September 2026. <a href="https://asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-226mr-asic-strengthens-ai-trading-safeguards-and-streamlines-market-integrity-rules" rel="noopener">https://asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-226mr-asic-strengthens-ai-trading-safeguards-and-streamlines-market-integrity-rules</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>US Securities and Exchange Commission, "In the Matter of Knight Capital Americas LLC, Release 34-70694", SEC, 16 October 2013. <a href="https://www.sec.gov/files/litigation/admin/2013/34-70694.pdf" rel="noopener">https://www.sec.gov/files/litigation/admin/2013/34-70694.pdf</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Gentner, D., "Analogy", Open Encyclopedia of Cognitive Science, MIT, 3 April 2025. <a href="https://oecs.mit.edu/pub/yjq05b3c/" rel="noopener">https://oecs.mit.edu/pub/yjq05b3c/</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Hofstadter, D.; Sander, E., "Surfaces and Essences: Analogy as the Fuel and Fire of Thinking" (publisher description), Basic Books, 23 April 2013. <a href="https://hachettebookgroup.com/titles/douglas-r-hofstadter/surfaces-and-essences/9780465021581" rel="noopener">https://hachettebookgroup.com/titles/douglas-r-hofstadter/surfaces-and-essences/9780465021581</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Gick, M.; Holyoak, K., "Analogical problem solving", Cognitive Psychology 12(3), 1980. <a href="https://deepblue.lib.umich.edu/items/c0edbf58-93fd-41d4-91d6-22ae89d1adca" rel="noopener">https://deepblue.lib.umich.edu/items/c0edbf58-93fd-41d4-91d6-22ae89d1adca</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Kahneman, D.; Klein, G., "Strategic decisions: When can you trust your gut?", McKinsey Quarterly, 1 March 2010. <a href="https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/strategic-decisions-when-can-you-trust-your-gut" rel="noopener">https://www.mckinsey.com/capabilities/strategy-and-corporate-finance/our-insights/strategic-decisions-when-can-you-trust-your-gut</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Kahneman, D.; Klein, G., "Conditions for intuitive expertise: a failure to disagree", American Psychologist 64(6), 2009. <a href="https://pubmed.ncbi.nlm.nih.gov/19739881/" rel="noopener">https://pubmed.ncbi.nlm.nih.gov/19739881/</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Chesterton, G. K., "The Drift from Domesticity", in The Thing, 1929. <a href="https://www.basilica.ca/documents/2016/10/G.K.Chesterton-The%20Thing.pdf" rel="noopener">https://www.basilica.ca/documents/2016/10/G.K.Chesterton-The%20Thing.pdf</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Wikiquote contributors, "John Gall" (quoting General Systemantics, 1975), Wikiquote, retrieved 2026. <a href="https://en.wikiquote.org/wiki/John_Gall" rel="noopener">https://en.wikiquote.org/wiki/John_Gall</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>Tooze, A., "Elon Musk's First Principles", Foreign Policy, 25 March 2025. <a href="https://foreignpolicy.com/2025/03/25/elon-musk-trump-doge-physics-principles/" rel="noopener">https://foreignpolicy.com/2025/03/25/elon-musk-trump-doge-physics-principles/</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Price Is Not Physics: First Principles Thinking for Engineers and Markets. Figures by xCoreng Technologies. Educational material, not investment advice.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
