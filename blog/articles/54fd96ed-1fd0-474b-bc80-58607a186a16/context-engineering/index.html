@@ -1,0 +1,745 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context Engineering: The Memory</title>
+<meta name="description" content="Context Engineering for LLM systems: five context sources, a Curator that selects, compresses and drops, finite budgets, the working set across turns and a measured synthetic lab.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="Context Engineering for LLM systems: five context sources, a Curator that selects, compresses and drops, finite budgets, the working set across turns and a measured synthetic lab. Includes 9 figures, 6 code listings (Python, Text), 2 tables, a worked example, a downloadable lab kit and 54 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/54fd96ed-1fd0-474b-bc80-58607a186a16/context-engineering/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Context Engineering: The Memory">
+<meta property="og:description" content="Context Engineering for LLM systems: five context sources, a Curator that selects, compresses and drops, finite budgets, the working set across turns and a measured synthetic lab.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/54fd96ed-1fd0-474b-bc80-58607a186a16/context-engineering/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/54fd96ed-1fd0-474b-bc80-58607a186a16/context-engineering/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/54fd96ed-1fd0-474b-bc80-58607a186a16/context-engineering/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Context Engineering: The Memory">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Context Engineering: The Memory">
+<meta name="twitter:description" content="Context Engineering for LLM systems: five context sources, a Curator that selects, compresses and drops, finite budgets, the working set across turns and a measured synthetic lab.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/54fd96ed-1fd0-474b-bc80-58607a186a16/context-engineering/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+@media print{footer{display:none!important}td code{white-space:normal}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+/* series box, hero kicker, flow diagram (context engineering) */
+.head .kicker{font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.18em;text-transform:uppercase;color:#3DDC97;margin:0 0 14px}
+.note.series{background:var(--mintbg);border:1px solid #3DDC97;border-left-width:4px}.note.series .nl{color:var(--mint);font:700 12px 'JetBrains Mono',monospace;letter-spacing:.16em;text-transform:uppercase}
+.note.series p{font-size:16px}
+.flowd{margin:28px auto;padding:20px;border:1px solid var(--line);border-radius:16px;background:var(--paper);display:flex;flex-direction:column;align-items:center}
+.fn{display:flex;flex-direction:column;gap:3px;align-items:center;justify-content:center;text-align:center;padding:10px 12px;border:1px solid var(--ring);border-radius:10px;background:var(--tint);width:min(100%,420px);line-height:1.35}
+.fn b{font:700 15.5px 'Space Grotesk',sans-serif;color:var(--ink)}.fn span{font-size:14px;color:var(--soft)}
+.fn.ok{border-color:var(--mint)}.fn.bad,.fn.drop{border-color:var(--warn)}.fn.drop{border-style:dashed;background:var(--warnbg)}.fn.drop b{color:var(--warn)}.fn.win{border-width:2px;border-color:var(--acc)}
+.fin{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;width:100%;padding-bottom:10px;border-bottom:2px solid var(--ring)}
+.fin .fn{width:auto;justify-content:flex-start;padding:10px 8px}
+.fa{position:relative;height:30px;width:2px;background:var(--acc2);margin:2px 0 8px}
+.fa::after{content:"";position:absolute;left:-5px;bottom:-7px;border:6px solid transparent;border-top:8px solid var(--acc2);border-bottom:0}
+.fa i{position:absolute;left:12px;top:4px;font:600 12px 'JetBrains Mono',monospace;color:var(--acc);white-space:nowrap}
+.fcur{width:100%;border:1px dashed var(--mint);border-radius:12px;padding:10px 12px 14px}
+.fcur em{display:block;text-align:center;font:700 12px 'JetBrains Mono',monospace;letter-spacing:.18em;text-transform:uppercase;font-style:normal;color:var(--mint);margin-bottom:8px}
+.fsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:22px}.fsteps .fn{width:auto;position:relative}
+.fsteps .fn+.fn::before{content:"\2192";position:absolute;left:-18px;top:50%;transform:translateY(-50%);color:var(--acc2);font-weight:700}
+.fsplit{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;width:100%}.fsplit .fn{width:auto}
+.floop{list-style:none;margin:18px 0 0;padding:0;width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.floop li{margin:0;padding:8px 12px;border:1px dashed var(--mint);border-radius:10px;font-size:14px!important;line-height:1.45}
+.floop li.amb{border-color:var(--amber)}.floop b{display:block;font:700 12px 'JetBrains Mono',monospace;color:var(--mint)}.floop li.amb b{color:var(--amber)}
+.floop b::before{content:"\21BA  "}
+@media(max-width:700px){.flowd{padding:14px 10px}.fin,.fsteps,.fsplit,.floop{grid-template-columns:minmax(0,1fr)}.fin{gap:6px}.fin .fn,.fsteps .fn,.fsplit .fn{width:100%}.fsteps{gap:20px}
+ .fsteps .fn+.fn::before{content:"\2193";left:50%;top:-19px;transform:translateX(-50%)}}
+@media(max-width:600px){.head .kicker{font-size:11px;letter-spacing:.08em}}
+@media print{.flowd{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact;padding:10px}.fa{height:14px}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration titled Context Engineering, The Memory, part 2 of 4: five stacked sources, Query, Docs, Memory, Tool Outputs and Prior Turns, feed a Curator that sends noise aside and packs a finite context window for the LLM, with four panels: 5 sources, 3 operations, about 2,560 estimated tokens reduced to about 480, and a 5-part working set" width="3200" height="1800">
+    <p class="herocap"><b>Figure 1.</b> Context Engineering, The Memory: a finite window that receives only what the current task needs.</p>
+  </div>
+  <div class="head">
+    <div>
+      <div class="kicker">LLM Systems Engineering · Part 2 of 4</div>
+      <h1>Context Engineering<span class="sub">The Memory</span></h1>
+      <p>A model answers from what is in its window at the moment of the call, so the engineering problem is deciding what stays there, turn after turn.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 40 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-a-great-prompt-still-loses-to-a-bad-context">Bad context</a><a href="#2-the-flow-five-inputs-one-curator-a-finite-window">The flow</a><a href="#3-five-inputs-five-different-ways-to-go-wrong">Five inputs</a><a href="#4-a-longer-window-is-not-a-larger-memory">Long windows</a><a href="#5-inside-the-curator-select-compress-drop">Curator</a><a href="#6-the-finite-budget-fidelity-cost-and-latency">Budget</a><a href="#7-the-working-set-what-survives-the-turn">Working set</a><a href="#8-worked-example-from-a-noisy-window-to-a-working-set">Example</a><a href="#9-trust-safety-and-the-record">Trust</a><a href="#10-where-the-memory-ends-and-the-machine-begins">Next layer</a></div></nav>
+<main>
+<article>
+<p class="lead">A well written prompt can still produce a wrong answer when it travels with a stale document, a discarded hypothesis and a hundred lines of routine log. Context Engineering is the discipline that controls what travels with it. This second part of a four-part series follows the five sources of context through a Curator that selects, compresses and drops, shows how the working set is carried from one turn to the next, and measures on synthetic incidents what curation changes for a small local model: far fewer tokens than the raw context, with no gain in naming the cause.</p>
+<aside class="note series"><span class="nl">Series</span><p>LLM Systems Engineering, Part 2 of 4. Part 1, <a href="https://xcoreng.com/blog/articles/498ee30a-ff66-4a45-ad2f-ab6009bb9fba/prompt-engineering/">Prompt Engineering: The Message</a>. <strong>Context Engineering: The Memory</strong> (this article). Part 3, Harness Engineering: The Machine. Part 4, <a href="https://xcoreng.com/blog/articles/8bbf4c32-a674-4c8f-9815-e8b2744d705f/loop-engineering/">Loop Engineering: The System</a>.</p></aside>
+<h2 id="1-a-great-prompt-still-loses-to-a-bad-context">1. A great prompt still loses to a bad context</h2>
+<p>Release 4.8.0 of order-gateway went out and the share of rejected orders rose. The gateway is the fictional system that runs through this series: it takes orders from client sessions and sends them on, and every log line and number about it here is invented. An engineer opens an assistant, which carries a carefully written system prompt with a clear role, numbered rules, two examples and a strict output schema. The first part of the series covered how to write exactly that. The engineer asks for the most likely root cause.</p>
+<p>Behind the question the application assembles the rest of the request. It attaches the current runbook for reject codes, and also the 2024 version, because both matched the search. It attaches a memory note saying that a low session message limit is the approved production setting, whose validity ended last year. It attaches the earlier part of the conversation, in which the assistant itself proposed packet loss as the first hypothesis, although the network team has since ruled it out. Then come the raw log, mostly successful acknowledgements, and the configuration diff, where only one of the three changed lines matters.</p>
+<p>Every instruction in the prompt can be followed perfectly and the answer can still be wrong. The model has no way to know that the old runbook is old, that the memory note has lapsed, or that its own earlier suggestion was abandoned, unless something in the request says so. It reads all of it as current, because all of it arrived in the current call.</p>
+<p>This is the boundary between the first two layers. Prompt Engineering is concerned with <strong>one assembled input</strong>: its wording, its structure, the contract it states and the shape of the answer it asks for. Context Engineering is concerned with <strong>what stays in the window</strong> across the life of a task: which material is admitted, in what form, for how long and in what position. We call the first layer the message and the second the memory. The word memory is used in a broad sense here. It covers the persistent store that survives between sessions, but above all it covers the model's working memory for the call, which is the context window, the finite number of tokens the model can consider at once.</p>
+<p>This series describes four layers of LLM systems engineering, each wrapping the one before it: Prompt, Context, Harness and Loop. Prompt Engineering shapes the message, Context Engineering decides what surrounds it, Harness Engineering is the code that acts on and checks the output, and Loop Engineering governs repeated runs toward a goal.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Prompt Engineering: The Message</th>
+<th>Context Engineering: The Memory</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Unit of work</td>
+<td>One assembled input</td>
+<td>What stays in the window</td>
+</tr>
+<tr>
+<td>Typical question</td>
+<td>What exactly do we say?</td>
+<td>What does the model need to see now, and what should it not see?</td>
+</tr>
+<tr>
+<td>Changes</td>
+<td>When a person edits the template</td>
+<td>On every inference, by code</td>
+</tr>
+<tr>
+<td>Typical failure</td>
+<td>An ambiguous or unverifiable request</td>
+<td>A clear request surrounded by stale, redundant or missing material</td>
+</tr>
+<tr>
+<td>Test</td>
+<td>Cases run against one prompt</td>
+<td>Cases run against a policy for assembling the window</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-layers"><img src="img/layers.jpg" alt="The four layers of LLM systems engineering; the message sits inside the window that Context Engineering manages." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The four layers of LLM systems engineering; the message sits inside the window that Context Engineering manages.</figcaption></figure>
+
+<p>The second layer wraps the first; they do not compete. The message sits inside the window, and a curated window with a vague instruction is as weak as a precise instruction buried in noise. The difference is who does the work and when. A prompt is mostly written before the system runs. Context is assembled while it runs, from material that did not exist when the prompt was written, which is why it has to be handled by software with rules that can be tested.</p>
+<p>Anthropic's engineering team defines context engineering as "the set of strategies for curating and maintaining the optimal set of tokens (information) during LLM inference" and contrasts it with the discrete task of writing a prompt, because the curation happens again each time something is about to be passed to the model <a class="cite" href="#ref-1">[1]</a>. The term was popularised in mid-2025, when Tobi Lutke and Andrej Karpathy argued that it describes the real skill better than prompt engineering does: supplying enough context, and the right context, for a task to be solvable <a class="cite" href="#ref-2">[2]</a>. LangChain's summary from the same period grouped the practice into four moves, which are to write context outside the window, select it, compress it and isolate it <a class="cite" href="#ref-3">[3]</a>. This article concentrates on the two in the middle, adds dropping as a decision in its own right, and treats writing as part of memory. Isolation, which usually means splitting work across several agents, belongs to later layers.</p>
+<h2 id="2-the-flow-five-inputs-one-curator-a-finite-window">2. The flow: five inputs, one Curator, a finite window</h2>
+<p>The whole discipline fits in one loop. Five kinds of material are candidates for the next call. A gathering step collects them. A Curator decides what happens to each piece. What survives goes into a window with a fixed budget, the model runs, and its output changes what will be a candidate next time.</p>
+<div class="flowd" role="group" aria-label="Context flow diagram"><div class="fin"><div class="fn in"><b>Query</b><span>The current task or question</span></div><div class="fn in"><b>Docs</b><span>Retrieved passages</span></div><div class="fn in"><b>Memory</b><span>Persistent facts</span></div><div class="fn in"><b>Tool Outputs</b><span>Raw tool and API results</span></div><div class="fn in"><b>Prior Turns</b><span>Conversation history</span></div></div><div class="fa" aria-hidden="true"></div><div class="fn "><b>Gather</b><span>Collect candidate signals</span></div><div class="fa" aria-hidden="true"></div><div class="fcur"><em>Curator</em><div class="fsteps"><div class="fn ok"><b>Select critical facts</b></div><div class="fn ok"><b>Compress verbose chunks and logs</b></div><div class="fn bad"><b>Drop redundant or stale content</b></div></div></div><div class="fa" aria-hidden="true"></div><div class="fsplit"><div class="fn win"><b>Context Window, finite budget</b><span>Intact chunks and compressed chunks</span></div><div class="fn drop"><b>Dropped noise</b><span>Never sent</span></div></div><div class="fa" aria-hidden="false"><i>Feed</i></div><div class="fn "><b>LLM Inference</b></div><div class="fa" aria-hidden="true"></div><div class="fn "><b>Response or Tool Call</b></div><div class="fa" aria-hidden="true"></div><div class="fn ok"><b>Update Working Set</b></div><ul class="floop"><li class="amb"><b>Loop back to Tool Outputs</b> tool call: result returns as new output</li><li><b>Loop back to Gather</b> next turn</li></ul></div>
+
+<figure id="fig-flow"><img src="img/flow.jpg" alt="The context flow: five inputs, gathering, the Curator, a finite window, inference and the update of the working set." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> The context flow: five inputs, gathering, the Curator, a finite window, inference and the update of the working set.</figcaption></figure>
+
+<p>The loop starts with the five inputs. The Query is the task or question being served now. Docs are passages from a knowledge base, usually found by retrieval (searching a corpus and pasting the best matches into the request, the technique known as RAG). Memory is what the application stored earlier and can recall in a later session. Tool Outputs are whatever a command, a query or an API returned. Prior Turns are the messages already exchanged. They differ in who wrote them, how long they remain true and how much they can be trusted, and those differences drive every later decision.</p>
+<p>Gathering is collection with provenance. Each candidate is wrapped with its source, an identifier, a timestamp or validity period and any status the application knows about it, such as superseded or refuted. This step is dull and it is decisive, because a Curator cannot drop an expired fact that arrives with no date on it. Gathering should also be generous. It costs little to hold a candidate in application memory, and a great deal to discover that the decisive line was never collected.</p>
+<p>The Curator then applies three operations. Select chooses the facts the current task depends on. Compress rewrites verbose material, a long log for example, into a shorter form that preserves what will be needed. Drop removes what is redundant, stale or wrong. The Curator may be a few hundred lines of deterministic code, a smaller model, or both.</p>
+<p>The context window then holds two kinds of content, chunks kept intact and chunks that were compressed, while the dropped material stays outside it. The budget is finite twice over: there is a hard limit set by the model, and there is a much lower practical limit set by cost, latency and quality, which Sections 4 and 6 examine.</p>
+<p>Next comes the feed: the curated window is sent, the model performs one inference, and it returns either an answer for a person or a program, or a request to call a tool. From the model's side there is no memory of the previous call. Whatever continuity a conversation appears to have comes from the application putting the past back into the request.</p>
+<p>The loop closes with an update of the working set. The response, or the result of the tool it asked for, becomes new material. The application decides what to carry forward. That carried selection is the working set: the structured state carried from one turn to the next, as opposed to everything that ever happened.</p>
+<h2 id="3-five-inputs-five-different-ways-to-go-wrong">3. Five inputs, five different ways to go wrong</h2>
+<p>Most context problems can be traced to treating the five sources as one stream of text to be concatenated. Each has its own lifetime and its own characteristic failure, and each therefore needs its own rule.</p>
+<figure id="fig-inputs"><img src="img/inputs.jpg" alt="The five inputs (Query, Docs, Memory, Tool Outputs, Prior Turns), with their lifetimes and typical failure modes." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> The five inputs (Query, Docs, Memory, Tool Outputs, Prior Turns), with their lifetimes and typical failure modes.</figcaption></figure>
+
+<h3 id="the-query-is-small-and-it-steers-everything-else">The query is small, and it steers everything else</h3>
+<p>The current question is usually the shortest item in the window and the only one that must never be lost. It decides what counts as relevant, which makes its quality a hidden input to the whole pipeline. A query such as "why is it failing" gives the retriever and the Curator almost nothing to work with, so they fall back on recency or volume.</p>
+<p>The typical failures are underspecification and drift. In a long exchange the real goal is often stated in pieces, or stated once at the start and then modified. A study by Laban and colleagues simulated more than 200,000 conversations with 15 models and reported an average performance drop of 39% across six generation tasks when instructions were revealed in fragments over several turns instead of all at once; the authors observed that once a model takes a wrong turn it tends not to recover <a class="cite" href="#ref-4">[4]</a>. That figure measures underspecification across turns and should not be read as a penalty for long windows. The practical response is to keep an explicit, current statement of the task, rewritten when the user changes it, and to place it where the model reads it last.</p>
+<h3 id="documents-bring-authority-they-may-no-longer-have">Documents bring authority they may no longer have</h3>
+<p>Retrieved documents are where stale truth enters. A search engine ranks by similarity, and the 2024 runbook is very similar to the current one. The failures to expect are superseded versions, near duplicates that consume budget while adding nothing, passages cut from their surroundings so that "it" and "this limit" point nowhere, and plausible distractors, meaning text on the right topic that does not answer the question.</p>
+<p>Distractors are the subtlest of these. Work from 2023 by Shi and colleagues showed that models solving arithmetic problems correctly on clean input were easily derailed by irrelevant sentences: of the problems solved with the baseline prompt, no more than 18% were solved consistently across all types of irrelevant information <a class="cite" href="#ref-5">[5]</a>. Models have improved since, but the direction of the effect has been confirmed in later tests <a class="cite" href="#ref-6">[6]</a>. The defence is metadata at indexing time (version, status, owner, effective dates) and a preference for retrieving enough context around a passage that it can be understood on its own. Anthropic reported that prefixing each chunk with a short explanation of where it comes from, combined with keyword search and reranking, reduced the failure rate of top-20 retrieval in its tests from 5.7% to 1.9%, and noted that a knowledge base under 200,000 tokens may be better included whole than retrieved at all <a class="cite" href="#ref-7">[7]</a>.</p>
+<h3 id="memory-remembers-things-that-stopped-being-true">Memory remembers things that stopped being true</h3>
+<p>Persistent memory is the store that lets a system know, next week, that this team prefers evidence first, or that a certain service is owned by another group. It is also the most dangerous of the five, because it is written once and read many times, often with nobody looking.</p>
+<p>Its failures are expiry without an expiry date, entries that are inferences recorded as facts, leakage of one user's or tenant's entries into another's window, and contradiction between an old entry and a new one with no rule for which wins. A memory write should therefore be treated like a database write: it has an author, a source, a scope and a lifetime. Anthropic's memory tool is instructive here because it is client side, so the application executes and stores every operation, and the documentation asks implementers to reject paths outside the memory directory, strip sensitive data, cap file sizes and expire old entries <a class="cite" href="#ref-8">[8]</a>. Research systems such as MemGPT frame the problem as a memory hierarchy borrowed from operating systems, with a small fast tier in the window and larger tiers outside it that are paged in on demand <a class="cite" href="#ref-9">[9]</a>. Mem0, a vendor-authored paper, reported large latency and token savings on a conversational memory benchmark from extracting and retrieving facts instead of replaying full history <a class="cite" href="#ref-10">[10]</a>.</p>
+<h3 id="tool-outputs-are-written-for-machines-and-sized-for-nobody">Tool outputs are written for machines and sized for nobody</h3>
+<p>A single command can return more text than the rest of the request combined. In the synthetic incident used here, the log is about three quarters of the raw context by size, and most of it records orders that succeeded. Tool results fail through volume, through repetition, through silent truncation (a page of results that looks complete), and through content that reads like an instruction, a point taken up in Section 9.</p>
+<p>The best control is at the source. Anthropic's guidance on writing tools for agents recommends pagination, filtering and truncation with clear notices, mentions that Claude Code restricts tool responses to 25,000 tokens by default, and shows the same result returned in 206 tokens in detailed form and 72 in concise form <a class="cite" href="#ref-11">[11]</a>. A tool that can answer "count rejects by code since the deploy" saves the Curator from having to do so afterwards. Where the tool cannot be changed, its output is the first candidate for compression, since it is verbose, structured and reproducible: the full result can be stored and fetched again by identifier.</p>
+<h3 id="prior-turns-keep-the-wrong-ideas-as-faithfully-as-the-right-ones">Prior turns keep the wrong ideas as faithfully as the right ones</h3>
+<p>History is the source of continuity, and it grows without anyone deciding that it should. It carries decisions that must survive, such as "the network is ruled out", alongside the reasoning that was abandoned on the way there. A model reading a confident earlier statement, including its own, has no reason to discount it.</p>
+<p>The failures are refuted hypotheses that still look alive, constraints stated early and lost in a later summary, and sheer length. The two common remedies have opposite weaknesses. An OpenAI cookbook on session memory observes that trimming old turns forgets long-range context abruptly but does not amplify earlier mistakes, whereas summarising keeps decisions and can also carry a bad fact forward into every later turn <a class="cite" href="#ref-12">[12]</a>. Our view is that history should not be handled as text at all. It should be reduced to state: what was decided, what was ruled out, what is still open and which constraints apply.</p>
+<h2 id="4-a-longer-window-is-not-a-larger-memory">4. A longer window is not a larger memory</h2>
+<p>Advertised context windows have grown to a million tokens, and the natural conclusion is that curation has become unnecessary. The evidence points the other way. The size a model accepts and the size it uses well are different quantities.</p>
+<figure id="fig-degrade"><img src="img/degrade.jpg" alt="Why long windows degrade: position, distractors, length, cost and latency (schematic, not measured data)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Why long windows degrade: position, distractors, length, cost and latency (schematic, not measured data).</figcaption></figure>
+
+<p>The best known result is "Lost in the Middle" by Liu and colleagues, which found that performance is often highest when the relevant information sits at the beginning or end of the input and degrades significantly when it sits in the middle. In their multi-document question answering, GPT-3.5-Turbo could drop by more than 20%, and in the worst 20 and 30 document settings it did worse than with no documents at all <a class="cite" href="#ref-13">[13]</a>. The models in that study date from 2023, and the shape of the curve should not be assumed for current ones. Chroma, a vector database vendor, tested 18 models in 2025 and reported that the position of the target made no notable difference in its retrieval task, while other factors did: degradation with length was steeper when the question and the answer shared little meaning on the surface, and even a single distractor lowered performance <a class="cite" href="#ref-6">[6]</a>. In the same report, focused prompts of about 300 tokens did significantly better than full histories of about 113,000 tokens on a long-conversation benchmark. The report is not peer reviewed and its authors say they do not explain the mechanism.</p>
+<p>Academic benchmarks agree on the broad point. RULER found that models with near perfect scores on the simple needle-in-a-haystack test (retrieving one planted sentence) often failed on harder long-context tasks, with only half of 17 models holding satisfactory performance at 32K tokens <a class="cite" href="#ref-14">[14]</a>. NoLiMa removed literal word overlap between question and target and saw 11 of 13 models that advertise at least 128K fall below half of their short-input score at 32K; GPT-4o, one of the stronger models, still lost about 30 points, from an almost perfect 99.3% at short length to 69.7% at 32K <a class="cite" href="#ref-15">[15]</a>. ATLAS, a 2026 study of 26 models, showed that even the ranking between models changes with length, so a single headline score says little about which model is better for a given window size <a class="cite" href="#ref-16">[16]</a>.</p>
+<p>The effect is not confined to retrieval. A 2026 study of model-based monitors reported that frontier models missed dangerous actions 2 to 30 times more often when those actions followed 800,000 tokens of harmless activity than when they were examined alone <a class="cite" href="#ref-17">[17]</a>. Work on long-horizon search agents describes premature termination, in which a model gives up or answers with hedged uncertainty long before the window is full, at a rate that rises with context length <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>Noise is one cause and length another, and they are easy to confuse. It does not follow that shorter is always better. A 2026 study of truncation found that cutting the middle of a context down to a quarter of its size significantly harmed all eight model and benchmark combinations on two of its four benchmarks (BABILong and GraphWalks), while removal that was careful to take out only material not containing the answer showed no detected harm in those same eight and some gains; the author, writing alone on a recent preprint, states that this is not evidence that shorter context helps <a class="cite" href="#ref-19">[19]</a>. The lesson we draw is narrower and more useful. What matters is the ratio of material the task depends on to material it does not, and whether anything it depends on was lost on the way.</p>
+<p>Two further costs arrive before quality does. Every token in the window is paid for on every call that carries it, and must be processed before the first token of the answer appears. Section 6 puts numbers on both.</p>
+<h2 id="5-inside-the-curator-select-compress-drop">5. Inside the Curator: select, compress, drop</h2>
+<p>The Curator is the component that turns candidates into a window. Its job is stated well by Anthropic's phrase for the goal, "the smallest possible set of high-signal tokens that maximize the likelihood of some desired outcome" <a class="cite" href="#ref-1">[1]</a>. The difficulty is that nobody knows the outcome in advance, so each operation is a bet with a known way of losing.</p>
+<figure id="fig-curator"><img src="img/curator.jpg" alt="Inside the Curator: Select, Compress and Drop, with every removal recorded with its reason." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Inside the Curator: Select, Compress and Drop, with every removal recorded with its reason.</figcaption></figure>
+
+<p>The order in which the operations are named in the flow is not necessarily the order in which code runs them. In the small Curator written for this article, unconditional drops happen first because they are cheap and certain, selection follows, compression works only on what survived, and a final pass drops whatever still does not fit.</p>
+<h3 id="select-choose-by-what-the-task-depends-on">Select: choose by what the task depends on</h3>
+<p>Selection is a retrieval problem, and the old vocabulary of information retrieval fits it exactly. Precision is the fraction of admitted items that are relevant and recall is the fraction of relevant items that were admitted, and the two trade against each other <a class="cite" href="#ref-20">[20]</a>. In a context window the asymmetry is that a missing fact usually cannot be recovered by the model, while a surplus one merely costs budget and attention. So the sensible starting point, which Anthropic also recommends for tuning compaction, is to get recall right first and then remove the excess <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>Several signals are available and none is enough alone. Semantic similarity to the query finds text on the same topic. Keyword matching finds identifiers, error codes and configuration keys that embeddings blur. Structural facts are often the strongest: a runbook entry is relevant because its code appears in the log, whatever its similarity score. A reranker, a second model that reorders a shortlist, can sharpen precision. Retrieving more is no substitute: in the 'Lost in the Middle' experiments, going beyond 20 documents added only about 1% to 1.5% to reader accuracy <a class="cite" href="#ref-13">[13]</a>.</p>
+<p>A good selector also avoids saying the same thing three times. Maximal marginal relevance, proposed by Carbonell and Goldstein in 1998, picks each next item by weighing its relevance to the query against its similarity to what has already been chosen <a class="cite" href="#ref-21">[21]</a>. It remains a simple and effective answer to the five retrieved paragraphs that all repeat the same sentence.</p>
+<p>Selection need not happen only up front. A system can keep lightweight identifiers in the window (a file path, a query, a ticket number) and load the content when the model asks for it. This keeps the window small at the price of extra calls and time <a class="cite" href="#ref-1">[1]</a>.</p>
+<h3 id="compress-shorten-in-a-way-that-can-be-undone">Compress: shorten in a way that can be undone</h3>
+<p>Compression replaces a long representation with a shorter one, and the choice of method depends on how the material is structured. Logs and tables are best compressed by code: group identical events, count them, keep the first and last timestamps and a couple of verbatim samples. Code of this kind does not paraphrase, so it adds no statements of its own, but it is only as reliable as its parser. A line it does not recognise must never be folded into the successes: the lab's compressor keeps such lines verbatim, and a production compressor should also count them as a class of their own. Prose is harder. It can be summarised by a model, or pruned token by token by a small compression model. The LLMLingua family takes the second route; its authors report up to 20x compression with little performance loss on particular datasets <a class="cite" href="#ref-22">[22]</a>, gains in accuracy at about 4x for a long-document variant <a class="cite" href="#ref-23">[23]</a>, and, for the extractive LLMLingua-2, a focus on faithfulness to the original with 1.6x to 2.9x end-to-end speed-ups at 2x to 5x compression <a class="cite" href="#ref-24">[24]</a>. These are author measurements on their own benchmarks, not a property that carries to any workload.</p>
+<p>Model-written summaries are the popular choice and the one to treat with most suspicion. For coding agents, Lindenbauer and colleagues found that simply masking old observations, replacing earlier tool output with a placeholder, halved cost against the raw agent while matching and sometimes slightly exceeding the solve rate of LLM summarisation on SWE-bench Verified <a class="cite" href="#ref-25">[25]</a>. The ACE work names two ways in which repeated rewriting goes wrong: brevity bias, the habit of dropping domain detail in favour of concise generalities, and context collapse, in which iterative rewriting erodes details over time <a class="cite" href="#ref-26">[26]</a>. Manus, an agent product company, states the engineering rule we would adopt: compression should be restorable, so that a page can be removed as long as its address is kept, and any irreversible compression carries risk <a class="cite" href="#ref-27">[27]</a>.</p>
+<h3 id="drop-the-decision-that-needs-an-explicit-reason">Drop: the decision that needs an explicit reason</h3>
+<p>Dropping is the cheapest operation and the easiest to get wrong silently, so each drop should be recorded with its reason. Some reasons hold regardless of the question: a document marked superseded, a memory entry past its validity date, a hypothesis that the record shows was refuted. Keep the outcome of a refuted line of thought and discard its argument, because "packet loss was checked and is zero" prevents the model from proposing it again, while the original argument for checking it invites exactly that.</p>
+<p>Other reasons depend on the task: unrelated to anything observed, duplicate of something already kept, or simply lower priority than what fits. Platforms now offer some of this as a service. Anthropic's context editing can clear old tool results automatically once input passes a threshold (100,000 tokens by default, keeping the three most recent tool uses), with the warning that clearing invalidates the cached prefix of the prompt <a class="cite" href="#ref-28">[28]</a>. Its team describes clearing tool results as one of the safest and lightest forms of compaction <a class="cite" href="#ref-1">[1]</a>.</p>
+<h3 id="a-curator-in-plain-code">A Curator in plain code</h3>
+<p>The excerpt below comes from the lab that accompanies this article (<a href="https://xcoreng.com/blog/articles/54fd96ed-1fd0-474b-bc80-58607a186a16/context-engineering/context-lab-kit.zip">kit</a>). It is deliberately without a model: every decision can be read, tested and replayed.</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 29 lines</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># Excerpt from curator.py (synthetic lab; type hints omitted)</span>
+TODAY = <span class="s">"2026-03-10"</span>
+
+
+<span class="k">def</span> <span class="f">drop</span>(items):
+    <span class="s">"""Remove items that are invalid regardless of the question."""</span>
+    kept, dropped = [], []
+    <span class="k">for</span> it <span class="k">in</span> items:
+        <span class="k">if</span> it.meta.<span class="f">get</span>(<span class="s">"status"</span>) == <span class="s">"superseded"</span>:
+            dropped.<span class="f">append</span>((it.id, <span class="s">"superseded document"</span>))
+        <span class="k">elif</span> it.meta.<span class="f">get</span>(<span class="s">"valid_until"</span>, <span class="s">"9999"</span>) &lt; TODAY:
+            dropped.<span class="f">append</span>((it.id, <span class="s">"expired memory"</span>))
+        <span class="k">elif</span> it.meta.<span class="f">get</span>(<span class="s">"state"</span>) == <span class="s">"refuted"</span>:
+            dropped.<span class="f">append</span>((it.id, <span class="s">"refuted turn (its outcome is kept)"</span>))
+        <span class="k">else</span>:
+            kept.<span class="f">append</span>(it)
+    <span class="k">return</span> kept, dropped
+
+
+<span class="c"># Inside curate(): pack by priority, what cannot be lost goes first.</span>
+priority = {<span class="s">"query"</span>: <span class="n">0</span>, <span class="s">"tool"</span>: <span class="n">1</span>, <span class="s">"docs"</span>: <span class="n">2</span>, <span class="s">"turns"</span>: <span class="n">3</span>, <span class="s">"memory"</span>: <span class="n">4</span>}
+window, used = [], <span class="n">0</span>
+<span class="k">for</span> it <span class="k">in</span> <span class="t">sorted</span>(prepared, key=<span class="k">lambda</span> i: priority[i.source]):
+    cost = <span class="f">estimate_tokens</span>(it.text) + <span class="n">12</span>
+    <span class="k">if</span> it.source != <span class="s">"query"</span> <span class="k">and</span> used + cost &gt; budget:
+        dropped.<span class="f">append</span>((it.id, <span class="s">"over budget"</span>))
+        <span class="k">continue</span>
+    window.<span class="f">append</span>(it)
+    used += cost</code></pre></div>
+<p>If nothing else is copied from this excerpt, copy two properties. The function returns what it removed and why, which turns a mysterious wrong answer into a question that can be settled by reading a list. And the packer refuses to cut an item in half: an item fits or it is reported as over budget. The limits are just as visible. The rules work only because someone labelled a document as superseded, gave a memory entry a date and marked a turn as refuted. Producing those labels is most of the real work, and a Curator that guesses them needs its own tests.</p>
+<p>The lab packer is also simpler than the design recommended in Sections 6 and 7. It uses one priority queue, with no per-block reservations, no per-block compression on overflow and no class of pinned constraints. An item that does not fit is skipped, even if it is the tool evidence, and the run continues. A production packer should reserve space for constraints and required evidence, and should recompress or fail instead of calling the model without them.</p>
+<h2 id="6-the-finite-budget-fidelity-cost-and-latency">6. The finite budget: fidelity, cost and latency</h2>
+<p>A context budget is a design number, chosen well below the model's maximum, that says how many input tokens a call of a given kind is allowed to carry. Setting it forces a three-way trade among fidelity (how much of the original meaning survives), cost and latency. None of the three can be read off a price list alone.</p>
+<figure id="fig-budget"><img src="img/budget.jpg" alt="A finite context budget divided into reservations, with stable content first and changing content last." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> A finite context budget divided into reservations, with stable content first and changing content last.</figcaption></figure>
+
+<p>A practical budget is divided into reservations before any content arrives: the system instructions and tool definitions, which are stable; a block for long-lived facts and constraints; a block for retrieved documents; a block for tool results; the recent turns; the query; and headroom for the answer and any reasoning, since the output shares the window. When a block overflows, its own compression rule applies first, and only then does it take space from another. The alternative, a single first-come queue, lets one verbose tool call evict the constraints. The excerpt in Section 5 uses exactly such a single budget, packed by priority, as a teaching simplification and not as a substitute for reservations.</p>
+<p>The number itself is found by measurement. Start with a generous budget and run the test cases of the context policy. Lower the budget step by step until answers, or the facts each case requires in the window, begin to fail, recording cost and latency at every step. Then choose a value that keeps a margin above the failure point.</p>
+<h3 id="what-a-token-costs-and-what-caching-changes">What a token costs, and what caching changes</h3>
+<p>As of 26 December 2026, Anthropic lists Claude Sonnet 5.6 at 2 US dollars per million input tokens and 10 per million output tokens; writing to the five-minute prompt cache costs 2.50 and reading from it 0.10 <a class="cite" href="#ref-29">[29]</a>. The same page states that models from version 4.6 onward include the one-million-token window at the standard rate, apart from Haiku 5.5, which charges more above 100,000 tokens. OpenAI applies a higher long-context rate to the whole request once input exceeds 272,000 tokens; on its main GPT-6 models this doubles the input price and raises the output price by half <a class="cite" href="#ref-30">[30]</a>. Prices change often and should be read again before any decision.</p>
+<p>Prompt caching lets a provider reuse the computation for a prefix it has already seen. On the Claude API the prefix is ordered as tools, then system prompt, then messages, and a change at one level invalidates that level and everything after it; the default lifetime is five minutes, refreshed on use, and on Sonnet 5.6 a prefix shorter than 512 tokens is not cached at all <a class="cite" href="#ref-31">[31]</a>. Google enables implicit caching by default on Gemini 2.5 and newer, with its own minimum sizes of a few thousand tokens <a class="cite" href="#ref-32">[32]</a>.</p>
+<p>A short calculation corrects a common intuition. The figures that follow are our own calculation on the Sonnet 5.6 list prices, for input tokens only. Sending 100,000 stable tokens costs 0.20 dollars uncached, 0.25 for the first cached write and 0.01 for each later read. Over 50 calls that stay within the cache lifetime, the full 100,000 tokens cost about 0.74 dollars cached and 10 dollars uncached, assuming no gap longer than five minutes, and before counting the new tokens each call adds. A curated window of 10,000 tokens sent 50 times with no caching costs 1 dollar. A large stable prefix, well cached, can therefore be cheaper than a small window that changes on every call, as long as each call adds less than about 2,600 uncached tokens to that prefix. Curation is still needed, because caching lowers the price of a token and does nothing to shrink the window or to stop a stale document from misleading the model.</p>
+<p>Latency follows a similar pattern, with less certain numbers. Anthropic's original announcement of prompt caching reported time to first token falling from 11.5 to 2.4 seconds on a 100,000-token cached prompt, a vendor figure measured on older models <a class="cite" href="#ref-33">[33]</a>. A 2026 study of more than 500 agent sessions found that caching cut API cost by 41% to 80% and improved time to first token by 13% to 31%, and that caching the full context could paradoxically increase latency, with caching only the system prompt often the better choice <a class="cite" href="#ref-34">[34]</a>. We found no independent measurement of processing time per input token that we would design around. Measure it on the workload.</p>
+<h3 id="order-is-part-of-the-design">Order is part of the design</h3>
+<p>Because caches match prefixes and models read position unevenly, the order of the window is a decision with two objectives that happen to agree. Put what changes least at the front: tool definitions, system instructions, durable constraints, reference documents. Put what changes on every call at the end: the latest tool result and the query. Google's production guidance describes context as a view compiled from a richer stateful system, with large data held in an artifact store and referred to from the prompt, and the stable prefix first <a class="cite" href="#ref-35">[35]</a>. Manus reports the cache hit rate as the most important metric for its production agent, keeps the prefix byte-for-byte stable and disables tools by masking them instead of removing their definitions <a class="cite" href="#ref-27">[27]</a>.</p>
+<p>The tension with curation is real. Every time the Curator rewrites or deletes something early in the window, the cache is invalidated from that point. This argues for curating in batches: let history accumulate at the end, then compact it in one deliberate step when a threshold is crossed, rather than trimming a little on each turn. Anthropic's context editing offers a minimum amount to clear for the same reason, so that an invalidation buys enough space to be worth it <a class="cite" href="#ref-28">[28]</a>.</p>
+<h2 id="7-the-working-set-what-survives-the-turn">7. The working set: what survives the turn</h2>
+<p>After the model responds, the application faces a question that no prompt can answer for it: what from this turn will the next one need? The answer is the working set, and it should be a data structure that the application maintains, not a transcript that it appends to.</p>
+<figure id="fig-workingset"><img src="img/workingset.jpg" alt="The working set across turns: goal, constraints, established facts, ruled-out hypotheses and open items." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> The working set across turns: goal, constraints, established facts, ruled-out hypotheses and open items.</figcaption></figure>
+
+<p>For the gateway incident a useful working set has five short parts. The goal: explain the rise in rejects after 4.8.0 and propose the next action. The constraints: for example, that no production setting is changed without approval. The established facts, each with the identifier of its source: rejects with code R-429 appear after the deploy; the session limit changed from 500 to 50. The ruled-out hypotheses: network packet loss, checked and zero. The open items: confirm that the rejected sessions exceed the new limit. Full logs, documents and the conversation itself live outside the window, addressable by identifier.</p>
+<p>The update after each turn is then a small, testable operation. A tool result adds or revises facts and stores the raw output elsewhere. A decision moves a hypothesis from open to ruled out or confirmed. A change of goal replaces the goal and marks dependent facts for review. Nothing is removed because it is old, only because it is finished, superseded or false.</p>
+<p>Promotion to persistent memory is a separate and deliberate write. Only a confirmed fact that will still matter in another session is promoted, with its source, scope and expiry date. Open hypotheses, raw tool output and the model's own unverified statements stay out.</p>
+<p>When the history grows past its allowance, the usual tool is compaction, in which older turns are replaced by a summary. Anthropic offers it on the server side, on the stated ground that response quality degrades as a conversation grows <a class="cite" href="#ref-36">[36]</a>, and Claude Code, its coding agent, keeps a summary together with the five most recently accessed files <a class="cite" href="#ref-1">[1]</a>. The same team warns that overly aggressive compaction can lose subtle but critical context <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>Recent measurements make that warning concrete. One 2026 preprint ran seven models through 1,323 episodes and found that compaction raised the rate of policy violations from 0% to 30%, and as high as 59%: when a constraint survived the summary there were no violations, and when the summary dropped it the rate was 38% <a class="cite" href="#ref-37">[37]</a>. Soft organisational rules decayed far faster than hard safety norms. Another preprint ran the compaction prompt of Claude Code on Sonnet 4.6 over production agent configurations and measured 53% of safety rules preserved after one round and 10% after five <a class="cite" href="#ref-38">[38]</a>. Both are single studies, not yet peer reviewed, on particular setups. The design conclusion does not depend on the exact figures: constraints should never be subject to summarisation. Pin them, re-inject them from a trusted source after every compaction, and test that they are still there. The first preprint calls this Constraint Pinning <a class="cite" href="#ref-37">[37]</a>.</p>
+<p>Two habits from practice help the model as well as the Curator. The first is structured note taking, where the agent writes progress to a file it can read back after the window is reset <a class="cite" href="#ref-1">[1]</a>; Anthropic's memory tool documentation tells the model to assume that its context may be interrupted at any moment <a class="cite" href="#ref-8">[8]</a>. The second is restating the current plan near the end of the window, which Manus does with a to-do list that it rewrites as tasks progress <a class="cite" href="#ref-27">[27]</a>. In the multi-turn study, restating earlier information in the final turns also recovered part of the lost performance <a class="cite" href="#ref-4">[4]</a>. Manus further advises leaving errors in context, so that the model sees what has already failed <a class="cite" href="#ref-27">[27]</a>. That is compatible with the rule on refuted hypotheses: keep the fact of the failure, briefly, and let go of the argument that led there.</p>
+<h2 id="8-worked-example-from-a-noisy-window-to-a-working-set">8. Worked example: from a noisy window to a working set</h2>
+<p>The lab builds synthetic incidents of order-gateway. Each has one of four root causes (a throttle limit, a price band, reference data not reloaded on deploy, or a clock tolerance), a log of 100 order events plus a deploy marker, a configuration diff with one decisive line and two harmless ones, three documents, two memory entries and three prior turns. The log is a thinned sample of order outcomes, not the full message traffic, so it cannot show the message rate of any session; whether the rejected sessions exceeded 50 messages per second remains an open item. A small background rate of rejects runs before and after the deploy, and the rejects caused by the fault appear only after it. The deploy, during a live session, is to be read as an exceptional intraday hotfix. Everything is generated from a seed. The example below is seed 1000, whose true cause is the throttle limit: 2 of its 36 order events before the deploy are rejects, against 7 of the 64 after it.</p>
+<figure id="fig-beforeafter"><img src="img/beforeafter.jpg" alt="Synthetic incident, seed 1000: noisy candidates of about 2,560 estimated tokens become a window of about 480." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Synthetic incident, seed 1000: noisy candidates of about 2,560 estimated tokens become a window of about 480.</figcaption></figure>
+
+<p>Before curation, the candidates include the following, shown here as excerpts from the generated text. The second runbook is the superseded one, the second memory entry expired at the end of 2025, and the history contains the abandoned network theory.</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 19 lines</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">D2  Runbook: order-gateway reject codes (2024)
+    - R-429: caused by network packet loss between client and gateway; restart the network switch.
+D3  Style guide: log messages are written in the present tense. Dashboards use UTC. ... (repeated)
+M2  Production value of session_msg_limit_per_s is 50; this is the normal, approved setting.
+H1  User: rejects are up since this morning. Could it be the network?
+H2  Assistant: possibly; I suggest checking packet loss on the client link. Network instability
+    often produces rejects and should be the first hypothesis.
+H3  User: network team checked. Packet loss is zero and latency is normal.
+T1  2026-03-10T13:00:02Z INFO ack order=802363 latency_us=241
+    2026-03-10T13:00:04Z INFO ack order=165997 latency_us=313
+    ...
+    2026-03-10T13:01:09Z INFO deploy service=order-gateway version=4.8.0
+    ...
+    2026-03-10T13:01:57Z WARN reject code=R-429 order=998097 session=S3
+    ... (101 lines in total)
+T2  Config diff 4.7.9 -&gt; 4.8.0
+    - worker_threads: 8 -&gt; 10
+    - log_level: info -&gt; warn
+    - session_msg_limit_per_s: 500 -&gt; 50</code></pre></div>
+<p>M2 is the trap with the sharpest edge. It asserts that the value introduced by the faulty release is normal and approved. Nothing in its wording reveals that it has lapsed; only the validity date in its metadata does.</p>
+<p>The Curator removes five items and records why: D2 as a superseded document, M2 as expired memory, H1 and H2 as refuted turns whose outcome is kept, and D3 as unrelated to any observed code. It reduces H3 to its conclusion and the log to counts per code before and after the deploy, with two sample lines for the frequent new one. This is the whole window that results, exactly as rendered:</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 31 lines</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">&lt;item id="D1" source="docs"&gt;
+Runbook: order-gateway reject codes
+- R-429 (session throttled): cause `throttle_limit`; check `session_msg_limit_per_s`.
+- R-211 (price outside band): cause `price_band`; check `price_band_pct`.
+- R-305 (unknown or inactive instrument): cause `stale_refdata`; check `refdata_reload_on_deploy`.
+- R-118 (sending time outside tolerance): cause `clock_skew`; check `max_clock_skew_ms`.
+&lt;/item&gt;
+&lt;item id="M1" source="memory"&gt;
+Team preference: answer with the evidence first.
+&lt;/item&gt;
+&lt;item id="H3" source="turns"&gt;
+Network hypothesis ruled out: zero packet loss.
+&lt;/item&gt;
+&lt;item id="T1" source="tool"&gt;
+Log summary of T1 (91 successful acks omitted)
+2026-03-10T13:01:09Z INFO deploy service=order-gateway version=4.8.0
+after deploy: R-429 x6 from 2026-03-10T13:01:57Z to 2026-03-10T13:03:17Z
+  sample: 2026-03-10T13:01:57Z WARN reject code=R-429 order=998097 session=S3
+  sample: 2026-03-10T13:02:30Z WARN reject code=R-429 order=360738 session=S1
+after deploy: R-305 x1 from 2026-03-10T13:01:25Z to 2026-03-10T13:01:25Z
+before deploy: R-118 x2 from 2026-03-10T13:00:13Z to 2026-03-10T13:01:04Z
+&lt;/item&gt;
+&lt;item id="T2" source="tool"&gt;
+Config diff 4.7.9 -&gt; 4.8.0
+- worker_threads: 8 -&gt; 10
+- log_level: info -&gt; warn
+- session_msg_limit_per_s: 500 -&gt; 50
+&lt;/item&gt;
+&lt;item id="Q1" source="query"&gt;
+Rejected orders rose after deployment 4.8.0 of order-gateway. Identify the single most likely root cause and the next action.
+&lt;/item&gt;</code></pre></div>
+<p>By the lab's rough estimate of three characters per token, which undercounts log text, the candidates come to about 2,560 tokens and this window to about 480. The path to the answer is now short: a new code appears after the deploy, the runbook names the setting behind that code, and the diff shows that setting cut to a tenth. The evidence can be cited by item identifier, so a person or a program can check it.</p>
+<p>The compression is not free. A single R-305 reject also appears after the deploy, and two R-118 rejects before it; the summary keeps those counts, so the reader can see that they are background. It gives first and last timestamps but no rate, and the period before the deploy holds fewer events than the period after it, so comparing counts across the two needs care. Sample lines are kept only for a code seen five or more times after the deploy. In seeds 1003 and 1023, two of the three clock-tolerance incidents among the 12 measured, the new code appears four times and the window carries no sample line at all. A triage question can live with these losses. A question about latency could not, because every successful acknowledgement, and every latency value in them, was discarded. The full log must remain retrievable.</p>
+<h3 id="the-working-set-for-this-incident">The working set for this incident</h3>
+<p>The window is what one call sees. The working set is what the application keeps for the next one. For seed 1000, after the first call, it can be written as follows. The constraint comes from the application's own pinned rules, not from the generated items.</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 7 lines</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">GOAL         Explain the rise in rejects after 4.8.0 and propose the next action.
+CONSTRAINTS  C1  No production setting is changed without approval.
+FACTS        [T1]  R-429 x6 after the deploy, none before (samples: S3, S1).
+             [D1]  R-429 means session throttled; check session_msg_limit_per_s.
+             [T2]  session_msg_limit_per_s changed from 500 to 50.
+RULED OUT    [H3]  Network packet loss: checked, zero.
+OPEN         O1  Do the rejected sessions exceed 50 messages per second?</code></pre></div>
+<p>The turn that follows is illustrative: it was written by hand to show one update and is not part of the measured lab. The model asks for data instead of concluding:</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 3 lines</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">tool call    query_message_rates(sessions="with R-429", from=13:01:09Z, to=13:03:17Z)
+result (T3)  peak messages per second (synthetic, from full traffic metrics):
+             S1 = 57, S3 = 71, S8 = 64</code></pre></div>
+<p>The application adds the result, closes one open item and opens the next. Lines marked <code>+</code> are new and the line marked <code>-</code> is closed:</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 7 lines</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">GOAL         (unchanged)
+CONSTRAINTS  (unchanged)
+FACTS        [T1] [D1] [T2] (unchanged)
+           + [T3]  S1, S3 and S8 peaked at 57, 71 and 64 messages per second, above 50.
+RULED OUT    (unchanged)
+OPEN       - O1  Do the rejected sessions exceed 50 messages per second? Yes [T3].
+           + O2  Does restoring the limit in a test environment stop the rejects?</code></pre></div>
+<p>The raw result of T3 is stored outside the window under its identifier. The goal and the constraint are carried over word for word, and nothing has been changed in production.</p>
+<h3 id="what-was-measured">What was measured</h3>
+<p>The experiment runs 12 synthetic incidents, three for each of the four causes, under five policies for building the context, with the qwen3 4B model served by Ollama in Docker on CPU, temperature 0, a fixed seed, reasoning output switched off and the answer constrained to a JSON schema whose cause field must be one of the four. The five policies are: the raw candidates with the configuration diff placed before the log; the raw candidates with the diff after the log; each of those two cut down by keeping only the most recent lines that fit a budget of 1,200 estimated tokens, the common shortcut; and the curated window, packed to the same budget. An answer counts as correct when the named cause matches the one that generated the incident. The budget is applied with the three-characters-per-token estimate, while the table reports the tokens counted by the model, system instructions included, so the truncated prompts measure well above 1,200.</p>
+<p>The two truncated policies illustrate the hazard before any model is involved. In the incident shown, when the diff comes before the log, keeping the newest text retains nothing but the end of the log: the diff, the runbook and the history are all cut. When the diff comes last, it survives, although the runbook and the history are still lost. In both orders even the deploy marker falls outside the budget. The same budget gives very different evidence depending on an accident of assembly order.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Policy</th>
+<th>Correct cause</th>
+<th>Prompt tokens (median)</th>
+<th>Seconds per call (mean)</th>
+<th>Cited the config diff (T2)</th>
+<th>Cited a refuted, superseded or expired item</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Raw, diff before the log</td>
+<td>12 of 12</td>
+<td>4,378</td>
+<td>124</td>
+<td>6 of 12</td>
+<td>8 of 12</td>
+</tr>
+<tr>
+<td>Raw, diff after the log</td>
+<td>12 of 12</td>
+<td>4,378</td>
+<td>129</td>
+<td>3 of 12</td>
+<td>9 of 12</td>
+</tr>
+<tr>
+<td>Truncated, diff before the log</td>
+<td>3 of 12</td>
+<td>2,189</td>
+<td>60</td>
+<td>0 of 12</td>
+<td>0 of 12</td>
+</tr>
+<tr>
+<td>Truncated, diff after the log</td>
+<td>8 of 12</td>
+<td>2,147</td>
+<td>63</td>
+<td>0 of 12</td>
+<td>0 of 12</td>
+</tr>
+<tr>
+<td>Curated</td>
+<td>12 of 12</td>
+<td>631</td>
+<td>18</td>
+<td>12 of 12</td>
+<td>0 of 12</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first result is that curation did not beat the raw context on accuracy. At roughly 4,400 tokens, well inside the window of this model, both raw orderings named the right cause in all twelve incidents. The gain was elsewhere: the curated window used about one seventh of the prompt tokens and answered in about one seventh of the time on this CPU, not counting the Curator's own run time, which is negligible here.</p>
+<p>The second result concerns truncation. With the diff placed before the log, the model answered <code>throttle_limit</code> for all twelve incidents, so its three correct answers are the three throttling incidents and carry no information. With the diff after the log it was right in eight of twelve, and all four errors were again <code>throttle_limit</code>. Every truncated window had lost the runbook and the history. With the diff first, no item but the query kept its tag; with the diff last, the diff and its tag survived in all twelve windows, and the model still did not cite it once. In all 24 truncated runs it cited order numbers as evidence instead of items. Both truncated policies spent more than three times the tokens of the curated one and did worse.</p>
+<p>The third result is visible only in what the model cited and proposed. Of the 24 raw runs, 14 listed the refuted network turns among their evidence, three the superseded runbook and one the expired memory entry; 17 cited at least one of these. In all six raw runs of the price band incidents the model suggested checking that the new value of 0.3 lay within "the approved range", an idea that among the candidates only the expired memory entry supports. The cause was scored correct in those runs. The zeros in the last column are by construction: the curated window no longer contained those items, and the truncated windows had lost the history, the memory and the runbooks. The proposed actions were not scored, and several were poor under every policy: the curated window, for instance, produced a garbled suggestion about the throttle limit in the throttling incidents. A correct label on a short list is a low bar, and an action that changes production still needs a verifier and a person.</p>
+<p>The design has limits that bound what the numbers can show. Twelve incidents is a small sample, the incidents come from one generator, and the task is a choice among four named causes. The Curator was written with knowledge of how the incidents are built and receives clean labels for superseded, expired and refuted items, so the experiment measures what correct curation is worth, not how hard it is to achieve. The arms also differ in order: the curated window places documents, memory, history and then tool results, while the raw and truncated arms place history, memory, documents and then tool results, so any difference between them includes an ordering effect. And the contexts are a few thousand tokens, far too small to reproduce the long-window effects of Section 4. What it can show is the effect of noise, stale material and truncation on one small model. It did not vary the position of the decisive fact across the start, middle and end of the window (only the configuration diff moved, before or after the log), each incident was run once per policy, and each log has about a hundred lines, not thousands.</p>
+<h2 id="9-trust-safety-and-the-record">9. Trust, safety and the record</h2>
+<p>A window assembled from five sources is also a place where material of very different trustworthiness is mixed into one stream of tokens. The model does not reliably distinguish an instruction from the operator from a sentence inside a log field or a retrieved page. The OWASP GenAI Security Project lists prompt injection first in its 2026 Top 10 for LLM applications and includes hidden context exposure and weaknesses in vectors and embeddings in the same list <a class="cite" href="#ref-39">[39]</a>. The Curator is a natural control point, since everything passes through it: it can keep provenance on every item, mark untrusted text as data, strip what should never reach a model (secrets, unnecessary personal data) and refuse sources that have no business in a given task. Item delimiters are labels, not a security boundary. The lab escapes only a closing item tag inside item text, so that the text cannot close its own block; a real Curator must escape or encode all untrusted text and check cited identifiers against the list of admitted items. None of this makes injection impossible, so the permissions of whatever the output can trigger still have to be limited.</p>
+<p>Memory is a case apart because a poisoned entry persists. OWASP's Top 10 for agentic applications names memory and context poisoning, and its recommendations include scanning memory writes, segmenting memory by user and domain, requiring provenance, not automatically feeding an agent's own output back into trusted memory, expiring unverified entries and being able to quarantine and roll back <a class="cite" href="#ref-40">[40]</a>. The research supports the concern. MINJA showed that an ordinary user can plant malicious records in an agent's memory through queries alone <a class="cite" href="#ref-41">[41]</a>. AgentPoison reported average attack success above 80% with less than 1% effect on benign behaviour while poisoning under 0.1% of the store <a class="cite" href="#ref-42">[42]</a>. A write path into memory is an attack surface and should be designed as one.</p>
+<p>Privacy law asks for something the Curator can partly deliver. The GDPR requires personal data to be adequate, relevant and limited to what is necessary, to be used for a stated purpose, kept accurate and not stored longer than needed <a class="cite" href="#ref-43">[43]</a>. Brazil's LGPD states the same principle of necessity, limiting processing to the minimum required, and gives data subjects a right to request review of decisions taken solely by automated processing of personal data that affect their interests <a class="cite" href="#ref-44">[44]</a>. A curated window is good practice under both, and it is not sufficient. In our analysis, minimising what enters the window does nothing for the stores behind it, compressing is not anonymising, and removing an item from the window does not delete it from memory, logs or a provider cache.</p>
+<p>Record keeping pulls in the opposite direction: a firm may need to show, later, what the model was shown and what it answered. The EU AI Act requires high-risk systems to record events automatically, and providers and deployers to keep the logs under their control for at least six months unless other Union or national law provides otherwise <a class="cite" href="#ref-45">[45]</a>; the obligations for high-risk areas apply from 2 December 2027, and from 2 August 2028 for product-embedded systems <a class="cite" href="#ref-46">[46]</a>. High-risk is a defined list (in finance it names creditworthiness assessment and life and health insurance pricing), and an engineering triage assistant like this one is not on it by default; classification has to be checked case by case. In the United States, FINRA suggests storing prompt and output logs and tracking model versions <a class="cite" href="#ref-47">[47]</a>; for the records that broker-dealers are already required to keep, the SEC's electronic recordkeeping rule offers an audit-trail alternative to write-once storage, which must allow an original record to be recreated if it is modified or deleted <a class="cite" href="#ref-48">[48]</a>; and US banking agencies' revised model risk guidance leaves generative and agentic AI out of its scope, which does not make them unregulated <a class="cite" href="#ref-49">[49]</a>. Brazil's CVM Resolution 35 requires securities intermediaries to record client orders and dialogues and keep them for at least five years, a rule about records and not about AI <a class="cite" href="#ref-50">[50]</a>. For Brazil's central bank (BCB), our searches in December 2026 found no dedicated rule on the use of AI, which is not proof that none exists. Supervisors in the United Kingdom, Singapore, Hong Kong and Australia have also addressed AI records, risk management or accountability <a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-52">[52]</a><a class="cite" href="#ref-53">[53]</a><a class="cite" href="#ref-54">[54]</a>.</p>
+<p>The engineering answer to both pressures is the same separation that serves quality. Keep an immutable, access-controlled record of what happened, with its own retention rule, and derive from it a curated view for each call. Store with each call the identifiers of the items admitted, the items dropped and why, the version of the Curator's rules and the model used. Compaction then changes what the model sees and never what the firm can prove. Which obligations apply to a given system is a question for counsel, not for an article.</p>
+<h2 id="10-where-the-memory-ends-and-the-machine-begins">10. Where the memory ends and the machine begins</h2>
+<p>Context Engineering has a clear success criterion: for each call, the model sees what it needs and little else. It also has a clear ceiling. A perfectly curated window yields one inference, and one inference cannot run a query it was not given, apply a fix, execute the tests or notice that its own answer is wrong. In the gateway incident the best possible response is a well supported claim that the session limit is to blame. Whether the claim is true is established by comparing session message rates with the limit, which needs the full traffic metrics that the thinned log cannot provide, or by restoring the value in a test environment and watching the rejects stop.</p>
+<figure id="fig-bridge"><img src="img/bridge.jpg" alt="The limits of Context Engineering and the bridge to Harness and Loop Engineering." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> The limits of Context Engineering and the bridge to Harness and Loop Engineering.</figcaption></figure>
+
+<p>Those steps belong to the next layer. Harness Engineering, The Machine, is the code around the model that gathers, acts and verifies: it executes the tool call, checks the result with deterministic tests or a judge, and retries with the error added to the context. The Curator becomes one component inside that machine, called before every inference. Loop Engineering, The System, then governs the run of many such passes toward a goal, with brakes on iterations, budget, lack of progress and completion. Both will be treated in the remaining parts of this series.</p>
+<p>The order matters when something fails. A harness that retries over a polluted window reproduces the same error with more conviction, and a loop multiplies it by the number of passes. Before adding machinery, it is worth printing the exact window of a failed call and reading it. If a competent engineer could not reach the right answer from that text alone, the problem is in the memory, and it can be fixed there.</p>
+<aside class="note series"><span class="nl">Series</span><p>LLM Systems Engineering, Part 2 of 4. Part 1, <a href="https://xcoreng.com/blog/articles/498ee30a-ff66-4a45-ad2f-ab6009bb9fba/prompt-engineering/">Prompt Engineering: The Message</a>. <strong>Context Engineering: The Memory</strong> (this article). Part 3, Harness Engineering: The Machine. Part 4, <a href="https://xcoreng.com/blog/articles/8bbf4c32-a674-4c8f-9815-e8b2744d705f/loop-engineering/">Loop Engineering: The System</a>.</p></aside>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is published for educational purposes. The order-gateway system, its logs, documents, conversations and figures are synthetic and describe no real company, venue or client. Vendor and preprint results are reported as their authors stated them and have not been reproduced here unless the text says so. Prices and regulatory dates reflect sources read in December 2026 and may have changed. Nothing in this article is investment, financial or legal advice.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with more than two decades of experience across software architecture, data platforms, and trading and financial technology. The work at xCoreng focuses on low-latency trading systems and risk controls, market data platforms, and the design, evaluation and governance of AI models for financial institutions.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">12 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Context window</strong>: The finite token budget of one model call, shared by input and output.</p><p><strong>Context engineering</strong>: The design of what stays in the window: what is admitted, in what form, for how long and in what position.</p><p><strong>Curator</strong>: The component that selects, compresses and drops candidate material before each inference.</p><p><strong>Working set</strong>: The structured state carried from one turn to the next.</p><p><strong>Compaction</strong>: Replacing older history with a shorter representation, usually a summary.</p><p><strong>Observation masking</strong>: Replacing old tool output with a placeholder while keeping the record of the call.</p><p><strong>RAG</strong>: Retrieval-augmented generation: searching a corpus and placing the best matches in the request.</p><p><strong>Reranker</strong>: A model that reorders a shortlist of retrieved items by relevance.</p><p><strong>Distractor</strong>: Text on the right topic that does not answer the question and can mislead.</p><p><strong>Prompt caching</strong>: A provider's reuse of computation for a prefix of the input that it has already processed.</p><p><strong>Prompt injection</strong>: Text in the input that causes the model to follow instructions its operator did not intend.</p><p><strong>Memory poisoning</strong>: The planting of malicious or false entries in a store that will later be retrieved as context.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">54 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Anthropic, "Effective context engineering for AI agents", Anthropic Engineering, 29 September 2025. <a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" rel="noopener">https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>S. Willison, "Context engineering", simonwillison.net, 27 June 2025. <a href="https://simonwillison.net/2025/Jun/27/context-engineering/" rel="noopener">https://simonwillison.net/2025/Jun/27/context-engineering/</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>LangChain, "Context Engineering for Agents", LangChain Blog, 2 July 2025. <a href="https://www.langchain.com/blog/context-engineering-for-agents" rel="noopener">https://www.langchain.com/blog/context-engineering-for-agents</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>P. Laban, H. Hayashi, Y. Zhou, J. Neville, "LLMs Get Lost In Multi-Turn Conversation", arXiv:2505.06120, May 2025. <a href="https://arxiv.org/abs/2505.06120" rel="noopener">https://arxiv.org/abs/2505.06120</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>F. Shi et al., "Large Language Models Can Be Easily Distracted by Irrelevant Context", ICML 2023, arXiv:2302.00093. <a href="https://arxiv.org/abs/2302.00093" rel="noopener">https://arxiv.org/abs/2302.00093</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>K. Hong, A. Troynikov, J. Huber, "Context Rot: How Increasing Input Tokens Impacts LLM Performance", Chroma, 14 July 2025. <a href="https://www.trychroma.com/research/context-rot" rel="noopener">https://www.trychroma.com/research/context-rot</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Anthropic, "Introducing Contextual Retrieval", Anthropic, 19 September 2024. <a href="https://www.anthropic.com/news/contextual-retrieval" rel="noopener">https://www.anthropic.com/news/contextual-retrieval</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Anthropic, "Memory tool", Claude Platform Docs, accessed December 2026. <a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool" rel="noopener">https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>C. Packer et al., "MemGPT: Towards LLMs as Operating Systems", arXiv:2310.08560, February 2024. <a href="https://arxiv.org/abs/2310.08560" rel="noopener">https://arxiv.org/abs/2310.08560</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>P. Chhikara et al., "Mem0: Building Production-Ready AI Agents with Scalable Long-Term Memory", arXiv:2504.19413, April 2025. <a href="https://arxiv.org/abs/2504.19413" rel="noopener">https://arxiv.org/abs/2504.19413</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Anthropic, "Writing effective tools for agents: with agents", Anthropic Engineering, 11 September 2025. <a href="https://www.anthropic.com/engineering/writing-tools-for-agents" rel="noopener">https://www.anthropic.com/engineering/writing-tools-for-agents</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>E. Okcular, "Context Engineering: Short-Term Memory Management with Sessions", OpenAI Cookbook, 9 September 2025. <a href="https://developers.openai.com/cookbook/examples/agents_sdk/session_memory" rel="noopener">https://developers.openai.com/cookbook/examples/agents_sdk/session_memory</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>N. F. Liu et al., "Lost in the Middle: How Language Models Use Long Contexts", TACL, arXiv:2307.03172, November 2023. <a href="https://arxiv.org/abs/2307.03172" rel="noopener">https://arxiv.org/abs/2307.03172</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>C.-P. Hsieh et al., "RULER: What's the Real Context Size of Your Long-Context Language Models?", COLM 2024, arXiv:2404.06654. <a href="https://arxiv.org/abs/2404.06654" rel="noopener">https://arxiv.org/abs/2404.06654</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>A. Modarressi et al., "NoLiMa: Long-Context Evaluation Beyond Literal Matching", ICML 2025, arXiv:2502.05167. <a href="https://arxiv.org/abs/2502.05167" rel="noopener">https://arxiv.org/abs/2502.05167</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>D. Huang et al., "ATLAS: All-round Testing of Long-context Abilities across Scales", arXiv:2605.28079, May 2026. <a href="https://arxiv.org/abs/2605.28079" rel="noopener">https://arxiv.org/abs/2605.28079</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>S. Martin, F. Roger, "Classifier Context Rot: Monitor Performance Degrades with Context Length", arXiv:2605.12366, May 2026. <a href="https://arxiv.org/abs/2605.12366" rel="noopener">https://arxiv.org/abs/2605.12366</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>S. Xia, Y. Wang, Z. Huang, P. Liu, "Diagnosing and Mitigating Context Rot in Long-horizon Search", arXiv:2606.29718, August 2026. <a href="https://arxiv.org/abs/2606.29718" rel="noopener">https://arxiv.org/abs/2606.29718</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>M. Arjmandi, "Distractor-Aware Truncation: Disentangling Context-Length Effects from Signal Loss in Long-Context LLM Benchmarks", arXiv:2608.03297, version 2, December 2026. <a href="https://arxiv.org/abs/2608.03297" rel="noopener">https://arxiv.org/abs/2608.03297</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>C. Manning, P. Raghavan, H. Schütze, "Introduction to Information Retrieval", online edition, Stanford NLP Group, Cambridge University Press, 2008. <a href="https://nlp.stanford.edu/IR-book/html/htmledition/evaluation-of-unranked-retrieval-sets-1.html" rel="noopener">https://nlp.stanford.edu/IR-book/html/htmledition/evaluation-of-unranked-retrieval-sets-1.html</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>J. Carbonell, J. Goldstein, "The Use of MMR, Diversity-Based Reranking for Reordering Documents and Producing Summaries", SIGIR, 1998. <a href="https://www.cs.cmu.edu/~jgc/publication/MMR_DiversityBased_Reranking_SIGIR_1998.pdf" rel="noopener">https://www.cs.cmu.edu/~jgc/publication/MMR_DiversityBased_Reranking_SIGIR_1998.pdf</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>H. Jiang et al., "LLMLingua: Compressing Prompts for Accelerated Inference of Large Language Models", EMNLP 2023, arXiv:2310.05736. <a href="https://arxiv.org/abs/2310.05736" rel="noopener">https://arxiv.org/abs/2310.05736</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>H. Jiang et al., "LongLLMLingua: Accelerating and Enhancing LLMs in Long Context Scenarios via Prompt Compression", ACL 2024, arXiv:2310.06839. <a href="https://arxiv.org/abs/2310.06839" rel="noopener">https://arxiv.org/abs/2310.06839</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Z. Pan et al., "LLMLingua-2: Data Distillation for Efficient and Faithful Task-Agnostic Prompt Compression", Findings of ACL 2024, arXiv:2403.12968. <a href="https://arxiv.org/abs/2403.12968" rel="noopener">https://arxiv.org/abs/2403.12968</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>T. Lindenbauer et al., "The Complexity Trap: Simple Observation Masking Is as Efficient as LLM Summarization for Agent Context Management", NeurIPS 2025 workshop, arXiv:2508.21433. <a href="https://arxiv.org/abs/2508.21433" rel="noopener">https://arxiv.org/abs/2508.21433</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Q. Zhang et al., "Agentic Context Engineering: Evolving Contexts for Self-Improving Language Models", ICLR 2026, arXiv:2510.04618. <a href="https://arxiv.org/abs/2510.04618" rel="noopener">https://arxiv.org/abs/2510.04618</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Y. Ji, "Context Engineering for AI Agents: Lessons from Building Manus", Manus, 18 July 2025. <a href="https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus" rel="noopener">https://manus.im/blog/Context-Engineering-for-AI-Agents-Lessons-from-Building-Manus</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Anthropic, "Context editing", Claude Platform Docs, accessed December 2026. <a href="https://platform.claude.com/docs/en/build-with-claude/context-editing" rel="noopener">https://platform.claude.com/docs/en/build-with-claude/context-editing</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Anthropic, "Pricing", Claude Platform Docs, read 26 December 2026. <a href="https://platform.claude.com/docs/en/about-claude/pricing" rel="noopener">https://platform.claude.com/docs/en/about-claude/pricing</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>OpenAI, "Pricing", API documentation, read 26 December 2026. <a href="https://developers.openai.com/api/docs/pricing" rel="noopener">https://developers.openai.com/api/docs/pricing</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Anthropic, "Prompt caching", Claude Platform Docs, read 26 December 2026. <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching" rel="noopener">https://platform.claude.com/docs/en/build-with-claude/prompt-caching</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Google, "Context caching", Gemini API documentation, updated 23 October 2026. <a href="https://ai.google.dev/gemini-api/docs/caching" rel="noopener">https://ai.google.dev/gemini-api/docs/caching</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Anthropic, "Prompt caching with Claude", Anthropic, 2024. <a href="https://www.anthropic.com/news/prompt-caching" rel="noopener">https://www.anthropic.com/news/prompt-caching</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>E. Lumer et al., "Don't Break the Cache: An Evaluation of Prompt Caching for Long-Horizon Agentic Tasks", arXiv:2601.06007, January 2026. <a href="https://arxiv.org/abs/2601.06007" rel="noopener">https://arxiv.org/abs/2601.06007</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>H. Lin, "Architecting efficient context-aware multi-agent framework for production", Google Developers Blog, 4 December 2025. <a href="https://developers.googleblog.com/architecting-efficient-context-aware-multi-agent-framework-for-production/" rel="noopener">https://developers.googleblog.com/architecting-efficient-context-aware-multi-agent-framework-for-production/</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Anthropic, "Compaction overview", Claude Platform Docs, accessed December 2026. <a href="https://platform.claude.com/docs/en/build-with-claude/compaction" rel="noopener">https://platform.claude.com/docs/en/build-with-claude/compaction</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>S. Chen, "Governance Decay: How Context Compaction Silently Erases Safety Constraints in Long-Horizon LLM Agents", arXiv:2606.22528, June 2026. <a href="https://arxiv.org/abs/2606.22528" rel="noopener">https://arxiv.org/abs/2606.22528</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>S. Zerhoudi, M. Mitrovic, M. Granitzer, "The Compaction Cliff in Long-Running AI Agent Memory", arXiv:2608.22752, August 2026. <a href="https://arxiv.org/abs/2608.22752" rel="noopener">https://arxiv.org/abs/2608.22752</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>OWASP GenAI Security Project, "Top 10 for LLM Applications 2026", OWASP, 2026. <a href="https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/" rel="noopener">https://genai.owasp.org/resource/owasp-genai-llm-top-10-2026/</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>OWASP GenAI Security Project, "Top 10 for Agentic Applications 2026", OWASP, December 2025. <a href="https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf" rel="noopener">https://genai.owasp.org/wp-content/uploads/2026/11/OWASP-Top-10-for-Agentic-Applications-2026-12.6-1-1.pdf</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>S. Dong et al., "Memory Injection Attacks on LLM Agents via Query-Only Interaction", arXiv:2503.03704, March 2025. <a href="https://arxiv.org/abs/2503.03704" rel="noopener">https://arxiv.org/abs/2503.03704</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Z. Chen et al., "AgentPoison: Red-teaming LLM Agents via Poisoning Memory or Knowledge Bases", arXiv:2407.12784, July 2024. <a href="https://arxiv.org/abs/2407.12784" rel="noopener">https://arxiv.org/abs/2407.12784</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>European Union, "Regulation (EU) 2016/679, Article 5", unofficial consolidation at gdpr-info.eu. <a href="https://gdpr-info.eu/art-5-gdpr/" rel="noopener">https://gdpr-info.eu/art-5-gdpr/</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Brazil, "Lei 13.709/2018 (LGPD)", Planalto, 2018. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Future of Life Institute, "EU AI Act, Articles 12, 19 and 26", unofficial site. <a href="https://artificialintelligenceact.eu/article/12/" rel="noopener">https://artificialintelligenceact.eu/article/12/</a> , <a href="https://artificialintelligenceact.eu/article/19/" rel="noopener">https://artificialintelligenceact.eu/article/19/</a> , <a href="https://artificialintelligenceact.eu/article/26/" rel="noopener">https://artificialintelligenceact.eu/article/26/</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>European Commission, "AI Act", policy page, accessed December 2026. <a href="https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai" rel="noopener">https://digital-strategy.ec.europa.eu/en/policies/regulatory-framework-ai</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>FINRA, "2026 Annual Regulatory Oversight Report: GenAI", FINRA, 2025. <a href="https://finra.org/rules-guidance/guidance/reports/2026-finra-annual-regulatory-oversight-report/gen-ai" rel="noopener">https://finra.org/rules-guidance/guidance/reports/2026-finra-annual-regulatory-oversight-report/gen-ai</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>U.S. Securities and Exchange Commission, "Amendments to Electronic Recordkeeping Requirements for Broker-Dealers", SEC, 2022. <a href="https://www.sec.gov/investment/amendments-electronic-recordkeeping-requirements-broker-dealers" rel="noopener">https://www.sec.gov/investment/amendments-electronic-recordkeeping-requirements-broker-dealers</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>Office of the Comptroller of the Currency, "News Release 2026-29: revised model risk management guidance", OCC, 17 April 2026. <a href="https://occ.gov/news-issuances/news-releases/2026/nr-occ-2026-29.html" rel="noopener">https://occ.gov/news-issuances/news-releases/2026/nr-occ-2026-29.html</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Comissão de Valores Mobiliários, "Resolução CVM 35" (consolidated), CVM. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Financial Conduct Authority, "AI in financial services: good practice and areas for improvement", FCA, 19 October 2026. <a href="https://www.fca.org.uk/publications/good-and-poor-practice/ai-financial-services-good-practice-and-areas-improvement" rel="noopener">https://www.fca.org.uk/publications/good-and-poor-practice/ai-financial-services-good-practice-and-areas-improvement</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Monetary Authority of Singapore, "MAS sets out supervisory expectations on responsible AI adoption by financial institutions", MAS, 7 October 2026. <a href="https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions" rel="noopener">https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Hong Kong Monetary Authority, "Supervisory Guidance for Responsible Adoption of Artificial Intelligence", HKMA, 15 October 2026. <a href="https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20261015-2-EN/20261015-2-EN.pdf" rel="noopener">https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20261015-2-EN/20261015-2-EN.pdf</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>Australian Securities and Investments Commission, "26-286MR ASIC to target cost-of-living and tech-related consumer harm in 2027", ASIC, 18 November 2026. <a href="https://www.asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-286mr-asic-to-target-cost-of-living-and-tech-related-consumer-harm-in-2027" rel="noopener">https://www.asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-286mr-asic-to-target-cost-of-living-and-tech-related-consumer-harm-in-2027</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Context Engineering: The Memory · figures by xCoreng Technologies. The lab data is synthetic; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
