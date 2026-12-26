@@ -18,14 +18,14 @@ const LEGACY_TOPICS = {
     'Payments and trading': 'Financial markets'
 };
 
-// Each front: its library topic, an opening question and three articles (by folder name).
+// Each front: its library topic, a short opening question and the article whose cover it shows.
 const FRONTS = [
-    ['AI agents', 'What does it take to trust an agent with real work?', ['agent-model-harness', 'ai-agent-design-patterns', 'ai-agent-protocols']],
-    ['Artificial intelligence', 'Why does a model answer well, and when does it make things up?', ['prompt-engineering', 'twelve-kinds-of-rag', 'kv-cache-paged-attention']],
-    ['Machine learning', 'Which network does your problem actually need?', ['choose-the-network-by-the-problem', 'reinforcement-learning-chatbots-r-rattle', 'qwen3-4b-8gb-finetuning']],
-    ['Technology', 'Where does the time go between a question and its answer?', ['clickhouse-deep-dive', 'fifteen-data-structures-measured', 'six-processors-one-ai-factory']],
-    ['Mathematics', 'What can a transform see that your table hides?', ['fourier-transform', 'mathematics-of-transformers', 'math-for-machine-learning']],
-    ['Financial markets', 'Does a one-line trading rule survive testing?', ['momentum-trading', 'hft-on-fpga', 'iso-8583']]
+    ['AI agents', 'Can you trust an agent with real work?', 'agent-model-harness'],
+    ['Artificial intelligence', 'When does a model make things up?', 'twelve-kinds-of-rag'],
+    ['Machine learning', 'Which network does your problem need?', 'choose-the-network-by-the-problem'],
+    ['Technology', 'Where does a query spend its time?', 'clickhouse-deep-dive'],
+    ['Mathematics', 'What does your table hide?', 'fourier-transform'],
+    ['Financial markets', 'Does a trading rule survive testing?', 'momentum-trading']
 ];
 
 const QUESTIONS = [
@@ -37,9 +37,10 @@ const QUESTIONS = [
     ['Can a small language model learn the price of corn?', 'small-language-model-corn-cpp']
 ];
 
+// Series name and the article whose cover it shows.
 const SERIES = [
-    ['Transforms', 'From Laplace to Fourier, each transform put to work on a business or engineering question.'],
-    ['Distributions', 'One probability law at a time, tested on data from physics, biology, engineering and more.']
+    ['Transforms', 'laplace-transform'],
+    ['Distributions', 'beta-distribution-exoplanets']
 ];
 
 const match = (s, re) => (s.match(re) || [])[1] || '';
@@ -79,24 +80,25 @@ function labMarkup(articles) {
     const stats = [[articles.length, 'articles'], [articles.filter((a) => a.code).length, 'with code or lab'], [TOPICS.length, 'research fronts']]
         .map(([n, label]) => `<li><b>${n}</b><span>${label}</span></li>`).join('');
 
-    const fronts = FRONTS.map(([topic, question, slugs]) => `<li class="lab-front">
-<p class="lab-k"><span>${topic}</span><b>${inTopic(topic)}</b></p>
-<h3>${question}</h3>
-<ul>${slugs.map(bySlug).map((a) => `<li><a href="${a.href}"><span>${a.title}</span>${meta(a)}</a></li>`).join('')}</ul>
-<a class="lab-all" href="${q('topic', topic)}">All ${inTopic(topic)} on ${topic}</a>
-</li>`).join('');
+    const cover = (a) => `<img src="${a.thumb}" alt="" width="720" height="405" loading="lazy">`;
+    const card = (href, slug, kicker, count, title) => `<li><a class="lab-card" href="${href}">${cover(bySlug(slug))}<span class="lab-k"><span>${kicker}</span><b>${count}</b></span><h4>${title}</h4></a></li>`;
+
+    const fronts = FRONTS.map(([topic, question, slug]) => card(q('topic', topic), slug, topic, `${inTopic(topic)} articles`, question)).join('');
 
     const questions = QUESTIONS.map(([question, slug]) => {
         const a = bySlug(slug);
-        return `<li><a class="lab-card" href="${a.href}"><h4>${question}</h4><p>${a.summary}</p>${meta(a)}</a></li>`;
+        return `<li><a class="lab-card" href="${a.href}">${cover(a)}<h4>${question}</h4>${meta(a)}</a></li>`;
     }).join('');
 
-    const series = SERIES.map(([name, text]) => `<li><a class="lab-card lab-series" href="${q('series', name)}"><h4>${name} <b>${inSeries(name)}</b></h4><p>${text}</p><span class="lab-go">Open the series</span></a></li>`).join('');
+    const series = SERIES.map(([name, slug]) => card(q('series', name), slug, 'Series', `${inSeries(name)} articles`, name)).join('');
 
     const latest = articles.slice(0, 3).map((a) => `<li><a class="lab-card" href="${a.href}"><img src="${a.thumb}" alt="" width="720" height="405" loading="lazy"><h4>${a.title}</h4>${meta(a)}</a></li>`).join('');
 
     return `<ul class="lab-stats">${stats}</ul>
-<ul class="lab-fronts">${fronts}</ul>
+<div class="lab-carousel" role="group" aria-roledescription="carousel" aria-label="Research fronts">
+<ul class="lab-track">${fronts}</ul>
+<div class="lab-ctrl" hidden><button type="button" data-step="-1" aria-label="Previous research front">&#8249;</button><button type="button" data-pause aria-label="Pause the carousel">Pause</button><button type="button" data-step="1" aria-label="Next research front">&#8250;</button></div>
+</div>
 <h3 class="lab-h">Open questions</h3>
 <ul class="lab-grid">${questions}</ul>
 <h3 class="lab-h">Series</h3>
