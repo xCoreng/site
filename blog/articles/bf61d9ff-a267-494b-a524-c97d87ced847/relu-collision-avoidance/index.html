@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReLU in the Cockpit: Proving What a Collision Avoidance Network Will Do</title>
+<meta name="description" content="ReLU networks for aircraft collision avoidance: a simulated advisory table compressed 1,685 times, then formally verified with bound propagation and mixed-integer programming.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="ReLU networks for aircraft collision avoidance: a simulated advisory table compressed 1,685 times, then formally verified with bound propagation and mixed-integer programming. Includes 8 figures, 2 code listings (Python), 1 tables, equations, a Python and C++ laboratory and 42 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/bf61d9ff-a267-494b-a524-c97d87ced847/relu-collision-avoidance/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="ReLU in the Cockpit: Proving What a Collision Avoidance Network Will Do">
+<meta property="og:description" content="ReLU networks for aircraft collision avoidance: a simulated advisory table compressed 1,685 times, then formally verified with bound propagation and mixed-integer programming.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/bf61d9ff-a267-494b-a524-c97d87ced847/relu-collision-avoidance/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/bf61d9ff-a267-494b-a524-c97d87ced847/relu-collision-avoidance/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/bf61d9ff-a267-494b-a524-c97d87ced847/relu-collision-avoidance/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="ReLU in the Cockpit: Proving What a Collision Avoidance Network Will Do">
+<meta property="article:published_time" content="2026-12-27">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ReLU in the Cockpit: Proving What a Collision Avoidance Network Will Do">
+<meta name="twitter:description" content="ReLU networks for aircraft collision avoidance: a simulated advisory table compressed 1,685 times, then formally verified with bound propagation and mixed-integer programming.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/bf61d9ff-a267-494b-a524-c97d87ced847/relu-collision-avoidance/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D surface of a ReLU network decision beside the title ReLU in the Cockpit" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>ReLU in the Cockpit<span class="sub">Proving What a Collision Avoidance Network Will Do</span></h1>
+      <p>The rectifier is usually praised for making deep networks train. In aerospace it has a second virtue: a ReLU network is piecewise linear, so some statements about its behaviour can be proved rather than sampled.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 19 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#the-question-can-a-network-be-trusted-with-an-advisory">Question</a><a href="#the-function-what-relu-computes-and-why-it-spread">ReLU</a><a href="#folds-a-relu-network-is-a-piecewise-linear-map">Folds</a><a href="#the-encounter-a-simplified-vertical-problem">Encounter</a><a href="#the-compression-from-69-mb-to-41-kb">Compression</a><a href="#the-proof-asking-what-the-network-will-never-do">Proof</a><a href="#beyond-the-box-what-these-proofs-do-not-say">Limits</a><a href="#on-board-memory-time-and-determinism">On board</a><a href="#the-assurance-path-where-regulators-stand">Assurance</a><a href="#when-not-to-use-this">When not</a><a href="#money-models-and-risk">Finance</a></div></nav>
+<main>
+<article>
+<p class="lead">Two aircraft converge, and software has a few seconds to say climb, descend or stay quiet. A table of some gigabytes can answer. A small neural network can answer from a few tens of kilobytes, but only if someone can say what it will never do. This paper builds a simplified version of that problem, trains ReLU networks to replace the table, and then tries to prove properties about them. Some proofs succeed, some fail, and the failures are the most instructive part.</p>
+<h2 id="the-question-can-a-network-be-trusted-with-an-advisory">The question: can a network be trusted with an advisory?</h2>
+<p>Collision avoidance is one of the few places in aviation where an algorithm tells a pilot what to do. The history explains why. A midair collision over the Grand Canyon in 1956 killed 128 people, one over San Diego in 1978 killed 144, and after the Cerritos accident of 1986 the United States Congress mandated the Traffic Alert and Collision Avoidance System, TCAS <a class="cite" href="#ref-1">[1]</a>. Its successor, ACAS X, replaces hand-written rules with a model of the encounter solved by dynamic programming, and stores the answer in a large lookup table <a class="cite" href="#ref-1">[1]</a>. Lincoln Laboratory reported in simulation a 47 percent lower collision risk and 40 percent fewer alerts than TCAS <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>Tables are easy to inspect and expensive to store. The unmanned variant, ACAS Xu, has a table that needs more than 2 GB even after being downsampled, far beyond what legacy avionics can hold <a class="cite" href="#ref-2">[2]</a>. Researchers at Stanford proposed replacing it with neural networks. A single ReLU network of about 600,000 parameters occupied 2.4 MB and disagreed with the table's advisory 2.02 percent of the time. An array of 45 small networks with about the same total number of parameters, in its final version, gave a similar rate of near-midair collisions in 10 million simulated encounters, with slightly more advisory reversals <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>Those networks are research prototypes. ACAS X as published by its developers is table-based <a class="cite" href="#ref-1">[1]</a>, and we found no source saying that any aircraft flies a neural compression of it. What the ACAS Xu networks did become is the best known test problem in the formal verification of neural networks <a class="cite" href="#ref-3">[3]</a>.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>The value of a verifiable model is not higher accuracy. It is the ability to say, with a proof, that a defined class of wrong answers cannot occur, and to know exactly where that statement stops.</p></aside>
+<h2 id="the-function-what-relu-computes-and-why-it-spread">The function: what ReLU computes and why it spread</h2>
+<p>The rectified linear unit returns its input when the input is positive and zero otherwise: <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mrow><mi mathvariant="normal">R</mi><mi mathvariant="normal">e</mi><mi mathvariant="normal">L</mi><mi mathvariant="normal">U</mi></mrow><mo stretchy="false">(</mo><mi>z</mi><mo stretchy="false">)</mo><mo>=</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\mathrm{ReLU}(z)=\max(0,z)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathrm">ReLU</span></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mclose">)</span></span></span></span>. Each neuron forms a weighted sum of its inputs, adds a bias, and passes the result through this function.</p>
+<figure id="fig-relu"><img src="img/relu.jpg" alt="The rectified linear unit and its derivative, compared with tanh and the logistic sigmoid." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The rectified linear unit and its derivative, compared with tanh and the logistic sigmoid.</figcaption></figure>
+
+<p>The idea is older than deep learning and is usually traced to work of the late 1960s <a class="cite" href="#ref-4">[4]</a>. It became the default choice around 2010. Nair and Hinton showed that rectified units improved restricted Boltzmann machines <a class="cite" href="#ref-5">[5]</a>. Glorot, Bordes and Bengio showed that deep rectifier networks matched or beat hyperbolic tangent networks and produced sparse activations with true zeros <a class="cite" href="#ref-6">[6]</a>. Krizhevsky, Sutskever and Hinton reported that a ReLU network reached a 25 percent training error on the CIFAR-10 image set six times faster than the same network with tanh units <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>The mechanism is the gradient. Training multiplies derivatives layer by layer. The derivative of the logistic sigmoid never exceeds 0.25, so even at that best case, ten sigmoid layers scale the activation part of the gradient by less than a millionth. The derivative of ReLU is exactly one wherever the unit is active. He and colleagues added the matching weight initialisation, a variance of <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi mathvariant="normal">/</mi><mi>n</mi></mrow><annotation encoding="application/x-tex">2/n</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2/</span><span class="mord mathnormal">n</span></span></span></span> for a layer with <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi></mrow><annotation encoding="application/x-tex">n</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span></span></span></span> inputs <a class="cite" href="#ref-8">[8]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>Take two units, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>x</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">a=\max(0,x)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">x</span><span class="mclose">)</span></span></span></span> and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>=</mo><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">b=\max(0,x-1)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mclose">)</span></span></span></span>, and output <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi><mo>=</mo><mi>a</mi><mo>−</mo><mn>2</mn><mi>b</mi></mrow><annotation encoding="application/x-tex">y=a-2b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord">2</span><span class="mord mathnormal">b</span></span></span></span>. For <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span></span></span></span> below 0 the output is 0. Between 0 and 1 it rises as <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi></mrow><annotation encoding="application/x-tex">x</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span></span></span></span>. Above 1 it is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>x</mi><mo>−</mo><mn>2</mn><mo stretchy="false">(</mo><mi>x</mi><mo>−</mo><mn>1</mn><mo stretchy="false">)</mo><mo>=</mo><mn>2</mn><mo>−</mo><mi>x</mi></mrow><annotation encoding="application/x-tex">x-2(x-1)=2-x</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">1</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">x</span></span></span></span> and falls. Two rectifiers give two folds and three straight pieces. A network is the same arithmetic repeated, with the folds of one layer bent again by the next.</p></aside>
+<p>The same simplicity has a cost. A unit whose weighted sum is negative on every input outputs zero, receives no gradient and may never recover: the "dying ReLU" <a class="cite" href="#ref-9">[9]</a>. Leaky variants keep a small negative slope, although an early speech recognition study found the choice of rectifier made little difference there <a class="cite" href="#ref-10">[10]</a>. Far from the training data a ReLU classifier tends to become more confident, not less, because its output keeps growing linearly <a class="cite" href="#ref-11">[11]</a>. For a safety function that last property matters: confidence is not evidence.</p>
+<h2 id="folds-a-relu-network-is-a-piecewise-linear-map">Folds: a ReLU network is a piecewise-linear map</h2>
+<p>Fix which units are active and the network becomes an ordinary affine function, a matrix times the input plus a vector. Change the input until one unit switches and another affine function takes over. The input space is therefore cut into polytopes, each with its own linear rule. Arora and colleagues showed the converse as well: every continuous piecewise-linear function can be written as a ReLU network <a class="cite" href="#ref-12">[12]</a>.</p>
+<figure id="fig-folds"><img src="img/folds.jpg" alt="Linear regions of one 128-unit ReLU network on a slice of the state space with level flight." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Linear regions of one 128-unit ReLU network on a slice of the state space with level flight <a class="cite" href="#ref-12">[12]</a>.</figcaption></figure>
+
+<p>The number of pieces can grow very quickly with depth in the best constructed cases <a class="cite" href="#ref-13">[13]</a>, but typical trained networks use far fewer than the theoretical maximum <a class="cite" href="#ref-14">[14]</a>. In our laboratory, one of the 128-unit networks described below, sliced along altitude separation and time with level flight, shows at least 4,668 distinct activation patterns on a grid of 2,000 by 2,000 points. The count was 3,859 on a 500 point grid, so it is a lower bound that rises as the grid gets finer.</p>
+<p>This structure is what makes verification possible. A question such as "can the output ever say climb inside this box of states?" becomes a finite, if large, set of linear programmes, one for each way the units can switch. A tanh or sigmoid network can also be verified with bounding methods, but it has no exact linear pieces to enumerate.</p>
+<h2 id="the-encounter-a-simplified-vertical-problem">The encounter: a simplified vertical problem</h2>
+<p>The laboratory is deliberately small. It is <strong>not ACAS X</strong>, its data are entirely simulated, and nothing in it should be used to design or operate an aircraft. Two aircraft approach each other. The state has four numbers: the intruder's altitude relative to the own aircraft <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi></mrow><annotation encoding="application/x-tex">h</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">h</span></span></span></span>, the two vertical rates, and the time <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi></mrow><annotation encoding="application/x-tex">\tau</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> until horizontal closest approach. The advisory is one of three: clear of conflict (no alert), climb, or descend, at 1,500 feet per minute. A near-midair collision, NMAC, is counted when vertical separation is under 100 feet as <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi></mrow><annotation encoding="application/x-tex">\tau</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> reaches zero.</p>
+<figure id="fig-encounter"><img src="img/encounter.jpg" alt="The simplified vertical encounter used in the laboratory. Simulated model, not ACAS X." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> The simplified vertical encounter used in the laboratory. Simulated model, not ACAS X.</figcaption></figure>
+
+<p>Random vertical accelerations of -3, 0 or 3 ft/s² disturb the intruder, and the own aircraft while no advisory is active. The pilot follows an advisory immediately at 8 ft/s². The cost of one NMAC is 1, an alert costs 0.001 per second, starting one costs 0.01 more, and reversing its direction costs 0.02. Dynamic programming, stepping backwards from <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">\tau=0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span>, yields the expected cost of each advisory in each state. The table has 5,774,604 states, occupies 69.3 MB and takes under a second to compute.</p>
+<p>Real pilots respond with a delay, sometimes not at all, the intruder may also be manoeuvring under its own system, and surveillance is noisy. Each of these omissions would change the table. They are omitted so that every line of the lab fits in a few hundred lines of code.</p>
+<h2 id="the-compression-from-69-mb-to-41-kb">The compression: from 69 MB to 41 kB</h2>
+<p>Three networks, one for each advisory already in force (none, climb or descend), take the four state variables and return a score for each of the three actions. Each has four hidden layers of 32 ReLU units, 3,427 parameters, 41 kB in total for the three at 32 bits per parameter. That is 1,685 times smaller than the table. The ratio is against the full table of costs in 32-bit floats. Storing it in 16 bits would halve it, and keeping only the preferred advisory at each grid point would take 5.8 MB, although that shortcut agrees with the interpolated table in only 97.4 to 98.5 percent of test states. They are trained to reproduce the table's advisory, with extra weight on states where choosing wrong is costly.</p>
+<p>The training choices are ordinary and worth stating. Inputs are scaled to the range from -1 to 1. Each network sees 600,000 sampled states, half of them drawn from the region where alerts happen, because a uniform sample would be dominated by states in which silence is obviously right. The loss is the cross entropy between the network's three scores and the table's advisory, weighted state by state by how much more the second best advisory would cost than the best. Where two choices are nearly equal a mistake counts little; where they differ by 0.03 of a near-midair collision or more, it counts sixteen times as much. Optimisation is Adam for 30,000 steps of 512 states, with a learning rate that decays along a cosine. No library for deep learning is involved; forward and backward passes are a few dozen lines of NumPy.</p>
+<p>After training and repair, 36 of the 384 hidden units across the three networks never fired on 200,000 random states. They are candidates for the dying ReLU described above. On those samples they use memory and arithmetic and add nothing to the output, so a smaller network or a leaky variant would be the next experiment. We did not run it.</p>
+<div class="code" role="group" aria-label="lab/net.py listing"><div class="codebar"><span class="cl"><b>lab/net.py</b><span class="cf"> · excerpt: the whole forward pass</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy lab/net.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># lab/net.py (excerpt): the whole forward pass</span>
+<span class="k">def</span> <span class="f">forward</span>(net, x, act=<span class="s">"relu"</span>):
+    <span class="k">for</span> W, b <span class="k">in</span> net[:-<span class="n">1</span>]:
+        x = ACT[act][<span class="n">0</span>](x @ W.T + b)
+    <span class="k">return</span> x @ net[-<span class="n">1</span>][<span class="n">0</span>].T + net[-<span class="n">1</span>][<span class="n">1</span>]</code></pre></div>
+<p>On 200,000 fresh states per network, half of them concentrated near the intruder's altitude and the last 25 seconds, the ReLU advisory matched the table in 99.2 to 99.5 percent of cases. For comparison we trained the same architecture, for the same number of steps, with other activations. Tanh reached 99.1 to 99.5 percent, sigmoid 98.6 to 99.3 percent. This is one run with one seed per configuration. The honest reading is that on a four-input problem this small, ReLU and tanh are equally accurate. ReLU is chosen here for what happens next, not for accuracy.</p>
+<figure id="fig-policy"><img src="img/policy.jpg" alt="Advisory chosen by the reference table and by the repaired ReLU networks with no alert in force." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Advisory chosen by the reference table and by the repaired ReLU networks with no alert in force.</figcaption></figure>
+
+<p>A closed-loop test is more meaningful than agreement. In 400,000 simulated encounters with the same random disturbances, 7.80 percent ended in an NMAC with no system. With the table, 24 encounters did (0.006 percent); with the ReLU networks, 16. The difference between 16 and 24 events is too small to mean anything, and should not be read as the network being safer than its source. Alert rates were 11.3 percent for both. The repaired networks, verified below, gave the same 16 events and an alert rate of 11.4 percent.</p>
+<h2 id="the-proof-asking-what-the-network-will-never-do">The proof: asking what the network will never do</h2>
+<p>A test samples points. A proof covers a whole box of states. We wrote properties of the form: for every state inside this box, the advisory is never this one. The first round had seven, chosen the way an engineer might first write them down.</p>
+<p>Two methods were used, and they had to agree. They are not fully independent: the second starts from neuron bounds computed by the first. The first is <strong>bound propagation with branch and bound</strong>. For a unit whose input can be negative or positive over the box, the ReLU is replaced by two straight lines that enclose it, and those linear bounds are pushed back to the inputs, a method known as CROWN <a class="cite" href="#ref-15">[15]</a>. If the bound is not tight enough to decide, the box is split in two and each half is examined again <a class="cite" href="#ref-16">[16]</a>. The second is an <strong>exact mixed-integer linear programme</strong>, in which each undecided unit becomes one binary variable <a class="cite" href="#ref-17">[17]</a>.</p>
+<figure id="fig-relaxation"><img src="img/relaxation.jpg" alt="Linear relaxation of an undecided ReLU and branch and bound over the input box." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Linear relaxation of an undecided ReLU and branch and bound over the input box <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-16">[16]</a>.</figcaption></figure>
+
+<div class="code" role="group" aria-label="lab/verify.py listing"><div class="codebar"><span class="cl"><b>lab/verify.py</b><span class="cf"> · excerpt: the ReLU relaxation used by the backward pass</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy lab/verify.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># lab/verify.py (excerpt): the ReLU relaxation used by the backward pass</span>
+unstable = (lo &lt; <span class="n">0</span>) &amp; (hi &gt; <span class="n">0</span>)
+slope = np.<span class="f">where</span>(unstable, hi / np.<span class="f">where</span>(unstable, hi - lo, <span class="n">1</span>), (lo &gt;= <span class="n">0</span>))
+alpha = np.<span class="f">where</span>(unstable, hi &gt; -lo, slope)        <span class="c"># slope of the lower line</span>
+pos, neg = np.<span class="f">maximum</span>(A, <span class="n">0</span>), np.<span class="f">minimum</span>(A, <span class="n">0</span>)
+const = const + np.<span class="f">einsum</span>(<span class="s">"bmn,bn-&gt;bm"</span>, neg, np.<span class="f">where</span>(unstable, -slope * lo, <span class="n">0</span>))
+A = pos * alpha[:, <span class="k">None</span>, :] + neg * slope[:, <span class="k">None</span>, :]</code></pre></div>
+<p>Reluplex made the rectifier's structure central to exact verification: in 2017 it checked properties of the 300-unit ACAS Xu prototypes, proving some and refuting others, and showed that the general problem is NP-complete <a class="cite" href="#ref-3">[3]</a>. Its successor Marabou <a class="cite" href="#ref-18">[18]</a>, and bound propagation tools such as beta-CROWN, reported as up to three orders of magnitude faster than linear programming based branch and bound <a class="cite" href="#ref-19">[19]</a>, have since widened what is practical. In the 2026 international verification competition, VNN-COMP, alpha-beta-CROWN ranked first in the regular track, and ACAS Xu was still one of the benchmarks <a class="cite" href="#ref-20">[20]</a>.</p>
+<h3 id="one-unit-by-hand">One unit, by hand</h3>
+<p>Suppose that over a box a unit's weighted sum <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi></mrow><annotation encoding="application/x-tex">z</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span></span></span></span> can lie anywhere from <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>l</mi><mo>=</mo><mo>−</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">l=-2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">2</span></span></span></span> to <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">u=3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">u</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">3</span></span></span></span>. The unit is undecided. The upper line of the relaxation is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi><mo stretchy="false">(</mo><mi>z</mi><mo>−</mo><mi>l</mi><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mi>u</mi><mo>−</mo><mi>l</mi><mo stretchy="false">)</mo><mo>=</mo><mn>0.6</mn><mo stretchy="false">(</mo><mi>z</mi><mo>+</mo><mn>2</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">u(z-l)/(u-l)=0.6(z+2)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">u</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mclose">)</span><span class="mord">/</span><span class="mopen">(</span><span class="mord mathnormal">u</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">0.6</span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mclose">)</span></span></span></span>, which touches the true function at both ends: 0 at <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mo>−</mo><mn>2</mn></mrow><annotation encoding="application/x-tex">z=-2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">2</span></span></span></span> and 3 at <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mn>3</mn></mrow><annotation encoding="application/x-tex">z=3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">3</span></span></span></span>. At <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi><mo>=</mo><mn>0</mn></mrow><annotation encoding="application/x-tex">z=0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0</span></span></span></span> it allows 1.2 where the true output is 0, and that gap is the price of replacing a fold with a line. Because <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi><mo>&gt;</mo><mo>−</mo><mi>l</mi></mrow><annotation encoding="application/x-tex">u&gt;-l</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5782em;vertical-align:-0.0391em;"></span><span class="mord mathnormal">u</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">&gt;</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord mathnormal" style="margin-right:0.0197em;">l</span></span></span></span>, the lower line is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi></mrow><annotation encoding="application/x-tex">z</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span></span></span></span> itself. If another box restricts the same unit to values from 0.5 to 3, the unit is always active, both lines collapse onto <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>z</mi></mrow><annotation encoding="application/x-tex">z</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span></span></span></span> and the gap disappears. Splitting the input box does exactly this: in smaller boxes more units become decided, the bounds tighten, until the property is proved or a counterexample appears. A search can also run out of its budget undecided, although none of ours did.</p>
+<p>In our networks the exact programme needed between 16 and 91 binary variables out of 128 units, depending on the box. Every unit that is decided over the box is one fewer branch for the solver.</p>
+<p>How much the choice of bound matters can be seen on our own networks. The crudest method, interval bound propagation <a class="cite" href="#ref-21">[21]</a>, needed 433,719 boxes to prove one property that CROWN proved with a single box. The exact programme agreed with branch and bound on every property in both rounds. It took between a twentieth of a second and fifteen seconds; branch and bound took under a twentieth of a second. These timings come from 128-unit networks with four inputs and should not be extrapolated to large vision networks.</p>
+<h3 id="what-failed-first-and-why">What failed first, and why</h3>
+<p>Three properties were proved at once. Four were disproved, each with a concrete counterexample. Before blaming the networks, we checked the table itself on the same boxes, and it also gave the "forbidden" answer: at 11 of 640 grid points for the two "never manoeuvre toward the intruder" properties, at 24 of 702 for the descending intruder, and at 16 of 100 for "must not stay silent".</p>
+<p>The specifications were wrong. A box described as "intruder just above" included cases where the vertical rates would carry the intruder below the own aircraft before closest approach, or close to it, so climbing was reasonable. Most of the table's grid violations for these properties are of this crossing kind. And close to co-altitude, eight to twelve seconds out, the table often prefers to wait: it is silent on 43 percent of random states in that box, about as often as the network (46 percent). Waiting one second costs little, and the random motion may show which direction is better. Staying silent there is what the optimisation was asked to do.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>The first thing a verification tool tests is the specification. Writing down what must never happen, precisely enough for a solver, exposes assumptions that reviews and test campaigns leave unsaid.</p></aside>
+<h3 id="the-second-round-and-the-repair">The second round and the repair</h3>
+<p>We rewrote the four properties so that the aircraft, extrapolated in a straight line, cannot cross in altitude within the box, narrowed some ranges, and moved the silence property to five to seven seconds out, where the table alerts at every grid point in the box. The networks satisfied three of the four. The exception was the silence property. Random sampling found nothing: none of 200,000 states in the box produced silence. The solver found one anyway, with the intruder 60 feet above, each aircraft moving away from the other at about 3 ft/s, 6.9 seconds from closest approach. There the table itself, interpolated between its grid points, also stays silent, by a cost difference of less than a millionth of a collision. The network had faithfully copied a corner of the reference that a check on grid points had missed: in 20 million random states of this box, the table is silent 15 times.</p>
+<p>That corner is the argument for proof over testing. The repair is counterexample-guided training: add states from the property boxes and around the counterexample, penalise the forbidden answer there (even where the table gives it), retrain briefly, and verify <strong>every</strong> property again, because fixing one can break another. One round was enough. All seven properties were then proved by both methods, and agreement with the table moved by less than a hundredth of a percentage point. The repaired network now alerts in places where the table does not. When the two disagree, someone has to decide which one states the intent, and here it was the written property.</p>
+<figure id="fig-verdicts"><img src="img/verdicts.jpg" alt="Verdicts on the first and second specification rounds." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Verdicts on the first and second specification rounds.</figcaption></figure>
+
+<p>The full laboratory, with instructions to reproduce every number above, is in the <a href="relu-lab-kit.zip">lab kit</a>.</p>
+<h2 id="beyond-the-box-what-these-proofs-do-not-say">Beyond the box: what these proofs do not say</h2>
+<p>The seven proofs are statements about three functions on seven boxes. They are not a statement that the system is safe. In 2022 Bak and Tran analysed an early prototype of the ACAS Xu compression in closed loop, found states from which the networks steer into a collision, and replayed them in simulation <a class="cite" href="#ref-22">[22]</a>. Their result concerns a prototype under idealised assumptions, not a certified product, but it shows that input and output properties can all look reasonable while the loop fails. Julian and Kochenderfer addressed this with reachability analysis on notional open logic, and found that guarantees depended on assumptions such as how hard the pilot accelerates <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>Three further limits apply to our own lab. The bounds are computed in ordinary floating point, so a proof with a very thin margin could be affected by rounding. Here the smallest margin reported by the exact programme is about 1.3 in the network's output units. A proof about a real valued network does not automatically carry to a quantised one <a class="cite" href="#ref-24">[24]</a>. And a box proven at one resolution of the world says nothing about surveillance errors that move the true state outside it.</p>
+<p>One practical answer keeps the table where it is needed. Verify the network against the table region by region, and where the check fails, keep the table entries and consult them first. This "safety net" design has been studied for a reduced-footprint ACAS Xu <a class="cite" href="#ref-25">[25]</a> and in more recent work <a class="cite" href="#ref-26">[26]</a>.</p>
+<p>An assurance case would need much more than these properties. It would need a stated operational domain, meaning the ranges of altitude rate, closure and geometry in which the function may be used; evidence that the training states cover it; a monitor that detects inputs outside it and switches to a defined safe behaviour, such as declaring the advisory unavailable; and a traceable argument from each system hazard to a property, a test or an architectural barrier. The working drafts on machine learning assurance are organised around this kind of chain from requirements to data to model to implementation <a class="cite" href="#ref-27">[27]</a>. Verification supplies some links of the chain, and only some.</p>
+<p>Accidents are a reminder that the advisory is one link. Over Überlingen in 2002, one crew followed the controller instead of TCAS, and 71 people died <a class="cite" href="#ref-28">[28]</a>. Over Mato Grosso, Brazil, in 2006, a collision between Gol flight 1907 and a business jet killed all 154 people on the airliner; the jet's transponder was off, most likely switched off inadvertently, which also disabled its collision avoidance <a class="cite" href="#ref-29">[29]</a><a class="cite" href="#ref-30">[30]</a>. No activation function would have changed either outcome.</p>
+<h2 id="on-board-memory-time-and-determinism">On board: memory, time and determinism</h2>
+<p>A fixed feed-forward ReLU network has no loop whose length depends on the data, and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\max(0,z)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mclose">)</span></span></span></span> compiles to a single instruction without a branch. That helps the analysis of worst case execution time, although it does not guarantee it: caches, compiler and processor still decide. Tools such as ACETONE generate predictable C code from trained networks for this purpose <a class="cite" href="#ref-31">[31]</a>.</p>
+<p>We exported the weights to a short C++ program. It reproduced the Python advisory on all 4,096 test states. On one core of a 2.1 GHz Xeon, compiled with g++ 13.3 at -O3 -march=native, one advisory took a median of about 260 ns for the network (200 to 266 ns across runs) and 170 to 180 ns for the interpolated table. Without -march=native both took about 240 ns.</p>
+<p>In the native build the table is faster. It reads 48 numbers, 16 neighbouring grid points for each of three actions, while the network performs 3,296 multiply and add operations. What the network buys is memory: 41 kB instead of 69 MB. Cloud server timings are not avionics timings, and the right conclusion is only about the shape of the trade.</p>
+<figure id="fig-tradeoff"><img src="img/tradeoff.jpg" alt="Memory, time per advisory and closed-loop outcomes of the table and the networks." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Memory, time per advisory and closed-loop outcomes of the table and the networks.</figcaption></figure>
+
+<h2 id="the-assurance-path-where-regulators-stand">The assurance path: where regulators stand</h2>
+<p>Certification of airborne software rests on DO-178C and its supplements, including one on formal methods <a class="cite" href="#ref-32">[32]</a>. That framework assumes that requirements trace to code, which a trained network does not satisfy in the usual sense. The status at the end of 2026, as far as we could confirm it:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Body</th>
+<th>Item</th>
+<th>Status at 27 December 2026</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>RTCA</td>
+<td>DO-385A (ACAS Xa/Xo), DO-386 (ACAS Xu)</td>
+<td>Published 2023 and 2020; FAA approval vehicles pending <a class="cite" href="#ref-33">[33]</a></td>
+</tr>
+<tr>
+<td>SAE and EUROCAE</td>
+<td>ARP6983 / ED-324, machine learning assurance</td>
+<td>Draft, target 31 December 2026; August 2025 draft scope limited to Design Assurance Level (DAL) C and below <a class="cite" href="#ref-27">[27]</a></td>
+</tr>
+<tr>
+<td>FAA</td>
+<td>Roadmap for AI Safety Assurance, 2024</td>
+<td>Distinguishes learned (static) from learning AI; incremental approach <a class="cite" href="#ref-34">[34]</a></td>
+</tr>
+<tr>
+<td>EASA</td>
+<td>NPA 2025-07 and Concept Paper</td>
+<td>First rulemaking proposal published November 2025; next Concept Paper issue consulted in 2026 <a class="cite" href="#ref-35">[35]</a></td>
+</tr>
+<tr>
+<td>ANAC Brazil</td>
+<td>Resolution 784, December 2025</td>
+<td>Special condition for a machine learning runway overrun alert on Embraer aircraft <a class="cite" href="#ref-36">[36]</a></td>
+</tr>
+<tr>
+<td>European Union</td>
+<td>Regulation (EU) 2026/1744</td>
+<td>AI Act high-risk dates moved to 2 December 2027 and 2 August 2028; aviation is reached mainly through sectoral rules <a class="cite" href="#ref-37">[37]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Two rows deserve a comment. As drafted in August 2025, the first issue of ED-324 does not cover DAL A and B, the two most critical <a class="cite" href="#ref-27">[27]</a>. And the Brazilian special condition concerns an alert with no automatic control, using frozen multilayer perceptrons; the sources we found do not say which activation it uses, and they are secondary <a class="cite" href="#ref-36">[36]</a>. Activity is also visible in Asia, where China has published opinions on artificial intelligence in civil aviation <a class="cite" href="#ref-38">[38]</a> and the Republic of Korea has proposed a regional working group on assurance <a class="cite" href="#ref-39">[39]</a>.</p>
+<figure id="fig-assurance"><img src="img/assurance.jpg" alt="Standards and rulemaking milestones relevant to learned functions on board." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Standards and rulemaking milestones relevant to learned functions on board <a class="cite" href="#ref-33">[33]</a><a class="cite" href="#ref-32">[32]</a><a class="cite" href="#ref-27">[27]</a><a class="cite" href="#ref-34">[34]</a><a class="cite" href="#ref-35">[35]</a><a class="cite" href="#ref-36">[36]</a><a class="cite" href="#ref-37">[37]</a>.</figcaption></figure>
+
+<h2 id="when-not-to-use-this">When not to use this</h2>
+<p>A table is the better engineering choice when it fits in memory: it is at least as fast, and it can be reviewed cell by cell. A network is worth its assurance cost only when the memory saving is real and the properties that matter can be written down.</p>
+<p>Verification of this kind also scales poorly with the number of undecided units and with the number of inputs. Splitting the input box works well with four inputs and badly with a camera image. For perception, the field relies on other evidence, and claiming that "the network is formally verified" would be misleading.</p>
+<p>Smooth activations are preferable when derivatives carry meaning. A ReLU network has a second derivative of zero almost everywhere and none at the folds. In aerospace this affects physics-informed models that penalise curvature.</p>
+<h2 id="money-models-and-risk">Money, models and risk</h2>
+<p>The same problem exists in finance under another name: model risk. In April 2026 the United States banking agencies replaced the long-standing guidance SR 11-7 with SR 26-2, which leaves generative and agentic AI outside its scope but keeps other models, a ReLU pricing or credit network among them, inside it. The guidance is not itself enforceable and is aimed mainly at banks with more than USD 30 billion in assets <a class="cite" href="#ref-40">[40]</a>.</p>
+<p>Two consequences carry over from the cockpit. First, a property can be proved for a piecewise-linear model: certified monotonicity, for instance, so that a score cannot fall when income rises, using the same mixed-integer tools as above <a class="cite" href="#ref-41">[41]</a>. Second, the zero second derivative is a trap in derivatives pricing. The gamma of an option computed by automatic differentiation through a ReLU network with a linear output layer is zero almost everywhere. Huge and Savine, who train networks on values and sensitivities together, rule out ReLU because their training needs a continuously differentiable activation; they note that second-order sensitivities require a twice differentiable one, and use softplus <a class="cite" href="#ref-42">[42]</a>.</p>
+<p>Insurers will meet the question from a third side. We found no aviation-specific exclusion or pricing rule for machine learning on board, so how a proof, or its absence, enters a premium remains open.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>ReLU is usually explained as the activation that made deep learning train. In safety engineering its more interesting property is that it leaves the network piecewise linear, and piecewise linear things can be reasoned about exactly. Our small experiment compressed a simulated advisory table 1,685 times and proved seven properties. Along the way it showed that all four of the initial specifications that the networks failed were also violated by the reference table, and that one later violation, inherited from that table, was invisible to 200,000 random tests.</p>
+<p>The limit is just as clear. A proof answers exactly the question that was asked, on exactly the region that was named. The engineering work, and the responsibility, lie in choosing the question.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> Educational material. The collision avoidance model in this article is a simplified simulation written for teaching; it is not ACAS X or any certified system and must not be used for design, operation or investment decisions.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies. The work of Alexandre Brandão Lustosa covers software architecture, data platforms and AI for systems where decisions must be fast, explainable and auditable.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">10 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>ACAS X</strong>: family of airborne collision avoidance systems built on dynamic programming and lookup tables; Xa for crewed transport, Xu for unmanned aircraft.</p><p><strong>Branch and bound</strong>: search that splits a region until bounds on each part decide the question.</p><p><strong>Counterexample</strong>: a concrete input that violates a property.</p><p><strong>CROWN</strong>: method that bounds a network's outputs by propagating linear bounds backwards.</p><p><strong>Dynamic programming</strong>: solving a sequential decision problem backwards from its end.</p><p><strong>MILP</strong>: mixed-integer linear programme, a linear optimisation with some variables restricted to integers.</p><p><strong>NMAC</strong>: near-midair collision; here, vertical separation under 100 feet at horizontal closest approach.</p><p><strong>Piecewise linear</strong>: made of regions, each with its own affine rule.</p><p><strong>ReLU</strong>: rectified linear unit, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>z</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\max(0,z)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.044em;">z</span><span class="mclose">)</span></span></span></span>.</p><p><strong>Verification</strong>: showing that a property holds for every input in a set, not only for tested ones.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">42 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>M. Kochenderfer, J. Holland, J. Chryssanthacopoulos, "Next-Generation Airborne Collision Avoidance System", Lincoln Laboratory Journal 19(1), 2012. <a href="https://archive.ll.mit.edu/publications/journal/pdf/vol19_no1/19_1_1_Kochenderfer.pdf" rel="noopener">https://archive.ll.mit.edu/publications/journal/pdf/vol19_no1/19_1_1_Kochenderfer.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>K. Julian, M. Kochenderfer, M. Owen, "Deep Neural Network Compression for Aircraft Collision Avoidance Systems", 2018. <a href="https://arxiv.org/pdf/1810.04240" rel="noopener">https://arxiv.org/pdf/1810.04240</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>G. Katz, C. Barrett, D. Dill, K. Julian, M. Kochenderfer, "Reluplex: An Efficient SMT Solver for Verifying Deep Neural Networks", CAV 2017. <a href="https://arxiv.org/pdf/1702.01135" rel="noopener">https://arxiv.org/pdf/1702.01135</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>"Rectified linear unit", Wikipedia, with the attribution to Fukushima (1969) and Householder (1941). <a href="https://en.wikipedia.org/wiki/Rectified_linear_unit" rel="noopener">https://en.wikipedia.org/wiki/Rectified_linear_unit</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>V. Nair, G. Hinton, "Rectified Linear Units Improve Restricted Boltzmann Machines", ICML 2010. <a href="https://mlanthology.org/icml/2010/nair2010icml-rectified" rel="noopener">https://mlanthology.org/icml/2010/nair2010icml-rectified</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>X. Glorot, A. Bordes, Y. Bengio, "Deep Sparse Rectifier Neural Networks", AISTATS 2011. <a href="https://proceedings.mlr.press/v15/glorot11a.html" rel="noopener">https://proceedings.mlr.press/v15/glorot11a.html</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>A. Krizhevsky, I. Sutskever, G. Hinton, "ImageNet Classification with Deep Convolutional Neural Networks", NIPS 2012. <a href="https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html" rel="noopener">https://papers.nips.cc/paper/2012/hash/c399862d3b9d6b76c8436e924a68c45b-Abstract.html</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>K. He, X. Zhang, S. Ren, J. Sun, "Delving Deep into Rectifiers", ICCV 2015. <a href="https://arxiv.org/pdf/1502.01852" rel="noopener">https://arxiv.org/pdf/1502.01852</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>L. Lu, Y. Shin, Y. Su, G. Karniadakis, "Dying ReLU and Initialization: Theory and Numerical Examples", 2019. <a href="https://arxiv.org/pdf/1903.06733" rel="noopener">https://arxiv.org/pdf/1903.06733</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>A. Maas, A. Hannun, A. Ng, "Rectifier Nonlinearities Improve Neural Network Acoustic Models", ICML workshop, 2013. <a href="https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf" rel="noopener">https://ai.stanford.edu/~amaas/papers/relu_hybrid_icml2013_final.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>M. Hein, M. Andriushchenko, J. Bitterwolf, "Why ReLU Networks Yield High-Confidence Predictions Far Away from the Training Data", CVPR 2019. <a href="https://arxiv.org/abs/1812.05720" rel="noopener">https://arxiv.org/abs/1812.05720</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>R. Arora, A. Basu, P. Mianjy, A. Mukherjee, "Understanding Deep Neural Networks with Rectified Linear Units", ICLR 2018. <a href="https://arxiv.org/pdf/1611.01491" rel="noopener">https://arxiv.org/pdf/1611.01491</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>G. Montúfar, R. Pascanu, K. Cho, Y. Bengio, "On the Number of Linear Regions of Deep Neural Networks", NIPS 2014. <a href="https://arxiv.org/pdf/1402.1869" rel="noopener">https://arxiv.org/pdf/1402.1869</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>B. Hanin, D. Rolnick, "Complexity of Linear Regions in Deep Networks", ICML 2019. <a href="https://proceedings.mlr.press/v97/hanin19a.html" rel="noopener">https://proceedings.mlr.press/v97/hanin19a.html</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>H. Zhang, T.-W. Weng, P.-Y. Chen, C.-J. Hsieh, L. Daniel, "Efficient Neural Network Robustness Certification with General Activation Functions", NeurIPS 2018. <a href="https://arxiv.org/abs/1811.00866" rel="noopener">https://arxiv.org/abs/1811.00866</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>R. Bunel et al., "Branch and Bound for Piecewise Linear Neural Network Verification", JMLR 2020. <a href="https://arxiv.org/html/1909.06588v5" rel="noopener">https://arxiv.org/html/1909.06588v5</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>V. Tjeng, K. Xiao, R. Tedrake, "Evaluating Robustness of Neural Networks with Mixed Integer Programming", ICLR 2019. <a href="https://arxiv.org/pdf/1711.07356" rel="noopener">https://arxiv.org/pdf/1711.07356</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>H. Wu et al., "Marabou 2.0: A Versatile Formal Analyzer of Neural Networks", 2024. <a href="https://arxiv.org/pdf/2401.14461" rel="noopener">https://arxiv.org/pdf/2401.14461</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>S. Wang et al., "Beta-CROWN: Efficient Bound Propagation with Per-neuron Split Constraints", NeurIPS 2021. <a href="https://arxiv.org/pdf/2103.06624" rel="noopener">https://arxiv.org/pdf/2103.06624</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Report of the 7th International Verification of Neural Networks Competition (VNN-COMP 2026). <a href="https://arxiv.org/pdf/2611.24114" rel="noopener">https://arxiv.org/pdf/2611.24114</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>S. Gowal et al., "On the Effectiveness of Interval Bound Propagation for Training Verifiably Robust Models", 2018. <a href="https://arxiv.org/pdf/1810.12715" rel="noopener">https://arxiv.org/pdf/1810.12715</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>S. Bak, H.-D. Tran, "Neural Network Compression of ACAS Xu Early Prototype is Unsafe", NASA Formal Methods 2022. <a href="https://arxiv.org/pdf/2201.06626" rel="noopener">https://arxiv.org/pdf/2201.06626</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>K. Julian, M. Kochenderfer, "Guaranteeing Safety for Neural Network-Based Aircraft Collision Avoidance Systems", 2019. <a href="https://arxiv.org/pdf/1912.07084" rel="noopener">https://arxiv.org/pdf/1912.07084</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>T. Henzinger, M. Lechner, Đ. Žikelić, "Scalable Verification of Quantized Neural Networks", AAAI 2021. <a href="https://arxiv.org/pdf/2012.08185" rel="noopener">https://arxiv.org/pdf/2012.08185</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>M. Damour et al., "Towards Certification of a Reduced Footprint ACAS-Xu System: a Hybrid ML-based Solution", SAFECOMP 2021. <a href="https://doi.org/10.1007/978-3-030-83903-1_3" rel="noopener">https://doi.org/10.1007/978-3-030-83903-1_3</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>J. M. Christensen et al., "On the Applicability of Safety Nets for Neural Network-Based Collision Avoidance", 2026. <a href="https://arxiv.org/pdf/2608.20053" rel="noopener">https://arxiv.org/pdf/2608.20053</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>EUROCAE Working Group 114, and G-34/WG-114 presentation on ED-324 / ARP6983, 2025. <a href="https://www.eurocae.net/working-group/wg-114/" rel="noopener">https://www.eurocae.net/working-group/wg-114/</a> ; presentation to the FAA AI/ML Technical Exchange Meeting, August 2025: <a href="https://na.eventscloud.com/file_uploads/115fca49330a77ce92d7fe04e9874faf_Day1-Jahn-202508ED-324ARP6983presFAAAI-MLTechExchangeMeeting_8-5-25-Read-Only.pdf" rel="noopener">https://na.eventscloud.com/file_uploads/115fca49330a77ce92d7fe04e9874faf_Day1-Jahn-202508ED-324ARP6983presFAAAI-MLTechExchangeMeeting_8-5-25-Read-Only.pdf</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>FAA Lessons Learned, Bashkirian Airlines 2937 and DHL 611. <a href="https://www.faa.gov/lessons_learned/transport_airplane/accidents/RA-85816" rel="noopener">https://www.faa.gov/lessons_learned/transport_airplane/accidents/RA-85816</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>SKYbrary, B738 / E135, en route, Mato Grosso, Brazil, 2006. <a href="https://skybrary.aero/accidents-and-incidents/b738-e135-en-route-mato-grosso-brazil-2006" rel="noopener">https://skybrary.aero/accidents-and-incidents/b738-e135-en-route-mato-grosso-brazil-2006</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Aviation International News, "Brazil Cenipa report blames pilots, ATC for midair", 2008. <a href="https://ainonline.com/aviation-news/business-aviation/2008-12-30/brazil-cenipa-report-blames-pilots-atc-midair" rel="noopener">https://ainonline.com/aviation-news/business-aviation/2008-12-30/brazil-cenipa-report-blames-pilots-atc-midair</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>I. De Albuquerque Silva, T. Carle, A. Gauffriau, C. Pagetti, "ACETONE: Predictable Programming Framework for ML Applications in Safety-Critical Systems", ECRTS 2022. <a href="https://drops.dagstuhl.de/opus/volltexte/2022/16320" rel="noopener">https://drops.dagstuhl.de/opus/volltexte/2022/16320</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>FAA Advisory Circular 20-115D, Airborne Software Development Assurance, 2017. <a href="https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_20-115D.pdf" rel="noopener">https://www.faa.gov/documentLibrary/media/Advisory_Circular/AC_20-115D.pdf</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>FAA, report to the RTCA Program Management Committee, June 2026. <a href="https://www.rtca.org/wp-content/uploads/2026/06/7-A-FAA-PMC-Report_June-2026.pdf" rel="noopener">https://www.rtca.org/wp-content/uploads/2026/06/7-A-FAA-PMC-Report_June-2026.pdf</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>FAA, Roadmap for Artificial Intelligence Safety Assurance, Version I, 2024. <a href="https://www.faa.gov/media/82891" rel="noopener">https://www.faa.gov/media/82891</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>EASA, "EASA's first regulatory proposal on Artificial Intelligence for Aviation is now open for consultation", 2025. <a href="https://easa.europa.eu/en/newsroom-and-events/news/easas-first-regulatory-proposal-artificial-intelligence-aviation-now-open" rel="noopener">https://easa.europa.eu/en/newsroom-and-events/news/easas-first-regulatory-proposal-artificial-intelligence-aviation-now-open</a> ; EASA news on proposed Concept Paper Issue 03, 3 June 2026: <a href="https://www.easa.europa.eu/en/newsroom-and-events/news/easa-releases-latest-issue-its-concept-paper-artificial-intelligence" rel="noopener">https://www.easa.europa.eu/en/newsroom-and-events/news/easa-releases-latest-issue-its-concept-paper-artificial-intelligence</a> ; EASA paper 61/DP/03/06 to the 61st DGCA Conference, Asia and Pacific, 2026: <a href="https://www.icao.int/sites/default/files/APAC/Meetings/2026/2026%20DGCA61/Agenda%20Item03-Aviation%20Safety/61-DP-03-06_EASA_EASA-APPROACH-TO-ARTIFICIAL-INTELLIGENCE-IN-AVIATION.pdf" rel="noopener">https://www.icao.int/sites/default/files/APAC/Meetings/2026/2026%20DGCA61/Agenda%20Item03-Aviation%20Safety/61-DP-03-06_EASA_EASA-APPROACH-TO-ARTIFICIAL-INTELLIGENCE-IN-AVIATION.pdf</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Atlas Público, report on ANAC Resolution 784 and special condition CE/SC 25-072 (secondary source), 2025. <a href="https://atlaspublico.com.br/noticias/anac-aprova-regras-para-uso-de-inteligencia-artificial-em-15531" rel="noopener">https://atlaspublico.com.br/noticias/anac-aprova-regras-para-uso-de-inteligencia-artificial-em-15531</a> ; Portal BE News (secondary source): <a href="https://portalbenews.com.br/anac-cria-regra-especifica-para-uso-de-inteligencia-artificial-em-aeronaves/" rel="noopener">https://portalbenews.com.br/anac-cria-regra-especifica-para-uso-de-inteligencia-artificial-em-aeronaves/</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Regulation (EU) 2026/1744 (Digital Omnibus on AI). <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng/xhtml" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng/xhtml</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>SESEC, report on the CAAC opinions on AI and civil aviation of 5 December 2025 (secondary source). <a href="https://sesec.eu/?p=7275" rel="noopener">https://sesec.eu/?p=7275</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Republic of Korea, paper DP/03/08 to the 61st Conference of Directors General of Civil Aviation, Asia and Pacific, 2026. <a href="https://www.icao.int/sites/default/files/APAC/Meetings/2026/2026%20DGCA61/Agenda%20Item03-Aviation%20Safety/61-DP-03-08_ROK_ADVANCING-AVIATION-AI-SAEFTY-ASSURANCE.pdf" rel="noopener">https://www.icao.int/sites/default/files/APAC/Meetings/2026/2026%20DGCA61/Agenda%20Item03-Aviation%20Safety/61-DP-03-08_ROK_ADVANCING-AVIATION-AI-SAEFTY-ASSURANCE.pdf</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Board of Governors of the Federal Reserve System, SR 26-2, "Revised Guidance on Model Risk Management", April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>X. Liu, X. Han, N. Zhang, Q. Liu, "Certified Monotonic Neural Networks", NeurIPS 2020. <a href="https://proceedings.neurips.cc/paper/2020/hash/b139aeda1c2914e3b579aafd3ceeb1bd-Abstract.html" rel="noopener">https://proceedings.neurips.cc/paper/2020/hash/b139aeda1c2914e3b579aafd3ceeb1bd-Abstract.html</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>B. Huge, A. Savine, "Differential Machine Learning", 2020. <a href="https://arxiv.org/pdf/2005.02347" rel="noopener">https://arxiv.org/pdf/2005.02347</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>ReLU in the Cockpit · figures and laboratory by xCoreng Technologies. Educational material; all data simulated.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
