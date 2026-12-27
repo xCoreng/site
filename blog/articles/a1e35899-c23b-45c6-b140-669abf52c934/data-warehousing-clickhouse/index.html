@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Warehousing with ClickHouse: A Hybrid Lakehouse for Financial Institutions</title>
+<meta name="description" content="A hybrid lakehouse for financial institutions with ClickHouse: full history in open table formats, hot data in MergeTree, reconciliation between them, governance and retention rules, measured in a small lab.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="A hybrid lakehouse for financial institutions with ClickHouse: full history in open table formats, hot data in MergeTree, reconciliation between them, governance and retention rules, measured in a small lab. Includes 9 figures, 7 code listings (SQL), 2 tables, a downloadable Docker lab kit with result files, a decision checklist and 68 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/a1e35899-c23b-45c6-b140-669abf52c934/data-warehousing-clickhouse/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Data Warehousing with ClickHouse: A Hybrid Lakehouse for Financial Institutions">
+<meta property="og:description" content="A hybrid lakehouse for financial institutions with ClickHouse: full history in open table formats, hot data in MergeTree, reconciliation between them, governance and retention rules, measured in a small lab.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/a1e35899-c23b-45c6-b140-669abf52c934/data-warehousing-clickhouse/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/a1e35899-c23b-45c6-b140-669abf52c934/data-warehousing-clickhouse/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/a1e35899-c23b-45c6-b140-669abf52c934/data-warehousing-clickhouse/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Data Warehousing with ClickHouse: A Hybrid Lakehouse for Financial Institutions">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Data Warehousing with ClickHouse: A Hybrid Lakehouse for Financial Institutions">
+<meta name="twitter:description" content="A hybrid lakehouse for financial institutions with ClickHouse: full history in open table formats, hot data in MergeTree, reconciliation between them, governance and retention rules, measured in a small lab.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/a1e35899-c23b-45c6-b140-669abf52c934/data-warehousing-clickhouse/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+@media print{footer{display:none!important}td code{white-space:normal}}
+.kit{margin:24px 0;padding:14px 18px;border-radius:12px;background:var(--tint);border:1px solid var(--line);display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.kit a{display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:10px;background:#4FD8FF;color:#070D24;font:600 14px Inter,sans-serif;text-decoration:none}
+.kit a:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+article .kit span{font-size:14px;color:var(--soft)}
+@media print{.kit{break-inside:avoid}.kit a{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of a small block labelled hot window: MergeTree above a large stack of layers labelled open history, joined by two arrows marked reconciliation, beside the title Data Warehousing with ClickHouse, the subtitle A Hybrid Lakehouse for Financial Institutions, and four panels: 60M trades in the lab; one symbol, one day, 2 ms against 50 ms warm; 0 rows seen by an incremental materialized view after a lake commit; 0.6 s to reload one corrected month" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Data Warehousing with ClickHouse<span class="sub">A Hybrid Lakehouse for Financial Institutions</span></h1>
+      <p>Full history in open table formats, hot data in MergeTree, and an explicit mechanism that keeps the two in agreement, tested on ClickHouse 26.12 and read against the rules that govern financial records.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 34 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#a-brokers-questions-from-warehouse-to-lakehouse">Lakehouse</a><a href="#the-architecture-one-book-of-record-two-speeds">Architecture</a><a href="#before-choosing-a-pipeline-decide-who-writes-first">Ingestion</a><a href="#open-table-formats-are-peers-on-paper-not-in-practice">Table formats</a><a href="#hot-and-cold-the-boundary-and-what-keeps-it-honest">Hot and cold</a><a href="#modelling-and-transformations-the-sort-key-is-a-promise">Modelling</a><a href="#governance-a-control-covers-only-the-path-it-sits-on">Governance</a><a href="#serving-bi-tools-and-ai-agents">BI and agents</a><a href="#where-the-money-goes-and-when-to-do-without">Cost</a><a href="#limits-and-alternatives">Alternatives</a><a href="#a-decision-checklist">Checklist</a></div></nav>
+<main>
+<article>
+<p class="lead">A broker is asked two kinds of question about the same trades. The risk desk wants an answer in milliseconds about this morning; a regulator or a client in dispute wants an exact account of something that happened four years ago, and whether the record has changed since. The hybrid lakehouse splits the work: every record lives in an open table on object storage, the recent part is copied into a fast columnar engine, and queries can reach either. Its weak point is the word "copied", because two copies of a financial record will disagree unless something is built to stop them. This article explains the architecture, measures it on a small laboratory, and says when the second copy is not worth having.</p>
+<h2 id="a-brokers-questions-from-warehouse-to-lakehouse">A broker's questions, from warehouse to lakehouse</h2>
+<p>Picture a mid-sized broker in equities and listed futures. Orders arrive all day. Positions, fees and margin are derived from them. Operations reconciles against the exchange and the clearing house every evening. Compliance reconstructs a client's order history on request. Quantitative analysts want years of executions in a form their Python jobs can read. Lately, somebody has asked whether an AI assistant could answer a relationship manager's question about a client's fees without a ticket to the data team.</p>
+<p>For the reporting part of that list, the classic answer is the data warehouse: a subject-oriented historical database <a class="cite" href="#ref-1">[1]</a>, modelled in the dimensional tradition <a class="cite" href="#ref-2">[2]</a>. Its weakness is that the data sits in a format only the warehouse can read, so every other consumer needs an export, and each export becomes another version of the truth.</p>
+<p>The data lake offered the opposite bargain: files in object storage that any tool can read, without atomic commits, a reliable current schema or protection against half-written data. The lakehouse proposal of Armbrust and colleagues added that discipline on top of open file formats such as Parquet <a class="cite" href="#ref-3">[3]</a>. Open table formats are its practical form: Apache Iceberg, Delta Lake and Apache Hudi each define metadata that turns a directory of files into a table.</p>
+<p>That settles integrity but not latency. A query that must read a catalog, metadata and files over the network has a floor that a local, sorted, indexed table does not. ClickHouse can query lake tables in place and also store data natively <a class="cite" href="#ref-4">[4]</a>, and its engineers advise loading into the native MergeTree format when a workload needs sub-second answers at high concurrency <a class="cite" href="#ref-5">[5]</a> <a class="cite" href="#ref-6">[6]</a>. That engine stores immutable sorted parts with sparse indexes and vectorised execution <a class="cite" href="#ref-7">[7]</a>, in a lineage going back to C-Store <a class="cite" href="#ref-8">[8]</a>; see our <a href="https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/">ClickHouse Deep Dive</a>.</p>
+<p>Separating storage from compute is well established <a class="cite" href="#ref-9">[9]</a>, and the authors of Dremel, looking back after a decade, credited analysis of data in place while observing that managed storage remained necessary for governance and optimisation <a class="cite" href="#ref-10">[10]</a>. Hence the hybrid: open data for reach and permanence, managed data for speed and control.</p>
+<figure id="fig-landscape"><img src="img/landscape.jpg" alt="Warehouse, lake and lakehouse, and the hybrid that keeps open history and a fast recent copy, seen through a broker&#x27;s workloads." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Warehouse, lake and lakehouse, and the hybrid that keeps open history and a fast recent copy, seen through a broker&#x27;s workloads <a class="cite" href="#ref-3">[3]</a> <a class="cite" href="#ref-10">[10]</a>.</figcaption></figure>
+
+<h2 id="the-architecture-one-book-of-record-two-speeds">The architecture: one book of record, two speeds</h2>
+<p>The design has three layers and one job that people tend to forget. The first layer is the history: every trade, order event, balance and reference record, held in open tables on object storage and registered in a catalog. This is the authoritative copy, which the rest of this article calls the book of record for analytics. It is authoritative over the hot copy only; it becomes part of a firm's regulatory books and records only if the firm designates it so and meets the recordkeeping rules that follow. The second layer is the hot store: a recent window of the same facts in ClickHouse MergeTree tables, sorted for the questions that are asked all day, together with dimensions and aggregates. The third layer is the query surface, where dashboards, applications, notebooks and agents arrive. The forgotten job is the one that moves data between the first two and proves that they still agree.</p>
+<p>ClickHouse can sit on both sides of the line. It attaches a catalog as a database, so that lake tables appear alongside native ones and can be joined with them in a single statement. In 26.12, released in December 2026 <a class="cite" href="#ref-11">[11]</a>, the DataLakeCatalog database for Iceberg, Unity and AWS Glue catalogs became generally available and enabled by default, while Hive Metastore and Paimon REST support remained experimental <a class="cite" href="#ref-12">[12]</a>. Several documentation pages still described these catalogs as beta when we read them <a class="cite" href="#ref-13">[13]</a>, so the changelog is the better guide. Setting <code>compatibility</code> to a release older than 26.12 restores the previous default <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>Has anyone run this in production? Ridgeline, a software provider to investment managers, reports keeping two to four years of hot data in ClickHouse Cloud and longer history in Iceberg <a class="cite" href="#ref-14">[14]</a>. Jump Trading describes real-time clusters beside petabytes of Iceberg history queried through a REST catalog <a class="cite" href="#ref-15">[15]</a>. The vendor published both accounts. We found no public case of a regulated bank running exactly this pattern, so treat it as a plausible architecture, not an industry standard.</p>
+<p>Our laboratory reproduces the shape on one small machine: 4 vCPU and 15 GiB of RAM, running ClickHouse 26.12.9.19, an S3-compatible store (SeaweedFS), the Apache Iceberg REST catalog fixture and PyIceberg 0.12.0 as an outside writer. The data are synthetic: 60,000,000 trades, 5,000,000 for each month of 2026, over 500 symbols with a skewed distribution and 100,000 accounts. Because the object store is on the same host, every lake timing below is optimistic. Attaching the catalog took one statement and no beta flag:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">CREATE</span> <span class="k">DATABASE</span> lake
+<span class="k">ENGINE</span> = DataLakeCatalog(<span class="s">'http://rest:8181/v1'</span>, <span class="s">'&lt;key&gt;'</span>, <span class="s">'&lt;secret&gt;'</span>)
+<span class="k">SETTINGS</span> catalog_type = <span class="s">'rest'</span>, warehouse = <span class="s">'demo'</span>,
+         storage_endpoint = <span class="s">'http://s3:8333/warehouse'</span>;</code></pre></div>
+<p class="kit"><a href="data-warehousing-lab.zip" download>Download the lab kit</a><span>Scripts, SQL, dbt projects and result files · ZIP, 30 KB</span></p>
+<figure id="fig-architecture"><img src="img/architecture.jpg" alt="One book of record, two speeds: open tables hold the full history, MergeTree holds the hot window; data flows from lake to hot store, and reconciliation compares the two." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> One book of record, two speeds: open tables hold the full history, MergeTree holds the hot window; data flows from lake to hot store, and reconciliation compares the two <a class="cite" href="#ref-4">[4]</a>.</figcaption></figure>
+
+<h2 id="before-choosing-a-pipeline-decide-who-writes-first">Before choosing a pipeline, decide who writes first</h2>
+<p>Most arguments about ingestion turn out to be arguments about which copy is written first. There are three answers, and a firm will probably use more than one of them.</p>
+<p>In the first, events land in the lake and ClickHouse follows. A streaming or batch engine commits to Iceberg, and a scheduled job carries the recent rows into MergeTree. The lake is complete relative to the hot store by construction, so the hot store is a derived cache that can be rebuilt; whether the lake itself is complete still has to be proved against its sources. This suits data produced by the firm's existing lake pipelines, and its price is freshness: the hot store is never newer than the last commit plus the last load.</p>
+<p>In the second, events land in ClickHouse and the history follows. ClickPipes, the managed ingestion service in ClickHouse Cloud, lists the Kafka family, Kinesis, object stores and Postgres and MySQL change data capture as generally available <a class="cite" href="#ref-16">[16]</a>. The page we read did not state delivery guarantees <a class="cite" href="#ref-16">[16]</a>, which a team should obtain in writing before using it for trades, and it had no Iceberg source in December 2026 <a class="cite" href="#ref-17">[17]</a>. This order gives the best freshness and puts the harder obligation, writing the book of record correctly, on the newer half of the engine.</p>
+<p>In the third, the producer writes both, typically two consumer groups on one Kafka topic. Neither copy depends on the other until a consumer fails or is redeployed with a changed mapping; then reconciliation is the only thing that connects them.</p>
+<p>Our preference for regulated records is the first order wherever the freshness budget allows, and the third where it does not, with the lake declared authoritative in both. We prefer the third to the second in that case because the lake copy is then written by a mature lake writer and does not depend on the hot store. The case for keeping the lake authoritative is economic: a hot store that can be rebuilt from the lake is cheap to get wrong, while a lake assembled from the hot store inherits every deduplication decision and schema shortcut taken there.</p>
+<p>In ClickHouse, the scheduled job can be an INSERT SELECT driven by a watermark. A recorded snapshot ID or Delta version is not enough by itself, because it does not give ClickHouse the rows changed since then. The load needs a column that only increases at ingestion (or an external engine that produces the change set), read from one pinned snapshot; it must record when a row arrived, not when the trade happened. In a small test, a late trade dated 1 December arrived in the second batch: the load by ingestion sequence picked it up, and a filter on trade time would have missed it. The INSERT is not safe to repeat by itself: each run first deleted the hot rows above the last saved watermark, so a run that failed before saving its watermark was repeated without duplicates. The sequence must also increase in commit order, or a late commit with a lower number is skipped; we did not test concurrent writers. Refreshable materialized views <a class="cite" href="#ref-18">[18]</a> and dbt can own the same logic. Our initial full load of 60 million rows from the lake into MergeTree took 7.8 seconds on local storage.</p>
+<p>One tempting form fails. ClickHouse 26.9 introduced <code>REFRESH ... APPEND INCREMENTAL</code>, which processes only new rows, but by 26.11 it accepted only MergeTree sources <a class="cite" href="#ref-12">[12]</a>. When we pointed it at an Iceberg table it failed with NOT_IMPLEMENTED, because the engine does not support streaming. The feature can write into an Iceberg target <a class="cite" href="#ref-12">[12]</a>; it cannot read incrementally from one.</p>
+<figure id="fig-ingestion"><img src="img/ingestion.jpg" alt="Three write orders. The lake-first order is our preference for regulated records; incremental append refresh cannot read from Iceberg." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Three write orders. The lake-first order is our preference for regulated records; incremental append refresh cannot read from Iceberg <a class="cite" href="#ref-12">[12]</a>.</figcaption></figure>
+
+<h2 id="open-table-formats-are-peers-on-paper-not-in-practice">Open table formats are peers on paper, not in practice</h2>
+<p>The three formats answer the same question, how to make files behave as a table, but ClickHouse supports them very unequally.</p>
+<p>Iceberg is the natural default for this design. Versions 1, 2 and 3 of the specification are adopted and version 4 is still in development; version 2 added row-level deletes, and version 3 added, among other things, nanosecond timestamps and binary deletion vectors <a class="cite" href="#ref-19">[19]</a>. ClickHouse reads and writes version 2, reads version 1, supports version 3 only in part and does not support version 4 <a class="cite" href="#ref-20">[20]</a>. It prunes partitions, follows schema and partition evolution, applies row-level deletes and can query an earlier snapshot <a class="cite" href="#ref-20">[20]</a> <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>Writing is where this is easiest to get wrong, because general availability of the catalog is not general availability of writes. <code>INSERT</code> into Iceberg has been in beta since 26.2, while deletes, updates, table creation and maintenance operations such as compaction and snapshot expiry are experimental, and on ClickHouse Cloud the experimental ones require the vendor's support team <a class="cite" href="#ref-20">[20]</a> <a class="cite" href="#ref-12">[12]</a>. <code>MERGE</code>, upserts and <code>INSERT OVERWRITE</code> are not supported <a class="cite" href="#ref-20">[20]</a>. In our lab an insert without the flag was refused with a message saying the feature is in beta, and <code>MERGE INTO</code> was a syntax error. Our reading is that a financial institution should keep the authoritative writes to lake tables in an engine with mature write support, and use ClickHouse primarily as a reader.</p>
+<p>One trap gives no sign that it has sprung.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>When ClickHouse creates or evolves an Iceberg schema, <code>DateTime64</code> maps to <code>timestamp</code>, which has microsecond precision; it does not create <code>timestamp_ns</code> <a class="cite" href="#ref-21">[21]</a> <a class="cite" href="#ref-19">[19]</a>. In our lab, creating a table and adding a column with <code>DateTime64(9)</code> both produced <code>timestamp</code>, and inserting 13:00:00.123456789 into a microsecond column stored .123456 with no error and no warning.</p></aside>
+<p>We tried two remedies. An extra 64-bit integer column of epoch nanoseconds (<code>toUnixTimestamp64Nano</code>) kept all nine digits and was read back exactly by ClickHouse and PyIceberg. A version 3 <code>timestamp_ns</code> column, created by PyIceberg, accepted a nanosecond insert from ClickHouse, which read it back correctly, but the data file marked the value as UTC-adjusted and PyIceberg 0.12.0 then refused to scan the table. ClickHouse's version 3 support is partial <a class="cite" href="#ref-20">[20]</a>, so test that path with every engine that reads the archive. MergeTree <code>DateTime64(9)</code> kept the value.</p>
+<p>Delta Lake is a transaction log with serializable writes and snapshot isolation <a class="cite" href="#ref-22">[22]</a>. ClickHouse reads it through the delta-kernel-rs library, the older reader having been removed in 26.11 <a class="cite" href="#ref-12">[12]</a>. Inserts have been in beta since 26.7, there is no update, delete or merge, and time travel, pruning and change data feed were listed as beta <a class="cite" href="#ref-13">[13]</a> <a class="cite" href="#ref-23">[23]</a>. A firm whose lake is already Delta can read it; it should not plan to maintain it from ClickHouse.</p>
+<p>Hudi is read-only <a class="cite" href="#ref-13">[13]</a>. Merge-on-Read tables are not supported, and before 26.11 reading one with pending log files silently returned stale or deleted rows; 26.11 made that fail loudly and fixed a similar Copy-on-Write fault <a class="cite" href="#ref-12">[12]</a> <a class="cite" href="#ref-24">[24]</a>. Run 26.11 or later and reconcile against the writer.</p>
+<p>The catalog says which metadata file is current, and it is becoming the point of access control. ClickHouse connects to REST, Glue, Unity and several other catalogs <a class="cite" href="#ref-20">[20]</a>, but maturity differs and the vendor's pages disagreed on which allow writes <a class="cite" href="#ref-13">[13]</a> <a class="cite" href="#ref-20">[20]</a>, so test the specific combination. The REST client does not support remote request signing or credential refresh <a class="cite" href="#ref-20">[20]</a>. The Unity guide said only tables in external locations could be read <a class="cite" href="#ref-25">[25]</a>; we have not verified whether 26.12 changes that.</p>
+<p>Schema evolution works and can still break a report. When our outside writer added a column and renamed <code>fee</code> to <code>commission</code>, ClickHouse showed the new schema at once: old rows returned NULL for the new column and their old values under the new name. Every query that still said <code>fee</code> failed, including the unified view, until we rewrote its lake branch as <code>commission AS fee</code>; the SQL below shows the current schema. Treat a rename in the lake as a breaking change, like a database migration.</p>
+<h2 id="hot-and-cold-the-boundary-and-what-keeps-it-honest">Hot and cold: the boundary and what keeps it honest</h2>
+<p>Rows from a boundary date onwards are served from MergeTree; older rows are served from the lake; a view unites them. In our lab the boundary was 1 October 2026 and the hot table, <code>dw.hot_trade</code>, held the rows from that date. The server ran in UTC, and the literals say so:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 8 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">CREATE</span> <span class="k">OR</span> REPLACE <span class="k">VIEW</span> dw.v_trade_all <span class="k">AS</span>
+<span class="k">SELECT</span> trade_id, ts, symbol_id, account_id, toString(side) <span class="k">AS</span> side,
+       qty, price, fee
+<span class="k">FROM</span> dw.hot_trade <span class="k">WHERE</span> ts &gt;= toDateTime64(<span class="s">'2026-10-01 00:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>)
+<span class="k">UNION</span> <span class="k">ALL</span>
+<span class="k">SELECT</span> toUInt64(trade_id), ts, toUInt16(symbol_id), toUInt32(account_id),
+       side, toUInt32(qty), price, commission <span class="k">AS</span> fee
+<span class="k">FROM</span> lake.`broker.trades` <span class="k">WHERE</span> ts &lt; toDateTime64(<span class="s">'2026-10-01 00:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>);</code></pre></div>
+<p>Both branches carry an explicit bound, so that a row present in both stores is counted once, and totals through the view matched the lake exactly: 60,000,999 rows after the correction described below, with identical notional and commission.</p>
+<p>Note that the lake branch selects <code>ts</code> as it is. Our first version wrapped it in <code>toDateTime64(ts, 6, 'UTC')</code>, and that cast is expensive. A filter written against the view then applies to the cast expression, which did not prune lake partitions. For a point query on one December day, the only files pruned were the four from October onwards, excluded by the view's own boundary; the nine earlier files were read, about 620 MB, in roughly 1.1 seconds. Without the cast all 13 files were pruned and the median was 21 milliseconds, against 2 on the hot table alone (five runs each). An earlier run of the cast version, before the rename, had shown 23 milliseconds against 3. We could not reproduce that on the current table and suspect that a warm ClickHouse cache flattered it. Keep the partition column bare, check the pruning counters in the query log, and let applications with tight latency budgets and a known date range query the hot table directly.</p>
+<figure id="fig-boundary"><img src="img/boundary.jpg" alt="The boundary at 1 October 2026 and the union view. A hot point query took 21 ms through the view and 2 ms against the hot table; casting the lake timestamp in the view raised it to about 1.1 s (our lab, local S3)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> The boundary at 1 October 2026 and the union view. A hot point query took 21 ms through the view and 2 ms against the hot table; casting the lake timestamp in the view raised it to about 1.1 s (our lab, local S3).</figcaption></figure>
+
+<h3 id="why-materialized-views-do-not-close-the-gap">Why materialized views do not close the gap</h3>
+<p>Materialized views only half bridge the two layers. An incremental materialized view in ClickHouse is a trigger on inserts: it processes each block that ClickHouse inserts into its source table <a class="cite" href="#ref-26">[26]</a>. A commit made to an Iceberg table by Spark, Flink or PyIceberg is not a ClickHouse insert.</p>
+<p>An incremental view reading from the lake table could be created without any error. It did not backfill, as expected for any incremental view created without <code>POPULATE</code>. The finding specific to the lake is that after PyIceberg committed 1,000 rows it still held zero rows. An incremental view on the hot table counted those rows only once ClickHouse itself had inserted them into MergeTree. A refreshable view saw all 60,001,000 rows, because it ran the query again (518 milliseconds for a daily count). The danger is the silence: a dashboard on the first view would show a plausible, frozen number.</p>
+<h3 id="late-corrections-and-reconciliation">Late corrections and reconciliation</h3>
+<p>An exchange busts a trade, an allocation is amended, a fee is rebated: financial records change after the fact. In production such a change should not be a deletion. A broker normally records a cancel or correction as a new event and keeps the original (FIX has execution types for trade cancel and trade correct). The book of record is then an append-only set of events or versions (trade ID, version, status, event time, recorded time, source reference, and who made the change and why), with a current-state view over it. That design can answer what was known on a given date without relying on snapshots. Totals and reconciliation must then treat cancelled and superseded versions identically on both sides.</p>
+<p>Our lab, purely to inject a fault, physically deleted one November trade in the lake only; that is not how a bust should be booked. A first per-month comparison reported one row fewer in November, a notional difference of 48,150 and a fee difference of 9.63, with the other months equal.</p>
+<p>We then hardened the check. It compares both stores as of one recorded lake snapshot (hot loads paused for the months concerned), hashes every column after casting both sides to identical types, checks for duplicate identifiers and NULLs, and joins the two sides with a full outer join so that a month present on only one side is reported:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 25 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- --param_snap=&lt;snapshot id&gt;; server in UTC</span>
+<span class="k">WITH</span>
+lake_m <span class="k">AS</span> (
+  <span class="k">SELECT</span> toStartOfMonth(ts, <span class="s">'UTC'</span>) <span class="k">AS</span> m, count() <span class="k">AS</span> c, c - uniqExact(trade_id) <span class="k">AS</span> dup,
+    countIf(trade_id <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> ts <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> symbol_id <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> account_id <span class="k">IS</span> <span class="k">NULL</span>
+      <span class="k">OR</span> side <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> qty <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> price <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> commission <span class="k">IS</span> <span class="k">NULL</span>) <span class="k">AS</span> nulls,
+    sum(toDecimal128(price, <span class="n">4</span>) * qty) <span class="k">AS</span> n, sum(toDecimal128(commission, <span class="n">4</span>)) <span class="k">AS</span> f,
+    sumWithOverflow(cityHash64(tuple(toUInt64(trade_id), toDateTime64(ts, <span class="n">6</span>, <span class="s">'UTC'</span>),
+      toUInt16(symbol_id), toUInt32(account_id), toString(side), toUInt32(qty),
+      toDecimal128(price, <span class="n">4</span>), toDecimal128(commission, <span class="n">4</span>)))) <span class="k">AS</span> h
+  <span class="k">FROM</span> lake.`broker.trades`
+  <span class="k">WHERE</span> ts &gt;= toDateTime64(<span class="s">'2026-10-01 00:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>) <span class="k">GROUP</span> <span class="k">BY</span> m),
+hot_m <span class="k">AS</span> (
+  <span class="k">SELECT</span> toStartOfMonth(ts, <span class="s">'UTC'</span>) <span class="k">AS</span> m, count() <span class="k">AS</span> c, c - uniqExact(trade_id) <span class="k">AS</span> dup,
+    sum(toDecimal128(price, <span class="n">4</span>) * qty) <span class="k">AS</span> n, sum(toDecimal128(fee, <span class="n">4</span>)) <span class="k">AS</span> f,
+    sumWithOverflow(cityHash64(tuple(toUInt64(trade_id), toDateTime64(ts, <span class="n">6</span>, <span class="s">'UTC'</span>),
+      toUInt16(symbol_id), toUInt32(account_id), toString(side), toUInt32(qty),
+      toDecimal128(price, <span class="n">4</span>), toDecimal128(fee, <span class="n">4</span>)))) <span class="k">AS</span> h
+  <span class="k">FROM</span> dw.hot_trade
+  <span class="k">WHERE</span> ts &gt;= toDateTime64(<span class="s">'2026-10-01 00:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>) <span class="k">GROUP</span> <span class="k">BY</span> m)
+<span class="k">SELECT</span> m, toInt64(l.c) - toInt64(h.c) <span class="k">AS</span> d_rows, l.n - h.n <span class="k">AS</span> d_notional, l.f - h.f <span class="k">AS</span> d_fee,
+  ifNull(l.c = h.c <span class="k">AND</span> l.n = h.n <span class="k">AND</span> l.f = h.f <span class="k">AND</span> l.h = h.h
+         <span class="k">AND</span> l.dup = <span class="n">0</span> <span class="k">AND</span> h.dup = <span class="n">0</span> <span class="k">AND</span> l.nulls = <span class="n">0</span>, <span class="n">0</span>) <span class="k">AS</span> ok
+<span class="k">FROM</span> lake_m <span class="k">AS</span> l FULL OUTER <span class="k">JOIN</span> hot_m <span class="k">AS</span> h <span class="k">USING</span> (m) <span class="k">ORDER</span> <span class="k">BY</span> m
+<span class="k">SETTINGS</span> join_use_nulls = <span class="n">1</span>, iceberg_snapshot_id = <span class="p">{snap:Int64}</span>;</code></pre></div>
+<p>The sum of hashes is deliberate. A first version used <code>groupBitXor</code>, which cancels identical rows in pairs: two copies of one row and two copies of another both give zero. To test the new query we damaged the hot copy in three ways. It flagged the deleted row (November, one row), a changed <code>account_id</code> in October (where counts and sums still agreed and only the hash differed) and a stray month that existed only in the hot store. One trap appeared on the way: a pinned snapshot exposes the schema it was committed with, so a snapshot older than the rename still calls the column <code>fee</code>. We made an empty commit before running the query above.</p>
+<p>The repair loads the month from the same snapshot into a staging table and swaps it in atomically. It can be run again after a failure, and it refuses NULLs, which an insert into a non-nullable column would otherwise turn into defaults:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 17 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql">DROP <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">EXISTS</span> dw.stage_trade;
+<span class="k">CREATE</span> <span class="k">TABLE</span> dw.stage_trade <span class="k">AS</span> dw.hot_trade;
+<span class="k">SELECT</span> throwIf(countIf(trade_id <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> ts <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> symbol_id <span class="k">IS</span> <span class="k">NULL</span>
+    <span class="k">OR</span> account_id <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> side <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> qty <span class="k">IS</span> <span class="k">NULL</span> <span class="k">OR</span> price <span class="k">IS</span> <span class="k">NULL</span>
+    <span class="k">OR</span> commission <span class="k">IS</span> <span class="k">NULL</span>) &gt; <span class="n">0</span>, <span class="s">'NULL in lake month'</span>)
+<span class="k">FROM</span> lake.`broker.trades`
+<span class="k">WHERE</span> ts &gt;= toDateTime64(<span class="s">'2026-11-01 00:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>)
+  <span class="k">AND</span> ts &lt;  toDateTime64(<span class="s">'2026-12-01 00:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>)
+<span class="k">SETTINGS</span> iceberg_snapshot_id = <span class="p">{snap:Int64}</span> <span class="k">FORMAT</span> <span class="k">Null</span>;
+<span class="k">INSERT</span> <span class="k">INTO</span> dw.stage_trade
+<span class="k">SELECT</span> trade_id, ts, symbol_id, account_id, side, qty, price, commission
+<span class="k">FROM</span> lake.`broker.trades`
+<span class="k">WHERE</span> ts &gt;= toDateTime64(<span class="s">'2026-11-01 00:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>)
+  <span class="k">AND</span> ts &lt;  toDateTime64(<span class="s">'2026-12-01 00:00:00'</span>, <span class="n">6</span>, <span class="s">'UTC'</span>)
+<span class="k">SETTINGS</span> iceberg_snapshot_id = <span class="p">{snap:Int64}</span>;
+<span class="k">ALTER</span> <span class="k">TABLE</span> dw.hot_trade REPLACE <span class="k">PARTITION</span> <span class="n">202611</span> <span class="k">FROM</span> dw.stage_trade;
+DROP <span class="k">TABLE</span> dw.stage_trade;</code></pre></div>
+<p>After the repairs every month reconciled; reloading November took 0.6 seconds in the first run. Loads that arrived for that month after the snapshot must be applied again. A partition swap is also not an insert: in a small test, an incremental view's target still showed the old total (100) after a swap had changed the table to 70, so such aggregates must be rebuilt.</p>
+<p>All of this is an internal check. Two copies can agree and both be wrong, for instance when a bust or fee correction never reaches the lake. Reconciliation against exchange drop copy, clearing house and custodian files, and against the order management system and back office, remains necessary.</p>
+<figure id="fig-reconcile"><img src="img/reconcile.jpg" alt="A fault injected in the lake only (not how a bust should be booked), detected by monthly reconciliation and repaired by replacing one partition (our lab)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> A fault injected in the lake only (not how a bust should be booked), detected by monthly reconciliation and repaired by replacing one partition (our lab).</figcaption></figure>
+
+<p>What, then, keeps the copies consistent? In our view, a small, explicit contract in six parts. One store is authoritative, and it is the lake. Loads are driven by a recorded watermark and first clear any rows above it, so that a failed run can be repeated. Reconciliation runs on a schedule over every period that the hot store holds, and after any correction notice. A mismatch triggers replacement of the affected partition from the lake, never a hand edit in the hot store. Each run writes its result to a table that an auditor can read. And corrections enter the book of record as new events or versions, never as deletions. The hot window should follow the correction horizon: if busts and amendments routinely arrive weeks late, a window reconciled only for the last few days is decoration.</p>
+<p>Time travel complements this but does not replace it. Querying our table at the snapshot taken before the delete returned 60,001,000 rows against 60,000,999 current, along with the old column name. That is useful evidence of what was known at a point in time. It lasts only as long as the snapshots do: once they are expired the history is gone <a class="cite" href="#ref-20">[20]</a> <a class="cite" href="#ref-12">[12]</a>, and Delta's vacuum operation removes old files after a default of seven days <a class="cite" href="#ref-22">[22]</a>. Neither should be mistaken for a regulatory archive.</p>
+<h2 id="modelling-and-transformations-the-sort-key-is-a-promise">Modelling and transformations: the sort key is a promise</h2>
+<p>Every warehouse model states which questions matter. The dimensional approach still serves a broker well <a class="cite" href="#ref-2">[2]</a>: facts for executions, order events, cash movements and end-of-day positions, each at a declared grain, surrounded by dimensions for instrument, account, client, desk and date. Slowly changing attributes, such as the desk that owned an account on a given day, need history in the dimension, because a fee report for March must use March's hierarchy.</p>
+<p>The same applies to instrument reference data. Symbols and ISINs change, corporate actions occur, and contract multipliers, tick sizes, currencies and FX rates vary over time. Each needs validity dates or a surrogate key per version, so that history is not restated with today's values. For futures, <code>price * qty</code> is not notional without the multiplier, and a sum across currencies is only a control total. Our lab's sector and desk join used static dimensions.</p>
+<p>Dates need the same care. The model should carry trade date and settlement date, which our lab omits: trade date can differ from the UTC date of execution, for example in overnight futures sessions and Asia-Pacific markets, and reporting, fee runs and reconciliation periods follow trade date, not the UTC timestamp used here. A correction before settlement and one after it have different consequences for positions, cash and fees, and settlement status keeps changing after trade date.</p>
+<p>In MergeTree the physical design decision is the sort key. The lab had two physical fact tables with the same definition: <code>dw.fact_trade</code>, a full copy of all the lake's rows used for the benchmark below, and <code>dw.hot_trade</code>, the window from 1 October used by the view. Both are partitioned by month and ordered by symbol and time:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 8 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">CREATE</span> <span class="k">TABLE</span> dw.fact_trade (
+    trade_id UInt64, ts DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>),
+    symbol_id UInt16, account_id UInt32,
+    side Enum8(<span class="s">'B'</span> = <span class="n">1</span>, <span class="s">'S'</span> = <span class="n">2</span>), qty UInt32,
+    price Decimal(<span class="n">18</span>, <span class="n">4</span>), fee Decimal(<span class="n">18</span>, <span class="n">4</span>)
+) <span class="k">ENGINE</span> = MergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toYYYYMM(ts)
+<span class="k">ORDER</span> <span class="k">BY</span> (symbol_id, ts);</code></pre></div>
+<p>Money is stored as Decimal, never floating point. The partition manages data and the sort key prunes it. The lab's Iceberg files were instead ordered by time within each month, and that shows in the measurements.</p>
+<figure id="fig-model"><img src="img/model.jpg" alt="A brokerage star schema and the two physical orders in the lab: symbol then time in MergeTree, time within month in Iceberg. fact_trade is the full benchmark copy; hot_trade has the same layout." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> A brokerage star schema and the two physical orders in the lab: symbol then time in MergeTree, time within month in Iceberg. fact_trade is the full benchmark copy; hot_trade has the same layout.</figcaption></figure>
+
+<h3 id="what-the-sort-key-buys-measured">What the sort key buys, measured</h3>
+<p>We ran four queries against three sources: the MergeTree copy, the Iceberg table read directly, and the Iceberg table with a 4 GiB local filesystem cache. Cold means caches dropped; warm is the median of five runs. All three sources returned the same results for all four queries.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Query</th>
+<th>MergeTree cold/warm (ms)</th>
+<th>Iceberg cold/warm (ms)</th>
+<th>Iceberg with cache cold/warm (ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Monthly notional, 60M rows</td>
+<td>398 / 290</td>
+<td>949 / 857</td>
+<td>1124 / 526</td>
+</tr>
+<tr>
+<td>One symbol, one day</td>
+<td>8 / 2</td>
+<td>68 / 50</td>
+<td>70 / 36</td>
+</tr>
+<tr>
+<td>December notional by sector and desk</td>
+<td>119 / 112</td>
+<td>344 / 228</td>
+<td>262 / 182</td>
+</tr>
+<tr>
+<td>December top 20 accounts by fee</td>
+<td>90 / 59</td>
+<td>194 / 182</td>
+<td>204 / 129</td>
+</tr>
+</tbody>
+</table></div>
+<p>The outlier is the one-symbol query: MergeTree read 8,192 rows and answered in 2 milliseconds warm, against 50 from the lake. That is the sort key at work, and it flatters MergeTree, since the Iceberg files are ordered by time. Elsewhere the warm gap without a cache was about two or three to one (our arithmetic).</p>
+<p>The cache changes the economics more than the latency. Without it, a warm run of the full-year query fetched 596 MB from object storage and the one-symbol query 10 MB; with it, each warm query fetched between about 10.5 and 13.7 kB, which is metadata. It did not consistently help the first run: the cold run with the cache was slower for the full-year aggregate, the one-symbol query and the account ranking, and faster for the join. On a real network, where each request costs time and money, both the penalty of reading the lake and the value of the cache should be larger than on our local store, but we have not measured by how much.</p>
+<p>Storage was less predictable. The same 60 million rows occupied 880.45 MiB in MergeTree and 788 MiB as Iceberg data and metadata files. Timestamps were the largest column in MergeTree, at 235.6 MiB. The second copy is therefore not small by nature; what keeps it small is the window. The hot table, with a quarter of the year, later measured 322 MiB for 15,000,999 rows, against 880.45 MiB for the full copy.</p>
+<figure id="fig-bench"><img src="img/bench.jpg" alt="Warm latency of four queries from three sources. One small machine, 60 million synthetic trades, local S3." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Warm latency of four queries from three sources. One small machine, 60 million synthetic trades, local S3.</figcaption></figure>
+
+<h3 id="joins-including-the-as-of-join">Joins, including the as-of join</h3>
+<p>ClickHouse offers the usual joins plus ASOF, semi and anti <a class="cite" href="#ref-27">[27]</a>. A hash join is fast while the right side fits in memory, <code>grace_hash</code> can spill to disk, and 26.11 made a stronger join-order search the default <a class="cite" href="#ref-12">[12]</a> <a class="cite" href="#ref-28">[28]</a>. Lists of join limitations taken from the 2024 paper <a class="cite" href="#ref-7">[7]</a> are dated.</p>
+<p>On a trading floor, the join that matters most is as-of matching, which finds for each execution the quote that prevailed at that instant. It is the basis of execution-quality analysis. ClickHouse supports it with the hash and full sorting merge algorithms <a class="cite" href="#ref-27">[27]</a>. In our lab, matching 5,000,000 December trades against 5,000,000 synthetic quotes took 0.215 seconds on MergeTree (0.25 to 0.28 in reruns). The result is a statement about speed only; the quotes were generated, so the prices mean nothing.</p>
+<h3 id="materialized-views-and-dbt">Materialized views and dbt</h3>
+<p>Inside the hot store, incremental materialized views are excellent at what they are for: maintaining daily notional per symbol as rows arrive, into an aggregating table. Only the leftmost table of a join triggers the view, so a late change to a dimension does not restate old results, and aggregate targets merge in the background, so queries should group again or use <code>FINAL</code> <a class="cite" href="#ref-26">[26]</a>. Refreshable views suit anything that must be recomputed, including anything sourced from the lake, though uncoordinated views may all refresh together after a restart <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>dbt gives the transformation layer version control, tests and a dependency graph that documents lineage between models <a class="cite" href="#ref-29">[29]</a>. The ClickHouse adapter supports table, view, incremental (including microbatch) and materialized view materializations, with explicit view targets in beta; it has no native Iceberg catalog integration, and concurrent runs can collide <a class="cite" href="#ref-30">[30]</a>. In our lab (dbt-core 1.12.8, dbt-clickhouse 1.10.4) an incremental model with a three-day lookback read the lake source and produced a table of 29,439,319 rows; each of two runs took about 4 seconds and passed two not-null tests, and the table reproduced the lake's commission total (the renamed <code>fee</code> column) exactly, 809,585,995.6024. The lookback is also the model's blind spot: by design, a correction older than three days is not picked up. There is a second one. With <code>delete_insert</code>, a (day, account) group that loses all its trades is not removed even inside the lookback, because no new key arrives to delete it; we confirmed this on a small table. Incremental models save work by assuming the past is stable, and reconciliation is how one finds out when it was not.</p>
+<h2 id="governance-a-control-covers-only-the-path-it-sits-on">Governance: a control covers only the path it sits on</h2>
+<p>Who could see a record, who did see it, what changed, and how long is it kept? A regulated firm has to answer all of these. The hybrid design spreads the answers across two systems, and this is where projects most often go wrong: they assume that configuring one system covers both.</p>
+<h3 id="access-control-and-row-policies">Access control and row policies</h3>
+<p>ClickHouse provides SQL-managed users, roles, column grants, row policies, settings profiles and quotas <a class="cite" href="#ref-31">[31]</a>. Row policies have a default that surprises people: a user to whom no policy applies sees all rows, and policies are meaningful only for users who cannot write or copy partitions <a class="cite" href="#ref-31">[31]</a> <a class="cite" href="#ref-32">[32]</a>. In our lab a policy restricting a Brazilian analyst to accounts in Brazil returned 25,000 of 100,000 accounts, while a second user who merely had SELECT, and no policy, saw all 100,000. Closing that hole took a deny-all policy for every user except the analyst and the administrative <code>default</code> account:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">CREATE</span> <span class="k">ROW</span> POLICY br_only <span class="k">ON</span> dw.dim_account
+    FOR <span class="k">SELECT</span> <span class="k">USING</span> region = <span class="s">'BR'</span> <span class="k">TO</span> br_analyst;
+<span class="k">CREATE</span> <span class="k">ROW</span> POLICY deny_rest <span class="k">ON</span> dw.dim_account
+    FOR <span class="k">SELECT</span> <span class="k">USING</span> <span class="n">1</span> = <span class="n">0</span> <span class="k">TO</span> <span class="k">ALL</span> EXCEPT br_analyst, <span class="k">default</span>;</code></pre></div>
+<p>The server can instead be configured to deny by default, with <code>users_without_row_policies_can_read_rows</code> set to false <a class="cite" href="#ref-32">[32]</a>; we did not test it.</p>
+<p>That policy protects the account dimension and nothing else. A policy on a dimension does not filter the facts, so every path that holds them needs its own. We tested this with a throwaway analyst, <code>rp_br</code>, against 60,000,999 rows, of which 14,995,873 belong to Brazilian accounts. With only the dimension policy, the analyst counted all of them through the view. A policy on the hot table alone still let 48,748,004 through, because the lake branch was unfiltered. Only policies on both tables gave the right answer:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">CREATE</span> <span class="k">ROW</span> POLICY rp_hot <span class="k">ON</span> dw.hot_trade FOR <span class="k">SELECT</span> <span class="k">USING</span> account_id <span class="k">IN</span>
+  (<span class="k">SELECT</span> account_id <span class="k">FROM</span> dw.dim_account <span class="k">WHERE</span> region = <span class="s">'BR'</span>) <span class="k">TO</span> rp_br;
+<span class="k">CREATE</span> <span class="k">ROW</span> POLICY rp_lake <span class="k">ON</span> lake.`broker.trades` FOR <span class="k">SELECT</span> <span class="k">USING</span> account_id <span class="k">IN</span>
+  (<span class="k">SELECT</span> account_id <span class="k">FROM</span> dw.dim_account <span class="k">WHERE</span> region = <span class="s">'BR'</span>) <span class="k">TO</span> rp_br;</code></pre></div>
+<p>Two other paths still leaked. Our daily aggregate has no account column, so it cannot be filtered this way and the analyst read every row. And a view created with <code>SQL SECURITY DEFINER</code> returned all 60,000,999 rows, because policies were evaluated for the definer, not the reader <a class="cite" href="#ref-32">[32]</a>.</p>
+<p>The lake policy means nothing outside ClickHouse: PyIceberg, reading the account table that we had also restricted, saw all 100,000 accounts. This is the central governance fact of the hybrid. Table formats are storage specifications, not access-control systems <a class="cite" href="#ref-19">[19]</a> <a class="cite" href="#ref-22">[22]</a>, whatever a product page suggests about fine-grained control <a class="cite" href="#ref-4">[4]</a>. Lake-side permissions have to be enforced by the catalog and the identity policies of the object store, and the two rule sets must be derived from one source or they will drift.</p>
+<p>The details also change with patch levels. Version 26.11 fixed a way of bypassing row policies with a forged subquery result <a class="cite" href="#ref-12">[12]</a>; privileges survive a dropped table and apply to a new one with the same name <a class="cite" href="#ref-31">[31]</a>; and on distributed tables policies belong on the local tables, with <code>serialize_query_plan = 1</code> able to return unfiltered rows, so keep it at 0 for restricted users <a class="cite" href="#ref-31">[31]</a> <a class="cite" href="#ref-32">[32]</a>. Materialized views and Buffer tables do not inherit the row policies of their target tables <a class="cite" href="#ref-32">[32]</a>.</p>
+<h3 id="audit-and-lineage">Audit and lineage</h3>
+<p>The query log records the user, the query text and the databases, tables and columns touched <a class="cite" href="#ref-33">[33]</a>. It is a useful but poor archive: logging can be disabled and the table truncated or dropped <a class="cite" href="#ref-33">[33]</a>. Export it continuously to storage that administrators of the database cannot alter. Lineage has to be assembled from the parts that each know something: dbt for model dependencies <a class="cite" href="#ref-29">[29]</a>, the load job for which snapshot fed which partition, and the reconciliation table for whether they agreed.</p>
+<h3 id="retention-by-jurisdiction">Retention, by jurisdiction</h3>
+<p>Retention duties attach to records, not to database products. Neither MergeTree nor Iceberg nor Delta is write-once storage by itself, so immutability has to be designed, typically with object locking on the store and an audit trail, and confirmed by legal counsel. Object lock, compaction and snapshot expiry must be designed together, since the last two rewrite and remove files. What follows is a summary of primary material we could read, not legal advice.</p>
+<p>The Basel Committee's BCBS 239 principles are addressed to systemically important banks, with supervisors urged to apply them to domestic ones, so they do not apply as such to a mid-sized broker. They remain a useful yardstick: they ask for data architecture and infrastructure, accuracy with largely automated aggregation, timeliness and adaptability to ad hoc requests <a class="cite" href="#ref-34">[34]</a>, and its 2023 progress report found that significant work remained at most of the large banks assessed <a class="cite" href="#ref-35">[35]</a>. A design with one authoritative history and recorded reconciliation is a reasonable response to the accuracy principle.</p>
+<p>In the United States, the 2022 amendments to SEC Rule 17a-4 allow either write-once storage or an audit-trail alternative that records every modification and deletion with time and identity and allows the original to be recreated, with compliance required from May 2023 <a class="cite" href="#ref-36">[36]</a>. The rule itself sets the periods that matter most for a trade warehouse: not less than six years for, among others, blotters and ledgers, and not less than three years, the first two easily accessible, for order memoranda, confirmations and business communications <a class="cite" href="#ref-37">[37]</a>. Where an outside party holds the records, as a cloud provider may, it has an undertaking to file under paragraph (i) <a class="cite" href="#ref-37">[37]</a>. FINRA Rule 4511 adds a default of six years for FINRA records that have no other stated period, in a format that complies with 17a-4 <a class="cite" href="#ref-38">[38]</a>.</p>
+<p>In the European Union, MiFID II requires recorded telephone conversations and electronic communications to be kept for five years, and up to seven where the authority asks <a class="cite" href="#ref-39">[39]</a>, and MiFIR requires firms to keep order and transaction data for five years <a class="cite" href="#ref-40">[40]</a>. Clock synchronisation is now governed by Delegated Regulation (EU) 2025/1155, which replaced the technical standard known as RTS 25 from March 2026; it sets for high-frequency members a maximum divergence of 100 microseconds and a timestamp granularity of 0.1 microsecond <a class="cite" href="#ref-41">[41]</a>. The same granularity applies to trading venues with gateway latency of 1 millisecond or less <a class="cite" href="#ref-41">[41]</a>. Our sample fact table, the view and an Iceberg version 2 archive are all microsecond, so the design as shown would truncate such timestamps in both stores. The remedy is <code>DateTime64(9)</code> in the hot table and, in the lake, the integer nanoseconds column or a tested version 3 path described earlier. That clock granularity implies the same precision in the archive is our reading, not a sentence of the regulation. DORA has applied since January 2025 <a class="cite" href="#ref-42">[42]</a>; it expects restoration onto systems segregated from the source with integrity checks <a class="cite" href="#ref-43">[43]</a>, and a register of ICT third-party arrangements with exit strategies for services supporting critical or important functions <a class="cite" href="#ref-44">[44]</a>. In our judgement, open formats make an exit plan more credible, although they do not write it. GDPR's storage limitation principle and data protection by design apply alongside, with an exception to erasure where processing is required by a legal obligation under Union or Member State law <a class="cite" href="#ref-45">[45]</a>; a United States or other non-EU retention duty does not by itself qualify. Where erasure does apply, deleting a row in a lake table is not enough until files are rewritten and old snapshots expired.</p>
+<p>In the United Kingdom, SYSC 9.1.2 requires common platform firms to keep the records made under that chapter in relation to their MiFID business for at least five years <a class="cite" href="#ref-46">[46]</a>. We could not read the SYSC 10A recording rules and state no period for them. The UK copy of the record-retention article of Delegated Regulation 2017/565 is marked as revoked from October 2025 <a class="cite" href="#ref-47">[47]</a>, so a reference inherited from older policy documents should be checked.</p>
+<p>In Asia, Hong Kong's record-keeping rules, as originally made, require at least seven years, and at least two for order instructions <a class="cite" href="#ref-48">[48]</a>, periods that a Securities and Futures Commission FAQ of 2003 repeats <a class="cite" href="#ref-49">[49]</a>. The Commission also sets conditions on keeping records with external electronic storage providers: access for the regulator, an audit trail of access to the records, and approval under section 130 where records are kept only with such a provider <a class="cite" href="#ref-50">[50]</a>. Singapore's central bank states that capital markets licensees keep books and records for at least five years, electronically if they wish <a class="cite" href="#ref-51">[51]</a>. We could not verify Japanese periods.</p>
+<p>In Oceania, Australia's securities regulator requires market participants to keep for seven years records of client instructions relevant to best execution <a class="cite" href="#ref-52">[52]</a>, and sets the same period for personal advice records <a class="cite" href="#ref-53">[53]</a>. New Zealand's standard condition for financial advice providers requires at least seven years, with integrity preserved and access within ten working days <a class="cite" href="#ref-54">[54]</a>.</p>
+<p>In Brazil, CVM Resolution 35 requires intermediaries to keep records for at least five years, including full order recordings. Its audit trail of who included, changed or deleted what, and when, is written for client registration (Article 7) and carried to order records by Article 13; integrity must be protected and backups kept in a separate environment <a class="cite" href="#ref-55">[55]</a>. Cloud contracting by institutions supervised by the central bank is governed by CMN Resolution 4,893 of 2021, under which the institution remains responsible and data held abroad carries conditions <a class="cite" href="#ref-56">[56]</a>; CMN Resolution 5,274 of 2025 added security controls with compliance due by 1 March 2026 <a class="cite" href="#ref-57">[57]</a>. The five-year period in Article 23 of that resolution covers specific documents about policy and contracts and is not a rule for transaction data <a class="cite" href="#ref-56">[56]</a>. The LGPD permits retention to meet a legal or regulatory obligation and sets conditions on international transfers <a class="cite" href="#ref-58">[58]</a>.</p>
+<figure id="fig-retention"><img src="img/retention.jpg" alt="Record-keeping points by jurisdiction, as verified in our sources. Scope differs by rule, so periods are not directly comparable." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Record-keeping points by jurisdiction, as verified in our sources. Scope differs by rule, so periods are not directly comparable.</figcaption></figure>
+
+<h2 id="serving-bi-tools-and-ai-agents">Serving BI tools and AI agents</h2>
+<p>ClickHouse lists native connectors for Tableau and Looker <a class="cite" href="#ref-4">[4]</a> and speaks the MySQL wire protocol for other tools, without prepared statements and with possible TLS problems in some clients <a class="cite" href="#ref-59">[59]</a>. Point BI tools at modelled tables and aggregates, not at the raw union view, unless the question really spans history.</p>
+<p>Agents raise the stakes, because they write their own SQL. ClickHouse publishes an open-source Model Context Protocol server, read-only by default, whose documentation is candid that database grants are the real control <a class="cite" href="#ref-60">[60]</a>; Cloud offers a remote, read-only one <a class="cite" href="#ref-61">[61]</a>. Visa has described staff querying data in natural language through ClickHouse Cloud and MCP, though not as a lakehouse <a class="cite" href="#ref-62">[62]</a>.</p>
+<p>We would treat an agent as an untrusted analyst who types very fast. It gets its own user, a read-only profile, row policies (including the deny-all rule) on every fact path, column grants that exclude personal identifiers, quotas, time limits <a class="cite" href="#ref-31">[31]</a> and curated views with documented meanings. By default ClickHouse views run with the invoker's rights: a user granted only our view was refused for lack of SELECT on the underlying hot table, so the policies must sit on the underlying tables. With a definer view, the view itself must filter <a class="cite" href="#ref-32">[32]</a>. Test whichever is chosen. Every query it issues is logged under its own identity. The model's instructions are not a security boundary. We did not test an MCP server in our lab.</p>
+<h2 id="where-the-money-goes-and-when-to-do-without">Where the money goes, and when to do without</h2>
+<p>We give no prices, because a number without a workload, region and contract would mislead. The lake costs storage, object requests, catalog operation and table maintenance. The hot store costs disk, running compute and, often underestimated, the engineering of loads and reconciliation. Our full-year query pulling 596 MB on every warm run without a cache shows how scanning moves cost into requests and transfer.</p>
+<h3 id="when-two-copies-are-not-worth-it">When two copies are not worth it</h3>
+<p>Do not build the hot copy if the lake alone meets the need. With the filesystem cache, our lake queries answered in 36 to 526 milliseconds warm, which may well be enough for end-of-day reporting, research and compliance reconstruction; there is then no second copy to reconcile (external reconciliation remains). Test with your own network, concurrency and file layout, since ours flattered the lake.</p>
+<p>Do not build the lake either if nothing but ClickHouse will ever read the data, the volume fits comfortably on native storage with tiering, and the retention and exit requirements can be met by other means. A single well-run warehouse is a respectable architecture. The hybrid earns its complexity when three things are true: something other than ClickHouse must read the same records, or exit needs open tables; a lake-only design with caching has been tested and is too slow; and the team can run watermarked loads and scheduled reconciliation. No retention rule cited here requires an open format.</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="When to keep two copies, and when one is enough." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> When to keep two copies, and when one is enough.</figcaption></figure>
+
+<h2 id="limits-and-alternatives">Limits and alternatives</h2>
+<h3 id="limits-that-shape-a-design">Limits that shape a design</h3>
+<p>Beyond write maturity, a few limits shape designs. ClickHouse cannot write <code>UInt64</code> to Iceberg, writes schema changes only to top-level columns, and does not support equality-delete writes, multi-table transactions, Iceberg views, table encryption or metadata tables <a class="cite" href="#ref-20">[20]</a>. Each query on a catalog table fetches current metadata by default, a setting can trade freshness for fewer catalog calls <a class="cite" href="#ref-21">[21]</a>, and heavy accumulations of delete files make reads costlier <a class="cite" href="#ref-6">[6]</a>, so whoever writes the table must also compact it. This release line moves fast: pin the version and read the changelog.</p>
+<h3 id="snowflake-bigquery-redshift-and-databricks">Snowflake, BigQuery, Redshift and Databricks</h3>
+<p>All four have moved toward open tables and are ahead of ClickHouse in writing and maintaining them. The table reflects vendor documentation read in December 2026; we ran none of these products.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>Open table position</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Snowflake</td>
+<td>Iceberg v1 to v3 with its own or an external catalog, read and write; Parquet only; no equality deletes; some features absent for externally cataloged tables; reads Delta with limits <a class="cite" href="#ref-63">[63]</a></td>
+</tr>
+<tr>
+<td>BigQuery and Google Lakehouse</td>
+<td>Iceberg through a REST runtime catalog, v2 generally available and v3 in preview; open-source engines can read and write; BigQuery DML on those tables in preview <a class="cite" href="#ref-64">[64]</a></td>
+</tr>
+<tr>
+<td>Redshift</td>
+<td>Update, delete and merge on Iceberg since April 2026 <a class="cite" href="#ref-65">[65]</a>; Spectrum reads Hudi Copy-on-Write and Delta through a manifest <a class="cite" href="#ref-66">[66]</a></td>
+</tr>
+<tr>
+<td>Databricks</td>
+<td>Managed Iceberg in Unity Catalog (v1 to v3, Parquet); foreign Iceberg read-only through federation; Delta native <a class="cite" href="#ref-67">[67]</a></td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td>Reads Iceberg, Delta and Hudi; Iceberg and Delta inserts in beta; no MERGE <a class="cite" href="#ref-13">[13]</a> <a class="cite" href="#ref-20">[20]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>In fairness, ClickHouse is not the strongest tool for curating a lake. Its case is low-latency serving from the native engine, broad reading of open formats and an open-source core. Redshift's original argument for a managed, simple warehouse <a class="cite" href="#ref-68">[68]</a> has not lost its force for teams with little platform capacity. An institution may well run Spark, Snowflake or Databricks to maintain the lake and ClickHouse to serve from it.</p>
+<h2 id="a-decision-checklist">A decision checklist</h2>
+<p>This is a good architecture for financial data if the difficult part is admitted at the start. The lake is the authoritative copy, the hot store is a disposable accelerator, and an explicit, monitored process connects them. Before approving a design, we would want a written answer to each of these.</p>
+<ul>
+<li>Which store is authoritative for each fact, and can the hot store be rebuilt from it?</li>
+<li>Which recent window needs interactive latency, and has a lake-only design with caching been measured and rejected?</li>
+<li>What moves data, from which watermark, and what happens when a run fails halfway?</li>
+<li>How far back can a correction arrive, and does reconciliation cover that horizon with a hash over every material column?</li>
+<li>Are cancels and corrections stored as new versions, and is the lake itself reconciled with exchange, clearing and custodian files?</li>
+<li>Which engine is allowed to write lake tables, and who compacts and expires them?</li>
+<li>How are permissions kept equivalent across ClickHouse, the catalog and the object store, and what does a user with no policy see?</li>
+<li>Which retention rules apply by entity and jurisdiction, and what makes the record immutable?</li>
+<li>Are versions pinned, and are beta and experimental flags listed in the risk register?</li>
+</ul>
+<p>If those answers exist, the second copy is an engineering asset. If they do not, it is a second opinion about the firm's own trades, and an examination is a bad time to find out which is right.</p>
+<p class="disclaimer">This article is for information only. It is not legal, regulatory, procurement, security or investment advice. Product features, versions and regulatory texts are stated as read in December 2026 and change often; readers should consult the primary sources and their own advisers before acting. Laboratory figures come from containers on one machine with 4 vCPU and 15 GiB of RAM, using synthetic data and a local S3-compatible store; they illustrate relative effects and are not a benchmark of any product.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with 30 years of experience in software engineering, trading and financial technology, data engineering and low-latency systems. Alexandre's work at xCoreng concentrates on analytical data platforms, market data infrastructure and the architecture decisions that connect them to business outcomes.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">9 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>ASOF join</strong>: a join that matches each row with the closest earlier (or later) row in another table by time.</p><p><strong>Catalog</strong>: the service that records which tables exist and which metadata version of each is current.</p><p><strong>Change data capture (CDC)</strong>: streaming the changes made to a source database.</p><p><strong>MergeTree</strong>: ClickHouse's native table engine family, which stores sorted immutable parts and merges them in the background.</p><p><strong>Open table format</strong>: a metadata specification (Iceberg, Delta Lake, Hudi) that makes a set of files behave as a table.</p><p><strong>Reconciliation</strong>: a systematic comparison that proves two representations of the same records agree.</p><p><strong>Row policy</strong>: a filter that limits which rows a user can read.</p><p><strong>Snapshot</strong>: the state of a table at one commit.</p><p><strong>WORM</strong>: write once, read many; storage that prevents alteration or deletion for a set period.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">68 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span><i>Building the Data Warehouse, 4th edition</i>. W. H. Inmon. Wiley. 2005. <a href="https://www.oreilly.com/library/view/building-the-data/9780764599446/pr01.html" rel="noopener">https://www.oreilly.com/library/view/building-the-data/9780764599446/pr01.html</a></span></li><li id="ref-2"><span class="rn">[2]</span><span><i>The Data Warehouse Toolkit, 3rd edition</i>. Kimball and Ross. Wiley. 2013. <a href="https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/books/data-warehouse-dw-toolkit/" rel="noopener">https://www.kimballgroup.com/data-warehouse-business-intelligence-resources/books/data-warehouse-dw-toolkit/</a></span></li><li id="ref-3"><span class="rn">[3]</span><span><i>Lakehouse: A New Generation of Open Platforms that Unify Data Warehousing and Advanced Analytics</i>. Armbrust, Ghodsi, Xin, Zaharia. CIDR. 2021. <a href="https://www.databricks.com/research/lakehouse-a-new-generation-of-open-platforms-that-unify-data-warehousing-and-advanced-analytics" rel="noopener">https://www.databricks.com/research/lakehouse-a-new-generation-of-open-platforms-that-unify-data-warehousing-and-advanced-analytics</a></span></li><li id="ref-4"><span class="rn">[4]</span><span><i>Data warehousing (use case)</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/get-started/use-cases/data-warehousing" rel="noopener">https://clickhouse.com/docs/get-started/use-cases/data-warehousing</a></span></li><li id="ref-5"><span class="rn">[5]</span><span><i>ClickHouse is data lake ready</i>. ClickHouse Blog. 2026-03-25. <a href="https://clickhouse.com/blog/clickhouse-is-data-lake-ready" rel="noopener">https://clickhouse.com/blog/clickhouse-is-data-lake-ready</a></span></li><li id="ref-6"><span class="rn">[6]</span><span><i>Data lakes best practices</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/guides/use-cases/data-warehousing/getting-started/best-practices" rel="noopener">https://clickhouse.com/docs/guides/use-cases/data-warehousing/getting-started/best-practices</a></span></li><li id="ref-7"><span class="rn">[7]</span><span><i>ClickHouse: Lightning Fast Analytics for Everyone</i>. Schulze et al. PVLDB 17(12). 2024. <a href="https://vldb.org/pvldb/vol17/p3731-schulze.pdf" rel="noopener">https://vldb.org/pvldb/vol17/p3731-schulze.pdf</a></span></li><li id="ref-8"><span class="rn">[8]</span><span><i>C-Store: A Column-oriented DBMS</i>. Stonebraker et al. VLDB. 2005. <a href="https://www.vldb.org/archives/website/2005/program/paper/thu/p553-stonebraker.pdf" rel="noopener">https://www.vldb.org/archives/website/2005/program/paper/thu/p553-stonebraker.pdf</a></span></li><li id="ref-9"><span class="rn">[9]</span><span><i>The Snowflake Elastic Data Warehouse</i>. Dageville et al. SIGMOD. 2016. <a href="https://www.cs.purdue.edu/homes/csjgwang/CloudNativeDB/SnowflakeSIGMOD16.pdf" rel="noopener">https://www.cs.purdue.edu/homes/csjgwang/CloudNativeDB/SnowflakeSIGMOD16.pdf</a></span></li><li id="ref-10"><span class="rn">[10]</span><span><i>Dremel: A Decade of Interactive SQL Analysis at Web Scale</i>. Melnik et al. PVLDB 13(12). 2020. <a href="https://www.vldb.org/pvldb/vol13/p3461-melnik.pdf" rel="noopener">https://www.vldb.org/pvldb/vol13/p3461-melnik.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span><i>ClickHouse release cycle</i>. endoflife.date (third party). Read 2026-12-27. <a href="https://endoflife.date/clickhouse" rel="noopener">https://endoflife.date/clickhouse</a></span></li><li id="ref-12"><span class="rn">[12]</span><span><i>CHANGELOG.md (master)</i>. ClickHouse, GitHub. Read 2026-12-27. <a href="https://raw.githubusercontent.com/ClickHouse/ClickHouse/refs/heads/master/CHANGELOG.md" rel="noopener">https://raw.githubusercontent.com/ClickHouse/ClickHouse/refs/heads/master/CHANGELOG.md</a></span></li><li id="ref-13"><span class="rn">[13]</span><span><i>Data lake support matrix</i>. ClickHouse Docs. Copy of 2026-10-22. <a href="https://clickhouse.com/docs/guides/use-cases/data-warehousing/support-matrix" rel="noopener">https://clickhouse.com/docs/guides/use-cases/data-warehousing/support-matrix</a></span></li><li id="ref-14"><span class="rn">[14]</span><span><i>Ridgeline: Iceberg with ClickHouse Cloud</i>. ClickHouse Blog, vendor published. 2026-10-14. <a href="https://clickhouse.com/blog/ridgeline-iceberg-clickhouse-cloud" rel="noopener">https://clickhouse.com/blog/ridgeline-iceberg-clickhouse-cloud</a></span></li><li id="ref-15"><span class="rn">[15]</span><span><i>How Jump Trading uses ClickHouse with Iceberg</i>. ClickHouse Blog, vendor published. 2026-07-30. <a href="https://clickhouse.com/blog/jump-trading-uses-clickhouse-with-iceberg" rel="noopener">https://clickhouse.com/blog/jump-trading-uses-clickhouse-with-iceberg</a></span></li><li id="ref-16"><span class="rn">[16]</span><span><i>ClickPipes</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/integrations/clickpipes/home" rel="noopener">https://clickhouse.com/docs/integrations/clickpipes/home</a></span></li><li id="ref-17"><span class="rn">[17]</span><span><i>ClickHouse announcements at AWS re:Invent 2026</i>. ClickHouse Blog. 2026-12-02. <a href="https://clickhouse.com/blog/aws-reinvent-2026" rel="noopener">https://clickhouse.com/blog/aws-reinvent-2026</a></span></li><li id="ref-18"><span class="rn">[18]</span><span><i>Refreshable materialized view</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/concepts/features/materialized-views/refreshable-materialized-view" rel="noopener">https://clickhouse.com/docs/concepts/features/materialized-views/refreshable-materialized-view</a></span></li><li id="ref-19"><span class="rn">[19]</span><span><i>Iceberg Table Spec</i>. Apache Iceberg. Read December 2026. <a href="https://raw.githubusercontent.com/apache/iceberg/main/format/spec.md" rel="noopener">https://raw.githubusercontent.com/apache/iceberg/main/format/spec.md</a></span></li><li id="ref-20"><span class="rn">[20]</span><span><i>Apache Iceberg feature support</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/guides/use-cases/data-warehousing/iceberg-feature-support" rel="noopener">https://clickhouse.com/docs/guides/use-cases/data-warehousing/iceberg-feature-support</a></span></li><li id="ref-21"><span class="rn">[21]</span><span><i>Iceberg table engine</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/reference/engines/table-engines/integrations/iceberg" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/integrations/iceberg</a></span></li><li id="ref-22"><span class="rn">[22]</span><span><i>Delta Transaction Log Protocol, v4.3.1</i>. delta-io. Read December 2026. <a href="https://github.com/delta-io/delta/blob/v4.3.1/PROTOCOL.md" rel="noopener">https://github.com/delta-io/delta/blob/v4.3.1/PROTOCOL.md</a></span></li><li id="ref-23"><span class="rn">[23]</span><span><i>DeltaLake table engine</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/reference/engines/table-engines/integrations/deltalake" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/integrations/deltalake</a></span></li><li id="ref-24"><span class="rn">[24]</span><span><i>Hudi table engine</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/reference/engines/table-engines/integrations/hudi" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/integrations/hudi</a></span></li><li id="ref-25"><span class="rn">[25]</span><span><i>Unity Catalog guide</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/guides/use-cases/data-warehousing/unity-catalog" rel="noopener">https://clickhouse.com/docs/guides/use-cases/data-warehousing/unity-catalog</a></span></li><li id="ref-26"><span class="rn">[26]</span><span><i>Incremental materialized view</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view" rel="noopener">https://clickhouse.com/docs/concepts/features/materialized-views/incremental-materialized-view</a></span></li><li id="ref-27"><span class="rn">[27]</span><span><i>JOIN clause</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/reference/statements/select/join" rel="noopener">https://clickhouse.com/docs/reference/statements/select/join</a></span></li><li id="ref-28"><span class="rn">[28]</span><span><i>Alexey's favorite features of 2026</i>. ClickHouse Blog. December 2026. <a href="https://clickhouse.com/blog/alexey-favorite-features-2026" rel="noopener">https://clickhouse.com/blog/alexey-favorite-features-2026</a></span></li><li id="ref-29"><span class="rn">[29]</span><span><i>Discover data with dbt Catalog (lineage graph)</i>. dbt Developer Hub. Read 2026-12-27. <a href="https://docs.getdbt.com/docs/explore/explore-projects" rel="noopener">https://docs.getdbt.com/docs/explore/explore-projects</a></span></li><li id="ref-30"><span class="rn">[30]</span><span><i>dbt integration</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/integrations/connectors/data-ingestion/etl-tools/dbt" rel="noopener">https://clickhouse.com/docs/integrations/connectors/data-ingestion/etl-tools/dbt</a></span></li><li id="ref-31"><span class="rn">[31]</span><span><i>Access control and RBAC</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/concepts/features/security/access-rights" rel="noopener">https://clickhouse.com/docs/concepts/features/security/access-rights</a></span></li><li id="ref-32"><span class="rn">[32]</span><span><i>CREATE ROW POLICY</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/reference/statements/create/row-policy" rel="noopener">https://clickhouse.com/docs/reference/statements/create/row-policy</a></span></li><li id="ref-33"><span class="rn">[33]</span><span><i>system.query_log</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/operations/system-tables/query_log" rel="noopener">https://clickhouse.com/docs/operations/system-tables/query_log</a></span></li><li id="ref-34"><span class="rn">[34]</span><span><i>BCBS 239: Principles for effective risk data aggregation and risk reporting</i>. Basel Committee, BIS. January 2013. <a href="https://www.bis.org/publications/201301-guidelines-principles-effective-risk-data-aggregation-and-risk-reporting.pdf" rel="noopener">https://www.bis.org/publications/201301-guidelines-principles-effective-risk-data-aggregation-and-risk-reporting.pdf</a></span></li><li id="ref-35"><span class="rn">[35]</span><span><i>Progress in adopting BCBS 239</i>. Basel Committee, BIS. 2023-11-28. <a href="https://www.bis.org/publications/202311-implementation-reports-progress-adopting-principles-effective-risk-data-aggregation-and-risk-reporting" rel="noopener">https://www.bis.org/publications/202311-implementation-reports-progress-adopting-principles-effective-risk-data-aggregation-and-risk-reporting</a></span></li><li id="ref-36"><span class="rn">[36]</span><span><i>Electronic Recordkeeping Requirements, final rule</i>. SEC, Federal Register. 2022-11-03. <a href="https://www.govinfo.gov/content/pkg/FR-2022-11-03/html/2022-22670.htm" rel="noopener">https://www.govinfo.gov/content/pkg/FR-2022-11-03/html/2022-22670.htm</a></span></li><li id="ref-37"><span class="rn">[37]</span><span><i>17 CFR 240.17a-4, Records to be preserved</i>. Legal Information Institute, Cornell Law School. Read December 2026. <a href="https://www.law.cornell.edu/cfr/text/17/240.17a-4" rel="noopener">https://www.law.cornell.edu/cfr/text/17/240.17a-4</a></span></li><li id="ref-38"><span class="rn">[38]</span><span><i>Rule 4511, General Requirements</i>. FINRA. Read December 2026. <a href="https://www.finra.org/rules-guidance/rulebooks/finra-rules/4511" rel="noopener">https://www.finra.org/rules-guidance/rulebooks/finra-rules/4511</a></span></li><li id="ref-39"><span class="rn">[39]</span><span><i>MiFID II Article 16, organisational requirements</i>. ESMA Interactive Single Rulebook. Read December 2026. <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-16-organisational-requirements" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-16-organisational-requirements</a></span></li><li id="ref-40"><span class="rn">[40]</span><span><i>MiFIR Article 25, obligation to maintain records</i>. ESMA Interactive Single Rulebook. Read December 2026. <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records</a></span></li><li id="ref-41"><span class="rn">[41]</span><span><i>Commission Delegated Regulation (EU) 2025/1155</i>. Official Journal of the European Union. 2025. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501155" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501155</a></span></li><li id="ref-42"><span class="rn">[42]</span><span><i>Digital operational resilience for the financial sector (summary)</i>. EUR-Lex. Read December 2026. <a href="https://eur-lex.europa.eu/EN/legal-content/summary/digital-operational-resilience-for-the-financial-sector.html" rel="noopener">https://eur-lex.europa.eu/EN/legal-content/summary/digital-operational-resilience-for-the-financial-sector.html</a></span></li><li id="ref-43"><span class="rn">[43]</span><span><i>DORA Article 12</i>. Unofficial mirror of the regulation text. Read December 2026. <a href="https://www.digital-operational-resilience-act.com/Article_12.html" rel="noopener">https://www.digital-operational-resilience-act.com/Article_12.html</a></span></li><li id="ref-44"><span class="rn">[44]</span><span><i>DORA Article 28</i>. Unofficial mirror of the regulation text. Read December 2026. <a href="https://www.digital-operational-resilience-act.com/Article_28.html" rel="noopener">https://www.digital-operational-resilience-act.com/Article_28.html</a></span></li><li id="ref-45"><span class="rn">[45]</span><span><i>Regulation (EU) 2016/679 (GDPR), consolidated</i>. EUR-Lex. Read December 2026. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A02016R0679-20160504" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A02016R0679-20160504</a></span></li><li id="ref-46"><span class="rn">[46]</span><span><i>SYSC 9.1, General rules on record-keeping</i>. FCA Handbook. Copy of 2026-10-27. <a href="https://handbook.fca.org.uk/handbook/sysc9/sysc9s1" rel="noopener">https://handbook.fca.org.uk/handbook/sysc9/sysc9s1</a></span></li><li id="ref-47"><span class="rn">[47]</span><span><i>Delegated Regulation 2017/565 Article 72, UK version (revoked)</i>. legislation.gov.uk. Read December 2026. <a href="https://legislation.gov.uk/eur/2017/565/article/72/data.htm" rel="noopener">https://legislation.gov.uk/eur/2017/565/article/72/data.htm</a></span></li><li id="ref-48"><span class="rn">[48]</span><span><i>Securities and Futures (Keeping of Records) Rules, L.N. 210 of 2002, as made</i>. Hong Kong Legislative Council. 2002. <a href="https://www.legco.gov.hk/yr02-03/english/subleg/negative/ln210-e.pdf" rel="noopener">https://www.legco.gov.hk/yr02-03/english/subleg/negative/ln210-e.pdf</a></span></li><li id="ref-49"><span class="rn">[49]</span><span><i>FAQ on the Keeping of Records Rules (17 March 2003)</i>. Securities and Futures Commission, Hong Kong. Read December 2026. <a href="https://www.sfc.hk/web/EN/faqs/intermediaries/supervision/keeping-of-records-rules/2003-03-17.html" rel="noopener">https://www.sfc.hk/web/EN/faqs/intermediaries/supervision/keeping-of-records-rules/2003-03-17.html</a></span></li><li id="ref-50"><span class="rn">[50]</span><span><i>Circular on the use of external electronic data storage</i>. Securities and Futures Commission, Hong Kong. 2019-10-31. <a href="https://apps.sfc.hk/edistributionWeb/api/circular/openFile?lang=EN&amp;refNo=19EC59" rel="noopener">https://apps.sfc.hk/edistributionWeb/api/circular/openFile?lang=EN&amp;refNo=19EC59</a></span></li><li id="ref-51"><span class="rn">[51]</span><span><i>FAQs on licensing and business conduct</i>. Monetary Authority of Singapore. 2025-12-11. <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/faqs/cmi/faqs-on-securities-and-futures-licensing-and-conduct-of-business-regulations/faqs-on-licensing-and-business-conduct-other-than-for-fund-management-companies-11-dec-2025.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/faqs/cmi/faqs-on-securities-and-futures-licensing-and-conduct-of-business-regulations/faqs-on-licensing-and-business-conduct-other-than-for-fund-management-companies-11-dec-2025.pdf</a></span></li><li id="ref-52"><span class="rn">[52]</span><span><i>Regulatory Guide 265</i>. ASIC. Read December 2026. <a href="https://download.asic.gov.au/media/vemgspga/rg265-published-2-august-2022-20251218.pdf" rel="noopener">https://download.asic.gov.au/media/vemgspga/rg265-published-2-august-2022-20251218.pdf</a></span></li><li id="ref-53"><span class="rn">[53]</span><span><i>ASIC Corporations (Record-Keeping) Instrument 2024 (F2024L01201)</i>. Federal Register of Legislation, Australia. 2024. <a href="https://www.legislation.gov.au/F2024L01201/asmade/2024-09-24/text/original/pdf" rel="noopener">https://www.legislation.gov.au/F2024L01201/asmade/2024-09-24/text/original/pdf</a></span></li><li id="ref-54"><span class="rn">[54]</span><span><i>Record keeping for financial advice providers</i>. Financial Markets Authority, New Zealand. Read December 2026. <a href="https://www.fma.govt.nz/assets/Information-sheets/Record-keeping-for-financial-advice-providers.pdf" rel="noopener">https://www.fma.govt.nz/assets/Information-sheets/Record-keeping-for-financial-advice-providers.pdf</a></span></li><li id="ref-55"><span class="rn">[55]</span><span><i>Resolução CVM 35 (consolidated)</i>. Comissão de Valores Mobiliários. Read December 2026. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-56"><span class="rn">[56]</span><span><i>CMN Resolution 4,893 (English, 2021 text)</i>. Banco Central do Brasil. 2021. <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a></span></li><li id="ref-57"><span class="rn">[57]</span><span><i>BCB and CMN establish additional cyber security requirements</i>. Trench Rossi Watanabe. Read December 2026. <a href="https://www.trenchrossi.com/en/legal-alerts/bcb-and-cmn-establish-additional-cyber-security-requirements/" rel="noopener">https://www.trenchrossi.com/en/legal-alerts/bcb-and-cmn-establish-additional-cyber-security-requirements/</a></span></li><li id="ref-58"><span class="rn">[58]</span><span><i>Lei 13.709 (LGPD), compiled</i>. Planalto, Brazil. Read December 2026. <a href="https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" rel="noopener">https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm</a></span></li><li id="ref-59"><span class="rn">[59]</span><span><i>MySQL interface</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/concepts/features/interfaces/mysql" rel="noopener">https://clickhouse.com/docs/concepts/features/interfaces/mysql</a></span></li><li id="ref-60"><span class="rn">[60]</span><span><i>mcp-clickhouse</i>. ClickHouse, GitHub. Read December 2026. <a href="https://github.com/ClickHouse/mcp-clickhouse" rel="noopener">https://github.com/ClickHouse/mcp-clickhouse</a></span></li><li id="ref-61"><span class="rn">[61]</span><span><i>Remote MCP server</i>. ClickHouse Docs. Read December 2026. <a href="https://clickhouse.com/docs/products/cloud/features/ai-ml/remote-mcp" rel="noopener">https://clickhouse.com/docs/products/cloud/features/ai-ml/remote-mcp</a></span></li><li id="ref-62"><span class="rn">[62]</span><span><i>Visa: conversational agents</i>. ClickHouse Blog, vendor published. 2026-06-24. <a href="https://clickhouse.com/blog/visa-conversational-agents" rel="noopener">https://clickhouse.com/blog/visa-conversational-agents</a></span></li><li id="ref-63"><span class="rn">[63]</span><span><i>Apache Iceberg tables</i>. Snowflake Docs. Read December 2026. <a href="https://docs.snowflake.com/en/user-guide/tables-iceberg" rel="noopener">https://docs.snowflake.com/en/user-guide/tables-iceberg</a></span></li><li id="ref-64"><span class="rn">[64]</span><span><i>Lakehouse table types</i>. Google Cloud Docs. Read December 2026. <a href="https://docs.cloud.google.com/lakehouse/docs/lakehouse-tables" rel="noopener">https://docs.cloud.google.com/lakehouse/docs/lakehouse-tables</a></span></li><li id="ref-65"><span class="rn">[65]</span><span><i>Redshift UPDATE, DELETE and MERGE for Iceberg tables</i>. AWS. 2026-04-23. <a href="https://aws.amazon.com/about-aws/whats-new/2026/04/redshift-update-delete-merge-iceberg-tables/" rel="noopener">https://aws.amazon.com/about-aws/whats-new/2026/04/redshift-update-delete-merge-iceberg-tables/</a></span></li><li id="ref-66"><span class="rn">[66]</span><span><i>Redshift Spectrum external tables</i>. AWS Docs. Read December 2026. <a href="https://docs.aws.amazon.com/redshift/latest/dg/c-spectrum-external-tables.html" rel="noopener">https://docs.aws.amazon.com/redshift/latest/dg/c-spectrum-external-tables.html</a></span></li><li id="ref-67"><span class="rn">[67]</span><span><i>What is Apache Iceberg in Databricks?</i>. Databricks Docs. Read December 2026. <a href="https://docs.databricks.com/aws/en/iceberg/" rel="noopener">https://docs.databricks.com/aws/en/iceberg/</a></span></li><li id="ref-68"><span class="rn">[68]</span><span><i>Amazon Redshift and the Case for Simpler Data Warehouses</i>. Gupta et al. SIGMOD. 2015. <a href="https://www.amazon.science/publications/amazon-redshift-and-the-case-for-simpler-data-warehouses" rel="noopener">https://www.amazon.science/publications/amazon-redshift-and-the-case-for-simpler-data-warehouses</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Data Warehousing with ClickHouse · figures and lab by xCoreng Technologies. Lab numbers come from one small machine; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>

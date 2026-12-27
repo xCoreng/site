@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClickStack: Observability as a Data Problem</title>
+<meta name="description" content="How ClickStack keeps logs, traces and metrics in ClickHouse, what ClickHouse Observability changed, and a lab on one million simulated trading orders with a planted fault.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="How ClickStack keeps logs, traces and metrics in ClickHouse, what ClickHouse Observability changed, and a lab on one million simulated trading orders with a planted fault. Includes 12 figures, 2 code listings, 5 tables, measured lab results and 63 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/240875ec-c246-4549-bdd5-f673c95d8d69/clickstack-observability/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="ClickStack: Observability as a Data Problem">
+<meta property="og:description" content="How ClickStack keeps logs, traces and metrics in ClickHouse, what ClickHouse Observability changed, and a lab on one million simulated trading orders with a planted fault.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/240875ec-c246-4549-bdd5-f673c95d8d69/clickstack-observability/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/240875ec-c246-4549-bdd5-f673c95d8d69/clickstack-observability/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/240875ec-c246-4549-bdd5-f673c95d8d69/clickstack-observability/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Dark 3D isometric illustration of a column store fed by logs, traces and metrics, beside the title ClickStack: Observability as a Data Problem and three figures: 41 s to load 7.0M records, 10 ms indexed order lookup, 446 B per order">
+<meta property="article:published_time" content="2026-12-27">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ClickStack: Observability as a Data Problem">
+<meta name="twitter:description" content="How ClickStack keeps logs, traces and metrics in ClickHouse, what ClickHouse Observability changed, and a lab on one million simulated trading orders with a planted fault.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/240875ec-c246-4549-bdd5-f673c95d8d69/clickstack-observability/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+@media print{footer{display:none!important}td code{white-space:normal}}
+@media print{footer,.lb,.rprog{display:none!important}main{margin:0;padding:0}section.tg:last-of-type,.tg:last-child{margin:0!important;padding-bottom:0!important}.tg:last-child .tg-body,.tg:last-child .tg-in,.refs ol{margin-bottom:0!important;padding-bottom:0!important}}
+@media print{.tg,.tg-panel,.tg-in,.tg-body,.refs,.refs ol{margin-bottom:0!important;padding-bottom:0!important;border-bottom:0!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of a column store fed by logs, traces and metrics, beside the title ClickStack: Observability as a Data Problem and three figures: 41 s to load 7.0M records, 10 ms indexed order lookup, 446 B per order" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>ClickStack<span class="sub">Observability as a Data Problem</span></h1>
+      <p>Logs, metrics and traces in one analytical database, tested on a simulated order path with one million orders.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 26 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-why-observability-is-a-data-problem">Why</a><a href="#2-the-stack">Stack</a><a href="#3-three-ways-to-run-it">Deployment</a><a href="#4-the-data-model">Data model</a><a href="#5-investigating-an-incident">Incident</a><a href="#6-agents-and-the-mcp-server">Agents</a><a href="#7-lab-one-million-orders">Lab</a><a href="#8-economics">Cost</a><a href="#9-running-it-in-production">Production</a><a href="#10-regulation-and-records">Regulation</a><a href="#11-when-not-to-use-it-and-a-checklist">Limits</a></div></nav>
+<main>
+<article>
+<p class="lead">A trading desk notices rejected orders. The team needs to know which orders, on which venue, through which version of which service, and it needs to know in minutes. That is a query over a large table. This paper examines ClickStack, the open source observability stack built on ClickHouse, explains what changed when ClickHouse launched a fully managed service around it in November 2026, and tests the open source edition against a fault planted in a simulated order path. In brief: ClickStack is a strong candidate for engineering telemetry, where volume and cardinality are high and questions are unpredictable, and it is not, on the evidence available, a system of record for regulated order data.</p>
+<h2 id="1-why-observability-is-a-data-problem">1. Why observability is a data problem</h2>
+<p>An order passes through a gateway, a pre-trade risk check, a router and a venue adapter. Each step emits signals. A log line says that something happened, a metric says how much or how often, and a trace connects the steps of one request with their durations. The Google SRE book reduces what to watch to four golden signals: latency, traffic, errors and saturation <a class="cite" href="#ref-1">[1]</a>. Market practitioners will recognise the concern behind them, because the cost of trading includes delay and failed execution as much as commission <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>The difficulty is the join between signals. A latency chart shows that the risk check became slow at 11:58. The chart cannot say whether the slow orders share a venue, a client, a pod or a release, because those dimensions were aggregated away when the metric was recorded. Adding them back as metric labels multiplies the number of time series. Datadog, for example, bills custom metrics by each unique combination of metric name and tag values <a class="cite" href="#ref-3">[3]</a>, so tagging by instrument, desk and venue has a direct price.</p>
+<p>The alternative is to keep the detailed events and aggregate them at query time. This is the approach of an analytical database: columnar storage, heavy compression, sparse indexes and parallel scans <a class="cite" href="#ref-4">[4]</a>. ClickHouse describes its observability offering on those terms, and its users include teams that moved telemetry out of specialised stores for that reason <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-6">[6]</a>.</p>
+<p>Distributed tracing itself is older than the current tools. Google's Dapper report of 2010 described tracing across thousands of machines and was frank about cost: tracing every request in web search added 16.3 percent latency, and sampling one request in sixteen reduced that to 2.12 percent <a class="cite" href="#ref-7">[7]</a>. Those figures belong to Google's system of 2010, not to OpenTelemetry today, but the trade they describe has not disappeared. Every span costs something to create, transport and keep.</p>
+<figure id="fig-silos"><img src="img/silos.jpg" alt="Separate stores force a manual join; one analytical database keeps the shared attributes." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Separate stores force a manual join; one analytical database keeps the shared attributes.</figcaption></figure>
+
+<h2 id="2-the-stack">2. The stack</h2>
+<p>An observability system has three jobs: collect signals, keep them and let people ask questions of them. ClickStack assigns one main component to each <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-9">[9]</a>. The OpenTelemetry Collector receives telemetry over OTLP, on port 4317 for gRPC and 4318 for HTTP, and writes it to ClickHouse in batches. ClickHouse stores it. The ClickStack user interface, which grew out of HyperDX, provides search, charts, dashboards, alerts, trace views and session replay. The open source edition also runs MongoDB, which holds application state such as users, dashboards and saved searches, not the telemetry <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>OpenTelemetry is the reason the stack does not need its own agents. The project graduated in the Cloud Native Computing Foundation in May 2026 <a class="cite" href="#ref-10">[10]</a>. Its specification marks the trace, metric and log protocols as stable, while the metrics SDK specification is still described as mixed and profiles remain under development <a class="cite" href="#ref-11">[11]</a>. The collector is also modular, and the maturity of a receiver or processor has to be checked component by component <a class="cite" href="#ref-12">[12]</a>. An institution should therefore pin versions and test upgrades, as it would for any other middleware.</p>
+<p>The names need a note. On 9 November 2026 ClickHouse announced ClickHouse Observability, a fully managed service in public beta. The offer previously called Managed ClickStack is now presented as the self-managed option on ClickHouse Cloud, and ClickStack itself remains open source <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-14">[14]</a>.</p>
+<p>The licences are permissive: ClickStack is published under the MIT licence <a class="cite" href="#ref-15">[15]</a> and ClickHouse under Apache 2.0. Some functions described in the documentation exist only in the ClickHouse Cloud offerings, among them anomaly detection and role-based access control <a class="cite" href="#ref-16">[16]</a><a class="cite" href="#ref-17">[17]</a>.</p>
+<p>Several observations below come from our own test, described in full in Section 7. In brief, we generated one million synthetic orders passing through a gateway, a risk engine, a router and a venue adapter. For five minutes, one risk engine pod running a new software version failed to find one venue's trading limits in its cache and read them slowly from the database. That is the planted fault.</p>
+<figure id="fig-architecture"><img src="img/architecture.jpg" alt="Components of ClickStack and the paths between them." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Components of ClickStack and the paths between them <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-9">[9]</a>.</figcaption></figure>
+
+<h2 id="3-three-ways-to-run-it">3. Three ways to run it</h2>
+<p>The same software can be operated in three broadly different ways, and the difference is who carries which responsibility. Within the open source choice there are further packagings, from a Helm chart to the single container used in our lab, which the documentation does not recommend for production <a class="cite" href="#ref-18">[18]</a>.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Option</th>
+<th>You operate</th>
+<th>ClickHouse operates</th>
+<th>Status in December 2026</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Open source ClickStack</td>
+<td>Collector, database, interface, MongoDB, upgrades, backups</td>
+<td>Nothing</td>
+<td>Generally available, MIT licence</td>
+</tr>
+<tr>
+<td>Self-managed on ClickHouse Cloud (previously Managed ClickStack)</td>
+<td>Collector, schemas, sizing, tuning, retention</td>
+<td>Database service, interface, upgrades, backups</td>
+<td>Available, priced by compute and storage</td>
+</tr>
+<tr>
+<td>ClickHouse Observability, fully managed</td>
+<td>Your telemetry pipelines and what you send</td>
+<td>Ingestion endpoint, schemas, compute, scaling</td>
+<td>Public beta since 9 November 2026</td>
+</tr>
+</tbody>
+</table></div>
+<p>The fully managed service accepts OTLP and, in beta, the Datadog intake format <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-19">[19]</a>. The documentation recommends it for most teams and reserves the self-managed option for teams that need control over schemas, tuning and capacity <a class="cite" href="#ref-14">[14]</a>. Those recommendations come from the vendor and should be weighed against two facts. The service is in beta, and its stated retention is 30 days, with longer periods announced for general availability without a date <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-20">[20]</a>.</p>
+<p>Region is the second constraint for regulated firms. In ClickHouse Cloud, São Paulo and Hong Kong are listed as private regions, restricted to the Enterprise plan and without automatic scaling, while Singapore, Tokyo and Sydney are public regions on AWS <a class="cite" href="#ref-21">[21]</a>. We found no published list of the regions that offer the fully managed beta. A firm with data residency obligations should obtain that list in writing.</p>
+<p>The Datadog path needs care. The receiver for self-managed deployments is described as experimental, is off by default and supports logs and traces more thoroughly than metrics <a class="cite" href="#ref-22">[22]</a>. The ClickHouse Observability documentation records a specific combination of Agent and collector versions that returned HTTP 200 and produced no spans <a class="cite" href="#ref-19">[19]</a>. A migration should be validated by reconciling counts at both ends, never by status codes.</p>
+<figure id="fig-deployment"><img src="img/deployment.jpg" alt="A suggested decision path across the three ways to run it, based on ClickHouse sources." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> A suggested decision path across the three ways to run it, based on ClickHouse sources <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-14">[14]</a><a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-21">[21]</a>.</figcaption></figure>
+
+<h2 id="4-the-data-model">4. The data model</h2>
+<p>How data is laid out on disk decides which questions are answered at once and which are slow, so the layout should be understood before the first incident. Readers new to sorting keys, parts and skipping indexes will find them explained in our <a href="https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/">ClickHouse deep dive</a>.</p>
+<p>ClickStack's collector writes to a small set of tables: one for logs, one for traces, several for metrics by type and one for session replay <a class="cite" href="#ref-23">[23]</a>. What the engineer should know about each table is its sorting key, because that key decides which questions are cheap.</p>
+<p>We inspected the tables created by the all-in-one image used in the lab. Logs are sorted by the five-minute bucket of the timestamp, then service name, then timestamp. Traces are sorted by service name, span name and timestamp. Both are partitioned by day and carry a time to live (TTL) after which data is removed.</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 6 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- otel_traces, abridged from SHOW CREATE TABLE on the lab image</span>
+<span class="k">ENGINE</span> = MergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toDate(Timestamp)
+<span class="k">ORDER</span> <span class="k">BY</span> (ServiceName, SpanName, toDateTime(Timestamp))
+<span class="k">TTL</span> toDate(Timestamp) + toIntervalDay(<span class="n">30</span>)
+<span class="k">SETTINGS</span> index_granularity = <span class="n">8192</span>, ttl_only_drop_parts = <span class="n">1</span></code></pre></div>
+<p>The image we ran created a 30-day TTL, which matches the default stated in the documentation <a class="cite" href="#ref-24">[24]</a><a class="cite" href="#ref-25">[25]</a>. Read the table definition after installation and set the retention you need.</p>
+<p>Attributes, the key and value pairs that OpenTelemetry attaches to every record, are stored as maps. The current schema adds text indexes over the keys and over key and value pairs, and materialises a few Kubernetes and deployment fields into their own columns <a class="cite" href="#ref-23">[23]</a>. The index over pairs matters, as the lab shows: a filter written as <code>SpanAttributes['order.id'] = '...'</code> read every row in our test, because every span carries that key and the key index could skip nothing, while <code>has(SpanAttributeItems, 'order.id=...')</code> can be answered from the index.</p>
+<p>The alternative to maps is the ClickHouse JSON type, which gives each attribute its own typed subcolumn. ClickStack has supported it in beta since version 2.0.4. A collector feature gate creates the JSON tables, which are not compatible with the map tables, so migration is manual. The documentation says that JSON is not the recommended schema for general use and points to it only where the set of attribute keys is small and stable, throughput is modest, typed access is needed and the team is willing to operate a beta feature <a class="cite" href="#ref-26">[26]</a>. The lab used the map schema and did not test JSON.</p>
+<p>One normalisation surprised us. Our generator sent severity text as <code>ERROR</code>, and the rows arrived as <code>error</code>, because the bundled collector configuration converts severity text to lower case. A query on <code>SeverityText = 'ERROR'</code> returned nothing, without any warning. Filtering on the numeric severity, which OpenTelemetry defines for this purpose, avoids the problem.</p>
+<p>Sampling is the other lever on volume. ClickStack can weight counts and averages by a sample rate carried on each span, with percentiles computed approximately <a class="cite" href="#ref-27">[27]</a>. Keep every span for orders that fail or run late, and sample the routine ones only if the cost of keeping them, discussed in Section 8, requires it. That choice needs tail sampling in the collector, which holds each trace until its outcome is known, so all spans of one trace must reach the same collector instance. The lab did no sampling.</p>
+<figure id="fig-event"><img src="img/event.jpg" alt="A span in the trace table, and the keys and indexes that decide what a question costs." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> A span in the trace table, and the keys and indexes that decide what a question costs.</figcaption></figure>
+
+<h2 id="5-investigating-an-incident">5. Investigating an incident</h2>
+<p>During an incident the team has to get from a symptom to a cause quickly, and the interface is built around that path. It offers two query languages over the same data: a Lucene style syntax for quick filtering and SQL for anything else <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-28">[28]</a>.</p>
+<p>The view called event deltas draws a heat map of span durations and compares a selected region with everything else, ranking the attributes whose distribution differs most <a class="cite" href="#ref-29">[29]</a>. The documentation notes that very small selections may not be meaningful. Event patterns, a second view, groups similar log messages so that thousands of lines collapse into a few templates <a class="cite" href="#ref-30">[30]</a>. Saved charts live on dashboards, while alerts watch saved searches or charts against thresholds, delivering to Slack or a generic webhook in every edition, with further channels in the cloud product <a class="cite" href="#ref-16">[16]</a>.</p>
+<p>In the lab, the story reads like this. A desk reports rejected orders. A search for errors shows the message <code>risk deadline exceeded</code>, all from the risk engine. The event deltas view of the risk check spans shows two bands. The normal one has a median of 0.069 milliseconds. A second band, several hundred times slower, has a median of 38.7 milliseconds and lasts for five minutes.</p>
+<p>Selecting the slow band compares it with the rest. The attribute that separates the two completely is the limit cache hit flag, which is false for every slow span and true for the others. Next comes the venue: every slow span was bound for BVMF, against about one in seven of the others. The pod and the service version follow with equal weight. Only one pod ran version 2.4.1, so this test cannot separate the two. The flag is also an attribute our generator sets to describe the fault; a real system only has it if someone instrumented the cache.</p>
+<p>Opening one rejected order confirms the mechanism. In the example we opened, the gateway span lasted 53.9 milliseconds, the risk check 52.8 and the database read for the limits 52.7, after a cache read of 8 microseconds. Three queries and one trace separate the symptom from a cause that an engineer can act on: roll back the version, or repair the cache load for that venue.</p>
+<figure id="fig-ui-deltas"><img src="img/ui-deltas.jpg" alt="Event deltas in the lab: the selected slow band (red) against the rest (green)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Event deltas in the lab: the selected slow band (red) against the rest (green).</figcaption></figure>
+
+<p>The dashboard built for the lab shows the same event from the operations side: the 99th percentile of the risk engine and the gateway rises, warnings and errors concentrate on one pod, and only one venue's risk check slows down.</p>
+<figure id="fig-ui-dashboard"><img src="img/ui-dashboard.jpg" alt="The lab dashboard during the planted fault." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> The lab dashboard during the planted fault.</figcaption></figure>
+
+<p>The same steps apply to other incidents. Start from the symptom, which is usually a percentile or an error rate. Compare the bad population with a good one taken from the same period. Read the attributes that separate them, then open one trace to confirm the mechanism. Alerts should be attached to symptoms that a user or a client would notice, which is the advice of the SRE literature <a class="cite" href="#ref-1">[1]</a>, and not to every internal counter.</p>
+<figure id="fig-incident"><img src="img/incident.jpg" alt="The investigation, from symptom to cause, and what this test cannot show." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> The investigation, from symptom to cause, and what this test cannot show.</figcaption></figure>
+
+<p>One restriction appeared when we configured notifications. The version we tested refused a webhook that pointed to a private address. This is a sensible defence: HyperDX versions before 2.31.0 had an authenticated server-side request forgery vulnerability, tracked as CVE-2026-63731 <a class="cite" href="#ref-31">[31]</a>. It also means that an internal notification service on a private network needs a plan before rollout.</p>
+<h2 id="6-agents-and-the-mcp-server">6. Agents and the MCP server</h2>
+<p>An assistant that can query telemetry shortens the first minutes of an investigation. The same access, badly scoped, can change the monitoring that protects the desk.</p>
+<p>Two assistant features sit inside the interface itself. AI notebooks, in beta on ClickHouse Cloud, take a problem described in plain language; an agent queries logs, traces and metrics and returns tiles with its reasoning, its conclusions and optional charts, and the investigation can be branched from any tile <a class="cite" href="#ref-32">[32]</a>. Text-to-chart turns a sentence, such as a request for error counts by service, into a chart that can then be edited, over log and trace sources only <a class="cite" href="#ref-33">[33]</a>. In ClickHouse Observability both need a team administrator to switch on generative AI, and the platform manages the models <a class="cite" href="#ref-32">[32]</a><a class="cite" href="#ref-33">[33]</a>. The open source edition also offers text-to-chart, but it requires the operator to supply an Anthropic API key, so the firm must assess Anthropic as the model provider <a class="cite" href="#ref-34">[34]</a>. Neither the notebooks page nor the managed text-to-chart page says which plans include the feature, and neither text-to-chart page says what schema or data is sent to the model. A regulated firm should obtain that answer before enabling it. We tested neither.</p>
+<p>The Model Context Protocol (MCP) lets an AI assistant call tools. ClickStack's MCP server lets an assistant list data sources, search events, build time series, compare populations and run SQL <a class="cite" href="#ref-35">[35]</a>. ClickHouse presents this as a central part of the product <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-14">[14]</a>, and it changes who is able to investigate: an on-call engineer can ask for the difference between slow and fast orders in plain language.</p>
+<p>We called the server directly, without any model, on the open source image. It listed 34 tools. By their own annotations, 23 are read only and 11 change state: they create or delete data sources, webhooks, alerts, dashboards and saved searches. A credential handed to an agent is therefore a credential that can remove an alert. The tool list itself was 308,105 bytes of JSON, which is a large amount of text to place in a model's context before the first question, on the order of 77,000 tokens if one assumes four characters per token.</p>
+<p>The queries themselves were fast. Consider the question an on-call engineer would ask: what is different about the slow risk checks in the last incident window? The corresponding call, <code>clickstack_event_deltas</code>, takes a source, a target filter (risk check spans longer than 10 milliseconds) and a baseline filter (the rest, in the same window). It returned in 273 milliseconds, with 1,736 slow spans against a sample of 5,000 others. The count is three short of the 1,739 reported below because the window passed to the tool was rounded to whole seconds, which left out three spans at its edges. The first four properties it listed were the cache flag, the venue, the pod and the version, in that order. A second call grouped 2,243 warnings and errors into two patterns in 65 milliseconds: 1,736 cache misses for BVMF and 507 rejected orders. These are single calls on an idle machine, with no model in the loop.</p>
+<p>For the hosted MCP endpoint the documentation currently requires that an API key used for access be allowed from any IP address <a class="cite" href="#ref-35">[35]</a>. That rule may conflict with an institution's network policy; prefer OAuth, which is the default.</p>
+<p>Authentication options are still moving: in December 2026 API key access to the hosted endpoint became generally available for self-managed services and entered beta for the fully managed one in a single region <a class="cite" href="#ref-36">[36]</a>.</p>
+<p>Our earlier article on <a href="https://xcoreng.com/blog/articles/42b37f0c-9a85-4372-b09f-05a9bb07865b/clickhouse-claude-plugins/">ClickHouse plugins for Claude</a> looks at this server from the assistant side.</p>
+<p>We suggest five controls.</p>
+<ol>
+<li>A separate identity for agents. Their actions can then be told apart from a person's, and revoked without affecting anyone else.</li>
+<li>Read tools only. Restrict the list at the client or gateway, because the server offers both kinds. Connect the SQL tool through a read only database user with query limits.</li>
+<li>A log of every call, with the question, the tool, the filters and the result size, kept with the incident record.</li>
+<li>Configuration under version control, so that a changed or deleted alert or dashboard is visible.</li>
+<li>Log bodies treated as untrusted input. A message written by an external system can contain text that a model may read as an instruction.</li>
+</ol>
+<figure id="fig-agents"><img src="img/agents.jpg" alt="A recommended boundary between an assistant and the MCP tools." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> A recommended boundary between an assistant and the MCP tools.</figcaption></figure>
+
+<h2 id="7-lab-one-million-orders">7. Lab: one million orders</h2>
+<p>Documentation says what a system should do. We wanted to see whether a known fault could be found, how fast, and at what cost in storage.</p>
+<p>The lab used the <code>clickhouse/clickstack-all-in-one</code> image, digest <code>sha256:7a0bb90ed305</code> (application version 2.49.0, ClickHouse 26.10.3.7), in Docker on one machine with 4 virtual CPUs and 15 GB of memory. ClickHouse Cloud and the fully managed service were not tested. The generator, the scripts and the raw results are in the <a href="https://xcoreng.com/blog/articles/240875ec-c246-4549-bdd5-f673c95d8d69/clickstack-observability/clickstack-order-path-lab.zip">lab kit</a> (ZIP), which reads all keys from the environment.</p>
+<p>A generator produced one million orders over a simulated two hours, each with spans for the gateway, the risk engine, the cache read, the router and the venue adapter, plus log records. For five minutes, one of four risk engine pods, running version 2.4.1 instead of 2.4.0, missed its limit cache for one venue (BVMF, the market identifier code of B3) and fell back to a slow database read. An order was rejected when that read took more than 45 milliseconds. A small random rejection rate, 0.2 percent, ran throughout as background noise.</p>
+<p>The durations are synthetic. A normal risk check had a median of 0.069 milliseconds and a slow one 38.7. They suit an internal or client order flow. On a low latency path, risk checks run in microseconds or less, do not read a database in line and are measured with hardware timestamps or network capture rather than application spans.</p>
+<h3 id="ingestion-and-storage">Ingestion and storage</h3>
+<p>The request bodies were built in advance as compressed OTLP over HTTP and replayed against the collector with four concurrent senders. All 5,001,739 spans and 2,004,190 log records arrived. The collector had accepted the last request after 34.3 seconds and every row was queryable after 41.3 seconds, about 170,000 records per second with the load generator sharing the machine. This is a burst on a single node without replication. It says that the path has headroom on modest hardware, not what a production cluster will sustain.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Rows</th>
+<th>Columns, uncompressed</th>
+<th>Columns, compressed</th>
+<th>Indexes</th>
+<th>Total on disk</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>otel_traces</td>
+<td>5,001,739</td>
+<td>1,591 MB</td>
+<td>219 MB</td>
+<td>68 MB</td>
+<td>287 MB</td>
+</tr>
+<tr>
+<td>otel_logs</td>
+<td>2,004,190</td>
+<td>665 MB</td>
+<td>82 MB</td>
+<td>76 MB</td>
+<td>159 MB</td>
+</tr>
+</tbody>
+</table></div>
+<p>The column data compressed about 7 to 8 times. The indexes then added 68 MB to traces and 76 MB to logs, so that nearly half of the log table on disk was index. Together the two tables occupied about 446 MB, roughly 446 bytes for each simulated order with all its spans and logs. Sizing exercises that apply a compression ratio and forget the indexes will be optimistic. The vendor's sizing guide assumes tenfold compression <a class="cite" href="#ref-37">[37]</a>; measure your own data.</p>
+<figure id="fig-storage"><img src="img/storage.jpg" alt="Storage footprint of traces and logs in the lab." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Storage footprint of traces and logs in the lab.</figcaption></figure>
+
+<h3 id="query-latency">Query latency</h3>
+<p>Each query ran six times with the query cache disabled; the table gives the median of the last five. The tables occupy under 0.5 GB on a machine with 15 GB of memory, so these are warm cache timings. They say nothing about cold reads, concurrent users or queries during heavy ingestion.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Median</th>
+<th>Rows read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>99th percentile by service and minute, whole period</td>
+<td>113 ms</td>
+<td>5,001,739</td>
+</tr>
+<tr>
+<td>Slow risk checks by version and venue, fault window</td>
+<td>16 ms</td>
+<td>48,736</td>
+</tr>
+<tr>
+<td>One trace by identifier</td>
+<td>9 ms</td>
+<td>47,483</td>
+</tr>
+<tr>
+<td>Log search for two words</td>
+<td>11 ms</td>
+<td>301,320</td>
+</tr>
+<tr>
+<td>One order by attribute, map access</td>
+<td>116 ms</td>
+<td>5,001,739</td>
+</tr>
+<tr>
+<td>One order by attribute, indexed pairs</td>
+<td>10 ms</td>
+<td>39,291</td>
+</tr>
+<tr>
+<td>Warnings and errors by pod</td>
+<td>14 ms</td>
+<td>283,734</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first query is the overview an operator sees, and it must read every span. The next three are narrow: they use the sorting key, a trace identifier index and a text index, and read a small part of the table. The two attribute lookups return the same spans. The first scanned the whole table and read 85 MB; the second read 470 KB. We did not test larger volumes, but if the full scan grows with the table, the difference will matter to a support engineer with a client on the phone. The fast form belongs in dashboards, runbooks and agent instructions, provided your tables have the index it depends on, which is worth checking.</p>
+<div class="code" role="group" aria-label="order_lookup.sql listing"><div class="codebar"><span class="cl"><b>order_lookup.sql</b><span class="cf"> · answered from the text index over key=value pairs</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy order_lookup.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- order_lookup.sql: answered from the text index over key=value pairs</span>
+<span class="k">SELECT</span> Timestamp, ServiceName, SpanName, Duration / <span class="n">1e6</span> <span class="k">AS</span> ms
+<span class="k">FROM</span> otel_traces
+<span class="k">WHERE</span> has(SpanAttributeItems, <span class="s">'order.id=ORD-000700123'</span>)
+  <span class="k">AND</span> Timestamp &gt;= now() - <span class="k">INTERVAL</span> <span class="n">1</span> <span class="k">DAY</span>
+<span class="k">ORDER</span> <span class="k">BY</span> Timestamp</code></pre></div>
+<figure id="fig-latency"><img src="img/latency.jpg" alt="Query latency and rows read in the lab." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Query latency and rows read in the lab.</figcaption></figure>
+
+<h3 id="what-the-fault-looked-like">What the fault looked like</h3>
+<p>The fault touched 1,739 orders out of one million, about one in 575. All 1,739 slow risk checks in the window came from version 2.4.1 and venue BVMF; the same version serving other venues, and the other version serving BVMF, had none. The comparison in the interface and the same comparison through MCP both pointed there.</p>
+<p>An alert on a saved search for risk engine errors, with a one minute interval and a threshold of ten, was tested by injecting a fresh stream of errors. It reached the alert state 45.2 seconds after the first one. That is a single trial; an alert evaluated once a minute can take longer.</p>
+<p>We also noted two limits. Calls to the MCP server through the image's web port occasionally returned an empty HTTP 400 and succeeded when repeated, so a client should retry. The planted fault was also easy by construction, with a clean cause carried in span attributes. A real incident with a cause outside the telemetry, such as a network path or a venue's own delay, would not be solved by any comparison of attributes.</p>
+<h2 id="8-economics">8. Economics</h2>
+<p>The question for a budget holder is what drives the bill: the volume sent, or the infrastructure and people needed to run it.</p>
+<p>The published prices of the fully managed service are per uncompressed gigabyte ingested, with no separate charge for cardinality: on the Scale plan, logs, traces and session replay cost USD 0.10 per GB during the beta and USD 0.20 at list, and metrics USD 0.05 and USD 0.10 per million data points; the Enterprise plan is higher <a class="cite" href="#ref-20">[20]</a>. Thirty days of retention are included during the beta, and the vendor states that pricing may change.</p>
+<p>A worked example shows the scale. One terabyte of logs and traces a day, uncompressed, is 30,000 GB in a 30 day month. That is USD 3,000 a month at the beta price and USD 6,000 at list on the Scale plan, before metrics. This is our arithmetic on published prices, not a quotation.</p>
+<p>The lab gives a second yardstick. One million orders produced about 2.26 GB of uncompressed column data, about 2.3 KB per order. At the Scale list price that would be roughly USD 0.45 per million orders, before metrics. This is an estimate: the vendor may measure billed volume differently, and real services emit more attributes and more log text than our generator.</p>
+<p>Comparisons with other vendors need care, because the units differ.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Product</th>
+<th>Published list price, seen December 2026</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Datadog</td>
+<td>Log ingestion USD 0.10 per GB; indexing from USD 1.70 per million events for 15 days and USD 2.50 for 30 days, billed annually <a class="cite" href="#ref-38">[38]</a></td>
+</tr>
+<tr>
+<td>Grafana Cloud Pro</td>
+<td>Platform fee USD 19 a month; logs and traces priced separately for processing, writing and retention <a class="cite" href="#ref-39">[39]</a></td>
+</tr>
+<tr>
+<td>Elastic Serverless Observability</td>
+<td>Ingestion from USD 0.09 per GB plus retention per GB month <a class="cite" href="#ref-40">[40]</a></td>
+</tr>
+<tr>
+<td>SigNoz Cloud</td>
+<td>Logs and traces from USD 0.30 per GB with 15 days of retention <a class="cite" href="#ref-41">[41]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>ClickHouse publishes a comparison in which 157 TB of logs a month cost USD 15,700 on its service at the beta price and USD 408,200 on Datadog <a class="cite" href="#ref-42">[42]</a>. By our estimate, assuming events of 1 KB, 157 TB is 157 billion events. Indexing all of them for 30 days at USD 2.50 per million costs USD 392,500, and ingestion at USD 0.10 per GB adds USD 15,700, for a total of USD 408,200 <a class="cite" href="#ref-38">[38]</a>. The Datadog figure therefore corresponds to indexing every log, which a cost conscious customer may not do, and it is set against a price that is discounted during the beta. The direction of the comparison may well hold. The ratio should not be quoted as a planning number. Model your own mix of ingestion, indexed volume, retention, query load and discounts.</p>
+<p>For the self-managed and open source options the bill is compute, storage and people. The vendor's sizing guide offers a starting point of one virtual CPU per 10 MB per second of sustained ingestion, with query capacity sized separately <a class="cite" href="#ref-37">[37]</a>. The people are the larger uncertainty: someone has to own upgrades, schema changes, capacity and on-call for the observability platform itself. ClickHouse's own case shows what happens at very large scale. Its internal platform, at more than 100 petabytes, moved most server logs away from the OpenTelemetry collector to a custom exporter to save CPU <a class="cite" href="#ref-43">[43]</a>.</p>
+<figure id="fig-cost"><img src="img/cost.jpg" alt="Ingestion price of one terabyte a day on the fully managed service, before metrics." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Ingestion price of one terabyte a day on the fully managed service, before metrics <a class="cite" href="#ref-20">[20]</a>.</figcaption></figure>
+
+<h2 id="9-running-it-in-production">9. Running it in production</h2>
+<p>The lab ran everything in one container, so nothing in this section was tested by us.</p>
+<p>Backpressure is handled at the collectors. Run several gateway collectors behind a load balancer, with a memory limiter, retries and a sending queue persisted to disk. Size the queue for the longest database outage you intend to survive, and decide what is dropped when it fills. Application SDKs must export asynchronously and drop telemetry rather than block an order. We did not measure the overhead of instrumentation on the order path.</p>
+<p>For availability, replicate ClickHouse, run MongoDB as a replica set and test restores. Reads and writes also need to be isolated, because a heavy query must not delay ingestion. Use separate compute where the platform offers it, and set query limits for people and agents.</p>
+<p>To secure OTLP, require an ingestion token, enable TLS, keep ports 4317 and 4318 off untrusted networks and give ingestion a dedicated database user <a class="cite" href="#ref-24">[24]</a>. The documented setup also lets that user create the database, tables and views, because the collector creates the schema itself <a class="cite" href="#ref-44">[44]</a>. Our own recommendation, which we have not tested, is to create the tables in a controlled step and then reduce the running user to the few rights it needs to write.</p>
+<p>The watcher needs watching too. Alert on collector queue size, refused and failed records, insert delay and disk space. Send these alerts through a path that does not depend on ClickStack, with a heartbeat that fires when data stops.</p>
+<p>Last come context and clocks. A trace holds together only if every hop passes its context, such as the W3C traceparent header, including message queues and binary protocols where it must be added by hand. It will normally stop at the venue. Span order and duration across hosts depend on synchronised clocks. Our generator produced all timestamps from one clock, so the lab did not exercise this.</p>
+<h2 id="10-regulation-and-records">10. Regulation and records</h2>
+<p>No regulation discussed here prescribes ClickStack or any other product. Most concern resilience, records and incident reporting, and observability is one of the means by which a firm meets them.</p>
+<p>In the European Union, the Digital Operational Resilience Act requires mechanisms to detect anomalous activity and to manage and record incidents <a class="cite" href="#ref-45">[45]</a>, and its technical standard on ICT risk management sets out logging requirements that include protection of logs against tampering and synchronisation of clocks to a reliable reference <a class="cite" href="#ref-46">[46]</a>. MiFIR requires investment firms to keep data on all orders and transactions for five years <a class="cite" href="#ref-47">[47]</a>. Under MiFID II Article 16(7), records of telephone and electronic communications are kept for five years, extended to seven where the authority asks <a class="cite" href="#ref-48">[48]</a>. The technical standard on clock synchronisation, RTS 25, was repealed and replaced by Delegated Regulation (EU) 2025/1155 from 2 March 2026 <a class="cite" href="#ref-49">[49]</a>.</p>
+<p>In the United States, Regulation SCI applies to exchanges, clearing agencies and certain other entities, and requires capacity planning, testing and monitoring <a class="cite" href="#ref-50">[50]</a>. Rule 17a-4 requires broker-dealers to keep most required records for three or six years. Electronic record systems must either preserve a complete audit trail or use write once, read many storage <a class="cite" href="#ref-51">[51]</a>. In the United Kingdom, new rules for reporting operational incidents apply from 18 March 2027 <a class="cite" href="#ref-52">[52]</a>.</p>
+<p>In Brazil, Resolução CMN 5.274 amended the cyber security rules of Resolução CMN 4.893, with end to end audit trails and defined retention among the requirements and an adaptation date of 1 March 2026 <a class="cite" href="#ref-53">[53]</a>. Brokers and several other institutions supervised by the central bank fall under the companion Resolução BCB 538, which amends Resolução BCB 85 <a class="cite" href="#ref-54">[54]</a>. Resolução CVM 35 requires intermediaries to record orders with their time of receipt and keep records for at least five years <a class="cite" href="#ref-55">[55]</a>. The general data protection law, the LGPD, applies to any personal data that reaches logs, traces or session replay <a class="cite" href="#ref-56">[56]</a>.</p>
+<p>In Asia and Oceania, Singapore's notice on technology risk for banks requires the regulator to be notified as soon as possible, and no later than one hour after discovery, of an incident with a severe and widespread effect on operations or a material effect on customer service <a class="cite" href="#ref-57">[57]</a>. Its guidelines also address log retention and correlation <a class="cite" href="#ref-58">[58]</a>. The Hong Kong Monetary Authority expects authorised institutions to keep testing their operational resilience <a class="cite" href="#ref-59">[59]</a>. Japan's supervisory guidelines address log collection, tamper prevention and monitoring <a class="cite" href="#ref-60">[60]</a>. Australia's CPS 230 and CPS 234 set notification periods measured in hours, 72 for a material operational risk or information security incident and 24 for a disruption beyond tolerance to a critical operation <a class="cite" href="#ref-61">[61]</a><a class="cite" href="#ref-62">[62]</a>. The Reserve Bank of New Zealand requires regulated banks, deposit takers and insurers to report material cyber incidents as soon as practicable and within 72 hours <a class="cite" href="#ref-63">[63]</a>.</p>
+<p>Put in the terms of an architecture review:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Need</th>
+<th>What the stack provides</th>
+<th>What it does not provide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Detect and investigate incidents</td>
+<td>Search, traces, comparisons, alerts</td>
+<td>Classification and regulatory reporting of the incident</td>
+</tr>
+<tr>
+<td>Retain records</td>
+<td>TTL per table, long retention if paid for</td>
+<td>Documented write once storage or legal hold</td>
+</tr>
+<tr>
+<td>Time evidence</td>
+<td>Nanosecond columns</td>
+<td>Clock accuracy or traceability to UTC</td>
+</tr>
+<tr>
+<td>Protect personal data</td>
+<td>Collector processors that can drop or mask fields</td>
+<td>A policy that says which fields to mask</td>
+</tr>
+<tr>
+<td>Control access</td>
+<td>Roles in the cloud offerings</td>
+<td>The same roles in the open source edition</td>
+</tr>
+</tbody>
+</table></div>
+<p>Three conclusions follow. First, engineering telemetry and regulated records are different things. A span can support an investigation, but TTL deletion and the ability to alter tables are the opposite of immutability, and we found no documented write once storage mode. Keep order records in a system designed for that purpose. Second, a timestamp stored with nanosecond precision is not necessarily an accurate timestamp. Accuracy comes from the clock discipline of the host, and regulatory timestamps have their own requirements <a class="cite" href="#ref-49">[49]</a>. Third, decide what must not be collected. Client names, account numbers and free text belong in redaction rules at the collector, before they are stored.</p>
+<figure id="fig-regulation"><img src="img/regulation.jpg" alt="A selection of clocks and retention rules across regions." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> A selection of clocks and retention rules across regions.</figcaption></figure>
+
+<h2 id="11-when-not-to-use-it-and-a-checklist">11. When not to use it, and a checklist</h2>
+<p>Some situations argue against adoption, at least today. Because ClickHouse Observability is still in beta, it does not suit a team that needs a mature service with long retention and a settled price. A firm with residency rules that require São Paulo or Hong Kong for the fully managed service should wait until availability is confirmed. An organisation with little telemetry and a working tool gains little from operating a database.</p>
+<p>The other two cases concern people and existing investment. A team with no one who can read a query plan will not benefit from the freedom SQL gives and will pay for slow queries without knowing why. A team that depends heavily on another vendor's monitors, integrations and dashboards faces a migration that the Datadog guides do not cover <a class="cite" href="#ref-19">[19]</a><a class="cite" href="#ref-22">[22]</a>.</p>
+<p>Before a pilot, we would want answers to ten questions.</p>
+<ol>
+<li>Which signals, at what daily uncompressed volume, and growing how fast?</li>
+<li>Which questions must be answered in seconds, and do the sorting keys and indexes serve them?</li>
+<li>What retention does each table need, and what does the installed TTL say today?</li>
+<li>Where may the data reside, and is that region available for the chosen option?</li>
+<li>Which fields are personal or confidential, and where are they redacted?</li>
+<li>Who can read, who can change configuration, and is that enforced in the edition chosen?</li>
+<li>What identity and permissions do agents get, and are their calls logged?</li>
+<li>How is completeness reconciled between sender and table?</li>
+<li>What watches the observability platform itself?</li>
+<li>What is the exit path: can data and dashboards be exported in usable form?</li>
+</ol>
+<p>Our verdict is that ClickStack deserves a pilot wherever telemetry volume or cardinality is already a cost or a blind spot, provided the records of orders stay in their own system, agents are restricted to reading and someone owns the platform.</p>
+<p>A sensible pilot takes one order path, sends it in parallel to the existing tool and to ClickStack for a few weeks, and compares three things: counts, investigation time on real incidents, and the full cost including staff. That is a modest experiment, and it replaces a debate about benchmarks with evidence from the firm's own flow.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This paper is technical information, not legal, regulatory, investment or procurement advice. Product features, prices and rules change; check the sources before relying on them. The order data in the lab are synthetic. The lab ran on one small machine and is not a benchmark of any product.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is the Founder and CEO/CTO of xCoreng Technologies, where his work covers software architecture, data platforms and trading technology for financial markets.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">10 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Alert</strong>: A rule that evaluates a search or chart at an interval and notifies when a threshold is crossed.</p><p><strong>Cardinality</strong>: The number of distinct values of a field, such as order identifiers.</p><p><strong>Collector</strong>: The OpenTelemetry service that receives, processes and exports telemetry.</p><p><strong>Event deltas</strong>: A comparison of the attributes of two populations of events.</p><p><strong>MCP</strong>: Model Context Protocol, a way for AI assistants to call external tools.</p><p><strong>OTLP</strong>: OpenTelemetry Protocol, the wire format for telemetry.</p><p><strong>Sorting key</strong>: The column order in which ClickHouse stores rows, which determines what can be skipped at query time.</p><p><strong>Span</strong>: One timed operation inside a trace.</p><p><strong>Trace</strong>: The set of spans belonging to one request.</p><p><strong>TTL</strong>: Time to live, the age after which data is removed or moved.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">63 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Google, "Monitoring Distributed Systems", in Site Reliability Engineering, 2016. <a href="https://sre.google/sre-book/monitoring-distributed-systems/" rel="noopener">https://sre.google/sre-book/monitoring-distributed-systems/</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>L. Harris, Trading and Exchanges: Market Microstructure for Practitioners, Oxford University Press, 2003. <a href="https://search.worldcat.org/oclc/49415674" rel="noopener">https://search.worldcat.org/oclc/49415674</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Datadog documentation, "Custom metrics billing". <a href="https://docs.datadoghq.com/account_management/billing/custom_metrics/" rel="noopener">https://docs.datadoghq.com/account_management/billing/custom_metrics/</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>R. Schulze et al., "ClickHouse: Lightning Fast Analytics for Everyone", PVLDB 17(12), 2024. <a href="https://vldb.org/pvldb/vol17/p3731-schulze.pdf" rel="noopener">https://vldb.org/pvldb/vol17/p3731-schulze.pdf</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>ClickHouse, "D. E. Shaw group observability story", May 2026. <a href="https://clickhouse.com/blog/deshaw" rel="noopener">https://clickhouse.com/blog/deshaw</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>ClickHouse, "Qonto story", May 2026. <a href="https://clickhouse.com/blog/qonto" rel="noopener">https://clickhouse.com/blog/qonto</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>B. Sigelman et al., "Dapper, a Large-Scale Distributed Systems Tracing Infrastructure", Google technical report, 2010. <a href="https://static.googleusercontent.com/media/research.google.com/en//archive/papers/dapper-2010-1.pdf" rel="noopener">https://static.googleusercontent.com/media/research.google.com/en//archive/papers/dapper-2010-1.pdf</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>ClickHouse documentation, "ClickStack overview", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/overview" rel="noopener">https://clickhouse.com/docs/clickstack/overview</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>ClickHouse documentation, "ClickStack architecture", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/architecture.md" rel="noopener">https://clickhouse.com/docs/clickstack/architecture.md</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>OpenTelemetry, "OpenTelemetry is a CNCF graduated project", May 2026. <a href="https://opentelemetry.io/blog/2026/otel-graduates/" rel="noopener">https://opentelemetry.io/blog/2026/otel-graduates/</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>OpenTelemetry, "Specification status summary", accessed December 2026. <a href="https://opentelemetry.io/docs/specs/status/" rel="noopener">https://opentelemetry.io/docs/specs/status/</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>OpenTelemetry, "Collector". <a href="https://opentelemetry.io/docs/collector/" rel="noopener">https://opentelemetry.io/docs/collector/</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>ClickHouse, "Announcing ClickHouse Observability", 9 November 2026. <a href="https://clickhouse.com/blog/announcing-clickhouse-observability" rel="noopener">https://clickhouse.com/blog/announcing-clickhouse-observability</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>ClickHouse documentation, "ClickHouse Observability overview", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/observability/overview" rel="noopener">https://clickhouse.com/docs/clickstack/observability/overview</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>ClickHouse, ClickStack repository README. <a href="https://raw.githubusercontent.com/ClickHouse/ClickStack/main/README.md" rel="noopener">https://raw.githubusercontent.com/ClickHouse/ClickStack/main/README.md</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>ClickHouse documentation, "Alerts", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/features/alerts.md" rel="noopener">https://clickhouse.com/docs/clickstack/features/alerts.md</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>ClickHouse documentation, "Role-based access control", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/managing/rbac.md" rel="noopener">https://clickhouse.com/docs/clickstack/managing/rbac.md</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>ClickHouse documentation, "ClickStack deployment options", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/deployment/overview.md" rel="noopener">https://clickhouse.com/docs/clickstack/deployment/overview.md</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>ClickHouse documentation, "Migrating from Datadog to ClickHouse Observability", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/observability/migration/datadog.md" rel="noopener">https://clickhouse.com/docs/clickstack/observability/migration/datadog.md</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>ClickHouse, "Observability pricing", accessed December 2026. <a href="https://clickhouse.com/pricing/observability" rel="noopener">https://clickhouse.com/pricing/observability</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>ClickHouse documentation, "Supported cloud regions". <a href="https://clickhouse.com/docs/cloud/reference/supported-regions" rel="noopener">https://clickhouse.com/docs/cloud/reference/supported-regions</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>ClickHouse documentation, "Migrating from Datadog to ClickStack", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/migration/datadog" rel="noopener">https://clickhouse.com/docs/clickstack/migration/datadog</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>ClickHouse documentation, "Tables and schemas used by ClickStack", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/self-configured/ingesting-data/schemas.md" rel="noopener">https://clickhouse.com/docs/clickstack/self-configured/ingesting-data/schemas.md</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>ClickHouse documentation, "Going to production", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/managing/production.md" rel="noopener">https://clickhouse.com/docs/clickstack/managing/production.md</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>ClickHouse documentation, "Managing TTL", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/managing/ttl.md" rel="noopener">https://clickhouse.com/docs/clickstack/managing/ttl.md</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>ClickHouse documentation, "Map vs JSON type", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/ingesting-data/schema/map-vs-json.md" rel="noopener">https://clickhouse.com/docs/clickstack/ingesting-data/schema/map-vs-json.md</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>ClickHouse documentation, "Trace sampling". <a href="https://clickhouse.com/docs/clickstack/ingesting-data/trace-sampling.md" rel="noopener">https://clickhouse.com/docs/clickstack/ingesting-data/trace-sampling.md</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>ClickHouse documentation, "Search", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/features/search.md" rel="noopener">https://clickhouse.com/docs/clickstack/features/search.md</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>ClickHouse documentation, "Event deltas", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/features/event-deltas.md" rel="noopener">https://clickhouse.com/docs/clickstack/features/event-deltas.md</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>ClickHouse documentation, "Event patterns", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/features/event-patterns.md" rel="noopener">https://clickhouse.com/docs/clickstack/features/event-patterns.md</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>CIRCL Vulnerability-Lookup, "GHSA-687c-pppw-76h3, CVE-2026-63731", July 2026. <a href="https://cve.circl.lu/vuln/ghsa-687c-pppw-76h3" rel="noopener">https://cve.circl.lu/vuln/ghsa-687c-pppw-76h3</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>ClickHouse documentation, "Notebooks", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/observability/notebooks.md" rel="noopener">https://clickhouse.com/docs/clickstack/observability/notebooks.md</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>ClickHouse documentation, "Text-to-chart", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/observability/text-to-chart.md" rel="noopener">https://clickhouse.com/docs/clickstack/observability/text-to-chart.md</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>ClickHouse documentation, "Text-to-Chart" (ClickStack), accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/text-to-chart.md" rel="noopener">https://clickhouse.com/docs/clickstack/text-to-chart.md</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>ClickHouse documentation, "ClickStack MCP server", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/observability/mcp.md" rel="noopener">https://clickhouse.com/docs/clickstack/observability/mcp.md</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>ClickHouse documentation, "ClickHouse Cloud changelog 2026". <a href="https://clickhouse.com/docs/whats-new/changelog/cloud" rel="noopener">https://clickhouse.com/docs/whats-new/changelog/cloud</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>ClickHouse documentation, "Estimating resources", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/managing/estimating-resources.md" rel="noopener">https://clickhouse.com/docs/clickstack/managing/estimating-resources.md</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Datadog, "Pricing list", accessed December 2026. <a href="https://www.datadoghq.com/pricing/list/" rel="noopener">https://www.datadoghq.com/pricing/list/</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Grafana Labs, "Pricing", accessed December 2026. <a href="https://grafana.com/pricing/" rel="noopener">https://grafana.com/pricing/</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Elastic, "Serverless Observability pricing", accessed December 2026. <a href="https://www.elastic.co/pricing/serverless-observability" rel="noopener">https://www.elastic.co/pricing/serverless-observability</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>SigNoz, "Pricing", accessed December 2026. <a href="https://signoz.io/pricing/" rel="noopener">https://signoz.io/pricing/</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>ClickHouse, "ClickHouse Observability and Datadog", accessed December 2026. <a href="https://clickhouse.com/comparison/datadog-for-observability" rel="noopener">https://clickhouse.com/comparison/datadog-for-observability</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>ClickHouse, "Scaling observability beyond 100 PB", June 2025. <a href="https://clickhouse.com/blog/scaling-observability-beyond-100pb-wide-events-replacing-otel" rel="noopener">https://clickhouse.com/blog/scaling-observability-beyond-100pb-wide-events-replacing-otel</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>ClickHouse documentation, "ClickStack OpenTelemetry Collector", accessed December 2026. <a href="https://clickhouse.com/docs/clickstack/ingesting-data/collector.md" rel="noopener">https://clickhouse.com/docs/clickstack/ingesting-data/collector.md</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Regulation (EU) 2022/2554 (DORA), Article 10, rendering by digital-operational-resilience-act.com. <a href="https://www.digital-operational-resilience-act.com/Article_10.html" rel="noopener">https://www.digital-operational-resilience-act.com/Article_10.html</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Commission Delegated Regulation (EU) 2024/1774. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ:L_202401774" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ:L_202401774</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>ESMA Interactive Single Rulebook, "MiFIR Article 25, obligation to maintain records". <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>ESMA Interactive Single Rulebook, "MiFID II Article 16". <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-16-organisational-requirements" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-16-organisational-requirements</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>Commission Delegated Regulation (EU) 2025/1155. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501155" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501155</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>17 CFR 242.1001, Cornell Legal Information Institute. <a href="https://www.law.cornell.edu/cfr/text/17/242.1001" rel="noopener">https://www.law.cornell.edu/cfr/text/17/242.1001</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>17 CFR 240.17a-4, Cornell Legal Information Institute. <a href="https://www.law.cornell.edu/cfr/text/17/240.17a-4" rel="noopener">https://www.law.cornell.edu/cfr/text/17/240.17a-4</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Financial Conduct Authority, "PS26/2 Operational incident and third party reporting", March 2026. <a href="https://www.fca.org.uk/publication/policy/ps26-2.pdf" rel="noopener">https://www.fca.org.uk/publication/policy/ps26-2.pdf</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Resolução CMN 5.274 of 18 December 2025, reproduction by LegisWeb. <a href="https://www.legisweb.com.br/legislacao/?id=488277" rel="noopener">https://www.legisweb.com.br/legislacao/?id=488277</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>NDM Advogados, commentary on Resoluções BCB 538 and CMN 5.274. <a href="https://ndmadvogados.com.br/artigo/seguranca-cibernetica-bcb-538-cmn-5274/" rel="noopener">https://ndmadvogados.com.br/artigo/seguranca-cibernetica-bcb-538-cmn-5274/</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>Comissão de Valores Mobiliários, Resolução CVM 35, consolidated text. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>Lei 13.709 (LGPD). <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>Monetary Authority of Singapore, Notice FSM-N05 on technology risk management. <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/notices/trpd/notice-fsm-n05/mas-notice-fsm-n05.pdf?sc_lang=en" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/notices/trpd/notice-fsm-n05/mas-notice-fsm-n05.pdf?sc_lang=en</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>Monetary Authority of Singapore, "Technology Risk Management Guidelines", January 2021. <a href="https://www.mas.gov.sg/-/media/MAS/Regulations-and-Financial-Stability/Regulatory-and-Supervisory-Framework/Risk-Management/TRM-Guidelines-18-January-2021.pdf" rel="noopener">https://www.mas.gov.sg/-/media/MAS/Regulations-and-Financial-Stability/Regulatory-and-Supervisory-Framework/Risk-Management/TRM-Guidelines-18-January-2021.pdf</a></span></li><li id="ref-59"><span class="rn">[59]</span><span>Hong Kong Monetary Authority, "Operational resilience: sustaining and uplifting", June 2026. <a href="https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20260529-5-EN/20260529-5-EN.pdf" rel="noopener">https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20260529-5-EN/20260529-5-EN.pdf</a></span></li><li id="ref-60"><span class="rn">[60]</span><span>Financial Services Agency of Japan, "Guidelines on cybersecurity in the financial sector", revised July 2025. <a href="https://www.fsa.go.jp/common/law/cybersecurity_guideline_en.pdf" rel="noopener">https://www.fsa.go.jp/common/law/cybersecurity_guideline_en.pdf</a></span></li><li id="ref-61"><span class="rn">[61]</span><span>APRA, "CPS 230 Operational Risk Management". <a href="https://www.apra.gov.au/standards/cps-230" rel="noopener">https://www.apra.gov.au/standards/cps-230</a></span></li><li id="ref-62"><span class="rn">[62]</span><span>APRA, "CPS 234 Information Security". <a href="https://www.apra.gov.au/standards/cps-234" rel="noopener">https://www.apra.gov.au/standards/cps-234</a></span></li><li id="ref-63"><span class="rn">[63]</span><span>Reserve Bank of New Zealand, "Cyber resilience". <a href="https://www.rbnz.govt.nz/regulation-and-supervision/cyber-resilience" rel="noopener">https://www.rbnz.govt.nz/regulation-and-supervision/cyber-resilience</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>ClickStack: Observability as a Data Problem · figures and lab by xCoreng Technologies. Lab numbers come from one small machine; sources are listed in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
