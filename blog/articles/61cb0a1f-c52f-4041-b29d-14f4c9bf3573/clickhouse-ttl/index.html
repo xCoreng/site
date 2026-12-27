@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClickHouse TTL: How MergeTree Expires, Moves and Shrinks Data</title>
+<meta name="description" content="How ClickHouse MergeTree TTL deletes, moves, recompresses and rolls up data, read from the 26.12 source and measured in a reproducible Docker lab: timing, write amplification, tiered storage, codecs, rollups and a retention design for market data.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="How ClickHouse MergeTree TTL deletes, moves, recompresses and rolls up data, read from the 26.12 source and measured in a reproducible Docker lab: timing, write amplification, tiered storage, codecs, rollups and a retention design for market data. Includes 10 figures, 4 code listings (SQL, XML), 4 tables, a downloadable Docker lab with measured results, a retention design and 35 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/61cb0a1f-c52f-4041-b29d-14f4c9bf3573/clickhouse-ttl/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="ClickHouse TTL: How MergeTree Expires, Moves and Shrinks Data">
+<meta property="og:description" content="How ClickHouse MergeTree TTL deletes, moves, recompresses and rolls up data, read from the 26.12 source and measured in a reproducible Docker lab: timing, write amplification, tiered storage, codecs, rollups and a retention design for market data.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/61cb0a1f-c52f-4041-b29d-14f4c9bf3573/clickhouse-ttl/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/61cb0a1f-c52f-4041-b29d-14f4c9bf3573/clickhouse-ttl/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/61cb0a1f-c52f-4041-b29d-14f4c9bf3573/clickhouse-ttl/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="ClickHouse TTL: How MergeTree Expires, Moves and Shrinks Data">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta property="article:published_time" content="2026-12-27">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ClickHouse TTL: How MergeTree Expires, Moves and Shrinks Data">
+<meta name="twitter:description" content="How ClickHouse MergeTree TTL deletes, moves, recompresses and rolls up data, read from the 26.12 source and measured in a reproducible Docker lab: timing, write amplification, tiered storage, codecs, rollups and a retention design for market data.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/61cb0a1f-c52f-4041-b29d-14f4c9bf3573/clickhouse-ttl/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+@media print{footer{display:none!important}td code{white-space:normal}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of three stacks of glossy blue data blocks labelled hot, warm and cold, linked by arcs, beside the title ClickHouse TTL: How MergeTree Expires, Moves and Shrinks Data, the author name and four panels: 761 MB against 1 KB written by delete and drop merges, a default timeout of 4 hours, 451.6 to 222.2 MB with ZSTD(17), and 5,000,000 ticks rolled into 1,668 one minute bars" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>ClickHouse TTL<span class="sub">How MergeTree Expires, Moves and Shrinks Data</span></h1>
+      <p>What TTL really does inside a MergeTree table, measured on ClickHouse 26.12.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 27 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#why-a-data-lifecycle-is-a-cost-and-compliance-decision">Why</a><a href="#how-ttl-works-an-expression-metadata-and-a-merge">How it works</a><a href="#expired-is-not-deleted-timing-and-the-four-hour-timeout">Timing</a><a href="#row-and-column-ttl-what-gets-rewritten-and-what-gets-dropped">Rows and columns</a><a href="#write-amplification-deleting-rows-against-dropping-parts">Amplification</a><a href="#tiering-moving-data-to-cheaper-storage">Tiering</a><a href="#recompress-trading-cpu-and-read-latency-for-bytes">Recompress</a><a href="#group-by-rolling-up-old-data-without-losing-meaning">Rollup</a><a href="#operating-ttl-changing-rules-watching-merges-stopping-them">Operating</a><a href="#when-ttl-is-the-wrong-tool">Alternatives</a><a href="#a-retention-design-for-market-data">Design</a></div></nav>
+<main>
+<article>
+<p>A trading platform produces data at a rate that no storage budget can absorb forever. Every order, cancellation and fill is written once, read intensively for a few days, read occasionally for a few months and then kept, mostly untouched, because a regulator may ask for it years later. TTL (time to live) is the MergeTree feature that turns that pattern into a table definition: it can delete rows, blank columns, move data to cheaper storage, recompress it or roll it up into aggregates <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>The syntax takes one line. The behaviour behind that line is less obvious. No scheduler wakes up when a row expires. The work is done by background merges, governed by metadata kept for every data part, and throttled by settings that most teams never read. This article follows that machinery from the SQL clause down to the source code of release 26.12.9.19, and measures it in a lab that runs entirely in Docker. All numbers from the lab describe synthetic data on a single virtual machine with four virtual CPUs. They show how the mechanism behaves, not what a production cluster will achieve.</p>
+<h2 id="why-a-data-lifecycle-is-a-cost-and-compliance-decision">Why a data lifecycle is a cost and compliance decision</h2>
+<p>Retention has two opposing forces. Record keeping rules set minimum periods. Privacy rules limit how long personal data may stay identifiable. A TTL clause sits between them, so it helps to know what each side actually requires before writing an interval.</p>
+<p>The minimum periods differ by jurisdiction and by record type, and no universal number exists. In the United States, SEC Rule 17a-4 requires broker-dealers to preserve, among other classes, one group of records for at least six years and another for at least three, in both cases with the first two years in an easily accessible place; other classes have their own periods, some lasting the life of the firm <a class="cite" href="#ref-2">[2]</a>. FINRA applies a six year default where no other period is specified <a class="cite" href="#ref-3">[3]</a>. Since 2023 the SEC also accepts an audit trail that can recreate a modified or deleted original as an alternative to write-once storage <a class="cite" href="#ref-4">[4]</a>. In the European Union, MiFIR Article 25 requires firms to keep order and transaction data for five years <a class="cite" href="#ref-5">[5]</a>, and MiFID II sets five years for recorded communications, up to seven where the competent authority requests it <a class="cite" href="#ref-6">[6]</a>. The United Kingdom keeps the same five and seven year figures for those recordings <a class="cite" href="#ref-7">[7]</a>. In Asia, the Monetary Authority of Singapore requires capital markets services licensees, fund managers being covered elsewhere, to keep books and records for at least five years <a class="cite" href="#ref-8">[8]</a>, while the Hong Kong record keeping rules, as originally gazetted, distinguish a general period of seven years from two years for order particulars <a class="cite" href="#ref-9">[9]</a>. In Brazil, CVM Resolution 35 requires intermediaries to keep the documents and information it covers for at least five years <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>The other side does not give a number. Article 5(1)(e) of the GDPR asks that personal data be kept in identifiable form no longer than necessary, and Article 17 grants erasure subject to exceptions that include legal obligations <a class="cite" href="#ref-11">[11]</a>. The Brazilian LGPD follows the same logic in Articles 15 and 16 <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>Many periods also start from a later event than the record itself. Under Rule 17a-4, some account records run from the closing of the account or from the replacement of the information <a class="cite" href="#ref-2">[2]</a>. A rule such as <code>ts + INTERVAL 6 YEAR</code> counts from the event timestamp and can delete such a record too early.</p>
+<p>Two consequences follow for a database designer. First, a retention period is a property of a record class, so tables that mix classes with different periods need different rules or different tables. Second, a TTL interval is a business decision that someone outside engineering should sign. It deletes data without asking again, and it does so whether or not a legal hold has been declared since the table was created. Nothing in this article claims that a ClickHouse table with a TTL clause satisfies any of the rules above. TTL manages the lifetime of one copy of the data; compliance also covers immutability, audit trails, backups and access.</p>
+<figure id="fig-lifecycle"><img src="img/lifecycle.jpg" alt="One table definition can carry five lifecycle actions, each applied by background work one part at a time." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> One table definition can carry five lifecycle actions, each applied by background work one part at a time.</figcaption></figure>
+
+<h2 id="how-ttl-works-an-expression-metadata-and-a-merge">How TTL works: an expression, metadata and a merge</h2>
+<p>A MergeTree table stores rows in immutable parts, each sorted by the sorting key. Background merges combine smaller parts into larger ones, in the tradition of the log-structured merge tree, whose 1996 description already mentioned dropping old entries as they are merged <a class="cite" href="#ref-13">[13]</a>. TTL rides on the same process. The documentation states it directly: expired data is removed when ClickHouse merges data parts <a class="cite" href="#ref-1">[1]</a>. The ClickHouse VLDB paper describes these as a specific family of merges that provide aging for historical data and are defined by rules with triggers and actions <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>A TTL expression must evaluate to <code>Date</code>, <code>Date32</code>, <code>DateTime</code> or <code>DateTime64</code> and usually adds an interval to a time column, such as <code>ts + INTERVAL 90 DAY</code> <a class="cite" href="#ref-1">[1]</a>. A table can carry several rules, one per action, plus one rule per column:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 16 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">CREATE</span> <span class="k">TABLE</span> trades
+(
+    symbol  LowCardinality(String),
+    ts      DateTime64(<span class="n">3</span>),
+    price   Float64,
+    qty     UInt32,
+    <span class="c">-- diagnostic copy only: the record of the FIX message lives elsewhere</span>
+    raw_msg String <span class="k">TTL</span> toDateTime(ts) + <span class="k">INTERVAL</span> <span class="n">30</span> <span class="k">DAY</span>
+)
+<span class="k">ENGINE</span> = MergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toYYYYMM(ts)
+<span class="k">ORDER</span> <span class="k">BY</span> (symbol, ts)
+<span class="k">TTL</span> toDateTime(ts) + <span class="k">INTERVAL</span> <span class="n">7</span> <span class="k">DAY</span>  <span class="k">TO</span> VOLUME <span class="s">'warm'</span>,
+    toDateTime(ts) + <span class="k">INTERVAL</span> <span class="n">90</span> <span class="k">DAY</span> <span class="k">TO</span> VOLUME <span class="s">'cold'</span>,
+    toDateTime(ts) + <span class="k">INTERVAL</span> <span class="n">7</span> YEAR DELETE   <span class="c">-- illustrative, not a legal retention period</span>
+<span class="k">SETTINGS</span> storage_policy = <span class="s">'tiered'</span>;</code></pre></div>
+<p>When a part is written, ClickHouse evaluates the expressions over its rows and stores, for each rule, the minimum and maximum expiry time in a small file called <code>ttl.txt</code> inside the part <a class="cite" href="#ref-15">[15]</a>. The same values appear in <code>system.parts</code> as <code>delete_ttl_info_min</code>, <code>move_ttl_info.max</code> and their siblings <a class="cite" href="#ref-16">[16]</a>. This is the central idea of the design. The server does not scan rows to find expired data. It compares two timestamps per part and per rule with the current time, then decides whether a part is worth rewriting, dropping or moving. Every behaviour in the rest of this article follows from that choice.</p>
+<figure id="fig-anatomy"><img src="img/anatomy.jpg" alt="Every part stores the earliest and latest expiry time of each rule, so the server compares timestamps instead of scanning rows." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Every part stores the earliest and latest expiry time of each rule, so the server compares timestamps instead of scanning rows.</figcaption></figure>
+
+<h3 id="what-happens-at-insert-and-at-merge">What happens at insert, and at merge</h3>
+<p>The insert path computes the bounds but removes nothing. Rows that are already expired when they arrive are written like any others and are visible until a merge reaches them; in the lab, with merges stopped, 1,000 such rows were all returned by queries, and once merges were allowed again they were gone within a fraction of a second. The one action that does apply at insert is a move, discussed below.</p>
+<p>During a merge, each rule has its own small algorithm. The delete algorithm evaluates the expression over a block of rows, builds a filter and removes the matching rows in one vectorised pass. It also recomputes the minimum and maximum over the survivors, so the new part carries fresh bounds <a class="cite" href="#ref-17">[17]</a>. If nothing in a block has expired, the block is passed on untouched. If every row in a part has expired, the rule is marked as finished and the part is not considered again. A regular merge that combines parts for other reasons also applies expired TTL rules, so some cleanup happens for free on busy partitions.</p>
+<p>A <code>Date</code> column converts to a timestamp at midnight in the server time zone, so <code>d + INTERVAL 30 DAY</code> expires at local midnight, not at UTC midnight. Teams that operate across São Paulo, London and Tokyo should store <code>DateTime</code> values in UTC and write retention rules against them.</p>
+<h3 id="what-the-server-refuses">What the server refuses</h3>
+<p>Since the metadata is computed at write time and trusted later, expressions must give the same answer every time they run. The lab confirmed that 26.12.9.19 rejects <code>now() + INTERVAL 1 DAY</code>, which depends on no column. It also rejects expressions that combine a column with a non-deterministic function, such as <code>ts + toIntervalSecond(rand() % 10)</code> or one that reads <code>now()</code>, and names the offending function. Some documentation pages still describe an expression that mixes a column with such a function as accepted <a class="cite" href="#ref-1">[1]</a>. On the tested release it is accepted only when <code>allow_suspicious_ttl_expressions</code> is enabled <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>Other refusals are structural. A TTL cannot be placed on a key column, a table cannot have two unconditional <code>DELETE</code> rules, and the keys of a <code>GROUP BY</code> rule must be a prefix of the primary key <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-18">[18]</a>. One edge case is worth knowing, because a missing timestamp is often defaulted to zero, the Unix epoch. When the TTL value itself is zero, as with a bare <code>TTL ts</code>, it means never: in the lab, such a row survived <code>OPTIMIZE FINAL</code> while a row dated 2001 disappeared. With the more usual <code>ts + INTERVAL 90 DAY</code>, the result of the expression is a date in 1970, long past, and the same row was deleted. A defaulted timestamp can therefore be kept forever or destroyed at once, depending on how the rule is written. Both are wrong, so the column should be validated before it reaches the table.</p>
+<h2 id="expired-is-not-deleted-timing-and-the-four-hour-timeout">Expired is not deleted: timing and the four hour timeout</h2>
+<p>The most common surprise with TTL is that an expired row can still be read. The documentation says so: a <code>SELECT</code> between merges may return expired data <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-19">[19]</a>. The interesting question is how long.</p>
+<p>The background scheduler first looks for parts in which every row has expired and drops them, with no delay between drops. Next it looks for parts with at least some expired rows and rewrites them without those rows. After a rewrite of that second kind, the same partition has to wait <code>merge_with_ttl_timeout</code> before another delete merge, and the default is 14,400 seconds, or four hours <a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-21">[21]</a>.</p>
+<p>The lab made that visible. One part held three batches of 1,000 rows: batch A expired after 20 seconds, batch B after 80 seconds and batch C after a day. With the default timeout, batch A disappeared at second 23. Batch B expired at second 80 and was still returned by queries at second 238, when the scripted measurement ended. A later check of <code>system.part_log</code> showed that it remained readable for about 19 minutes: it was removed only after the server was restarted, about a minute after the restart. With <code>merge_with_ttl_timeout = 30</code>, the same batch B was gone at second 82.</p>
+<figure id="fig-timeline"><img src="img/timeline.jpg" alt="Expired rows stay readable until a merge removes them; the delete merge timeout decides how long (lab experiment e1)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Expired rows stay readable until a merge removes them; the delete merge timeout decides how long (lab experiment e1).</figcaption></figure>
+
+<p>The restart matters in its own right. By default the time of the last TTL merge lives only in memory, so after a restart every partition with expired rows becomes eligible at once. Release 26.12 adds <code>persist_ttl_merge_times</code>, off by default, which writes that time into the part so that the timeout survives a restart <a class="cite" href="#ref-21">[21]</a>. Teams that run large clusters should expect a wave of TTL merges after a rolling restart with the default.</p>
+<p>Lowering the timeout buys punctuality with write bandwidth. A ClickHouse blog post advises against values below 300 seconds <a class="cite" href="#ref-22">[22]</a>, and the lab below shows why. Two further settings bound the damage: <code>max_number_of_merges_with_ttl_in_pool</code>, two by default, limits concurrent TTL merges so that ordinary merges keep their threads, and a replicated table queues one TTL merge at a time unless configured otherwise <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>A query that must never see expired rows needs its own filter, for example <code>WHERE ts &gt; now() - INTERVAL 90 DAY</code>. <code>OPTIMIZE TABLE ... FINAL</code> forces the cleanup, but it rewrites data and is a maintenance tool, not a read path <a class="cite" href="#ref-19">[19]</a>. For privacy requests, the lesson is sharper: TTL is eventual, so it cannot be promised to anyone as a deletion deadline.</p>
+<h3 id="which-ttl-merge-runs-first">Which TTL merge runs first</h3>
+<p>The merge selector in this release asks five questions in a fixed order and stops at the first one that returns work <a class="cite" href="#ref-20">[20]</a>. Is there a part whose rows have all expired, which can be dropped whole? If not, is there a part with expired rows to delete? Then expired column values to clear, then rows to roll up with <code>GROUP BY</code>, and only then data to recompress. With <code>ttl_only_drop_parts</code> enabled, the row delete question is skipped, and so is the rollup unless <code>ttl_group_by_only_fully_expired_parts</code> is also set. Ordinary merges are considered only after all five.</p>
+<figure id="fig-priority"><img src="img/priority.jpg" alt="The order in which release 26.12.9.19 chooses TTL merges, with the settings that control each step." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> The order in which release 26.12.9.19 chooses TTL merges, with the settings that control each step.</figcaption></figure>
+
+<p>Within one of these questions, the selector starts from the part that has been overdue the longest and extends the merge to its neighbours in the same partition while they are also expired and the result stays under the size limit <a class="cite" href="#ref-23">[23]</a>. Whole part drops ignore the size limit, because discarding a part costs almost nothing. The comments in the source explain the ordering: a part that is only partly expired for a <code>GROUP BY</code> rule stays eligible after its merge, so if rollups went first they could win every time and postpone deletions elsewhere <a class="cite" href="#ref-20">[20]</a>.</p>
+<p>Two practical consequences follow. The oldest data is cleaned first, so a backlog after an outage drains from the oldest end. And since each merge stays inside one partition, a table with a little expired data in many partitions is cleaned a few merges at a time, within the pool limits above.</p>
+<h2 id="row-and-column-ttl-what-gets-rewritten-and-what-gets-dropped">Row and column TTL: what gets rewritten and what gets dropped</h2>
+<p>A table rule with the default action, <code>DELETE</code>, removes whole rows. A <code>WHERE</code> clause narrows it to the rows that match a condition <a class="cite" href="#ref-1">[1]</a>. That form can express a narrow retention exception. In the lab, <code>TTL ts + INTERVAL 1 DAY DELETE WHERE legal_hold = 0</code> was applied to 100,000 expired rows, of which 1,000 carried a hold. After <code>OPTIMIZE FINAL</code> exactly the 1,000 held rows remained. The clause protects rows only against that one <code>DELETE</code> rule. Column TTL, <code>GROUP BY</code> TTL, <code>DROP PARTITION</code> and manual deletes still affect held rows. The flag also has to be set before the merge reaches the row. When a hold arrives after expiry, the safe order is to stop TTL merges at once, then change or remove the rule, or copy the data out.</p>
+<p>A column rule has a different effect. Expired values are replaced by the column default, and when every value in a part has expired, the column is removed from that part altogether <a class="cite" href="#ref-1">[1]</a>. It fits data that is large, sensitive and short lived, such as diagnostic copies of raw protocol messages. The condition matters: a FIX order or execution message can itself be a record that the firm must keep, so the authoritative copy has to survive elsewhere for its full period. The lab table held five million synthetic trades with a <code>raw_msg</code> column carrying a FIX-like string, and a 30 day TTL on that column, all rows already older than that. Before the merge the table used 147.7 MB, of which 128.0 MB belonged to <code>raw_msg</code>. After <code>OPTIMIZE FINAL</code> it used 12.0 MB, the column no longer existed in the part, and queries returned an empty string. Part of the remaining reduction came from merging five small parts into one large part that compresses better, so not all of the 92 percent belongs to TTL.</p>
+<p>The cost of both rules is the same in kind: ClickHouse cannot edit a part in place, so removing values means writing a new part. Recent releases reduce the memory needed for this. Since 26.3, delete merges on suitable tables can use the vertical merge algorithm, which processes columns separately <a class="cite" href="#ref-24">[24]</a>, and the 26.9 changelog lists further savings in CPU and memory for TTL deletes <a class="cite" href="#ref-25">[25]</a>.</p>
+<h2 id="write-amplification-deleting-rows-against-dropping-parts">Write amplification: deleting rows against dropping parts</h2>
+<p>Write amplification is the number of bytes a server writes for each byte that was inserted. For expired data, the difference between the two removal strategies is large enough to decide the partitioning of a table. With row deletion, a part that expires gradually is rewritten again and again. With <code>ttl_only_drop_parts = 1</code>, TTL no longer triggers a rewrite for partly expired parts: it waits until all rows of a part have expired and then discards the part without reading it <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-26">[26]</a>. Ordinary merges that happen for other reasons still remove expired rows.</p>
+<p>The experiment inserted three million rows with expiry times spread evenly over four minutes, into three otherwise identical tables with <code>merge_with_ttl_timeout = 20</code>. The first deleted rows, the second only dropped parts and had no partition key, and the third only dropped parts and was partitioned by 30 second windows of the expiry time.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>TTL merges</th>
+<th>Bytes written by TTL merges</th>
+<th>Peak expired rows still readable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Delete rows</td>
+<td>13</td>
+<td>761 MB, after 107 MB inserted</td>
+<td>about 260,000</td>
+</tr>
+<tr>
+<td>Drop parts, no partition</td>
+<td>1</td>
+<td>1 KB</td>
+<td>3,000,000 (all of them)</td>
+</tr>
+<tr>
+<td>Drop parts, partitioned</td>
+<td>9</td>
+<td>10 KB</td>
+<td>about 390,000</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-amplification"><img src="img/amplification.jpg" alt="Bytes written by TTL merges and expired rows still readable for three removal strategies (lab experiment e2)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Bytes written by TTL merges and expired rows still readable for three removal strategies (lab experiment e2).</figcaption></figure>
+
+<p>Row deletion wrote 7.1 times the size of the original data and read 2.3 GB uncompressed to do it. In exchange, readers saw as expired but present at most 9 percent of the inserted rows. Dropping parts without partitioning wrote almost nothing and was useless as retention: at the peak every one of the rows had expired and was still readable, just before the single part finally fell due. Partitioning by expiry window kept almost all of the savings and limited stale rows to about 13 percent of the inserted rows. The partitioned table did write 160 MB at insert against 107 MB, because it produced 27 small parts, and small parts take the faster and less compact default codec in this release <a class="cite" href="#ref-25">[25]</a>.</p>
+<p>The guidance in the documentation matches: partition by the same time unit as the TTL, so that complete partitions expire together <a class="cite" href="#ref-27">[27]</a><a class="cite" href="#ref-28">[28]</a>. A daily partition suits a retention measured in days or weeks, and a monthly partition suits months or years. Partition count should stay modest <a class="cite" href="#ref-28">[28]</a>. A five year retention with monthly partitions produces about 60 of them, which is comfortable; daily partitions would produce more than 1,800.</p>
+<h2 id="tiering-moving-data-to-cheaper-storage">Tiering: moving data to cheaper storage</h2>
+<p>Not all old data should die. Most of it should become cheaper. A storage policy groups disks into ordered volumes, and a TTL rule with <code>TO VOLUME</code> or <code>TO DISK</code> moves parts along that order <a class="cite" href="#ref-1">[1]</a>. The lab used a local disk for the hot volume, a second directory for the warm volume and an S3 compatible emulator for the cold one:</p>
+<div class="code" role="group" aria-label="XML listing"><div class="codebar"><span class="cl"><b>XML</b><span class="cf"> · 9 lines</span></span><span class="cr"><i>XML</i><button type="button" class="copy" aria-label="Copy XML code">Copy</button></span></div><pre tabindex="0"><code class="language-xml"><span class="p">&lt;policies</span><span class="p">&gt;</span>
+  <span class="p">&lt;tiered</span><span class="p">&gt;</span>
+    <span class="p">&lt;volumes</span><span class="p">&gt;</span>
+      <span class="p">&lt;hot</span><span class="p">&gt;</span><span class="p">&lt;disk</span><span class="p">&gt;</span>hot<span class="p">&lt;/disk</span><span class="p">&gt;</span><span class="p">&lt;/hot</span><span class="p">&gt;</span>
+      <span class="p">&lt;warm</span><span class="p">&gt;</span><span class="p">&lt;disk</span><span class="p">&gt;</span>warm<span class="p">&lt;/disk</span><span class="p">&gt;</span><span class="p">&lt;/warm</span><span class="p">&gt;</span>
+      <span class="p">&lt;cold</span><span class="p">&gt;</span><span class="p">&lt;disk</span><span class="p">&gt;</span>s3_cold<span class="p">&lt;/disk</span><span class="p">&gt;</span><span class="p">&lt;prefer_not_to_merge</span><span class="p">&gt;</span>true<span class="p">&lt;/prefer_not_to_merge</span><span class="p">&gt;</span><span class="p">&lt;/cold</span><span class="p">&gt;</span>
+    <span class="p">&lt;/volumes</span><span class="p">&gt;</span>
+  <span class="p">&lt;/tiered</span><span class="p">&gt;</span>
+<span class="p">&lt;/policies</span><span class="p">&gt;</span></code></pre></div>
+<p>Parts were then inserted with different ages against rules of one day to warm and seven days to cold. Data three days old was written straight to the warm disk and data ten days old straight to object storage. That is the effect of <code>perform_ttl_move_on_insert</code>, enabled by default: an insert that already satisfies a move rule goes to the destination volume, which can make a historical backfill much slower than expected when the destination is remote <a class="cite" href="#ref-1">[1]</a>. Disabling it writes to the first volume and moves afterwards.</p>
+<p>A part that aged past one day while already on the hot disk moved to warm 30 seconds after the insert, exactly when its rows crossed the boundary. The most instructive case was a part of 200,000 rows, all ten days old except a single row from the present. It stayed on the hot disk. A move happens only when all rows of a part satisfy the expression, so the server waits on the maximum, not the minimum <a class="cite" href="#ref-1">[1]</a>. Late arriving or mixed age data can pin an otherwise cold part to expensive storage. Partitioning by time prevents most of this.</p>
+<figure id="fig-tiering"><img src="img/tiering.jpg" alt="Where parts of different ages land under a tiered storage policy (lab experiment e5)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Where parts of different ages land under a tiered storage policy (lab experiment e5).</figcaption></figure>
+
+<p>Moves can also happen without any TTL rule. When the free space on a volume falls below <code>move_factor</code>, ten percent by default, ClickHouse moves the largest parts to the next volume <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-29">[29]</a>. A tiered policy therefore needs capacity monitoring per volume and not only correct intervals. Note also that the hot, warm and cold volume arrangement described here applies to self-managed servers; the ClickHouse guide states that it is not supported in ClickHouse Cloud, where storage is managed differently <a class="cite" href="#ref-27">[27]</a>.</p>
+<h3 id="cold-volumes-can-switch-off-row-deletion">Cold volumes can switch off row deletion</h3>
+<p>The policy above marks the cold volume with <code>prefer_not_to_merge</code>, a common choice to avoid reading and rewriting large parts on object storage. It has a consequence that is easy to miss. The row delete, column delete, rollup and recompression selectors all skip parts that sit on such a volume; only the whole part drop selector still considers them <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>The lab confirmed it. Two identical tables held 2,000 rows each, half of which expired a few seconds after insert. In the table whose part had been placed on the cold volume, all 1,000 expired rows were still returned 45 seconds later, with <code>merge_with_ttl_timeout = 1</code>. In the table whose part stayed on the hot disk, they were gone. On the cold volume, data leaves only when an entire part expires, so partitioning by time stops being an optimisation and becomes the condition for retention to work at all. Recompression also has to happen before the move, on an earlier volume, or not at all.</p>
+<h2 id="recompress-trading-cpu-and-read-latency-for-bytes">RECOMPRESS: trading CPU and read latency for bytes</h2>
+<p>A <code>RECOMPRESS CODEC</code> rule rewrites parts with a heavier codec once they reach a given age <a class="cite" href="#ref-1">[1]</a>. It only applies to columns that declare no codec of their own, and it only runs if the new codec differs from the current one <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>Measuring it now requires care. Since release 26.9 the default compression is size aware: LZ4 for parts under 100 MB and ZSTD(3) at or above that size <a class="cite" href="#ref-25">[25]</a>. The first version of this experiment, run without pinning a codec, showed no saving from recompressing to ZSTD(3), because the data was already compressed that way. The final version pins an LZ4 baseline with <code>default_compression_codec = 'LZ4'</code>, loads ten million trades into one part and then adds a recompression rule.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Target codec</th>
+<th>Size after</th>
+<th>Saving</th>
+<th>Recompression merge</th>
+<th>VWAP query, median</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LZ4 baseline</td>
+<td>451.6 MB</td>
+<td></td>
+<td></td>
+<td>30 ms</td>
+</tr>
+<tr>
+<td>ZSTD(3)</td>
+<td>270.3 MB</td>
+<td>40%</td>
+<td>3.8 s</td>
+<td>54 ms</td>
+</tr>
+<tr>
+<td>ZSTD(9)</td>
+<td>264.3 MB</td>
+<td>41%</td>
+<td>15.1 s</td>
+<td>64 ms</td>
+</tr>
+<tr>
+<td>ZSTD(17)</td>
+<td>222.2 MB</td>
+<td>51%</td>
+<td>142 s</td>
+<td>65 ms</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-recompress"><img src="img/recompress.jpg" alt="Size, merge time and query latency after recompression from an LZ4 baseline (lab experiment e3)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Size, merge time and query latency after recompression from an LZ4 baseline (lab experiment e3).</figcaption></figure>
+
+<p>On this data, ZSTD(3) delivered most of the benefit for a fraction of the work. ZSTD(17) saved another 11 points of the original size and took 37 times as long as ZSTD(3). The aggregation became slower after recompression, roughly doubling in the median of seven runs, because decompression costs more CPU. These are results for one synthetic dataset on a local disk. On object storage, fewer bytes also mean less data to fetch, and the balance can change. The only reliable way to choose is to run this test on a sample of real data.</p>
+<p>Column codecs change the picture. In a second test, a table held two string columns with identical contents: <code>a</code>, declared with <code>CODEC(LZ4)</code>, and <code>b</code>, declared with no codec. The table was then recompressed with <code>ZSTD(17)</code>. After the merge, <code>b</code> occupied 2.7 MB and <code>a</code> still occupied 6.7 MB. Explicit codecs win over the TTL rule, so a schema that tunes codecs column by column will see less from <code>RECOMPRESS</code> than expected.</p>
+<p>Recompression follows its own timeout, <code>merge_with_recompression_ttl_timeout</code>, also four hours by default, and runs at the lowest priority among TTL merges <a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-21">[21]</a>.</p>
+<h2 id="group-by-rolling-up-old-data-without-losing-meaning">GROUP BY: rolling up old data without losing meaning</h2>
+<p>A <code>GROUP BY</code> rule replaces expired rows with aggregates, so that yesterday stays at tick resolution while last year becomes one row per symbol per minute <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-22">[22]</a>. It is the most powerful TTL action and the easiest to get wrong.</p>
+<p>The grouping keys must be a prefix of the primary key, which forces the time bucket into the schema from the start. Columns that are neither grouped nor set keep an arbitrary value from the group, as if aggregated with <code>any</code> <a class="cite" href="#ref-1">[1]</a>. A rollup also runs more than once: late rows arrive, parts merge again, and the aggregate of an aggregate is computed. Every <code>SET</code> expression must survive that.</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 14 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="k">ENGINE</span> = MergeTree
+<span class="k">PRIMARY</span> <span class="k">KEY</span> (symbol, toStartOfMinute(ts))
+<span class="k">ORDER</span> <span class="k">BY</span> (symbol, toStartOfMinute(ts), ts)
+<span class="k">TTL</span> ts + <span class="k">INTERVAL</span> <span class="n">1</span> <span class="k">DAY</span> <span class="k">GROUP</span> <span class="k">BY</span> symbol, toStartOfMinute(ts) SET
+    ts        = min(ts),
+    open      = argMin(open, open_seq),
+    close     = argMax(close, close_seq),
+    open_seq  = min(open_seq),
+    close_seq = max(close_seq),
+    high      = max(high),
+    low       = min(low),
+    volume    = sum(volume),
+    trades    = sum(trades),
+    notional  = sum(notional)</code></pre></div>
+<p>The lab rolled five million trades into one minute bars, delivering 70 percent of each minute first and the remainder after a first rollup, then compared every bar with a direct aggregation of the raw table. The version shown above went from 5,000,000 rows and 53.6 MB to 1,668 bars, one per symbol per minute, in 53 KB. Open, high, low, close, volume, trade count and notional matched the reference in every one of the 1,668 bars.</p>
+<p>Two choices failed. They came from an earlier, naive version of the table, which the lab keeps for comparison. A column defined as <code>avg(avg_price)</code> was wrong in 1,574 bars, with errors of up to 0.91 price units, because an average of averages ignores how many trades each one represents. Store the sum and the count, or the notional and the volume, and divide at query time. The same version picked open and close with <code>argMin(open, ts)</code>. With dozens of trades per symbol in the same second, the timestamp does not identify a first trade, and the result disagreed with the reference in 501 bars for the open and 483 for the close. Adding a sequence number and ordering by it, as in the SQL above, brought both to zero differences. A real feed needs more care. Sequence numbers usually serve gap detection as well as ordering, are scoped to a channel or venue and reset by session, so <code>argMin</code> on them is valid only if the number increases within each symbol and minute. Cancels and corrections must be applied before the rollup, because a high or a low cannot be undone afterwards, and trade condition codes decide which prints may set the open, high, low and close.</p>
+<figure id="fig-rollup"><img src="img/rollup.jpg" alt="Rolling ticks into one minute bars: aggregates that survive repeated rollups and those that do not (lab experiment e4)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Rolling ticks into one minute bars: aggregates that survive repeated rollups and those that do not (lab experiment e4).</figcaption></figure>
+
+<p>By default, a part with some expired rows is rolled up as soon as possible and again after each timeout. Release 26.12 offers <code>ttl_group_by_only_fully_expired_parts</code>, which waits until the whole part has expired for the rule, the counterpart of <code>ttl_only_drop_parts</code> for aggregation <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-20">[20]</a>.</p>
+<p>A rollup keeps the physical order intact: the rule rewrites the time column to <code>min(ts)</code>, and the grouping expression is part of the sorting key, so parts stay correctly sorted. The harder problem is for queries that span both resolutions, because one row may now represent one trade or one minute of trades. Carry a <code>trades</code> count and a <code>resolution</code> column, or keep the raw and aggregated data in separate tables, so that a dashboard never averages the two by accident.</p>
+<h2 id="operating-ttl-changing-rules-watching-merges-stopping-them">Operating TTL: changing rules, watching merges, stopping them</h2>
+<p>Changing a TTL on a loaded table is where surprises become incidents. <code>ALTER TABLE ... MODIFY TTL</code> changes the definition, and with the default query setting <code>materialize_ttl_after_modify = 1</code> it also starts a mutation, a background rewrite of existing parts, that applies the new rule <a class="cite" href="#ref-21">[21]</a>. The lab altered a table of ten million rows in twelve monthly partitions in four ways.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Parts mutated</th>
+<th>Total part processing time</th>
+<th>Bytes of new parts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Default, nothing expires</td>
+<td>12</td>
+<td>11.5 s</td>
+<td>455 MB</td>
+</tr>
+<tr>
+<td><code>materialize_ttl_recalculate_only = 1</code></td>
+<td>12</td>
+<td>0.8 s</td>
+<td>455 MB, mostly reused</td>
+</tr>
+<tr>
+<td><code>materialize_ttl_after_modify = 0</code></td>
+<td>0</td>
+<td>0 s</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Default, half of the rows expire</td>
+<td>12</td>
+<td>6.4 s</td>
+<td>228 MB</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-modify"><img src="img/modify.jpg" alt="The cost of changing a TTL rule on a loaded table under four configurations (lab experiment e6)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> The cost of changing a TTL rule on a loaded table under four configurations (lab experiment e6).</figcaption></figure>
+
+<p>The default case rewrote every part even though no row expired. The <code>recalculate_only</code> table setting reads the TTL columns, updates the metadata and leaves the data in place, fourteen times faster in this test <a class="cite" href="#ref-21">[21]</a>; the size column counts the whole new part, including files carried over unchanged. Skipping materialization returns at once, but old parts then keep their old metadata until a later merge or an explicit <code>ALTER TABLE ... MATERIALIZE TTL</code> <a class="cite" href="#ref-19">[19]</a>. On a large table, plan a TTL change like any other mutation: estimate the bytes, watch <code>system.mutations</code> and avoid peak hours.</p>
+<p>Observability is straightforward once the right tables are known. <code>system.parts</code> shows the per part TTL bounds and the disk that holds each part. <code>system.part_log</code> records every merge with a <code>merge_reason</code> of <code>TTLDeleteMerge</code>, <code>TTLDropMerge</code>, <code>TTLGroupByMerge</code> or <code>TTLRecompressMerge</code>, and every move as <code>MovePart</code> <a class="cite" href="#ref-16">[16]</a><a class="cite" href="#ref-30">[30]</a>. Two queries cover most operational questions. The first looks at plain deletes, conditional deletes and rollups; column rules have their own bounds in <code>system.parts_columns</code>, and a rolled up part keeps appearing because its rows keep their old timestamps:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 16 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- Which parts hold rows that a table rule should already have acted on?</span>
+<span class="k">SELECT</span> <span class="k">table</span>, name, <span class="k">rows</span>, disk_name
+<span class="k">FROM</span> system.parts
+<span class="k">WHERE</span> active <span class="k">AND</span> arrayExists(t -&gt; t &gt; <span class="n">0</span> <span class="k">AND</span> t &lt; now(),
+      arrayConcat([delete_ttl_info_min], rows_where_ttl_info.min, group_by_ttl_info.min))
+<span class="k">ORDER</span> <span class="k">BY</span> <span class="k">table</span>, name;
+
+<span class="c">-- What did TTL cost in the last day?</span>
+<span class="k">SELECT</span> <span class="k">table</span>, merge_reason, count() <span class="k">AS</span> merges,
+       formatReadableSize(sum(read_bytes)) <span class="k">AS</span> read,
+       formatReadableSize(sum(size_in_bytes)) <span class="k">AS</span> written
+<span class="k">FROM</span> system.part_log
+<span class="k">WHERE</span> event_time &gt; now() - <span class="k">INTERVAL</span> <span class="n">1</span> <span class="k">DAY</span>
+  <span class="k">AND</span> event_type = <span class="s">'MergeParts'</span> <span class="k">AND</span> merge_reason <span class="k">LIKE</span> <span class="s">'TTL%'</span>
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="k">table</span>, merge_reason
+<span class="k">ORDER</span> <span class="k">BY</span> sum(size_in_bytes) <span class="k">DESC</span>;</code></pre></div>
+<p>To pause TTL work during an incident, <code>SYSTEM STOP TTL MERGES</code> followed by a table name halts it, and <code>SYSTEM START TTL MERGES</code> resumes it. In the lab, expired rows stayed in place while stopped and were removed seconds after TTL merges were started again. The stop is not persisted as a table property, so it is a short term brake and not a legal hold.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Resuming stopped TTL merges, restarting a server or changing a rule can each trigger a large amount of rewriting at once. Check the backlog with the first query above before resuming.</p></aside>
+<h3 id="a-checklist-for-the-morning-after">A checklist for the morning after</h3>
+<p>When expired data is still there, work through the causes in this order. First, look at the TTL bounds in <code>system.parts</code>, choosing the columns that match the kind of rule: if they are not what you expect, the rule or the time zone is wrong. Second, check whether the part is on a volume that does not merge. Third, look in <code>system.part_log</code> for recent TTL merges in that partition, since the four hour timeout may simply not have elapsed. Fourth, check whether <code>ttl_only_drop_parts</code> is on and the part still holds live rows. Fifth, look at the merge pool: a long queue of ordinary merges, the two merge limit or a stopped TTL merge will all delay the work. Finally, <code>OPTIMIZE TABLE ... PARTITION ... FINAL</code> forces the issue for one partition, at the price of rewriting it.</p>
+<p>On replicated tables, merges are assigned once and recorded in the replication log, and each replica executes them on its own copy of the data. By default a replicated table allows only one TTL merge in its replication queue at a time <a class="cite" href="#ref-21">[21]</a>. A replica that is behind will show expired rows that its peers have already removed, so compliance checks should query every replica rather than one.</p>
+<h2 id="when-ttl-is-the-wrong-tool">When TTL is the wrong tool</h2>
+<p>TTL is a background policy. Three situations call for something else. To remove a known time range now, <code>ALTER TABLE ... DROP PARTITION</code> is immediate from the point of view of queries, since the parts become inactive at once and their files are deleted shortly after <a class="cite" href="#ref-31">[31]</a>. To remove specific rows on request, such as an erasure request for one client, a lightweight <code>DELETE</code> hides them at once, although physical removal waits for later merges with no time guarantee, so it should not be reported as completed erasure <a class="cite" href="#ref-32">[32]</a>. To keep records that must not change, TTL is irrelevant: immutability comes from permissions, object locking, audit trails and copies outside the reach of the table owner.</p>
+<p>Retention in a database also covers only that database. Backups, replicas in other clusters, materialized views that copied the rows and downstream extracts keep their own copies. A materialized view does not inherit the TTL of its source, so aggregates need their own rules. A deletion policy that ignores these is incomplete on paper and in practice.</p>
+<p>Finally, TTL does not reduce cost when the workload cannot absorb the merges. On a table that receives constant updates across all time ranges, delete rules can consume a large share of merge capacity for very little space. Partition design and <code>ttl_only_drop_parts</code> usually solve this, and if they cannot, a scheduled <code>DROP PARTITION</code> is simpler and cheaper.</p>
+<h2 id="a-retention-design-for-market-data">A retention design for market data</h2>
+<p>The pieces combine into a pattern that suits an intraday market data store. The intervals below are placeholders: each firm must take them from its own legal and business requirements, per record class and jurisdiction.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Data class</th>
+<th>Table design</th>
+<th>Hot</th>
+<th>Warm</th>
+<th>Cold</th>
+<th>End of life</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Public or vendor market data, full depth</td>
+<td>daily partitions</td>
+<td>7 days</td>
+<td>90 days, recompressed</td>
+<td>object storage</td>
+<td>drop whole parts when licence and internal duties allow, for example after 1 year</td>
+</tr>
+<tr>
+<td>One minute bars</td>
+<td>separate table fed by a materialized view</td>
+<td>all</td>
+<td></td>
+<td></td>
+<td>long or no TTL</td>
+</tr>
+<tr>
+<td>The firm's own orders, executions and trades</td>
+<td>monthly partitions</td>
+<td>30 days</td>
+<td>1 year, recompressed</td>
+<td>object storage</td>
+<td>drop whole parts after the signed period, counted from the legal trigger date</td>
+</tr>
+<tr>
+<td>Diagnostic copies of raw messages</td>
+<td>column TTL</td>
+<td>30 days</td>
+<td></td>
+<td></td>
+<td>column removed</td>
+</tr>
+<tr>
+<td>Client personal data</td>
+<td>separate table, rule on a retention start date</td>
+<td></td>
+<td></td>
+<td></td>
+<td>TTL plus on demand delete</td>
+</tr>
+</tbody>
+</table></div>
+<p>Recompression in this design happens on the warm volume, before the move, because the cold volume does not merge. Three rules keep it healthy. Keep records with different retention periods in different tables, so that one long obligation does not force everything to stay. Align partitions with the TTL unit and enable <code>ttl_only_drop_parts</code> on tables that only delete. Keep aggregated history in its own table when the raw data must also be retained, because a <code>GROUP BY</code> TTL destroys the detail it summarizes. A rollup in place belongs only to data that no record keeping, best execution, surveillance or licence duty needs at full resolution, and it has to run while the parts are still on a volume that merges. The bars in this design cover trades; quotes need their own bid and ask aggregation.</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="Choosing between TTL, partition operations, deletes and controls outside the database." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Choosing between TTL, partition operations, deletes and controls outside the database.</figcaption></figure>
+
+<p>Before enabling a rule in production, run it against a copy of real data and record four numbers: bytes written by TTL merges per day, the largest age of an expired but readable row, query latency on recompressed partitions and the time a <code>MODIFY TTL</code> takes. The lab kit that accompanies this article shows how these can be measured on synthetic data, per experiment; adapt its table definitions and queries to run them on a sample of your own <a class="cite" href="#ref-33">[33]</a>. For the wider engine, see the earlier xCoreng deep dive on ClickHouse <a class="cite" href="#ref-34">[34]</a>; for the fundamentals of compaction and storage engines, Kleppmann and Riccomini remain a good general reference <a class="cite" href="#ref-35">[35]</a>.</p>
+<p>TTL rewards teams that treat it as a data pipeline with its own capacity, latency and failure modes. A one line rule that nobody observes will mostly work. The difficulty appears when someone asks why an expired record could still be read, and the team finds that the cause was a four hour default it had never examined.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is for information only. It is not legal, regulatory, procurement, security or investment advice. Retention periods and regulatory texts are summarised as read in December 2026 and change; readers should consult the primary sources and their own advisers before setting any rule. Laboratory figures come from Docker containers running ClickHouse 26.12.9.19 on one virtual machine with 4 vCPU, with synthetic data and an S3 compatible emulator; they illustrate behaviour and are not a benchmark of ClickHouse or of any other product. ClickHouse Cloud was not tested. ClickHouse is a registered trademark of ClickHouse, Inc.; xCoreng Technologies is not affiliated with it.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with 30 years of experience in software engineering, trading and financial technology, data engineering and low-latency systems. The work of Alexandre at xCoreng concentrates on analytical data platforms, market data infrastructure and the architecture decisions that connect them to business outcomes.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">12 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>TTL</strong>: time to live, a rule that acts on data once a time expression has passed.</p><p><strong>Part</strong>: an immutable directory holding a sorted slice of a table, created by an insert or a merge.</p><p><strong>Merge</strong>: background work that combines or rewrites parts and applies TTL rules.</p><p><strong>Partition</strong>: a group of parts managed together, often by day or month.</p><p><strong>Mutation</strong>: a background rewrite of existing parts, started by commands such as MODIFY TTL.</p><p><strong>Write amplification</strong>: bytes written by the server for each byte that was inserted.</p><p><strong>Storage policy</strong>: an ordered set of volumes and disks that a table can use.</p><p><strong>Volume</strong>: a group of disks inside a storage policy, such as hot, warm or cold.</p><p><strong>Codec</strong>: the compression method applied to a column.</p><p><strong>Rollup</strong>: replacing detailed rows with aggregates, for example trades with one minute bars.</p><p><strong>Legal hold</strong>: an instruction to preserve records that would otherwise be deleted.</p><p><strong>VWAP</strong>: volume weighted average price.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">35 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>ClickHouse documentation, MergeTree table engine: TTL for columns and tables, multiple volumes. <a href="https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/mergetree</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>17 CFR 240.17a-4, Records to be preserved by certain exchange members, brokers and dealers. <a href="https://www.law.cornell.edu/cfr/text/17/240.17a-4" rel="noopener">https://www.law.cornell.edu/cfr/text/17/240.17a-4</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>FINRA Rule 4511, General Requirements (books and records). <a href="https://www.finra.org/rules-guidance/rulebooks/finra-rules/4511" rel="noopener">https://www.finra.org/rules-guidance/rulebooks/finra-rules/4511</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>US Securities and Exchange Commission, Amendments to Electronic Recordkeeping Requirements for Broker-Dealers, 2022. <a href="https://www.sec.gov/investment/amendments-electronic-recordkeeping-requirements-broker-dealers" rel="noopener">https://www.sec.gov/investment/amendments-electronic-recordkeeping-requirements-broker-dealers</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>ESMA Interactive Single Rulebook, MiFIR Article 25, Obligation to maintain records. <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Directive 2014/65/EU (MiFID II), Article 16(6) and 16(7), EU-origin text. <a href="https://www.legislation.gov.uk/eudr/2014/65/article/16/data.htm" rel="noopener">https://www.legislation.gov.uk/eudr/2014/65/article/16/data.htm</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Financial Conduct Authority, Handbook instrument FCA 2017/39, SYSC 10A.1.14R. <a href="https://api-handbook.fca.org.uk/files/instrument/2017/FCA_2017_39.pdf" rel="noopener">https://api-handbook.fca.org.uk/files/instrument/2017/FCA_2017_39.pdf</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Monetary Authority of Singapore, FAQs on licensing and business conduct (other than fund management companies), December 2025. <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/faqs/cmi/faqs-on-securities-and-futures-licensing-and-conduct-of-business-regulations/faqs-on-licensing-and-business-conduct-other-than-for-fund-management-companies-11-dec-2025.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/faqs/cmi/faqs-on-securities-and-futures-licensing-and-conduct-of-business-regulations/faqs-on-licensing-and-business-conduct-other-than-for-fund-management-companies-11-dec-2025.pdf</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Securities and Futures (Keeping of Records) Rules (Hong Kong, Cap. 571O), L.N. 210 of 2002, as gazetted. <a href="https://www.legco.gov.hk/yr02-03/english/subleg/negative/ln210-e.pdf" rel="noopener">https://www.legco.gov.hk/yr02-03/english/subleg/negative/ln210-e.pdf</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Comissão de Valores Mobiliários (Brazil), Resolução CVM 35, consolidated text, Article 48. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Regulation (EU) 2016/679 (GDPR), Articles 5 and 17. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX:02016R0679-20160504" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX:02016R0679-20160504</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Brazil, Lei 13.709/2018 (LGPD), Articles 15 and 16. <a href="https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" rel="noopener">https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>P. O'Neil, E. Cheng, D. Gawlick, E. O'Neil, The log-structured merge-tree (LSM-tree), Acta Informatica 33, 1996. <a href="https://dsf.berkeley.edu/cs286/papers/lsm-acta1996.pdf" rel="noopener">https://dsf.berkeley.edu/cs286/papers/lsm-acta1996.pdf</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>R. Schulze et al., ClickHouse: Lightning Fast Analytics for Everyone, PVLDB 17(12), 2024. <a href="https://vldb.org/pvldb/vol17/p3731-schulze.pdf" rel="noopener">https://vldb.org/pvldb/vol17/p3731-schulze.pdf</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>ClickHouse source, release 26.12.9.19: MergeTreeDataPartTTLInfo.cpp. <a href="https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/MergeTreeDataPartTTLInfo.cpp" rel="noopener">https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/MergeTreeDataPartTTLInfo.cpp</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>ClickHouse documentation, system.parts. <a href="https://clickhouse.com/docs/reference/system-tables/parts" rel="noopener">https://clickhouse.com/docs/reference/system-tables/parts</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>ClickHouse source, release 26.12.9.19: TTLDeleteAlgorithm.cpp. <a href="https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Processors/TTL/TTLDeleteAlgorithm.cpp" rel="noopener">https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Processors/TTL/TTLDeleteAlgorithm.cpp</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>ClickHouse source, release 26.12.9.19: TTLDescription.cpp. <a href="https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/TTLDescription.cpp" rel="noopener">https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/TTLDescription.cpp</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>ClickHouse knowledge base, When are TTL rules applied. <a href="https://clickhouse.com/docs/resources/support-center/knowledge-base/data-management/when-is-ttl-applied" rel="noopener">https://clickhouse.com/docs/resources/support-center/knowledge-base/data-management/when-is-ttl-applied</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>ClickHouse source, release 26.12.9.19: MergeSelectorApplier.cpp. <a href="https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/Compaction/MergeSelectorApplier.cpp" rel="noopener">https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/Compaction/MergeSelectorApplier.cpp</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>ClickHouse source, release 26.12.9.19: MergeTreeSettings.cpp. <a href="https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/MergeTreeSettings.cpp" rel="noopener">https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/MergeTreeSettings.cpp</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>D. Golotiuk, Using TTL to manage data lifecycles in ClickHouse, ClickHouse blog, 31 January 2023. <a href="https://clickhouse.com/blog/using-ttl-to-manage-data-lifecycles-in-clickhouse" rel="noopener">https://clickhouse.com/blog/using-ttl-to-manage-data-lifecycles-in-clickhouse</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>ClickHouse source, release 26.12.9.19: TTLMergeSelector.cpp. <a href="https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/Compaction/MergeSelectors/TTLMergeSelector.cpp" rel="noopener">https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/Compaction/MergeSelectors/TTLMergeSelector.cpp</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>ClickHouse pull request 97332, Allow vertical merge with TTL. <a href="https://github.com/ClickHouse/ClickHouse/pull/97332" rel="noopener">https://github.com/ClickHouse/ClickHouse/pull/97332</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>ClickHouse changelog 2026, release 26.9. <a href="https://clickhouse.com/docs/resources/changelogs/oss/2026" rel="noopener">https://clickhouse.com/docs/resources/changelogs/oss/2026</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>ClickHouse documentation, MergeTree settings. <a href="https://clickhouse.com/docs/reference/settings/merge-tree-settings/other" rel="noopener">https://clickhouse.com/docs/reference/settings/merge-tree-settings/other</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>ClickHouse documentation, Manage data with TTL. <a href="https://clickhouse.com/docs/guides/developer/ttl" rel="noopener">https://clickhouse.com/docs/guides/developer/ttl</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>ClickHouse documentation, Choosing a partitioning key. <a href="https://clickhouse.com/docs/concepts/best-practices/partitioning-keys" rel="noopener">https://clickhouse.com/docs/concepts/best-practices/partitioning-keys</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>ClickHouse source, release 26.12.9.19: MergeTreePartsMover.cpp. <a href="https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/MergeTreePartsMover.cpp" rel="noopener">https://github.com/ClickHouse/ClickHouse/blob/v26.12.9.19-stable/src/Storages/MergeTree/MergeTreePartsMover.cpp</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>ClickHouse documentation, system.part_log. <a href="https://clickhouse.com/docs/operations/system-tables/part_log" rel="noopener">https://clickhouse.com/docs/operations/system-tables/part_log</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>ClickHouse documentation, ALTER TABLE ... PARTITION. <a href="https://clickhouse.com/docs/reference/statements/alter/partition" rel="noopener">https://clickhouse.com/docs/reference/statements/alter/partition</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>ClickHouse documentation, Lightweight DELETE. <a href="https://clickhouse.com/docs/guides/developer/lightweight-delete" rel="noopener">https://clickhouse.com/docs/guides/developer/lightweight-delete</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>xCoreng Technologies, TTL lab kit: Docker Compose, experiments and raw results (download from this page). <a href="https://xcoreng.com/blog/articles/61cb0a1f-c52f-4041-b29d-14f4c9bf3573/clickhouse-ttl/clickhouse-ttl-lab.zip" rel="noopener">https://xcoreng.com/blog/articles/61cb0a1f-c52f-4041-b29d-14f4c9bf3573/clickhouse-ttl/clickhouse-ttl-lab.zip</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>xCoreng Technologies, ClickHouse deep dive. <a href="https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/" rel="noopener">https://xcoreng.com/blog/articles/a882c02f-8d42-4703-b396-1ce466aa2dd3/clickhouse-deep-dive/</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>M. Kleppmann and C. Riccomini, Designing Data-Intensive Applications, 2nd edition, O'Reilly, 2026. <a href="https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html" rel="noopener">https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>ClickHouse TTL · figures and lab by xCoreng Technologies. Lab numbers come from one small machine; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
