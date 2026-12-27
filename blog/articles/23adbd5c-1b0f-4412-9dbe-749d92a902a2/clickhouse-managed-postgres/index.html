@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Transaction, Two Engines: Inside ClickHouse Managed Postgres</title>
+<meta name="description" content="ClickHouse Managed Postgres for developers and architects: NVMe durability, high availability and commit semantics, change data capture to ClickHouse, cost and regulated trading workloads, with a reproducible local lab.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="ClickHouse Managed Postgres for developers and architects: NVMe durability, high availability and commit semantics, change data capture to ClickHouse, cost and regulated trading workloads, with a reproducible local lab. Includes 11 figures, 5 code listings (Shell, Python, SQL), 5 tables, a downloadable Docker lab with measured results, a Python change-data-capture consumer, a cloud cost example, a decision guide and 72 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/23adbd5c-1b0f-4412-9dbe-749d92a902a2/clickhouse-managed-postgres/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="One Transaction, Two Engines: Inside ClickHouse Managed Postgres">
+<meta property="og:description" content="ClickHouse Managed Postgres for developers and architects: NVMe durability, high availability and commit semantics, change data capture to ClickHouse, cost and regulated trading workloads, with a reproducible local lab.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/23adbd5c-1b0f-4412-9dbe-749d92a902a2/clickhouse-managed-postgres/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/23adbd5c-1b0f-4412-9dbe-749d92a902a2/clickhouse-managed-postgres/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/23adbd5c-1b0f-4412-9dbe-749d92a902a2/clickhouse-managed-postgres/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="One Transaction, Two Engines: Inside ClickHouse Managed Postgres">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="One Transaction, Two Engines: Inside ClickHouse Managed Postgres">
+<meta name="twitter:description" content="ClickHouse Managed Postgres for developers and architects: NVMe durability, high availability and commit semantics, change data capture to ClickHouse, cost and regulated trading workloads, with a reproducible local lab.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/23adbd5c-1b0f-4412-9dbe-749d92a902a2/clickhouse-managed-postgres/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+@media print{footer{display:none!important}td code{white-space:normal}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of a PostgreSQL database cylinder sending a stream of changes to stacks of ClickHouse columns, beside the title One Transaction, Two Engines: Inside ClickHouse Managed Postgres, and four panels with results from the lab" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>One Transaction, Two Engines<span class="sub">Inside ClickHouse Managed Postgres</span></h1>
+      <p>How a Postgres service on local NVMe disks commits a transaction, sends it to a column store and survives failure, what that costs in consistency, latency and money, and which parts of it a team still has to own.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 36 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-why-two-engines">Two engines</a><a href="#2-the-service">Service</a><a href="#3-nvme-and-where-durability-comes-from">Durability</a><a href="#4-high-availability-and-what-a-commit-promises">Commit</a><a href="#5-connections-and-security">Security</a><a href="#6-getting-changes-into-clickhouse">CDC</a><a href="#7-asking-questions-of-both-engines">Queries</a><a href="#8-operating-and-migrating">Operations</a><a href="#9-cost">Cost</a><a href="#10-trading-and-regulated-workloads">Regulated</a><a href="#11-where-it-fits-and-where-it-does-not">Fit</a></div></nav>
+<main>
+<article>
+<p class="lead">An order is accepted in one database and analysed in another. Between the two there is a log, a consumer and a delay, and no transaction that covers both. ClickHouse Managed Postgres packages that arrangement as a service: PostgreSQL on local NVMe disks, change data capture into ClickHouse, and an extension that lets Postgres query the column store. We explain how the pieces work and measure the underlying mechanisms in a small local lab, keeping what was read in documentation apart from what was observed.</p>
+<h2 id="1-why-two-engines">1. Why two engines</h2>
+<p>Consider what a trading application does when an order arrives. It has to check the available cash of an account, reserve part of it, record the order and tell the caller that this happened. The work is narrow and unforgiving: it touches a handful of rows, it must be correct at the last committed write, and a failure in the middle must leave no trace. The same application also has to total the traded volume by symbol, rebuild one-minute price bars and find the accounts whose behaviour changed this week. That second kind of work is wide and tolerant of small delays. It reads millions of rows, needs few of their columns, and an answer that is one second old is usually good enough.</p>
+<p>The database literature has argued for a long time that these two shapes of work pull a storage engine in opposite directions. In 2005, Stonebraker and Çetintemel wrote that a single general-purpose design could no longer serve every market, and used a financial data feed as one of the examples where a specialised engine was far ahead <a class="cite" href="#ref-1">[1]</a>. A row store keeps all the columns of a record together and uses B-tree indexes, which suits the first kind of work. A column store keeps each column together, compresses it well and scans it quickly, which suits the second. The second edition of Designing Data-Intensive Applications opens with the same distinction between operational and analytical systems <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>Engineers have tried to merge the two in one product, usually under the name hybrid transactional and analytical processing. A 2024 survey of these systems describes four architectures and a common tension between them: the more the analytical work is isolated from the transactional work, the older the data it reads tends to be <a class="cite" href="#ref-3">[3]</a>. ClickHouse Managed Postgres takes the isolated route. The transactional database is PostgreSQL, the analytical database is ClickHouse, and a replication pipeline connects them <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>One consequence of that choice has to be stated before any benchmark: <strong>no transaction spans both databases.</strong> A commit in Postgres does not wait for ClickHouse, and a query in ClickHouse can be behind Postgres by a fraction of a second or by many seconds. The vendor documentation says this directly: replication is asynchronous and analytics can lag behind committed changes <a class="cite" href="#ref-4">[4]</a>. The phrase "one transaction, two engines" in the title refers to one business event that travels through both, not to an atomic operation across them.</p>
+<p>Some designs cannot accept that gap. A pre-trade risk check that decides whether an order may leave the building must read the state that the previous order changed. Such a check belongs on the transactional side. A dashboard that shows exposure by desk can run a second behind. The architect has to draw that line explicitly, query by query, because the alternative is to discover it during an incident.</p>
+<figure id="fig-two-engines"><img src="img/two-engines.jpg" alt="One business event, two engines: PostgreSQL commits the transaction, change data capture carries it to ClickHouse, and no transaction spans both." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> One business event, two engines: PostgreSQL commits the transaction, change data capture carries it to ClickHouse, and no transaction spans both <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-5">[5]</a>.</figcaption></figure>
+
+<p>From here we follow the business event from the client to the column store. Sections 2 to 5 describe the service and its transactional guarantees. Section 6 covers change data capture, the part most likely to surprise a team. Sections 7 to 10 deal with queries, operations, cost and regulated use, and section 11 says where the combination fits.</p>
+<p>All measurements marked as ours come from Docker containers running PostgreSQL 18 and ClickHouse 26.12 on one virtual machine with 4 vCPU and 15 GiB of RAM. The managed service itself was not run or measured, and neither were its ClickPipes connector, its WalShadow engine or the pg_clickhouse extension. The lab reproduces some of the underlying mechanisms (streaming replication, logical decoding and ReplacingMergeTree). It does not reproduce physical WAL capture or query pushdown, and on a shared virtual disk it says nothing about NVMe performance. <a href="managed-postgres-lab.zip">The lab kit</a> contains every script.</p>
+<h2 id="2-the-service">2. The service</h2>
+<p>ClickHouse announced the general availability of Managed Postgres on AWS on 9 November 2026 <a class="cite" href="#ref-5">[5]</a>. The same day it announced the acquisition of Xata, a company known for Postgres branching. On Google Cloud the service is in private preview, and the announcement promises general availability there soon without naming a date <a class="cite" href="#ref-5">[5]</a>. Readers who find the word beta in older pages or articles are reading material from before that date: the service entered private preview in January 2026 <a class="cite" href="#ref-6">[6]</a> and public beta in May 2026 <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>The service is built with Ubicloud, an open-source cloud control plane company, and on AWS it runs on EC2 machines with local NVMe disks inside accounts that ClickHouse owns <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-8">[8]</a>. The customer sees a Postgres endpoint, a console, an API and a Terraform resource, not the machines. PostgreSQL itself is the community database. The documentation lists 95 extensions, among them PostGIS, pgvector, pg_cron, pg_partman, pgaudit and pg_stat_statements <a class="cite" href="#ref-9">[9]</a>, and grants a superuser role <a class="cite" href="#ref-10">[10]</a>. The API accepts major versions 17, 18 and 19 <a class="cite" href="#ref-11">[11]</a>, and ClickHouse offered PostgreSQL 19 on the day of its release in November 2026 <a class="cite" href="#ref-12">[12]</a>.</p>
+<h3 id="21-sizes-and-tiers">2.1 Sizes and tiers</h3>
+<p>Capacity is bought as a whole machine. The catalogue has more than 50 configurations, from 1 vCPU with 8 GB of RAM and 59 GB of NVMe up to 96 vCPU with 768 GB of RAM and 60 TB, in memory-optimised, storage-optimised and CPU-optimised families <a class="cite" href="#ref-13">[13]</a>. Disk size is therefore tied to the machine type, which differs from services where storage is a separate slider. Not every instance type is available in every region, and the pricing page does not publish a region list <a class="cite" href="#ref-13">[13]</a>. At the time of writing we found no official page that states whether the service runs in a South American region, so teams in Brazil should check the region selector in the console before planning latency around it.</p>
+<p>What separates the three tiers is mostly operations, not the engine. Basic is limited to 8 GB of RAM and 118 GB of NVMe, with 7 days of backups and support answered within one business day. Scale adds the larger machines, read replicas, scheduled upgrades, private networking and a one-hour response for the most severe incidents at any time of day. Enterprise shortens that response to 30 minutes and adds private regions and custom extensions <a class="cite" href="#ref-13">[13]</a>.</p>
+<h3 id="22-what-is-delivered-and-what-is-announced">2.2 What is delivered and what is announced</h3>
+<p>A managed service page tends to mix shipped features with plans. Delivered today are high availability with up to two standbys, automated backups with point-in-time recovery, connection pooling, read replicas, private networking, metrics and query insights, and replication into ClickHouse through ClickPipes <a class="cite" href="#ref-5">[5]</a>. Still in private preview are the WalShadow replication engine <a class="cite" href="#ref-14">[14]</a> and the Google Cloud offering <a class="cite" href="#ref-15">[15]</a>. The roadmap holds instant database branches and clones, automatic idling and scale-to-zero, which depend on the Xata storage technology and on an agent tier that does not exist yet <a class="cite" href="#ref-5">[5]</a>. The earlier beta announcement and the tier table use the word branching <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-13">[13]</a>; what a customer can do today is restore a backup into a new instance, which is not the same as a copy-on-write branch that appears in seconds. Xata's own three-second branches are a Xata product feature, not yet a Managed Postgres feature <a class="cite" href="#ref-16">[16]</a>.</p>
+<h2 id="3-nvme-and-where-durability-comes-from">3. NVMe and where durability comes from</h2>
+<p>Unless the application chooses otherwise, a Postgres commit reaches durable storage before the server reports success. The write-ahead log (WAL) is appended and flushed, and the data pages are written later by the background writer and at checkpoints. A transactional workload that does not fit in memory therefore spends much of its time waiting for two things: the log flush, and random reads of pages that are not cached. Both are problems of storage latency.</p>
+<p>On most managed databases the disk is a network volume. ClickHouse attaches NVMe drives to the same server as the compute, and states that this can be up to 10x faster for workloads bound by disk <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-5">[5]</a>. That figure is a vendor claim. It applies to the workloads where the disk is the constraint, and it should not be read as a general speed factor: a workload that fits in memory and runs short transactions depends far more on CPU and lock contention.</p>
+<figure id="fig-nvme"><img src="img/nvme.jpg" alt="Where durability comes from when the disk is local: standbys in other zones and WAL archived to object storage." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Where durability comes from when the disk is local: standbys in other zones and WAL archived to object storage <a class="cite" href="#ref-17">[17]</a><a class="cite" href="#ref-18">[18]</a>.</figcaption></figure>
+
+<h3 id="31-the-price-of-a-local-disk">3.1 The price of a local disk</h3>
+<p>One property of a local NVMe drive reshapes the whole durability design. On EC2, data on an instance store volume survives a reboot, but it is lost when the instance is stopped, terminated, resized to another type, retired or affected by a disk failure <a class="cite" href="#ref-17">[17]</a>. A local disk can never be the only copy of a database that matters.</p>
+<p>Durability therefore has to come from elsewhere: from standby servers in other availability zones, described in section 4, and from continuous backup to object storage. The documentation describes a daily full backup, WAL archived every 60 seconds or every 16 MB, whichever comes first, a retention of 7 days that support can extend, and point-in-time recovery that creates a new instance <a class="cite" href="#ref-18">[18]</a>. The open-source tool WAL-G performs the archiving <a class="cite" href="#ref-6">[6]</a>.</p>
+<p>Those numbers imply a limit, and the time to compute it is before an incident. Suppose a primary and every standby were lost at once, for example through a fault that affects the whole cluster. The most recent transactions that had not yet reached object storage would be gone, and the archiving rule suggests a window of the order of one minute. This is an inference from the documented schedule; the documentation does not state a recovery point objective.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>A backup that was never restored is a hope, not a control. Restore into a new instance on a schedule, measure how long it takes, and record the result. The service restores to a new instance, so the exercise also tests how the application is re-pointed.</p></aside>
+<h2 id="4-high-availability-and-what-a-commit-promises">4. High availability and what a commit promises</h2>
+<p>High availability is chosen as a number of standby servers, each the same size as the primary and fed by streaming replication. The documentation describes these layouts <a class="cite" href="#ref-19">[19]</a>. With no standby, recovery after a failure may need manual action. With one standby, replication is asynchronous by default: the primary acknowledges the commit without waiting, so a failure can lose the most recent transactions that the standby had not received. The same page also lists a synchronous option with one standby, marked as preview, in which the primary waits for either the standby or a lightweight WAL listener before it confirms the write. With two standbys, replication is synchronous with a quorum: the primary waits until at least one of the two has confirmed <a class="cite" href="#ref-19">[19]</a><a class="cite" href="#ref-20">[20]</a>.</p>
+<p>In practical terms, among the generally available layouts, two standbys is the one that promises an acknowledged commit exists on a second machine. A single asynchronous standby buys faster recovery, not zero data loss. The API and the Terraform resource expose the choice as a replication mode, and the API accepts synchronous mode with one standby <a class="cite" href="#ref-11">[11]</a><a class="cite" href="#ref-21">[21]</a>. A team that considers that option should confirm its status and what the second acknowledgement path stores.</p>
+<p>The standbys do not serve reads. Read replicas are a separate feature: they replay WAL that is shipped to object storage, so their lag is normally a few seconds when the database is busy and can reach about 60 seconds when it is quiet, and they have their own endpoint <a class="cite" href="#ref-22">[22]</a>. Read replicas therefore suit reporting, not a read that must see the caller's own write.</p>
+<h3 id="41-what-postgresql-itself-guarantees">4.1 What PostgreSQL itself guarantees</h3>
+<p>Because the service is PostgreSQL, its server settings define what "committed" means. The <code>synchronous_commit</code> parameter chooses how far a commit waits, and <code>synchronous_standby_names</code> chooses which standbys count, including a quorum expression such as <code>ANY 1 (s1, s2)</code> <a class="cite" href="#ref-23">[23]</a><a class="cite" href="#ref-24">[24]</a>. The manual is explicit about the cost: in synchronous replication the minimum wait is one round trip to the standby, and the locks taken by the transaction stay held during the wait <a class="cite" href="#ref-23">[23]</a>. With standbys in other availability zones that round trip is normally a small number of milliseconds, and for a hot row, such as a single account balance, it limits how many transactions per second can pass through that row.</p>
+<p>The word quorum should not be read as consensus in the sense of the Raft algorithm <a class="cite" href="#ref-25">[25]</a>. Postgres quorum commit decides when to acknowledge; electing a new primary and fencing the old one is the job of the management layer around it.</p>
+<h3 id="42-what-we-measured">4.2 What we measured</h3>
+<p>The lab ran a primary and two physical standbys on one machine, and one short transaction: update the cash balance of a random account among 10,000 and insert an order. The load was 32 concurrent clients for 30 seconds, three runs for each configuration, and the table shows medians.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Configuration</th>
+<th>Transactions per second</th>
+<th>Mean latency (ms)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Asynchronous standbys, commit waits for local flush</td>
+<td>15,370</td>
+<td>2.08</td>
+</tr>
+<tr>
+<td>Synchronous commit switched off</td>
+<td>29,538</td>
+<td>1.08</td>
+</tr>
+<tr>
+<td>Quorum <code>ANY 1 (s1, s2)</code></td>
+<td>14,286</td>
+<td>2.24</td>
+</tr>
+<tr>
+<td>Both standbys must flush (<code>FIRST 2</code>)</td>
+<td>13,246</td>
+<td>2.42</td>
+</tr>
+<tr>
+<td>Quorum with <code>remote_apply</code></td>
+<td>13,969</td>
+<td>2.29</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-durability"><img src="img/durability.jpg" alt="Throughput of the order transaction under five commit configurations in the lab; standbys shared one host, so network latency is absent." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Throughput of the order transaction under five commit configurations in the lab; standbys shared one host, so network latency is absent.</figcaption></figure>
+
+<p>The largest effect came from switching synchronous commit off. Throughput almost doubled because the client no longer waits for any flush, which also means that a crash can discard transactions the application believes are done. The price of replication was more modest: moving from asynchronous standbys to quorum commit cost about 7 percent of throughput, and requiring both standbys cost about 14 percent. These percentages should not be carried to a real deployment in either direction: all servers and the load generator shared four CPUs and one disk, the network round trip was almost zero, and we did not measure a primary without standbys. The vendor reports a larger penalty on its own hardware: with two synchronous standbys, a 16 vCPU instance kept 79 percent of the throughput of a single node in a pgbench test, with the 99th percentile rising from 13.20 ms to 33.49 ms <a class="cite" href="#ref-26">[26]</a>.</p>
+<p>Then there is <code>remote_apply</code>, with which the standby does not only store the WAL but also replays it before the commit returns, so a query on that standby sees the row. The other levels promise durability, not visibility <a class="cite" href="#ref-23">[23]</a><a class="cite" href="#ref-24">[24]</a>. Managed standbys serve no reads, so the setting matters for visibility only in self-managed or read-serving layouts, and its cost in our run was close to that of the plain quorum. The managed service does not document which of these levels it uses behind its standbys beyond the description of synchronous and asynchronous modes <a class="cite" href="#ref-19">[19]</a>, so a team with a strict definition of commit should ask for the exact values.</p>
+<p>We kept the measured transaction deliberately small, because this is the shape that stresses commit latency: two statements, one of them on a row that other clients also update. It performs no funds or limit check. A production version would at least make the update conditional (<code>WHERE account_id = :acc AND cash &gt;= amount</code>) and reject the order when no row is updated.</p>
+<div class="code" role="group" aria-label="src/order_tx.sql listing"><div class="codebar"><span class="cl"><b>src/order_tx.sql</b><span class="cf"> · the measured order transaction (pgbench script, excerpt)</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy src/order_tx.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- src/order_tx.sql: the measured order transaction (pgbench script, excerpt)</span>
+BEGIN;
+UPDATE accounts SET cash = cash - (:qty::int * :px::int / <span class="n">100.0</span>) <span class="k">WHERE</span> account_id = :acc;
+<span class="k">INSERT</span> <span class="k">INTO</span> orders(account_id,symbol,side,qty,price)
+<span class="k">VALUES</span> (:acc, (ARRAY[<span class="s">'PETR4'</span>,<span class="s">'VALE3'</span>,<span class="s">'ITUB4'</span>,<span class="s">'BBDC4'</span>,<span class="s">'AAPL'</span>,<span class="s">'NVDA'</span>,<span class="s">'SAP'</span>,<span class="s">'7203'</span>])[:sym],
+        <span class="s">'B'</span>, :qty::int, :px::int / <span class="n">100.0</span>);
+<span class="k">END</span>;</code></pre></div>
+<h3 id="43-a-timeout-is-not-a-rollback">4.3 A timeout is not a rollback</h3>
+<p>The lab also froze the standbys with <code>docker pause</code> and killed the primary. With one standby paused, a quorum of one out of two let 1,000 inserted rows be acknowledged. With both standbys paused, the next insert did not return: after eight seconds the client was still waiting, and the server showed the backend in the <code>SyncRep</code> wait event. No acknowledgement was sent for that row, number 1001.</p>
+<p>The primary was then killed and the standbys were resumed. Both had received the same WAL position, and after promoting one of them the table held 1,001 rows. The row that the client never heard about was present on the new primary. The method explains it: a paused container has frozen processes, but its kernel keeps the connection open and buffers the incoming WAL, so the bytes were waiting when the standbys resumed. With a network partition or a crashed standby, the row would instead be missing after failover. Either outcome is possible, and that is the point: without an acknowledgement the client cannot know.</p>
+<figure id="fig-unknown"><img src="img/unknown.jpg" alt="A commit that was never acknowledged can still appear after failover." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> A commit that was never acknowledged can still appear after failover.</figcaption></figure>
+
+<p>This is standard database behaviour, and in our view it matters more than any throughput figure. When a commit times out or the connection drops, the client does not know the outcome. Retrying blindly can create a second order; assuming failure can leave a live order that nobody tracks. The remedy is an idempotency key: a value chosen by the client, stored with the order under a unique constraint, so that a retry either inserts once or returns the existing row. Gray and Reuter treat this class of problem at length in their reference work on transaction processing <a class="cite" href="#ref-27">[27]</a>.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Give every order a client-generated identifier with a unique constraint, and after any ambiguous failure retry with the same identifier (<code>INSERT ... ON CONFLICT DO NOTHING</code>, then read). Apply the balance change only if that insert created a row: insert first with <code>RETURNING</code>, and skip the <code>UPDATE</code> when nothing is returned. Otherwise a retry skips the order and still debits the account. A query that finds nothing is not proof that nothing was committed. Do not rely on <code>statement_timeout</code>, which does not cover the commit wait. Use a client-side deadline, and if the driver cancels and the server answers with the warning that synchronous replication was cancelled, treat the transaction as committed locally and not yet safe.</p></aside>
+<p>The same uncertainty exists on the far side of the database. An application can fail after the commit and before the order reaches the venue, or after sending and before the reply is recorded. Record the intention to send in the same transaction (an outbox row), use a unique client order identifier toward the venue, and reconcile with the execution reports or drop copy before resending.</p>
+<h2 id="5-connections-and-security">5. Connections and security</h2>
+<p>The service exposes two ports. Port 5432 connects directly to Postgres, and port 6432 goes through PgBouncer, a connection pooler <a class="cite" href="#ref-28">[28]</a>. Each Postgres connection is an operating system process with its own memory, so applications with many short-lived clients benefit from pooling. PgBouncer runs in transaction mode: a server connection is lent to a client for one transaction and then returned <a class="cite" href="#ref-28">[28]</a>. This gives high reuse and removes anything that depends on a session: <code>SET</code> for the session, session-level advisory locks, <code>LISTEN</code>, and SQL-level <code>PREPARE</code> do not behave as they would on a direct connection. Protocol-level prepared statements work in many cases, although the vendor's .NET guide reports intermittent errors with one common driver unless a specific option is set, and recommends the direct port <a class="cite" href="#ref-29">[29]</a>. Change data capture does not work through the pooler at all and must use the direct endpoint <a class="cite" href="#ref-30">[30]</a>. The documentation we read does not publish connection limits or pool sizes, so these should be checked for the chosen instance.</p>
+<p>The security defaults are reasonable. TLS is required with a minimum of version 1.3, and data is encrypted at rest on the NVMe disks and in the backup storage <a class="cite" href="#ref-31">[31]</a>. Two decisions are left to the customer. The first is certificate verification, because by default a client does not check the server certificate. Using <code>sslmode=verify-full</code> with the per-instance certificate authority closes the gap against an attacker who can redirect traffic <a class="cite" href="#ref-28">[28]</a><a class="cite" href="#ref-31">[31]</a>. The second is network exposure: access can be restricted with an IP allow-list, which covers IPv4 only, or placed on private connectivity: AWS PrivateLink is self-service, and Google Private Service Connect is arranged through support <a class="cite" href="#ref-31">[31]</a>. Single sign-on through SAML is available, and more granular role-based access in the console is described as planned in the FAQ <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>The documentation we read does not list compliance certifications specific to Managed Postgres, and does not mention customer-managed encryption keys. Both are common requirements in financial institutions and should be raised in procurement, in writing.</p>
+<div class="code" role="group" aria-label="connect.sh listing"><div class="codebar"><span class="cl"><b>connect.sh</b><span class="cf"> · verify the server identity, use the direct port for replication</span></span><span class="cr"><i>Shell</i><button type="button" class="copy" aria-label="Copy connect.sh code">Copy</button></span></div><pre tabindex="0"><code class="language-bash"><span class="c"># connect.sh: verify the server identity, use the direct port for replication</span>
+psql <span class="s">"host=$PGHOST port=5432 user=postgres dbname=postgres \
+      sslmode=verify-full sslrootcert=./ca.crt"</span></code></pre></div>
+<h2 id="6-getting-changes-into-clickhouse">6. Getting changes into ClickHouse</h2>
+<p>Every committed order has to reach the column store somehow. Change data capture (CDC) does that by reading the changes a database has committed and applying them somewhere else. Postgres offers it through logical decoding: the server turns the WAL back into a stream of row changes, and a replication slot remembers how far a consumer has read <a class="cite" href="#ref-32">[32]</a>. The managed service builds its default path on ClickPipes, which uses the open-source PeerDB engine <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-33">[33]</a>.</p>
+<h3 id="61-the-managed-paths">6.1 The managed paths</h3>
+<p>A ClickPipe performs an initial load of the existing rows and then applies changes continuously. The documented defaults are a synchronisation interval of 60 seconds, four parallel threads for the snapshot and batches of 100,000 rows <a class="cite" href="#ref-34">[34]</a>. The interval sets a floor under the freshness of the analytical copy: with the default, an analyst can be about a minute behind. Shorter intervals reduce that delay at the price of more, smaller inserts into ClickHouse. When the connector became generally available, the vendor described latency as low as 10 seconds <a class="cite" href="#ref-33">[33]</a>.</p>
+<p>The second path is WalShadow, which reads the physical WAL instead of using logical decoding, and is in private preview <a class="cite" href="#ref-14">[14]</a>. The vendor's own benchmark reports about 200 ms from commit to visibility, against about 10 seconds for PeerDB on the same test, and 289,000 rows per second against about 120,000 on one table <a class="cite" href="#ref-14">[14]</a>. A guest post on the vendor blog reports a median of about 0.4 seconds at rates up to 200,000 rows per second, with ClickPipes falling behind at the highest rate, and it also lists limits: a transaction that touches two tables may appear in one of them first, and there were no pause, logs or alerts at the time <a class="cite" href="#ref-35">[35]</a>. A third-party reading of the project documentation says that WalShadow still needs <code>wal_level = logical</code> and a usable replica identity <a class="cite" href="#ref-36">[36]</a>. Claims of sub-second replication apply to this preview path, not to ClickPipes.</p>
+<p>Settle two ClickPipes requirements before designing the first table. A replicated table needs a primary key or a replica identity, otherwise its updates and deletes are not replicated, and changes of a primary key value are not replayed correctly by default <a class="cite" href="#ref-30">[30]</a>. And a slot can survive a Postgres failover only from version 17 <a class="cite" href="#ref-30">[30]</a><a class="cite" href="#ref-32">[32]</a>.</p>
+<h3 id="62-a-consumer-you-can-read">6.2 A consumer you can read</h3>
+<p>To make the mechanics visible, we wrote a consumer of about 120 lines of Python. It uses the <code>test_decoding</code> plugin, whose text output exists for testing, so it is a teaching tool and not a substitute for ClickPipes, PeerDB or WalShadow. Its order of operations is fixed. It reads pending changes without consuming them, writes them to ClickHouse, and only then advances the slot.</p>
+<div class="code" role="group" aria-label="src/cdc.py listing"><div class="codebar"><span class="cl"><b>src/cdc.py</b><span class="cf"> · excerpt: peek, apply, then advance</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy src/cdc.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># src/cdc.py (excerpt): peek, apply, then advance</span>
+cur.<span class="f">execute</span>(<span class="s">"select lsn::text, data from pg_logical_slot_peek_changes(%s, null, %s, "</span>
+            <span class="s">"'include-timestamp', '1')"</span>, (SLOT, max_changes))
+<span class="c"># ... turn each change into a row carrying _lsn and _deleted, insert into ClickHouse ...</span>
+cur.<span class="f">execute</span>(<span class="s">"select pg_replication_slot_advance(%s, %s)"</span>, (SLOT, last))</code></pre></div>
+<figure id="fig-cdc"><img src="img/cdc.jpg" alt="The teaching consumer: peek, apply, then advance, which gives delivery at least once." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The teaching consumer: peek, apply, then advance, which gives delivery at least once.</figcaption></figure>
+
+<p>That order decides the delivery guarantee. If the process dies after the insert and before the advance, the same changes are read again after restart, so delivery is at least once. The PostgreSQL manual states that changes can be re-sent after a crash and that consumers must cope <a class="cite" href="#ref-32">[32]</a>. The ClickHouse side copes with a ReplacingMergeTree table, keyed by the order identifier, whose version column is the log position of the change and whose <code>_deleted</code> column turns a delete into a tombstone row:</p>
+<div class="code" role="group" aria-label="src/ch_schema.sql listing"><div class="codebar"><span class="cl"><b>src/ch_schema.sql</b><span class="cf"> · the analytical copy of the orders table</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy src/ch_schema.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- src/ch_schema.sql: the analytical copy of the orders table</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> lab.orders
+(
+    order_id UInt64, account_id UInt32, symbol LowCardinality(String), side FixedString(<span class="n">1</span>),
+    qty UInt32, price Decimal(<span class="n">12</span>,<span class="n">2</span>), status LowCardinality(String), note Nullable(String),
+    updated_at DateTime64(<span class="n">6</span>, <span class="s">'UTC'</span>), _lsn UInt64, _deleted UInt8
+)
+<span class="k">ENGINE</span> = ReplacingMergeTree(_lsn, _deleted)
+<span class="k">ORDER</span> <span class="k">BY</span> order_id;</code></pre></div>
+<h3 id="63-freshness-is-a-batch-setting">6.3 Freshness is a batch setting</h3>
+<p>A load of 1,000 transactions per second, each inserting an order, updating its status and sometimes deleting it, ran for 30 seconds while the consumer applied changes at three intervals. Lag is the time from the commit in Postgres to the acknowledged insert in ClickHouse.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Apply interval</th>
+<th>Median lag</th>
+<th>99th percentile lag</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.1 s</td>
+<td>164 ms</td>
+<td>277 ms</td>
+</tr>
+<tr>
+<td>1 s</td>
+<td>582 ms</td>
+<td>1.10 s</td>
+</tr>
+<tr>
+<td>10 s</td>
+<td>5.6 s</td>
+<td>10.6 s</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-lag"><img src="img/lag.jpg" alt="Measured lag from commit to ClickHouse at three apply intervals, with 1,000 transactions per second offered." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Measured lag from commit to ClickHouse at three apply intervals, with 1,000 transactions per second offered.</figcaption></figure>
+
+<p>At 1 s and 10 s the pattern follows from the design. A cycle is the sleep plus the time to read and apply a batch, so at long intervals the sleep dominates: the median is a little over half of the interval and the 99th percentile about one interval. At 0.1 s processing is no longer small next to the sleep. The consumer completed 164 batches in 30 seconds, about one every 180 ms rather than every 100 ms. After each run the row count, the sum of quantities, the sum of prices and the number of filled orders were identical in Postgres and in ClickHouse.</p>
+<h3 id="64-duplicates-and-deletes">6.4 Duplicates and deletes</h3>
+<p>ReplacingMergeTree removes superseded rows when background merges happen to combine the parts that hold them, which the documentation calls eventual correctness. A query that must see only the latest version needs the <code>FINAL</code> modifier, which resolves versions at read time at some cost <a class="cite" href="#ref-37">[37]</a>.</p>
+<p>Our lab runs show how this misleads. In the steady runs above, a plain <code>SELECT</code> without <code>FINAL</code> also returned the right totals. ClickHouse collapses rows with the same sort key inside one inserted block, and in this load the insert and the update of each order arrived in the same batch. Once the two versions arrive in separate batches, the illusion ends: after inserting 1,000 orders, applying them, updating all of them to filled and applying again, the table held 2,000 rows without <code>FINAL</code> and 1,000 with it, and 1,000 rows still showed the status <code>NEW</code>.</p>
+<p>The crash test was harsher. The consumer applied 8,068 changes and stopped before advancing the slot, then ran again. Postgres held 3,932 orders. A query without <code>FINAL</code> returned 7,864, exactly double, and doubled every total with them; the query with <code>FINAL</code> matched Postgres. Forcing a merge with <code>OPTIMIZE TABLE ... FINAL</code> reduced the stored rows from 8,000 to 4,000, tombstones included.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Treat <code>FINAL</code>, or an equivalent aggregation by latest version, as part of every query on a CDC target. A view hides it so that no analyst can forget it. A report that is silently doubled looks like good news until it reaches an auditor.</p></aside>
+<p>The view is the simplest way to apply that rule once. Analysts query it, and the storage table stays an implementation detail of the pipeline:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- analytical view over the CDC target (illustration, not part of the lab run)</span>
+<span class="k">CREATE</span> <span class="k">VIEW</span> lab.orders_current <span class="k">AS</span>
+<span class="k">SELECT</span> order_id, account_id, symbol, side, qty, price, status, note, updated_at
+<span class="k">FROM</span> lab.orders <span class="k">FINAL</span>;</code></pre></div>
+<p>The cost of <code>FINAL</code> grows with the number of versions that have not yet been merged, so it depends on the update rate and on how the table is partitioned. Where the same current state is read very often, a periodic job or an aggregating materialised view that keeps only the latest version per key is an alternative, at the price of another object to keep correct <a class="cite" href="#ref-37">[37]</a>. Whichever is chosen, reconcile on a schedule: compare counts and sums between Postgres and ClickHouse for a closed time window, and alert on any difference, since a pipeline can be running and still be wrong.</p>
+<h3 id="65-the-column-that-disappears">6.5 The column that disappears</h3>
+<p>Postgres stores large values outside the main row, in a mechanism called TOAST. In logical decoding, when an update does not change such a value, the value is not sent again: the protocol marks it as unchanged <a class="cite" href="#ref-38">[38]</a>. A consumer that writes the new row version without it stores an empty field. ClickPipes documents this case and asks for <code>REPLICA IDENTITY FULL</code>, which adds the old row to the log so that the value can be recovered <a class="cite" href="#ref-39">[39]</a>.</p>
+<p>The lab inserted an order with a note of 12,800 characters and then updated only its status. With the default replica identity, the change stream marked the note as unchanged, and ClickHouse ended with a null note where Postgres still held 12,800 characters. With <code>REPLICA IDENTITY FULL</code> and a consumer that reads the old value when the new one is marked unchanged, the note survived. The log showed what that costs: the same update wrote 240 bytes of WAL with the default identity and 13,144 bytes with the full identity. Full identity is therefore a table-by-table decision. Moving large text into a separate table that is rarely updated often solves the problem at a lower price.</p>
+<figure id="fig-pitfalls"><img src="img/pitfalls.jpg" alt="Three pipeline failures observed in the lab: duplicated rows, a lost large value and an invalidated slot." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Three pipeline failures observed in the lab: duplicated rows, a lost large value and an invalidated slot.</figcaption></figure>
+
+<h3 id="66-the-slot-that-fills-the-disk">6.6 The slot that fills the disk</h3>
+<p>A replication slot protects a consumer by holding on to every WAL segment the consumer has not confirmed, even while the consumer is stopped <a class="cite" href="#ref-32">[32]</a>. On a local NVMe disk, that retention competes with the database for space. In the lab, an abandoned slot retained 53 MB after 20 seconds of write load, 106 MB after 40 seconds and 160 MB after 60 seconds, growing without any limit because <code>max_slot_wal_keep_size</code> defaults to unlimited <a class="cite" href="#ref-24">[24]</a>.</p>
+<p>Setting a cap protects the disk and breaks the pipeline. With the cap at 128 MB, a checkpoint invalidated the slot, its status became <code>lost</code>, and the next read failed with the message that the required WAL had been removed. The consumer then needs a new slot and a new initial load. The ClickPipes guidance asks for a cap equal to at least two days of WAL, ideally at least 200 GB for busy systems <a class="cite" href="#ref-30">[30]</a>. On the managed service, disk autoscaling starts at 90 percent usage and the database becomes read-only when free space is nearly exhausted <a class="cite" href="#ref-40">[40]</a>, so a stalled pipeline is an availability risk for the transactional database, not merely a reporting problem.</p>
+<p>In practice, alert on the size of retained WAL per slot and on slot status, not only on replication lag. Decide in advance which is worse for your system, a full disk on the primary or a re-snapshot of the analytical copy, and set the cap accordingly.</p>
+<h2 id="7-asking-questions-of-both-engines">7. Asking questions of both engines</h2>
+<p>Some questions are expensive in a row store, which is the reason to replicate at all. The lab loaded the same 20 million synthetic trades into both engines. PostgreSQL held them with an index on account and time; ClickHouse held them in a MergeTree table sorted by symbol and time. Each engine was limited to two virtual CPUs and ran close to default settings (PostgreSQL with 1 GB of shared buffers). Each query ran five times, times are measured at the client, and the table shows the median.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Query</th>
+<th>PostgreSQL</th>
+<th>ClickHouse</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Volume-weighted average price for each symbol, all rows</td>
+<td>2,821 ms</td>
+<td>118 ms</td>
+</tr>
+<tr>
+<td>Last 60 one-minute bars of one symbol</td>
+<td>942 ms</td>
+<td>28 ms</td>
+</tr>
+<tr>
+<td>Last 20 trades of one account</td>
+<td>1.2 ms</td>
+<td>7.4 ms</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-analytics"><img src="img/analytics.jpg" alt="Median query times over 20 million synthetic trades in each engine." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Median query times over 20 million synthetic trades in each engine.</figcaption></figure>
+
+<p>The first two queries are about 24 and 34 times faster in the column store, and the third is about six times faster in Postgres, where a B-tree goes straight to the account. For design, the third row matters most: a column store is better for a shape of question, not better as a database. ClickHouse could narrow the gap with a projection or a second sort order, at a storage and write cost.</p>
+<p>On disk, the trades took 1,904 MB in Postgres, index included, and 39 MiB in ClickHouse. That ratio is unrealistically favourable, because the data was generated by repeating arithmetic patterns that compress far better than real prices and identifiers. Real market data still compresses well in columnar form, and the vendor reports around 19 times for one month of cryptocurrency trades and quotes <a class="cite" href="#ref-41">[41]</a>, but the lab number should not be used for capacity planning.</p>
+<h3 id="71-what-analytics-does-to-order-commits">7.1 What analytics does to order commits</h3>
+<p>We think isolation is a strong argument for moving analytics off the primary. The lab offered 500 order transactions per second to Postgres for 30 seconds while two analysts ran the first two queries in a loop without pause. In one series the analysts queried Postgres; in the other they queried ClickHouse. Postgres was limited to two CPU cores and ClickHouse to the other two, which imitates separate machines on one host, although the query clients themselves were not pinned and the standbys were stopped. The values are medians of three runs.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Analysts querying</th>
+<th>Mean transaction latency</th>
+<th>99th percentile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Nobody</td>
+<td>0.88 ms</td>
+<td>2.1 ms</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>2.32 ms</td>
+<td>13.8 ms</td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td>0.94 ms</td>
+<td>5.2 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>Throughput stayed near 500 transactions per second in every case, so throughput alone would not have revealed the damage. It showed in the tail: analytical queries on the same database raised the 99th percentile by about six and a half times. Sending them to ClickHouse left the mean almost unchanged, while the 99th percentile was still about two and a half times the idle value (4.5 to 8.5 ms across runs). We did not isolate the cause; shared memory, the shared disk and the query clients on the same host are candidates.</p>
+<figure id="fig-contention"><img src="img/contention.jpg" alt="Latency of order transactions while two analysts query the same database or ClickHouse." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Latency of order transactions while two analysts query the same database or ClickHouse.</figcaption></figure>
+
+<p>The test shows the value of giving analysts separate CPU, not of a column store as such. We did not test a read replica. It would also protect the primary's CPU, at the price of running the same scans more slowly in a row store.</p>
+<h3 id="72-querying-clickhouse-from-postgres">7.2 Querying ClickHouse from Postgres</h3>
+<p>The extension pg_clickhouse lets a Postgres session query ClickHouse tables as foreign tables, and pushes filters, joins and aggregations down to ClickHouse where it can <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-42">[42]</a>. The service includes it. The vendor's documentation reports that 14 of the 22 TPC-H queries are fully pushed down and claims improvements of more than 60 times over plain Postgres <a class="cite" href="#ref-4">[4]</a>. Its own table also shows that the benefit is not uniform: at scale factor 1, one query fell from 4,483 ms to 59 ms, while others became slower, for example one that rose from 1,145 ms to 4,470 ms <a class="cite" href="#ref-42">[42]</a>. Recent releases added pushdown for UPDATE, DELETE and pgvector operations, with documented restrictions <a class="cite" href="#ref-43">[43]</a><a class="cite" href="#ref-44">[44]</a>. We did not run the extension, so these statements are documentation only.</p>
+<p>Architecturally, the attraction is that an application with one connection string can reach both engines, and the same convenience hides which engine does the work. Read the query plan for every statement that matters, and confirm which parts ran remotely.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>The extension reduces the amount of application code to change, but it does not remove the two sets of skills. Someone still has to design the ClickHouse tables, their sort keys and the queries that run on them.</p></aside>
+<h2 id="8-operating-and-migrating">8. Operating and migrating</h2>
+<p>A managed service removes much of the toil and leaves the decisions. The console shows metrics and Query Insights with wait events and blocking, a Prometheus endpoint feeds an existing monitoring stack, and notifications can go to email or Slack <a class="cite" href="#ref-45">[45]</a>. Infrastructure can be declared through an API, the <code>clickhousectl</code> command line tool or the Terraform resource, which was labelled alpha when we read it <a class="cite" href="#ref-11">[11]</a><a class="cite" href="#ref-21">[21]</a>. Changing the major version in Terraform destroys and recreates the resource <a class="cite" href="#ref-21">[21]</a>.</p>
+<h3 id="81-failover-scaling-and-upgrades">8.1 Failover, scaling and upgrades</h3>
+<p>Planned changes are delivered through failover. A manual change of size takes about 30 seconds of unavailability at the switch and drops all connections, while the whole operation can take from minutes to hours, and in-flight transactions are rolled back at the cutover <a class="cite" href="#ref-40">[40]</a>. Routine maintenance moves over by failover in a few seconds, and Scale and Enterprise customers can set two-hour windows in UTC on a best effort basis <a class="cite" href="#ref-46">[46]</a>. Major version upgrades are not available from the console or the API at the time of writing and go through support <a class="cite" href="#ref-46">[46]</a>. Every application that talks to the service therefore needs reconnection logic, idempotent writes and a tested way to treat a failed transaction, whether or not a standby exists.</p>
+<p>Availability promises deserve the same care. The ClickHouse Cloud service level agreement gives credits when monthly availability falls below stated thresholds and excludes previews, planned downtime and failures of the cloud provider <a class="cite" href="#ref-47">[47]</a>. The text we read does not mention Managed Postgres by name, so a buyer should ask which commitment applies.</p>
+<p>A short runbook covers most of what can go wrong in the first year. Watch the replication slot for retained bytes, status and the age of the last confirmed position. Watch the analytical copy from the other side too, by comparing the newest event time in ClickHouse with the clock. Keep a reconciliation job and a documented way to re-snapshot one table. Rehearse a failover and confirm that the pipeline resumes, since a slot survives a failover only from PostgreSQL 17 and only when configured to do so <a class="cite" href="#ref-30">[30]</a><a class="cite" href="#ref-32">[32]</a>. Finally, rehearse a point-in-time restore and time it <a class="cite" href="#ref-18">[18]</a>.</p>
+<h3 id="82-migrating-in">8.2 Migrating in</h3>
+<p>The documented routes are ClickPipes from other managed Postgres services, self-hosted PeerDB, <code>pg_dump</code> with <code>pg_restore</code>, and native logical replication <a class="cite" href="#ref-48">[48]</a>. They differ in what they carry. PeerDB moves table data but not indexes, constraints or triggers, so the schema has to be created separately. A dump and restore is simple and complete but requires writes to stop for its duration <a class="cite" href="#ref-48">[48]</a>. A fully managed migration path is described as coming <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>Whatever the tool, a sound migration copies the schema, loads the data, keeps the copy in step with CDC, compares counts and checksums of both sides, rehearses the cutover and keeps a way back. The reconciliation step is the one teams skip and regret. The lab's comparison of counts and sums is a minimal version of it.</p>
+<h2 id="9-cost">9. Cost</h2>
+<p>The pricing model charges for the whole machine, not separately for compute and disk, and standby servers are billed as machines of their own <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-49">[49]</a>. Backup storage equal to the provisioned disk is included, and extra backup storage is billed at the ClickHouse Cloud storage rate, shown as 25.30 US dollars per terabyte per month in the us-east-1 region <a class="cite" href="#ref-13">[13]</a>. Public network egress is billed, traffic within a region is described as free or low, and ClickPipes compute to ClickHouse Cloud is free <a class="cite" href="#ref-13">[13]</a>.</p>
+<p>The official page gives no price list and points to a calculator. The figures below come from a third-party article by selfhost.dev, which sells a competing product, last updated on 1 December 2026 <a class="cite" href="#ref-49">[49]</a>. Treat them as indicative, and check the calculator before any decision.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Configuration (us-east-1, Scale tier)</th>
+<th>Monthly, no standby</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1 vCPU, 8 GB, 59 GB NVMe</td>
+<td>US$ 71.48</td>
+</tr>
+<tr>
+<td>2 vCPU, 16 GB, 118 GB NVMe</td>
+<td>US$ 142.96</td>
+</tr>
+<tr>
+<td>4 vCPU, 32 GB, 237 GB NVMe</td>
+<td>US$ 285.93</td>
+</tr>
+<tr>
+<td>8 vCPU, 64 GB, 474 GB NVMe</td>
+<td>US$ 571.85</td>
+</tr>
+</tbody>
+</table></div>
+<p>Take, as a worked example, a 4 vCPU machine with two synchronous standbys, the generally available layout that protects acknowledged commits against the loss of one server. At the listed price that is three machines, about US$ 858 per month, before backup storage beyond the included amount, network egress, read replicas and the ClickHouse service that receives the data. The analytical side is billed separately and can easily be the larger item, so a budget that only counts Postgres is incomplete.</p>
+<p>The same article lists US$ 188.04 a month for a single Amazon RDS for PostgreSQL machine of 2 vCPU, 16 GB and 118 GB against US$ 142.96 for a single Managed Postgres machine <a class="cite" href="#ref-49">[49]</a>. The order changes when durability is matched. RDS Multi-AZ, with one synchronous standby, is listed at US$ 376.08. A single standby on Managed Postgres (US$ 285.92) is asynchronous by default, so a comparable promise about acknowledged commits from generally available features needs two standbys, about US$ 429. The third machine also buys a second standby, and processors and storage differ, so compare on the properties that matter to the workload.</p>
+<h3 id="91-the-alternatives">9.1 The alternatives</h3>
+<p>Several vendors now pair Postgres with an analytical engine, and the field moved quickly during 2026. Amazon RDS offers a synchronous Multi-AZ standby, or two readable standbys with faster failover <a class="cite" href="#ref-50">[50]</a>. Aurora separates compute from a storage layer that keeps six copies across three zones and needs four of them for a write <a class="cite" href="#ref-51">[51]</a>, and it can feed Amazon Redshift through a zero-ETL integration, for which AWS reported a median lag of about 8 to 10 seconds <a class="cite" href="#ref-52">[52]</a>. Neon and Databricks Lakebase separate compute from storage, offer branching and scale-to-zero, and share the same underlying Postgres <a class="cite" href="#ref-53">[53]</a><a class="cite" href="#ref-54">[54]</a>. Snowflake made its Postgres service generally available in February 2026 and data mirroring into Snowflake in October 2026 <a class="cite" href="#ref-55">[55]</a><a class="cite" href="#ref-56">[56]</a>. Google added direct lakehouse access to AlloyDB in November 2026, partly in preview <a class="cite" href="#ref-57">[57]</a>, and Microsoft made Azure HorizonDB generally available the same month, with mirroring to Fabric in preview <a class="cite" href="#ref-58">[58]</a>.</p>
+<p>The vendor's own benchmark, PostgresBench, reports higher throughput for Managed Postgres than for Aurora, RDS and Neon on pgbench datasets of about 100 GB and 500 GB; Crunchy Bridge was slightly ahead on the smaller instance size with the 100 GB set <a class="cite" href="#ref-59">[59]</a>. It was published before general availability, the hardware of the compared services differs, it uses one synthetic workload type and it includes no price and performance comparison. It is useful evidence that local NVMe helps a disk-bound workload, not a ranking to quote in a purchasing document.</p>
+<h2 id="10-trading-and-regulated-workloads">10. Trading and regulated workloads</h2>
+<p>In a financial system the division between the two engines is concrete. The order path, meaning cash and position records, limit checks, order state and the audit of who did what, needs transactions and belongs in Postgres. United States broker-dealers with market access must apply pre-trade controls on credit and capital, price, size and duplicate orders before an order reaches a market, under Rule 15c3-5 <a class="cite" href="#ref-60">[60]</a>. The rule does not prescribe where the check runs. A broker or order management system that can accept a few milliseconds per order may run it inside the Postgres transaction that writes the order, with row locks or conditional updates. A low-latency desk keeps limits and positions in memory in the risk gateway and uses the database as the durable record. In both cases the check cannot read a replica that is behind.</p>
+<p>The analytical path, meaning trade bars, transaction cost analysis, surveillance, best execution reports and dashboards, tolerates a short delay and belongs in ClickHouse. Market data platforms have long split these roles: a common kdb+ design keeps a durable log, an in-memory store for the day and a columnar store for history <a class="cite" href="#ref-61">[61]</a>. Tick data at full rate should not be routed through the transactional database at all; it can be loaded into ClickHouse directly.</p>
+<figure id="fig-finance"><img src="img/finance.jpg" alt="The order path and the analytics path in a regulated trading system." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> The order path and the analytics path in a regulated trading system.</figcaption></figure>
+
+<h3 id="101-cloud-outsourcing-and-records">10.1 Cloud outsourcing and records</h3>
+<p>Regulators treat a managed database as outsourcing, with the institution still responsible. In Brazil, the rule depends on the type of institution. Banks and other institutions under CMN Resolution 4,893 <a class="cite" href="#ref-62">[62]</a>, and securities brokers and distributors, foreign exchange brokers and payment institutions under BCB Resolution 85 (brokers and distributors since March 2024, through BCB Resolution 368) <a class="cite" href="#ref-63">[63]</a><a class="cite" href="#ref-64">[64]</a>, must carry out due diligence of cloud providers, communicate relevant contracting to the central bank, meet conditions for services located abroad and keep specified cyber security and contracting documents for five years. CMN Resolution 5,274, which amends 4,893, and BCB Resolution 538, which amends 85, both of December 2025, added cyber security requirements with a compliance date of 1 March 2026, according to legal summaries that readers should confirm against the official texts <a class="cite" href="#ref-65">[65]</a><a class="cite" href="#ref-66">[66]</a>. For securities intermediaries, CVM Resolution 35 requires orders to be archived with integrity and availability, separate backups, recordings and retention of at least five years, and keeps the regulator's access to third-party contracts <a class="cite" href="#ref-67">[67]</a>.</p>
+<p>The questions are similar elsewhere. The European DORA regulation has applied since 17 January 2025 <a class="cite" href="#ref-68">[68]</a>, and the second list of critical information technology providers, published on 16 December 2026, includes the large cloud platforms but not ClickHouse <a class="cite" href="#ref-69">[69]</a>. Designation changes who supervises a provider, not who is responsible: each financial entity keeps its own due diligence, register, contract terms and exit plan, whether or not the provider is on the list, and here the assessment has to cover the chain behind the service, including AWS and Ubicloud. APRA's CPS 230 in Australia has been in force since July 2025 and requires tolerance levels for disruption and data loss and prompt incident notices <a class="cite" href="#ref-70">[70]</a>. The Monetary Authority of Singapore publishes outsourcing guidelines for financial institutions <a class="cite" href="#ref-71">[71]</a>. In the United States, SEC Rule 17a-4 now allows an audit trail alternative to write-once storage for broker-dealer records <a class="cite" href="#ref-72">[72]</a>.</p>
+<p>None of these texts is satisfied by a backup window. Point-in-time recovery with a 7-day retention exists to repair mistakes and failures <a class="cite" href="#ref-18">[18]</a>. It is not a records archive, and nothing we read says the service offers write-once storage or a regulatory audit trail. A regulated firm needs its own retention: an append-only order event table, exported on a schedule to storage with the legal controls it requires, with the export itself reconciled and tested.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Write every order state change as a new row in an event table inside the same transaction that changes the current state, and deny UPDATE and DELETE on that table to application roles. CDC then carries the history to ClickHouse, into a table keyed by event identifier and read with <code>FINAL</code>, so that distinct events are never collapsed and a replayed batch is not counted twice, and the regulatory archive can be fed from the same source. This is an append-only convention, not tamper-proof storage: a superuser can still change it, so immutability must come from the archive, which should be reconciled against Postgres.</p></aside>
+<h2 id="11-where-it-fits-and-where-it-does-not">11. Where it fits, and where it does not</h2>
+<p>The service fits a team that already wants Postgres for transactions and ClickHouse for analytics, has workloads that are bound by storage latency, and prefers one vendor to run both and the pipeline between them. It fits products where dashboards, search and reporting have grown large enough to disturb the primary, and where a delay of seconds in analytics is acceptable.</p>
+<p>It fits poorly in five situations. The first is a decision that needs atomic consistency between transactional and analytical data, since no transaction spans both <a class="cite" href="#ref-4">[4]</a>. The second is a small analytical volume, where Postgres with good indexes, materialised views and a read replica is cheaper to run and has one failure mode less. The third is a required region, certification, key management feature or contractual commitment that is not available or not confirmed. The fourth is a schema that depends on primary key changes, on very large values that are updated often, or on features that logical replication does not carry. The fifth is a team that cannot monitor replication slots and reconcile the two copies, because the pipeline is where the surprising failures live.</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="Questions to answer before adopting the two-engine service." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Questions to answer before adopting the two-engine service.</figcaption></figure>
+
+<p>A sensible adoption path starts with a measurement rather than a migration. Record the slowest queries in the current database, the share of time spent waiting on disk, and the tail latency of the critical transactions during the heaviest reporting hour. Move one analytical use case, with <code>FINAL</code> behind a view and a reconciliation job, and compare. If the tail improves and the lag is acceptable, extend; if not, the measurements will say why.</p>
+<p>The design is not new. What a managed service adds is that the primary, the standbys, the backups and the pipeline are operated together. What it cannot add is a shared transaction, a records policy or an understanding of the failure modes. Those remain the work of the team.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is for information only. It is not legal, regulatory, procurement, security or investment advice. Product features, versions, prices and regulatory texts are stated as consulted on 27 December 2026, in some cases from a stored copy a few weeks old, and they change often; readers should consult the primary sources and their own advisers before acting. Laboratory figures come from Docker containers running PostgreSQL 18 and ClickHouse 26.12 on one virtual machine with 4 vCPU and 15 GiB of RAM; they illustrate relative effects and are not a benchmark of any product. ClickHouse Managed Postgres, ClickPipes, PeerDB, WalShadow and pg_clickhouse were not tested and are described from documentation and published sources. ClickHouse and PostgreSQL are trademarks of their respective owners; xCoreng Technologies is not affiliated with them.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p><strong>Alexandre Brandão Lustosa</strong> is the Founder and CEO/CTO of xCoreng Technologies, with 30 years of experience in software engineering, trading and financial technology, data engineering and low-latency systems. The work of Alexandre at xCoreng concentrates on transactional and analytical data platforms, market data infrastructure and the architecture decisions that connect them to business outcomes.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">14 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>WAL</strong>: the write-ahead log, the sequential record of changes that Postgres flushes before reporting a commit.</p><p><strong>NVMe</strong>: a protocol for solid-state drives attached over PCIe, used here for disks on the same server as the database.</p><p><strong>Standby</strong>: a copy of the primary kept current by replication, ready to be promoted.</p><p><strong>Read replica</strong>: a copy that serves read queries and may be seconds behind the primary.</p><p><strong>Quorum commit</strong>: acknowledging a transaction once a set number of standbys has confirmed it.</p><p><strong>Point-in-time recovery</strong>: restoring a database to a chosen moment from a base backup and archived WAL.</p><p><strong>CDC</strong>: change data capture, the streaming of committed changes to another system.</p><p><strong>Replication slot</strong>: server state that records how far a consumer has read and keeps the WAL it still needs.</p><p><strong>Replica identity</strong>: the columns of the old row that are written to the log to identify an update or delete.</p><p><strong>TOAST</strong>: the Postgres mechanism that stores large column values outside the main row.</p><p><strong>ReplacingMergeTree</strong>: a ClickHouse table engine that keeps the latest version of rows with the same sort key after merges.</p><p><strong>FINAL</strong>: a ClickHouse query modifier that resolves row versions at read time.</p><p><strong>Pushdown</strong>: executing part of a query in the remote engine instead of after fetching the rows.</p><p><strong>Idempotency key</strong>: a client-chosen identifier that lets a repeated request be recognised.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">72 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span><i>"One Size Fits All": An Idea Whose Time Has Come and Gone</i>. M. Stonebraker, U. Çetintemel. ICDE 2005. <a href="https://cse.buffalo.edu/~zzhao35/teaching/cse707_fall21/fits_all.pdf" rel="noopener">https://cse.buffalo.edu/~zzhao35/teaching/cse707_fall21/fits_all.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span><i>Designing Data-Intensive Applications, 2nd edition</i>. M. Kleppmann, C. Riccomini. O'Reilly, March 2026. <a href="https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html" rel="noopener">https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span><i>HTAP Databases: A Survey</i>. C. Zhang, G. Li, J. Zhang, X. Zhang, J. Feng. arXiv:2404.15670, 2024. <a href="https://arxiv.org/abs/2404.15670" rel="noopener">https://arxiv.org/abs/2404.15670</a></span></li><li id="ref-4"><span class="rn">[4]</span><span><i>ClickHouse Managed Postgres: overview</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/overview" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/overview</a></span></li><li id="ref-5"><span class="rn">[5]</span><span><i>ClickHouse Managed Postgres goes GA and Xata acquisition brings agentic capabilities to the service</i>. ClickHouse blog. 2026-11-09. <a href="https://clickhouse.com/blog/managed-postgres-ga-xata-acquisition" rel="noopener">https://clickhouse.com/blog/managed-postgres-ga-xata-acquisition</a></span></li><li id="ref-6"><span class="rn">[6]</span><span><i>Introducing ClickHouse Managed Postgres</i>. ClickHouse blog. 2026-01-22. <a href="https://clickhouse.com/blog/postgres-managed-by-clickhouse" rel="noopener">https://clickhouse.com/blog/postgres-managed-by-clickhouse</a></span></li><li id="ref-7"><span class="rn">[7]</span><span><i>ClickHouse Managed Postgres is now in public beta</i>. ClickHouse blog. 2026-05-27. <a href="https://clickhouse.com/blog/postgres-managed-by-clickhouse-beta" rel="noopener">https://clickhouse.com/blog/postgres-managed-by-clickhouse-beta</a></span></li><li id="ref-8"><span class="rn">[8]</span><span><i>ClickHouse PostgreSQL powered by Ubicloud</i>. Ubicloud blog. 2026-01-22. <a href="https://www.ubicloud.com/blog/clickhouse-postgresql-powered-by-ubicloud" rel="noopener">https://www.ubicloud.com/blog/clickhouse-postgresql-powered-by-ubicloud</a></span></li><li id="ref-9"><span class="rn">[9]</span><span><i>Managed Postgres extensions</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/extensions" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/extensions</a></span></li><li id="ref-10"><span class="rn">[10]</span><span><i>Managed Postgres FAQ</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/faq" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/faq</a></span></li><li id="ref-11"><span class="rn">[11]</span><span><i>Create Postgres service, API reference</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/cloud/api-reference/postgres/postgres-service-create.md" rel="noopener">https://clickhouse.com/docs/products/cloud/api-reference/postgres/postgres-service-create.md</a></span></li><li id="ref-12"><span class="rn">[12]</span><span><i>PostgreSQL 19 on ClickHouse Managed Postgres, from day one</i>. ClickHouse blog. 2026-11-24. <a href="https://clickhouse.com/blog/postgresql-19-on-clickhouse-managed-postgres-from-day-one" rel="noopener">https://clickhouse.com/blog/postgresql-19-on-clickhouse-managed-postgres-from-day-one</a></span></li><li id="ref-13"><span class="rn">[13]</span><span><i>Managed Postgres pricing</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/pricing" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/pricing</a></span></li><li id="ref-14"><span class="rn">[14]</span><span><i>Introducing WalShadow</i>. ClickHouse blog. 2026-09-10. <a href="https://clickhouse.com/blog/introducing-walshadow" rel="noopener">https://clickhouse.com/blog/introducing-walshadow</a></span></li><li id="ref-15"><span class="rn">[15]</span><span><i>Announcing ClickHouse Managed Postgres on Google Cloud</i>. ClickHouse blog. 2026-09-09. <a href="https://clickhouse.com/blog/postgres-managed-by-clickhouse-gcp-private-preview" rel="noopener">https://clickhouse.com/blog/postgres-managed-by-clickhouse-gcp-private-preview</a></span></li><li id="ref-16"><span class="rn">[16]</span><span><i>Xata is joining ClickHouse</i>. Xata. 2026-11-09. <a href="https://xata.io/blog/xata-is-joining-clickhouse" rel="noopener">https://xata.io/blog/xata-is-joining-clickhouse</a></span></li><li id="ref-17"><span class="rn">[17]</span><span><i>Data persistence for Amazon EC2 instance store volumes</i>. AWS documentation. Read 2026-12-27. <a href="https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html" rel="noopener">https://docs.aws.amazon.com/AWSEC2/latest/UserGuide/instance-store-lifetime.html</a></span></li><li id="ref-18"><span class="rn">[18]</span><span><i>Managed Postgres backup and restore</i>. ClickHouse Docs. Copy dated 2026-10-21, consulted 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/backup-and-restore" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/backup-and-restore</a></span></li><li id="ref-19"><span class="rn">[19]</span><span><i>Managed Postgres high availability</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/high-availability" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/high-availability</a></span></li><li id="ref-20"><span class="rn">[20]</span><span><i>Building an enterprise Postgres service in ClickHouse Cloud</i>. ClickHouse blog. 2026-02-20. <a href="https://clickhouse.com/blog/enterprise-postgres-service-in-clickhouse-cloud" rel="noopener">https://clickhouse.com/blog/enterprise-postgres-service-in-clickhouse-cloud</a></span></li><li id="ref-21"><span class="rn">[21]</span><span><i>Managed Postgres Terraform reference</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/terraform" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/terraform</a></span></li><li id="ref-22"><span class="rn">[22]</span><span><i>Managed Postgres read replicas</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/read-replicas" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/read-replicas</a></span></li><li id="ref-23"><span class="rn">[23]</span><span><i>Log-Shipping Standby Servers</i>. PostgreSQL documentation. Read 2026-12-27. <a href="https://www.postgresql.org/docs/current/warm-standby.html" rel="noopener">https://www.postgresql.org/docs/current/warm-standby.html</a></span></li><li id="ref-24"><span class="rn">[24]</span><span><i>Replication settings</i>. PostgreSQL documentation. Read 2026-12-27. <a href="https://www.postgresql.org/docs/current/runtime-config-replication.html" rel="noopener">https://www.postgresql.org/docs/current/runtime-config-replication.html</a></span></li><li id="ref-25"><span class="rn">[25]</span><span><i>In Search of an Understandable Consensus Algorithm</i>. D. Ongaro, J. Ousterhout. USENIX ATC 2014, extended version. <a href="https://raft.github.io/raft.pdf" rel="noopener">https://raft.github.io/raft.pdf</a></span></li><li id="ref-26"><span class="rn">[26]</span><span><i>PostgresBench: measuring the impact of high availability</i>. ClickHouse blog. 2026-07-21. <a href="https://clickhouse.com/blog/postgresbench-ha" rel="noopener">https://clickhouse.com/blog/postgresbench-ha</a></span></li><li id="ref-27"><span class="rn">[27]</span><span><i>Transaction Processing: Concepts and Techniques</i>. J. Gray, A. Reuter. Morgan Kaufmann. <a href="https://www.microsoft.com/en-us/research/publication/transaction-processing-concepts-and-techniques/" rel="noopener">https://www.microsoft.com/en-us/research/publication/transaction-processing-concepts-and-techniques/</a></span></li><li id="ref-28"><span class="rn">[28]</span><span><i>Managed Postgres connection</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/connection" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/connection</a></span></li><li id="ref-29"><span class="rn">[29]</span><span><i>Managed Postgres .NET guide</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/guides/dotnet" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/guides/dotnet</a></span></li><li id="ref-30"><span class="rn">[30]</span><span><i>ClickPipes for Postgres FAQ</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/integrations/clickpipes/postgres/faq" rel="noopener">https://clickhouse.com/docs/integrations/clickpipes/postgres/faq</a></span></li><li id="ref-31"><span class="rn">[31]</span><span><i>Managed Postgres security</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/security" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/security</a></span></li><li id="ref-32"><span class="rn">[32]</span><span><i>Logical Decoding Concepts</i>. PostgreSQL documentation. Read 2026-12-27. <a href="https://www.postgresql.org/docs/current/logicaldecoding-explanation.html" rel="noopener">https://www.postgresql.org/docs/current/logicaldecoding-explanation.html</a></span></li><li id="ref-33"><span class="rn">[33]</span><span><i>Postgres CDC connector for ClickPipes is now generally available</i>. ClickHouse blog. 2025-05-29. <a href="https://clickhouse.com/blog/postgres-cdc-connector-clickpipes-ga" rel="noopener">https://clickhouse.com/blog/postgres-cdc-connector-clickpipes-ga</a></span></li><li id="ref-34"><span class="rn">[34]</span><span><i>Managed Postgres and ClickPipes integration</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/clickpipes" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/clickpipes</a></span></li><li id="ref-35"><span class="rn">[35]</span><span><i>What I learned from a month with WalShadow on ClickHouse Managed Postgres</i>. H. Asahi, guest post. ClickHouse blog. 2026-11-06. <a href="https://clickhouse.com/blog/a-month-with-walshadow-clickhouse-managed-postgres" rel="noopener">https://clickhouse.com/blog/a-month-with-walshadow-clickhouse-managed-postgres</a></span></li><li id="ref-36"><span class="rn">[36]</span><span><i>WalShadow: physical WAL replication still needs wal_level = logical</i>. K. Pisda. 2026-09-21. <a href="https://kdpisda.in/walshadow-postgres-wal-level-logical-still-required/" rel="noopener">https://kdpisda.in/walshadow-postgres-wal-level-logical-still-required/</a></span></li><li id="ref-37"><span class="rn">[37]</span><span><i>ReplacingMergeTree guide</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/guides/replacing-merge-tree" rel="noopener">https://clickhouse.com/docs/guides/replacing-merge-tree</a></span></li><li id="ref-38"><span class="rn">[38]</span><span><i>Logical Replication Message Formats</i>. PostgreSQL documentation. Read 2026-12-27. <a href="https://www.postgresql.org/docs/current/protocol-logicalrep-message-formats.html" rel="noopener">https://www.postgresql.org/docs/current/protocol-logicalrep-message-formats.html</a></span></li><li id="ref-39"><span class="rn">[39]</span><span><i>Handling TOAST columns</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/integrations/clickpipes/postgres/toast" rel="noopener">https://clickhouse.com/docs/integrations/clickpipes/postgres/toast</a></span></li><li id="ref-40"><span class="rn">[40]</span><span><i>Managed Postgres scaling</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/scaling" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/scaling</a></span></li><li id="ref-41"><span class="rn">[41]</span><span><i>Historical ticker data</i>. ClickHouse blog. 2026-07-15. <a href="https://clickhouse.com/blog/historical-ticker-data" rel="noopener">https://clickhouse.com/blog/historical-ticker-data</a></span></li><li id="ref-42"><span class="rn">[42]</span><span><i>pg_clickhouse introduction</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/extensions/pg_clickhouse/introduction" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/extensions/pg_clickhouse/introduction</a></span></li><li id="ref-43"><span class="rn">[43]</span><span><i>pg_clickhouse changelog</i>. PGXN. Read 2026-12-27. <a href="https://www.pgxn.org/dist/pg_clickhouse/CHANGELOG.html" rel="noopener">https://www.pgxn.org/dist/pg_clickhouse/CHANGELOG.html</a></span></li><li id="ref-44"><span class="rn">[44]</span><span><i>pg_clickhouse 0.11.1</i>. ClickHouse blog. 2026-11-19. <a href="https://clickhouse.com/blog/pg-clickhouse-0-11-1" rel="noopener">https://clickhouse.com/blog/pg-clickhouse-0-11-1</a></span></li><li id="ref-45"><span class="rn">[45]</span><span><i>Managed Postgres monitoring overview</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/monitoring/overview" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/monitoring/overview</a></span></li><li id="ref-46"><span class="rn">[46]</span><span><i>Managed Postgres upgrades</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/upgrades" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/upgrades</a></span></li><li id="ref-47"><span class="rn">[47]</span><span><i>ClickHouse Cloud Service Level Agreement</i>. ClickHouse. Effective 2026-03-30. <a href="https://clickhouse.com/legal/agreements/service-level-agreement" rel="noopener">https://clickhouse.com/legal/agreements/service-level-agreement</a></span></li><li id="ref-48"><span class="rn">[48]</span><span><i>Managed Postgres migrations overview</i>. ClickHouse Docs. Read 2026-12-27. <a href="https://clickhouse.com/docs/products/managed-postgres/migrations/overview" rel="noopener">https://clickhouse.com/docs/products/managed-postgres/migrations/overview</a></span></li><li id="ref-49"><span class="rn">[49]</span><span><i>ClickHouse Managed Postgres pricing at GA</i>. selfhost.dev (third party, competing vendor). Updated 2026-12-01. <a href="https://selfhost.dev/blog/clickhouse-managed-postgres-pricing/" rel="noopener">https://selfhost.dev/blog/clickhouse-managed-postgres-pricing/</a></span></li><li id="ref-50"><span class="rn">[50]</span><span><i>Amazon RDS Multi-AZ</i>. AWS. Read 2026-12-27. <a href="https://aws.amazon.com/rds/features/multi-az/" rel="noopener">https://aws.amazon.com/rds/features/multi-az/</a></span></li><li id="ref-51"><span class="rn">[51]</span><span><i>Amazon Aurora: Design Considerations for High Throughput Cloud-Native Relational Databases</i>. A. Verbitski et al. SIGMOD 2017. <a href="https://pdos.csail.mit.edu/6.824/papers/aurora.pdf" rel="noopener">https://pdos.csail.mit.edu/6.824/papers/aurora.pdf</a></span></li><li id="ref-52"><span class="rn">[52]</span><span><i>Aurora PostgreSQL zero-ETL integration with Amazon Redshift is generally available</i>. AWS blog. 2024-10-15. <a href="https://aws.amazon.com/blogs/database/amazon-aurora-postgresql-zero-etl-integration-with-amazon-redshift-is-generally-available/" rel="noopener">https://aws.amazon.com/blogs/database/amazon-aurora-postgresql-zero-etl-integration-with-amazon-redshift-is-generally-available/</a></span></li><li id="ref-53"><span class="rn">[53]</span><span><i>Neon and Lakebase</i>. Neon documentation. Updated 2026-08-03. <a href="https://neon.com/docs/introduction/neon-and-lakebase" rel="noopener">https://neon.com/docs/introduction/neon-and-lakebase</a></span></li><li id="ref-54"><span class="rn">[54]</span><span><i>Databricks Lakebase is now generally available</i>. Databricks blog. 2026-02-02. <a href="https://www.databricks.com/blog/databricks-lakebase-generally-available" rel="noopener">https://www.databricks.com/blog/databricks-lakebase-generally-available</a></span></li><li id="ref-55"><span class="rn">[55]</span><span><i>Snowflake Postgres generally available</i>. Snowflake release notes. 2026-02-24. <a href="https://docs.snowflake.com/en/release-notes/2026/other/2026-02-24-snowflake-postgres-ga" rel="noopener">https://docs.snowflake.com/en/release-notes/2026/other/2026-02-24-snowflake-postgres-ga</a></span></li><li id="ref-56"><span class="rn">[56]</span><span><i>Snowflake Postgres data mirroring generally available</i>. Snowflake release notes. 2026-10-15. <a href="https://docs.snowflake.com/en/release-notes/2026/other/2026-10-15-postgres-data-mirroring-ga" rel="noopener">https://docs.snowflake.com/en/release-notes/2026/other/2026-10-15-postgres-data-mirroring-ga</a></span></li><li id="ref-57"><span class="rn">[57]</span><span><i>Direct Iceberg access in AlloyDB</i>. Google Cloud blog. 2026-11-04. <a href="https://cloud.google.com/blog/products/databases/direct-iceberg-access-in-alloydb" rel="noopener">https://cloud.google.com/blog/products/databases/direct-iceberg-access-in-alloydb</a></span></li><li id="ref-58"><span class="rn">[58]</span><span><i>What's new in databases at Microsoft Ignite 2026</i>. Microsoft. 2026-11-17. <a href="https://techcommunity.microsoft.com/blog/AzureSQLBlog/whats-new-in-databases-at-microsoft-ignite-2026-ai-ready-data-for-apps-and-agent/4570764" rel="noopener">https://techcommunity.microsoft.com/blog/AzureSQLBlog/whats-new-in-databases-at-microsoft-ignite-2026-ai-ready-data-for-apps-and-agent/4570764</a></span></li><li id="ref-59"><span class="rn">[59]</span><span><i>PostgresBench: a reproducible benchmark for Postgres services</i>. ClickHouse blog. 2026-04-02. <a href="https://clickhouse.com/blog/postgresbench" rel="noopener">https://clickhouse.com/blog/postgresbench</a></span></li><li id="ref-60"><span class="rn">[60]</span><span><i>Risk Management Controls for Brokers or Dealers with Market Access, Release 34-63241</i>. SEC. 2010. <a href="https://www.sec.gov/files/rules/final/2010/34-63241.pdf" rel="noopener">https://www.sec.gov/files/rules/final/2010/34-63241.pdf</a></span></li><li id="ref-61"><span class="rn">[61]</span><span><i>Tick architecture: simplicity and speed, the kdb+ way</i>. KX. 2025-06-25. <a href="https://kx.com/blog/tick-architecture-simplicity-and-speed-the-kdb-way/" rel="noopener">https://kx.com/blog/tick-architecture-simplicity-and-speed-the-kdb-way/</a></span></li><li id="ref-62"><span class="rn">[62]</span><span><i>CMN Resolution No. 4,893 of 26 February 2021</i>. Banco Central do Brasil. <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a></span></li><li id="ref-63"><span class="rn">[63]</span><span><i>BCB Resolution No. 85 of 8 April 2021</i>. Banco Central do Brasil. <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/BCB_Resolution_No_85_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/BCB_Resolution_No_85_2021.pdf</a></span></li><li id="ref-64"><span class="rn">[64]</span><span><i>Resolução BCB 368 de 25 de janeiro de 2024</i>. LegisWeb. <a href="https://www.legisweb.com.br/legislacao/?id=455213" rel="noopener">https://www.legisweb.com.br/legislacao/?id=455213</a></span></li><li id="ref-65"><span class="rn">[65]</span><span><i>Resolução CMN 5.274 de 18 de dezembro de 2025</i>. LegisWeb. <a href="https://www.legisweb.com.br/legislacao/?id=488277" rel="noopener">https://www.legisweb.com.br/legislacao/?id=488277</a></span></li><li id="ref-66"><span class="rn">[66]</span><span><i>BCB and CMN establish additional cyber security requirements</i>. Trench Rossi Watanabe. <a href="https://www.trenchrossi.com/en/legal-alerts/bcb-and-cmn-establish-additional-cyber-security-requirements/" rel="noopener">https://www.trenchrossi.com/en/legal-alerts/bcb-and-cmn-establish-additional-cyber-security-requirements/</a></span></li><li id="ref-67"><span class="rn">[67]</span><span><i>Resolução CVM 35, consolidated text</i>. Comissão de Valores Mobiliários. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-68"><span class="rn">[68]</span><span><i>Digital Operational Resilience Act (DORA)</i>. ESMA. Read 2026-12-27. <a href="https://www.esma.europa.eu/digital-operational-resilience-act-dora" rel="noopener">https://www.esma.europa.eu/digital-operational-resilience-act-dora</a></span></li><li id="ref-69"><span class="rn">[69]</span><span><i>ESAs designate 19 ICT third-party providers as critical</i>. EBA, EIOPA and ESMA. 2026-12-16. <a href="https://eba.europa.eu/publications-and-media/press-releases/eba-eiopa-and-esma-designate-19-ict-third-party-providers-critical-based-their-2026-dora-designation" rel="noopener">https://eba.europa.eu/publications-and-media/press-releases/eba-eiopa-and-esma-designate-19-ict-third-party-providers-critical-based-their-2026-dora-designation</a></span></li><li id="ref-70"><span class="rn">[70]</span><span><i>Prudential Standard CPS 230 Operational Risk Management</i>. APRA. In force 2025-07-01. <a href="https://www.apra.gov.au/system/files/2023-07/Prudential%20Standard%20CPS%20230%20Operational%20Risk%20Management%20-%20clean.pdf" rel="noopener">https://www.apra.gov.au/system/files/2023-07/Prudential%20Standard%20CPS%20230%20Operational%20Risk%20Management%20-%20clean.pdf</a></span></li><li id="ref-71"><span class="rn">[71]</span><span><i>Guidelines on Outsourcing (financial institutions other than banks)</i>. Monetary Authority of Singapore. Revised 2025-01-24. <a href="https://www.mas.gov.sg/regulation/guidelines/guidelines-on-outsourcing-financial-institutions-other-than-banks" rel="noopener">https://www.mas.gov.sg/regulation/guidelines/guidelines-on-outsourcing-financial-institutions-other-than-banks</a></span></li><li id="ref-72"><span class="rn">[72]</span><span><i>SEC adopts amendments to electronic recordkeeping requirements, press release 2022-187</i>. SEC. 2022-10-12. <a href="https://www.sec.gov/newsroom/press-releases/2022-187" rel="noopener">https://www.sec.gov/newsroom/press-releases/2022-187</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>One Transaction, Two Engines · figures and lab by xCoreng Technologies. Lab numbers come from one small machine; sources are dated in the references.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
