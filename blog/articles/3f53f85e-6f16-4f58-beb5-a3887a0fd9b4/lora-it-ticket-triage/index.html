@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LoRA from Scratch: Triaging IT Support Tickets with a Small Model</title>
+<meta name="description" content="LoRA built by hand and with PEFT, then used to sort IT support tickets by category and priority with a small model, ClickHouse and Ollama, measured against simple baselines on synthetic data.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="LoRA built by hand and with PEFT, then used to sort IT support tickets by category and priority with a small model, ClickHouse and Ollama, measured against simple baselines on synthetic data. Includes 7 figures, 6 code listings (Shell, Python, SQL, Text), 2 tables, equations, a Python laboratory and 27 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/3f53f85e-6f16-4f58-beb5-a3887a0fd9b4/lora-it-ticket-triage/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="LoRA from Scratch: Triaging IT Support Tickets with a Small Model">
+<meta property="og:description" content="LoRA built by hand and with PEFT, then used to sort IT support tickets by category and priority with a small model, ClickHouse and Ollama, measured against simple baselines on synthetic data.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/3f53f85e-6f16-4f58-beb5-a3887a0fd9b4/lora-it-ticket-triage/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/3f53f85e-6f16-4f58-beb5-a3887a0fd9b4/lora-it-ticket-triage/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/3f53f85e-6f16-4f58-beb5-a3887a0fd9b4/lora-it-ticket-triage/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="LoRA from Scratch: Triaging IT Support Tickets with a Small Model">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="LoRA from Scratch: Triaging IT Support Tickets with a Small Model">
+<meta name="twitter:description" content="LoRA built by hand and with PEFT, then used to sort IT support tickets by category and priority with a small model, ClickHouse and Ollama, measured against simple baselines on synthetic data.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/3f53f85e-6f16-4f58-beb5-a3887a0fd9b4/lora-it-ticket-triage/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="LoRA from Scratch: a thin low-rank pair of matrices beside a frozen weight matrix, with three results on support ticket triage" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>LoRA from Scratch<span class="sub">Triaging IT Support Tickets with a Small Model</span></h1>
+      <p>How Low-Rank Adaptation works, how to run it end to end with ClickHouse, PyTorch and Ollama, and how well a very small adapted model sorts support tickets by category and urgency.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 13 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-the-question">Question</a><a href="#2-the-data">Data</a><a href="#3-lora-the-idea">LoRA</a><a href="#4-lora-by-hand">By hand</a><a href="#5-data-in-clickhouse-and-an-honest-split">Split</a><a href="#6-the-starting-model">Model</a><a href="#7-training-the-adapter">Training</a><a href="#8-from-pytorch-to-ollama">Ollama</a><a href="#9-results-against-the-baselines">Results</a><a href="#10-where-the-model-errs">Errors</a><a href="#11-when-lora-is-the-right-tool-and-when-it-is-not">When to use</a></div></nav>
+<main>
+<article>
+<p class="lead">Low-Rank Adaptation (LoRA) is a widely used way to fine-tune a language model while its pre-trained weights stay frozen during training. This article builds it by hand, then asks a practical question: can a small model that starts empty learn to assign a category and a priority to IT support tickets better than simple baselines? On problem templates it had never seen, the adapted model picked the right category 57.2% of the time and the right priority 60.2%. A simple word-fragment classifier did better on both, with 69.4% and 69.0%. On Critical tickets the adapted model was far weaker, recognising 16.5% against 54.1% for the classifier. Every ticket in the study is synthetic. This is article 1 of a series of five on fine-tuning techniques.</p>
+<h2 id="1-the-question">1. The question</h2>
+<p>Before anyone works on an incoming ticket, a service desk reads it and decides two things: what kind of problem it is and how urgent it is. A wrong category sends the ticket to the wrong queue, and a wrong priority leaves a blocked team waiting behind a routine request. Automating this first reading is a common use of text classification.</p>
+<p>The question here is narrow. The model is a small transformer that starts with random weights. It learns to read ticket text, and LoRA then adapts it to answer two questions per ticket: one of eight categories and one of four priorities. The measure is agreement with the recorded labels on tickets the model did not train on, compared with two baselines that cost far less. A model is worth deploying for triage only if it beats a simple classifier by a margin that pays for its operation, and this article measures that margin.</p>
+<figure id="fig-flow"><img src="img/flow.jpg" alt="The pipeline. Tickets go into ClickHouse, an empty model is pre-trained on their text, a LoRA adapter learns the labels, and the merged model is served by Ollama." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The pipeline. Tickets go into ClickHouse, an empty model is pre-trained on their text, a LoRA adapter learns the labels, and the merged model is served by Ollama.</figcaption></figure>
+
+<h2 id="2-the-data">2. The data</h2>
+<p>The tickets come from a public data set, IT Ticket Triage, released under the Apache 2.0 licence <a class="cite" href="#ref-1">[1]</a>. It holds 3,996 tickets after duplicate removal, each with a subject, a body, one category and one priority. All of them were generated from hand-written problem templates, and none was taken from a real company. Priority follows from who is affected, whether work can continue and any deadline, and 3% of priorities were moved one level to imitate disagreement between annotators <a class="cite" href="#ref-1">[1]</a>.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Priority</th>
+<th>Definition in the data set</th>
+<th>Share of the published training split</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Low</td>
+<td>minor issue or request, workaround exists, no deadline</td>
+<td>725 of 3,218</td>
+</tr>
+<tr>
+<td>Medium</td>
+<td>work is slowed but can continue; fix within days</td>
+<td>1,219 of 3,218</td>
+</tr>
+<tr>
+<td>High</td>
+<td>a person or team is blocked, or a deadline is at risk; fix today</td>
+<td>927 of 3,218</td>
+</tr>
+<tr>
+<td>Critical</td>
+<td>company-wide outage, active security incident, or executive/customer impact; fix now</td>
+<td>347 of 3,218</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="note warn"><span class="nl">Caution</span><p>Templated text is more regular than real tickets, and the authors of the data set say that scores on it are higher than on real helpdesk data <a class="cite" href="#ref-1">[1]</a>. Read every number here as a comparison between methods, not as the accuracy to expect in production.</p></aside>
+<h2 id="3-lora-the-idea">3. LoRA: the idea</h2>
+<p>Full fine-tuning updates every weight of a network, so the optimiser holds gradients and moment estimates for all of them, and each task yields a complete copy of the model. LoRA keeps the pre-trained weights frozen and learns a small correction beside them <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>For one linear layer with weight matrix <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi></mrow><annotation encoding="application/x-tex">W</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span> of <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> rows and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> columns, LoRA uses during training</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msup><mi>W</mi><mo mathvariant="normal" lspace="0em" rspace="0em">′</mo></msup><mo>=</mo><mi>W</mi><mo>+</mo><mfrac><mi>α</mi><mi>r</mi></mfrac><mi>B</mi><mi>A</mi></mrow><annotation encoding="application/x-tex">W&#x27; = W + \frac{\alpha}{r} B A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8019em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8019em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">′</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7667em;vertical-align:-0.0833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.7936em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.1076em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0037em;">α</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mord mathnormal">A</span></span></span></span></span></div>
+<p>where <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">A</span></span></span></span> has <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> rows and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span> columns, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span> has <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> rows and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> columns, and the rank <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> is much smaller than <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>k</mi></mrow><annotation encoding="application/x-tex">k</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span></span></span></span>. Only <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">A</span></span></span></span> and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span> receive gradients. The product <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi><mi>A</mi></mrow><annotation encoding="application/x-tex">BA</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mord mathnormal">A</span></span></span></span> has rank at most <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span>, so whatever this layer learns for the new task must be expressible through <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> directions. Earlier work on the intrinsic dimension of fine-tuning made this restriction plausible <a class="cite" href="#ref-3">[3]</a>. LoRA belongs to a family of parameter-efficient methods that also includes adapter layers <a class="cite" href="#ref-4">[4]</a> and prefix tuning <a class="cite" href="#ref-5">[5]</a>.</p>
+<figure id="fig-lowrank"><img src="img/lowrank.jpg" alt="One layer under LoRA, drawn to scale for 256 by 256 and rank 8. The frozen matrix W stays; only the thin matrices B and A are trained." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> One layer under LoRA, drawn to scale for 256 by 256 and rank 8. The frozen matrix W stays; only the thin matrices B and A are trained.</figcaption></figure>
+
+<p>Whether the method behaves comes down to three details.</p>
+<p>The first is initialisation. <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">A</span></span></span></span> starts at random and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span> starts at zero, so the correction is exactly zero at the first step, and training begins from the pre-trained model rather than from a disturbed copy of it <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>The second is scaling: the factor <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>α</mi><mi mathvariant="normal">/</mi><mi>r</mi></mrow><annotation encoding="application/x-tex">\alpha / r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> keeps the size of the update comparable when the rank changes. Rank-stabilised LoRA divides by the square root of <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> instead <a class="cite" href="#ref-6">[6]</a>.</p>
+<p>The last is merging. After training, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><mi>α</mi><mi mathvariant="normal">/</mi><mi>r</mi><mo stretchy="false">)</mo><mi>B</mi><mi>A</mi></mrow><annotation encoding="application/x-tex">(\alpha / r) BA</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0037em;">α</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="mclose">)</span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span><span class="mord mathnormal">A</span></span></span></span> is added into <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi></mrow><annotation encoding="application/x-tex">W</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span> once. The merged layer has the original shape and adds no cost at inference <a class="cite" href="#ref-2">[2]</a> <a class="cite" href="#ref-7">[7]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>A 256 by 256 layer holds 65,536 numbers. With rank 8, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">A</span></span></span></span> and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span> hold 4,096, or 6.25% of the layer.</p></aside>
+<h2 id="4-lora-by-hand">4. LoRA by hand</h2>
+<p>The whole method fits in one class, which wraps a frozen linear layer.</p>
+<div class="code" role="group" aria-label="lora_from_scratch.py listing"><div class="codebar"><span class="cl"><b>lora_from_scratch.py</b><span class="cf"> · excerpt: a frozen layer plus a low-rank correction</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy lora_from_scratch.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># lora_from_scratch.py (excerpt): a frozen layer plus a low-rank correction</span>
+<span class="k">class</span> <span class="f">LoRALinear</span>(nn.Module):
+    <span class="k">def</span> <span class="f">__init__</span>(<span class="t">self</span>, base: nn.Linear, r: <span class="t">int</span> = <span class="n">8</span>, alpha: <span class="t">int</span> = <span class="n">16</span>):
+        <span class="t">super</span>().<span class="f">__init__</span>()
+        <span class="t">self</span>.base = base
+        <span class="k">for</span> p <span class="k">in</span> <span class="t">self</span>.base.<span class="f">parameters</span>():
+            p.requires_grad = <span class="k">False</span>
+        <span class="t">self</span>.A = nn.<span class="f">Parameter</span>(torch.<span class="f">empty</span>(r, base.in_features))
+        <span class="t">self</span>.B = nn.<span class="f">Parameter</span>(torch.<span class="f">zeros</span>(base.out_features, r))
+        nn.init.<span class="f">kaiming_uniform_</span>(<span class="t">self</span>.A, a=math.<span class="f">sqrt</span>(<span class="n">5</span>))
+        <span class="t">self</span>.scale = alpha / r
+
+    <span class="k">def</span> <span class="f">forward</span>(<span class="t">self</span>, x):
+        <span class="k">return</span> <span class="t">self</span>.<span class="f">base</span>(x) + <span class="t">self</span>.scale * (x @ <span class="t">self</span>.A.T @ <span class="t">self</span>.B.T)</code></pre></div>
+<p>The script <code>lora_from_scratch.py</code> checks four properties: the output is unchanged before training, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi></mrow><annotation encoding="application/x-tex">W</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span> never moves, merging preserves the outputs, and the result matches the Hugging Face PEFT library <a class="cite" href="#ref-7">[7]</a> when both hold the same <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">A</span></span></span></span> and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span>. All four passed with PyTorch 2.16 and PEFT 0.22.0, with no measurable output gap against PEFT. The check proves the arithmetic and says nothing about tickets.</p>
+<p>With PEFT the same adapter is a configuration:</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 7 lines</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># techniques.py and finetune.py (simplified): the LoRA configuration used in the lab</span>
+TARGETS = [<span class="s">"q_proj"</span>, <span class="s">"k_proj"</span>, <span class="s">"v_proj"</span>, <span class="s">"o_proj"</span>, <span class="s">"gate_proj"</span>, <span class="s">"up_proj"</span>, <span class="s">"down_proj"</span>]
+config = <span class="f">LoraConfig</span>(r=<span class="n">8</span>, lora_alpha=<span class="n">16</span>, lora_dropout=<span class="n">0.0</span>,
+                    target_modules=TARGETS, task_type=<span class="s">"CAUSAL_LM"</span>)
+model = <span class="f">get_peft_model</span>(base, config)
+optimizer = torch.optim.<span class="f">AdamW</span>(
+    [p <span class="k">for</span> p <span class="k">in</span> model.<span class="f">parameters</span>() <span class="k">if</span> p.requires_grad], lr=<span class="n">5e-4</span>, weight_decay=<span class="n">0.0</span>)</code></pre></div>
+<h2 id="5-data-in-clickhouse-and-an-honest-split">5. Data in ClickHouse and an honest split</h2>
+<p>The tickets are loaded into ClickHouse <a class="cite" href="#ref-8">[8]</a>, one row per ticket and question, with the split written beside the text. Every later step reads the split from the same table.</p>
+<div class="code" role="group" aria-label="schema.sql listing"><div class="codebar"><span class="cl"><b>schema.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy schema.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- schema.sql (excerpt)</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> ft.examples (
+  task LowCardinality(String), split LowCardinality(String), subtask LowCardinality(String),
+  grp LowCardinality(String), id UInt32, prompt String, label UInt16, features Array(Float32)
+) <span class="k">ENGINE</span> = MergeTree <span class="k">ORDER</span> <span class="k">BY</span> (task, split, subtask, id);</code></pre></div>
+<p>Two tickets written from the same problem template can land on both sides of a random split, which would flatter any model. The data set ships with its own split, also by template. The lab pools the three published files and splits them again, so these scores cannot be compared with scores reported on the published test split. The lab splits by template: one fifth of the templates are kept for the test and one tenth for validation. A second, smaller test set holds 10% of the tickets whose templates the model did see in training. The result is 2,482 tickets for training, 400 for validation, 842 for the test on unseen templates and 272 for the test on seen templates.</p>
+<figure id="fig-split"><img src="img/split.jpg" alt="The four parts of the data. Templates used in the unseen test never appear in training." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> The four parts of the data. Templates used in the unseen test never appear in training.</figcaption></figure>
+
+<h2 id="6-the-starting-model">6. The starting model</h2>
+<p>The model is a Llama-style transformer <a class="cite" href="#ref-9">[9]</a> with 4 layers, a hidden size of 256, 4 attention heads and the SmolLM2 tokenizer <a class="cite" href="#ref-10">[10]</a>. It has 15,993,088 parameters, all random at the start.</p>
+<p>A model with random weights cannot read, so it first trains on the training tickets alone for 800 steps. Each document ends in "answer:" followed by a class letter chosen at random. From this the model learns the shape of a ticket and that an answer follows, but nothing about which answer is right.</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">task: priority
+ticket: &lt;subject&gt;
+&lt;body, truncated to 200 tokens with the subject&gt;
+answer:</code></pre></div>
+<h2 id="7-training-the-adapter">7. Training the adapter</h2>
+<p>LoRA of rank 8 and alpha 16 is applied to the seven linear maps of each layer. It trains 163,840 numbers, 1.02% of the model and 4.81% of the adapted matrices. Training runs for 800 steps with batches of 32 tickets, AdamW <a class="cite" href="#ref-11">[11]</a> at a learning rate of 5e-4 and no weight decay. One adapter serves both questions: the first line of the prompt says which one is asked, and each class is a single token.</p>
+<p>The validation templates are scored every 200 steps with the mean of the category and priority macro F1, a score that gives each class the same weight however rare it is. The best of those four checkpoints is the one tested. Adapter training is repeated with three seeds; the template split and the pre-trained base are fixed.</p>
+<figure id="fig-params"><img src="img/params.jpg" alt="Parameters in the model: total, inside the adapted matrices, and trained by LoRA." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Parameters in the model: total, inside the adapted matrices, and trained by LoRA.</figcaption></figure>
+
+<p>On a 4-core CPU with no GPU, pre-training took 571 seconds and each adapter between 272 and 435 seconds. Validation macro F1 rose from about 0.33 at step 200 to 0.55, 0.55 and 0.60 for the three seeds, taken at steps 600, 800 and 800. Two of the three were still at their best at the last checkpoint, so a longer run might have gained something. The budget was fixed in advance and applied to every technique in the series.</p>
+<figure id="fig-curves"><img src="img/curves.jpg" alt="Validation macro F1 (mean of category and priority) of the three seeds at each checkpoint." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Validation macro F1 (mean of category and priority) of the three seeds at each checkpoint.</figcaption></figure>
+
+<h2 id="8-from-pytorch-to-ollama">8. From PyTorch to Ollama</h2>
+<p>Ollama <a class="cite" href="#ref-12">[12]</a> does not train, so its job here is to serve the result. The adapter is merged into the weights, converted to GGUF with llama.cpp <a class="cite" href="#ref-13">[13]</a> and loaded with <code>ollama create</code>. The export script then asks Ollama for one token per ticket and compares the answer with the one PyTorch gave.</p>
+<div class="code" role="group" aria-label="export_ollama.py listing"><div class="codebar"><span class="cl"><b>export_ollama.py</b><span class="cf"> · excerpt</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy export_ollama.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># export_ollama.py (excerpt)</span>
+body = json.<span class="f">dumps</span>({<span class="s">"model"</span>: name, <span class="s">"prompt"</span>: prompt, <span class="s">"raw"</span>: <span class="k">True</span>, <span class="s">"stream"</span>: <span class="k">False</span>,
+                   <span class="s">"options"</span>: {<span class="s">"num_predict"</span>: <span class="n">1</span>, <span class="s">"temperature"</span>: <span class="n">0</span>, <span class="s">"num_thread"</span>: <span class="n">1</span>}}).<span class="f">encode</span>()</code></pre></div>
+<p>For seed 1, Ollama and PyTorch gave the same answer on all 600 test prompts compared.</p>
+<p>Ollama answers quickly at this size. Over 200 test prompts, sent one at a time with the model already loaded, one question took a median of 11.5 ms and 14.7 ms at the 95th percentile, timed by the client over local HTTP. The run used one thread, one output token and prompts with a median of 64 tokens, on a shared 4-core 2.30 GHz Xeon virtual machine with no GPU. A ticket needs two questions, one for category and one for priority, and the pair was not timed. Memory use, cost, concurrent load and the baseline's latency were not measured.</p>
+<h2 id="9-results-against-the-baselines">9. Results against the baselines</h2>
+<p>Two baselines receive the same training tickets. The first always answers the most frequent class. The second counts character fragments of two to five letters, weights them by TF-IDF <a class="cite" href="#ref-14">[14]</a> and fits a logistic regression <a class="cite" href="#ref-15">[15]</a>. It trains in seconds on a CPU.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Category, unseen</th>
+<th>Priority, unseen</th>
+<th>Category, seen</th>
+<th>Priority, seen</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Majority class</td>
+<td>6.8%</td>
+<td>39.9%</td>
+<td>28.3%</td>
+<td>34.2%</td>
+</tr>
+<tr>
+<td>LoRA, mean of 3 seeds</td>
+<td>57.2%</td>
+<td>60.2%</td>
+<td>95.7%</td>
+<td>64.7%</td>
+</tr>
+<tr>
+<td>TF-IDF and logistic regression</td>
+<td>69.4%</td>
+<td>69.0%</td>
+<td>100.0%</td>
+<td>68.8%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The table gives accuracy, the share of tickets labelled as recorded. The three seeds ranged from 55.5% to 59.6% on unseen category and from 56.8% to 62.2% on unseen priority. Macro F1 tells the same story: 0.551 against 0.704 for category and 0.525 against 0.672 for priority on unseen templates.</p>
+<p>The adapted model learned a great deal, moving far past the majority class on category, from 6.8% to 57.2%. Yet it still lost to the classifier that costs almost nothing, by 12 points on category and 9 on priority, and the best seed did not reach it either.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Run the cheap baseline first: a model has to beat it by enough to pay for its operation, and this one did not.</p></aside>
+<figure id="fig-compare"><img src="img/compare.jpg" alt="Accuracy on tickets from unseen templates: the most frequent class, the adapted model and the TF-IDF baseline." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Accuracy on tickets from unseen templates: the most frequent class, the adapted model and the TF-IDF baseline.</figcaption></figure>
+
+<h2 id="10-where-the-model-errs">10. Where the model errs</h2>
+<p>The LoRA percentages in this section pool the predictions of the three seeds; the baseline is a single run. On unseen templates the adapted model recognised 94.9% of printer tickets, 76.0% of network tickets and 75.3% of email tickets, but only 20.5% of software tickets. It sent 60.8% of the software tickets to Network. The TF-IDF baseline recognised 89.5% of the same software tickets, so the information was in the text and the small model did not use it.</p>
+<p>The largest source of category errors, however, was Access/Accounts, the biggest class with 251 of the 842 unseen tickets. The adapted model recognised 51.3% of it, sending 21.8% to Software and 14.7% to Security, which is about 34% of all category errors.</p>
+<p>The class "Other" was another weak spot, at 26.8%, with 41.5% of its tickets filed as Hardware. That class is defined by exclusion, covering requests such as facilities and furniture <a class="cite" href="#ref-1">[1]</a>, and an unseen template in it may share no vocabulary with the templates seen in training. Security tickets went to Access/Accounts 28.7% of the time, a confusion that matters in operation because it delays an incident.</p>
+<p>Priority errors are mostly near misses: 89% of them were one level away from the recorded label. The exception that matters in practice is Critical. The adapted model recognised 16.5% of Critical tickets and marked 76.8% of them as High. The seeds disagree widely here, with 25.7%, 1.8% and 22.0% on 109 Critical tickets, and Software recall varies too (28.1%, 3.5% and 29.8%). The baseline recognised 54.1%, which is also far from good enough to act without a person.</p>
+<p>One contrast suggests where part of the difficulty lies. On templates seen in training, category accuracy was 95.7%, yet priority reached only 64.7%. A likely reason is that category follows from the problem a template describes, whereas priority depends on details that vary inside each template: who is affected, whether work can continue and the deadline <a class="cite" href="#ref-1">[1]</a>. A model can recognise a template and still miss what makes one instance urgent.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>A single accuracy figure hides the class that matters most. Report recall on Critical tickets separately.</p></aside>
+<figure id="fig-confusion"><img src="img/confusion.jpg" alt="Recorded against predicted category on unseen templates, for the adapted model, three seeds pooled." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Recorded against predicted category on unseen templates, for the adapted model, three seeds pooled.</figcaption></figure>
+
+<h2 id="11-when-lora-is-the-right-tool-and-when-it-is-not">11. When LoRA is the right tool, and when it is not</h2>
+<p>LoRA builds on what the base model already represents. A tiny model trained for 800 steps on a few thousand tickets probably offers little to build on. No full fine-tuning and no from-scratch supervised control were run, so the study cannot say whether the gap to TF-IDF comes from LoRA, the small base or the short budget. A desk whose classes are marked by clear vocabulary may need no language model at all.</p>
+<p>A service desk with a large pre-trained model available would start there. The author of the data set publishes a LoRA adapter for a 2.5-billion-parameter model and reports 99.8% category and 73.3% priority accuracy, against 94.6% and 72.8% for TF-IDF with logistic regression <a class="cite" href="#ref-16">[16]</a>. These are the author's figures on the published test split, not reproduced here.</p>
+<p>Results on larger language models are more encouraging, though conditional. One study on code and mathematics found that LoRA learns less than full fine-tuning and also forgets less <a class="cite" href="#ref-17">[17]</a>. Thinking Machines Lab reports that LoRA matches full fine-tuning on small and medium supervised datasets when the rank is large enough, all layers are covered, the feed-forward blocks included, and the learning rate is several times higher than for full fine-tuning <a class="cite" href="#ref-18">[18]</a>. Another study shows that similar scores can hide weight changes of different structure <a class="cite" href="#ref-19">[19]</a>. Variants change what is trained or how fast: QLoRA quantises the frozen base <a class="cite" href="#ref-20">[20]</a>, LoRA-FA freezes <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>A</mi></mrow><annotation encoding="application/x-tex">A</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">A</span></span></span></span> <a class="cite" href="#ref-21">[21]</a>, VeRA shares random matrices and trains small vectors <a class="cite" href="#ref-22">[22]</a>, Delta-LoRA also moves <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>W</mi></mrow><annotation encoding="application/x-tex">W</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">W</span></span></span></span> <a class="cite" href="#ref-23">[23]</a>, LoRA+ gives <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>B</mi></mrow><annotation encoding="application/x-tex">B</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0502em;">B</span></span></span></span> a higher learning rate <a class="cite" href="#ref-24">[24]</a> and DoRA separates magnitude from direction <a class="cite" href="#ref-25">[25]</a>.</p>
+<p>The rest of this series tests LoRA-FA on simulated turbofan sensor data, VeRA on the language and intent of short messages, Delta-LoRA on detecting injected defects in Python code, and LoRA+ on these same tickets.</p>
+<h2 id="12-limits-privacy-and-reproduction">12. Limits, privacy and reproduction</h2>
+<p>The study has one data set, one very small model, one template split and three seeds of adapter training. The unseen test holds only 41 templates, and some categories rest on very few (two for Software, three for Security), so per-class figures depend heavily on which templates were held out. The data are synthetic and in English. Priority carries deliberate label noise, which the authors estimate caps achievable accuracy near 97% <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>Real tickets contain names, addresses, device identifiers and sometimes passwords. Before any training, a team should have a lawful basis for the processing and keep only what the task needs, as the GDPR <a class="cite" href="#ref-26">[26]</a> in the European Union and the LGPD <a class="cite" href="#ref-27">[27]</a> in Brazil require, and should remove passwords and other secrets as a security measure. A merged adapter can memorise training text, so the model deserves the same access control as the tickets. A request to erase personal data may also reach a model trained on it, so keep the means to rebuild the model without those tickets.</p>
+<p>In operation, a triage model should suggest and a person should be able to overrule. Critical tickets justify their own measure of recall, and a drift check against recent tickets tells the team when the categories have moved.</p>
+<p>The <a href="lora-lab-kit.zip">companion lab kit</a> reproduces the study. It expects the data set files in <code>../data/tickets/</code>, as its README describes. The kit is meant for the synthetic data on a single machine, not for real tickets as it stands. The export command, <code>export_ollama.py</code>, needs a llama.cpp checkout:</p>
+<div class="code" role="group" aria-label="Shell listing"><div class="codebar"><span class="cl"><b>Shell</b><span class="cf"> · 12 lines</span></span><span class="cr"><i>Shell</i><button type="button" class="copy" aria-label="Copy Shell code">Copy</button></span></div><pre tabindex="0"><code class="language-bash"><span class="t">docker</span> compose up <span class="p">-d</span>
+<span class="t">pip</span> install <span class="p">-r</span> requirements.txt
+<span class="t">python</span> <span class="p">-m</span> pytest tests
+<span class="t">python</span> lora_from_scratch.py
+<span class="t">python</span> tasks.py tickets
+<span class="t">python</span> pretrain.py tickets
+<span class="t">python</span> finetune.py tickets <span class="p">--techniques</span> lora
+<span class="t">python</span> baselines.py tickets
+<span class="t">python</span> report.py tickets
+LLAMA_CPP=... LLAMA_PYTHON=... OLLAMA_CONTAINER=lora-lab-ollama-1 \
+  <span class="t">python</span> export_ollama.py tickets lora
+<span class="t">python</span> latency.py tickets lora</code></pre></div>
+<p class="disclaimer"><strong>Disclaimer.</strong> This is an educational article about machine learning engineering. The tickets and all results come from synthetic data, and they do not indicate performance on real tickets.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is the Founder and CEO/CTO of xCoreng Technologies, working on the architecture of data-intensive and financial systems, from market data and payments to the analytical platforms that observe them.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">8 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Adapter</strong>: The small set of trainable matrices added beside frozen weights.</p><p><strong>Baseline</strong>: A simple method that a new model must beat to justify itself.</p><p><strong>Fine-tuning</strong>: Further training of a pre-trained model for a narrower task.</p><p><strong>GGUF</strong>: The model file format read by llama.cpp and Ollama.</p><p><strong>Macro F1</strong>: The F1 score averaged over classes, each class counting the same.</p><p><strong>Rank</strong>: The number of independent directions in a matrix.</p><p><strong>TF-IDF</strong>: A weight that favours terms frequent in one text and rare across texts.</p><p><strong>Triage</strong>: The first decision on a request: what it is and how urgent.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">27 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>S. Batra, "IT Ticket Triage (synthetic)", Hugging Face data set, Apache 2.0, 2026. <a href="https://huggingface.co/datasets/shreyabatra6/it-ticket-triage" rel="noopener">https://huggingface.co/datasets/shreyabatra6/it-ticket-triage</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>E. J. Hu et al., "LoRA: Low-Rank Adaptation of Large Language Models", arXiv:2106.09685. <a href="https://arxiv.org/abs/2106.09685" rel="noopener">https://arxiv.org/abs/2106.09685</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>A. Aghajanyan, L. Zettlemoyer and S. Gupta, "Intrinsic Dimensionality Explains the Effectiveness of Language Model Fine-Tuning", arXiv:2012.13255. <a href="https://arxiv.org/abs/2012.13255" rel="noopener">https://arxiv.org/abs/2012.13255</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>N. Houlsby et al., "Parameter-Efficient Transfer Learning for NLP", arXiv:1902.00751. <a href="https://arxiv.org/abs/1902.00751" rel="noopener">https://arxiv.org/abs/1902.00751</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>X. L. Li and P. Liang, "Prefix-Tuning: Optimizing Continuous Prompts for Generation", arXiv:2101.00190. <a href="https://arxiv.org/abs/2101.00190" rel="noopener">https://arxiv.org/abs/2101.00190</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>D. Kalajdzievski, "A Rank Stabilization Scaling Factor for Fine-Tuning with LoRA", arXiv:2312.03732. <a href="https://arxiv.org/abs/2312.03732" rel="noopener">https://arxiv.org/abs/2312.03732</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Hugging Face, "PEFT: LoRA developer guide". <a href="https://huggingface.co/docs/peft/developer_guides/lora" rel="noopener">https://huggingface.co/docs/peft/developer_guides/lora</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>ClickHouse, Documentation. <a href="https://clickhouse.com/docs" rel="noopener">https://clickhouse.com/docs</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>H. Touvron et al., "LLaMA: Open and Efficient Foundation Language Models", arXiv:2302.13971. <a href="https://arxiv.org/abs/2302.13971" rel="noopener">https://arxiv.org/abs/2302.13971</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Hugging Face, "SmolLM2-135M model card". <a href="https://huggingface.co/HuggingFaceTB/SmolLM2-135M" rel="noopener">https://huggingface.co/HuggingFaceTB/SmolLM2-135M</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>I. Loshchilov and F. Hutter, "Decoupled Weight Decay Regularization", arXiv:1711.05101. <a href="https://arxiv.org/abs/1711.05101" rel="noopener">https://arxiv.org/abs/1711.05101</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Ollama, Documentation. <a href="https://github.com/ollama/ollama" rel="noopener">https://github.com/ollama/ollama</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>ggml-org, "llama.cpp". <a href="https://github.com/ggml-org/llama.cpp" rel="noopener">https://github.com/ggml-org/llama.cpp</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>G. Salton and C. Buckley, "Term-weighting approaches in automatic text retrieval", <i>Information Processing and Management</i> 24 (5), 513-523 (1988). <a href="https://doi.org/10.1016/0306-4573(88)90021-0" rel="noopener">https://doi.org/10.1016/0306-4573(88)90021-0</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>F. Pedregosa et al., "Scikit-learn: Machine Learning in Python", <i>Journal of Machine Learning Research</i> 12, 2825-2830 (2011). <a href="https://jmlr.org/papers/v12/pedregosa11a.html" rel="noopener">https://jmlr.org/papers/v12/pedregosa11a.html</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>S. Batra, "granite-3.3-2b-instruct IT ticket triage (LoRA adapter)", Hugging Face model card. <a href="https://huggingface.co/shreyabatra6/granite-3.3-2b-instruct-it-ticket-triage-lora" rel="noopener">https://huggingface.co/shreyabatra6/granite-3.3-2b-instruct-it-ticket-triage-lora</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>D. Biderman et al., "LoRA Learns Less and Forgets Less", arXiv:2405.09673. <a href="https://arxiv.org/abs/2405.09673" rel="noopener">https://arxiv.org/abs/2405.09673</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>J. Schulman and Thinking Machines Lab, "LoRA Without Regret", 29 September 2025. <a href="https://thinkingmachines.ai/blog/lora/" rel="noopener">https://thinkingmachines.ai/blog/lora/</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>R. Shuttleworth et al., "LoRA vs Full Fine-tuning: An Illusion of Equivalence", arXiv:2410.21228. <a href="https://arxiv.org/abs/2410.21228" rel="noopener">https://arxiv.org/abs/2410.21228</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>T. Dettmers et al., "QLoRA: Efficient Finetuning of Quantized LLMs", arXiv:2305.14314. <a href="https://arxiv.org/abs/2305.14314" rel="noopener">https://arxiv.org/abs/2305.14314</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>L. Zhang et al., "LoRA-FA: Efficient and Effective Low Rank Representation Fine-tuning", arXiv:2308.03303. <a href="https://arxiv.org/abs/2308.03303" rel="noopener">https://arxiv.org/abs/2308.03303</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>D. J. Kopiczko, T. Blankevoort and Y. M. Asano, "VeRA: Vector-based Random Matrix Adaptation", arXiv:2310.11454. <a href="https://arxiv.org/abs/2310.11454" rel="noopener">https://arxiv.org/abs/2310.11454</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>B. Zi et al., "Delta-LoRA: Fine-Tuning High-Rank Parameters with the Delta of Low-Rank Matrices", arXiv:2309.02411. <a href="https://arxiv.org/abs/2309.02411" rel="noopener">https://arxiv.org/abs/2309.02411</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>S. Hayou, N. Ghosh and B. Yu, "LoRA+: Efficient Low Rank Adaptation of Large Models", arXiv:2402.12354. <a href="https://arxiv.org/abs/2402.12354" rel="noopener">https://arxiv.org/abs/2402.12354</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>S.-Y. Liu et al., "DoRA: Weight-Decomposed Low-Rank Adaptation", arXiv:2402.09353. <a href="https://arxiv.org/abs/2402.09353" rel="noopener">https://arxiv.org/abs/2402.09353</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Regulation (EU) 2016/679 (General Data Protection Regulation). <a href="https://eur-lex.europa.eu/eli/reg/2016/679/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg/2016/679/oj</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Brazil, Lei nº 13.709, 14 August 2018 (LGPD). <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>LoRA from Scratch · figures and laboratory by xCoreng Technologies. All tickets are synthetic.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
