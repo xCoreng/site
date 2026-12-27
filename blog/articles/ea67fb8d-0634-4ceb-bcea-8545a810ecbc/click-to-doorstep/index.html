@@ -1,0 +1,1374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From Click to Doorstep: Observing an Online Store with OpenTelemetry and ClickHouse</title>
+<meta name="description" content="An online store observed end to end with OpenTelemetry, ClickHouse and Grafana: the funnel from click to delivery, every failure path, C4 architecture, code, dashboards and alerts.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="An online store observed end to end with OpenTelemetry, ClickHouse and Grafana: the funnel from click to delivery, every failure path, C4 architecture, code, dashboards and alerts. Includes 15 figures, 22 code listings, 5 tables, measured lab results and 58 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/ea67fb8d-0634-4ceb-bcea-8545a810ecbc/click-to-doorstep/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="From Click to Doorstep: Observing an Online Store with OpenTelemetry and ClickHouse">
+<meta property="og:description" content="An online store observed end to end with OpenTelemetry, ClickHouse and Grafana: the funnel from click to delivery, every failure path, C4 architecture, code, dashboards and alerts.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/ea67fb8d-0634-4ceb-bcea-8545a810ecbc/click-to-doorstep/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/ea67fb8d-0634-4ceb-bcea-8545a810ecbc/click-to-doorstep/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/ea67fb8d-0634-4ceb-bcea-8545a810ecbc/click-to-doorstep/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Dark 3D isometric illustration of a trace waterfall stepping from a mouse click down to a parcel at a house door, beside the title From Click to Doorstep: observing an online store with OpenTelemetry and ClickHouse, and three figures: 9 funnel stages, 30M spans benchmarked, 9 ms indexed span search">
+<meta property="article:published_time" content="2026-12-27">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="From Click to Doorstep: Observing an Online Store with OpenTelemetry and ClickHouse">
+<meta name="twitter:description" content="An online store observed end to end with OpenTelemetry, ClickHouse and Grafana: the funnel from click to delivery, every failure path, C4 architecture, code, dashboards and alerts.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/ea67fb8d-0634-4ceb-bcea-8545a810ecbc/click-to-doorstep/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+@media print{footer{display:none!important}td code{white-space:normal}}
+@media print{footer,.lb,.rprog{display:none!important}main{margin:0;padding:0}section.tg:last-of-type,.tg:last-child{margin:0!important;padding-bottom:0!important}.tg:last-child .tg-body,.tg:last-child .tg-in,.refs ol{margin-bottom:0!important;padding-bottom:0!important}}
+@media print{.tg,.tg-panel,.tg-in,.tg-body,.refs,.refs ol{margin-bottom:0!important;padding-bottom:0!important;border-bottom:0!important}}
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Dark 3D isometric illustration of a trace waterfall stepping from a mouse click down to a parcel at a house door, beside the title From Click to Doorstep: observing an online store with OpenTelemetry and ClickHouse, and three figures: 9 funnel stages, 30M spans benchmarked, 9 ms indexed span search" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>From Click to Doorstep<span class="sub">Observing an Online Store with OpenTelemetry and ClickHouse</span></h1>
+      <p>One online store, followed from the first click to the parcel at the door, with every failure on the way recorded as data in ClickHouse.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 54 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-why-visibility-is-a-data-problem">Why</a><a href="#2-nine-steps-and-many-ways-to-fail">Funnel</a><a href="#3-seven-services-seen-at-three-c4-levels">C4</a><a href="#4-teaching-the-code-to-say-what-happened">Instrument</a><a href="#5-one-door-into-storage">Collector</a><a href="#6-clickhouse-where-the-evidence-is-joined">ClickHouse</a><a href="#7-asking-business-questions-in-sql">SQL</a><a href="#8-what-grafana-shows-and-when-it-raises-the-alarm">Grafana</a><a href="#9-what-the-lab-measured">Results</a><a href="#10-privacy-payments-and-the-law">Compliance</a><a href="#11-where-the-design-stops">Limits</a></div></nav>
+<main>
+<article>
+<p class="lead">A customer pays by card, the screen spins for almost three seconds, and the order comes back refused. The acquirer, meanwhile, may have processed the request. Somebody in the business has to know that this happened, to whom, for how much, and whether the question of money moved is still open. This article builds a small online store to show how to see all of that. OpenTelemetry carries traces, logs, metrics and business events out of seven services, ClickHouse keeps all of them, and Grafana draws the funnel, the order states, the traces and the alerts. The store, its partners and its shoppers are simulated. The code ran and the numbers were measured on one modest machine. Building it also exposed defects. Most were fixed before the run reported here, and those that remain are described alongside what worked.</p>
+<h2 id="1-why-visibility-is-a-data-problem">1. Why visibility is a data problem</h2>
+<p>An online sale is a chain of promises made by systems that do not share a clock, a database or an owner. The browser shows a price, the cart holds it, the acquirer moves money, the tax authority accepts an invoice, a warehouse picks a box and a carrier reports that it rang the bell. When one link fails, the customer sees a single thing: the order did not arrive. The company sees a dozen partial accounts of it.</p>
+<p>The market is large, and even small shares of it lost to failures are worth finding; whether this design pays depends on each firm's own losses and costs (Section 11). US retail e-commerce sales were US$347.3 billion in the third quarter of 2026, seasonally adjusted, or 17.9% of retail <a class="cite" href="#ref-1">[1]</a>. Brazil recorded R$235.5 billion and 438.9 million orders in 2025, according to the industry association Abiacom as reported by Mercado&amp;Consumo <a class="cite" href="#ref-2">[2]</a>. In Asia and Oceania the scale is just as plain: China's online retail sales reached 15,972.2 billion yuan in 2025, up 8.6% <a class="cite" href="#ref-3">[3]</a>, and Australians spent A$82.6 billion online, up 14%, across a record 9.8 million households, according to Australia Post <a class="cite" href="#ref-4">[4]</a>. Losses begin before payment: the Baymard Institute averages 50 studies into a 70.22% cart abandonment rate, and 17% of United States shoppers who abandoned, excluding mere browsers, cite errors or crashes <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>Some of that loss no telemetry will change. The rest is operational: a form that rejects a valid postcode, a payment that times out, a charge that expires unpaid, a parcel that stops moving after the invoice was issued. These are recoverable only if somebody can see them while they are still recent.</p>
+<p>Standard monitoring practice reduces what to watch on a service to four golden signals: latency, traffic, errors and saturation <a class="cite" href="#ref-6">[6]</a>. They say little about an order, which lives for days. A service can answer every call in 40 milliseconds while paid orders sit unpicked.</p>
+<p>The question, then, is one of data. A useful system must keep detailed records, not pre-computed totals, because the dimension that explains tomorrow's incident is rarely the one somebody chose to aggregate yesterday. It must connect a record about a request to a record about an order. And it must answer in seconds over months of history. Distributed tracing supplies the first connection; Google's Dapper report of 2010 set out the approach and the need for low overhead and sampling <a class="cite" href="#ref-7">[7]</a>, and recent books give the wider background <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>Our answer is to treat every signal as rows in one analytical database: OpenTelemetry defines them, ClickHouse stores and aggregates them, and Grafana asks the questions.</p>
+<p>Telemetry is evidence about what the software did, not the ledger or the acquirer's statement. Money and legal obligations are reconciled against those.</p>
+<h2 id="2-nine-steps-and-many-ways-to-fail">2. Nine steps and many ways to fail</h2>
+<p>The lab store, xStore, sells six products, from a mechanical keyboard to a mesh office chair, priced in reais. A visitor arrives from one of five channels, views a product, adds it to the cart, checks out with Pix (the Brazilian instant payment system) or a card, and waits for an invoice, picking, a carrier and the delivery. Every step that matters emits a business event whose name begins with <code>store.</code>.</p>
+<p>Nine of those events form the funnel, in this order: <code>store.visit.started</code>, <code>store.product.viewed</code>, <code>store.cart.item_added</code>, <code>store.checkout.started</code>, <code>store.payment.requested</code>, <code>store.payment.authorized</code>, <code>store.invoice.issued</code>, <code>store.shipment.collected</code> and <code>store.delivery.completed</code>. The names are constants in the domain library, because they are a contract between the services and the database.</p>
+<div class="code" role="group" aria-label="src/XStore.Domain/Events.cs listing"><div class="codebar"><span class="cl"><b>src/XStore.Domain/Events.cs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>C#</i><button type="button" class="copy" aria-label="Copy src/XStore.Domain/Events.cs code">Copy</button></span></div><pre tabindex="0"><code class="language-csharp"><span class="c">// src/XStore.Domain/Events.cs (excerpt)</span>
+    <span class="c">/// &lt;summary&gt;The nine steps of the funnel, in order, as used by windowFunnel.&lt;/summary&gt;</span>
+    <span class="k">public</span> <span class="k">static</span> <span class="k">readonly</span> IReadOnlyList&lt;<span class="k">string</span>&gt; Funnel =
+        [Visit, ProductView, CartAdd, CheckoutStarted, PaymentRequested, PaymentAuthorized, InvoiceIssued, Collected, Delivered];</code></pre></div>
+<figure id="fig-ui-store"><img src="img/ui-store.jpg" alt="The lab storefront: catalogue, cart and checkout, pending Pix charge, order tracking and mobile view. All data are simulated." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The lab storefront: catalogue, cart and checkout, pending Pix charge, order tracking and mobile view. All data are simulated.</figcaption></figure>
+
+<p>The screens follow the xCoreng style, navy with cyan actions, and are labelled as simulated. The footer prints the trace identifier of the last request, so that a tester can move from a screen to the corresponding rows. The cart page even suggests how to break it: postcode 69000-000 is outside the covered area, and the coupon BLACK2025 has expired.</p>
+<p>Selling is the easy path. Most of the engineering sits in the ways it fails, and each failure needs a name, a detector and an owner. The table lists every exception flow in the code. In the last column, the refunds, cancellations, retries and refusals are what the lab does; business follow-ups are our recommendation and were not tested.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Exception</th>
+<th>Event name</th>
+<th>How detected</th>
+<th>What the business does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Browsing</td>
+<td>JavaScript error on a page</td>
+<td><code>store.page.error</code></td>
+<td>Browser error handler, or the load generator</td>
+<td>Record; fix the release</td>
+</tr>
+<tr>
+<td>Browsing</td>
+<td>Search with no result</td>
+<td><code>store.search.empty</code></td>
+<td>Inventory finds no product for the term</td>
+<td>Record; review terms</td>
+</tr>
+<tr>
+<td>Cart</td>
+<td>Product out of stock</td>
+<td><code>store.cart.out_of_stock</code></td>
+<td>Stock check when the item is added</td>
+<td>Refuse item; restock</td>
+</tr>
+<tr>
+<td>Cart</td>
+<td>Price changed</td>
+<td><code>store.cart.price_changed</code></td>
+<td>Lab raises it at random after an add</td>
+<td>Record only; should ask consent</td>
+</tr>
+<tr>
+<td>Cart</td>
+<td>Cart left idle</td>
+<td><code>store.cart.abandoned</code></td>
+<td>Sweeper, two business days without activity</td>
+<td>Remove cart; recover, with consent</td>
+</tr>
+<tr>
+<td>Checkout</td>
+<td>Coupon refused</td>
+<td><code>store.cart.coupon_rejected</code></td>
+<td>Coupon rule: expired, unknown or below minimum</td>
+<td>Charge full total; check campaign</td>
+</tr>
+<tr>
+<td>Checkout</td>
+<td>Postcode invalid or not covered</td>
+<td><code>store.checkout.address_rejected</code></td>
+<td>Postcode validation</td>
+<td>Stop checkout; review coverage</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>Acquirer does not answer in time</td>
+<td><code>store.payment.timeout</code></td>
+<td>Client gives up after 700 ms</td>
+<td>Three attempts; reconcile</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>Issuer or acquirer refuses</td>
+<td><code>store.payment.declined</code></td>
+<td>Refusal code</td>
+<td>Cancel; offer another method</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>Three timeouts, outcome unknown</td>
+<td><code>store.payment.declined</code>, reason <code>acquirer_unavailable</code></td>
+<td>Third timeout</td>
+<td>Lab cancels, which is a defect; should hold as pending, query or reverse, and only then offer another method</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>Risk score too high</td>
+<td><code>store.fraud.rejected</code></td>
+<td>Fraud score of 96 or more, card only</td>
+<td>Cancel; risk review</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>Pix charge never paid</td>
+<td><code>store.payment.pix_expired</code></td>
+<td>Sweeper, one business day</td>
+<td>Cancel; improve payment screen</td>
+</tr>
+<tr>
+<td>Payment</td>
+<td>Second attempt to pay a settled order</td>
+<td><code>store.payment.duplicate_blocked</code></td>
+<td>Settled-order list or idempotency store</td>
+<td>Refuse the repeat, for the same order number only</td>
+</tr>
+<tr>
+<td>Stock</td>
+<td>Reservation lapses</td>
+<td><code>store.stock.reservation_expired</code></td>
+<td>Follows Pix expiry</td>
+<td>Release the reservation</td>
+</tr>
+<tr>
+<td>Invoice</td>
+<td>Tax authority rejects the invoice</td>
+<td><code>store.invoice.rejected</code></td>
+<td>HTTP 422 from the simulated authority</td>
+<td>Retry once, then cancel and refund (a lab shortcut)</td>
+</tr>
+<tr>
+<td>Warehouse</td>
+<td>Shelf count does not match</td>
+<td><code>store.pick.mismatch</code></td>
+<td>Raised during picking</td>
+<td>Cancel half, delay the rest; count stock</td>
+</tr>
+<tr>
+<td>After payment</td>
+<td>Order cancelled by the company</td>
+<td><code>store.order.cancelled</code></td>
+<td>Invoice failure or stock divergence</td>
+<td>Release the reservation; refund; inform customer</td>
+</tr>
+<tr>
+<td>Carrier</td>
+<td>Pickup missed</td>
+<td><code>store.shipment.pickup_failed</code></td>
+<td>Carrier webhook</td>
+<td>Wait; raise with carrier</td>
+</tr>
+<tr>
+<td>Transit</td>
+<td>Shipment delayed</td>
+<td><code>store.shipment.delayed</code></td>
+<td>Carrier webhook</td>
+<td>Wait; inform customer</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>Recipient absent or address wrong</td>
+<td><code>store.delivery.failed</code></td>
+<td>Carrier webhook</td>
+<td>Three attempts, then stop; contact customer</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>Parcel lost</td>
+<td><code>store.shipment.lost</code></td>
+<td>Carrier webhook</td>
+<td>Refund; claim from carrier</td>
+</tr>
+<tr>
+<td>Delivery</td>
+<td>Parcel damaged</td>
+<td><code>store.shipment.damaged</code></td>
+<td>Carrier webhook</td>
+<td>Refund; review packaging</td>
+</tr>
+<tr>
+<td>After sales</td>
+<td>Customer withdraws from the purchase</td>
+<td><code>store.order.returned</code></td>
+<td>Simulated after delivery</td>
+<td>Refund; collect goods</td>
+</tr>
+<tr>
+<td>After sales</td>
+<td>Money returned</td>
+<td><code>store.payment.refunded</code></td>
+<td>Refund endpoint</td>
+<td>Record; reconcile</td>
+</tr>
+<tr>
+<td>After sales</td>
+<td>Card holder disputes</td>
+<td><code>store.payment.chargeback</code></td>
+<td>Simulated after delivery, card only</td>
+<td>Record; respond with evidence</td>
+</tr>
+</tbody>
+</table></div>
+<p>A checkout with no cart, or with a payment method other than Pix or card (both HTTP 400), and a late or duplicated carrier update (an ordinary log line) produce no business event.</p>
+<p>A refund in the lab is only an event: no partner is called and no money moves. A real refund needs its own idempotency key, confirmation from the acquirer or the Pix system, and an event emitted on confirmation, not on request. A schema rejection from a tax authority is normally corrected and resubmitted, so "retry once, then cancel" is also a simplification. The lab has no capture or settlement, so "paid" here means authorised.</p>
+<figure id="fig-journey"><img src="img/journey.jpg" alt="The funnel from visit to delivery, with the exception events that can occur at each stage and the counts from the 20,000-session run." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The funnel from visit to delivery, with the exception events that can occur at each stage and the counts from the 20,000-session run.</figcaption></figure>
+
+<p>Time in the lab is compressed: one business day lasts four seconds by default. A Pix charge therefore expires after four seconds and a cart is abandoned after eight. In production the Pix deadline is a property of the charge; the central bank's manual gives a default expiry of 86,400 seconds for an immediate dynamic charge when none is set <a class="cite" href="#ref-9">[9]</a>. The ad click event, <code>store.ad.clicked</code>, deserves a remark. The load generator sends it for paid search and social visitors, but the browser application in the lab never does. A real store would raise it from the landing page. The code ships as <a href="lab/xstore-otel-clickhouse-lab.zip" download>the lab archive published with this paper</a>.</p>
+<h2 id="3-seven-services-seen-at-three-c4-levels">3. Seven services, seen at three C4 levels</h2>
+<p>Seven services are too many to hold in one picture, so we use the C4 model, which describes a system at four zoom levels: context, containers, components and code <a class="cite" href="#ref-10">[10]</a>. We draw three, and the listings serve as the fourth.</p>
+<p>At the context level there are two kinds of people, the shopper and the operator, and one system. Around it sit the external parties: the acquirer, the tax authority (the SEFAZ, in Brazil) and the carrier. All three are simulated by a single service that can be told to misbehave. Grafana sends notifications to a webhook, which stands in for a pager or a chat channel.</p>
+<figure id="fig-c4-context"><img src="img/c4-context.jpg" alt="C4 context: the shopper, the operator, the store and its external parties, all simulated in the lab." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> C4 context: the shopper, the operator, the store and its external parties, all simulated in the lab.</figcaption></figure>
+
+<p>The container level shows the parts that run. A web service serves the storefront and forwards requests to inventory, cart, checkout and fulfillment. Checkout also reads the cart and reserves stock, then calls payments, and payments calls the partner service. A paid order is published to a Kafka topic, <code>orders.paid</code>, from which fulfillment raises the invoice, picks the goods and hands the parcel to the carrier. All seven services are one .NET 10 program, started with a different role. .NET 10 is the current long-term support release <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>Beside the business containers sit three observability containers. The OpenTelemetry Collector receives telemetry over OTLP, the OpenTelemetry protocol. ClickHouse stores it. Grafana reads it. The browser cannot reach the collector directly: it posts its spans to a path on the web service, which forwards bodies of at most 256 KiB.</p>
+<figure id="fig-c4-container"><img src="img/c4-container.jpg" alt="C4 containers: the services, the Kafka topic, the OpenTelemetry Collector, ClickHouse and Grafana." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> C4 containers: the services, the Kafka topic, the OpenTelemetry Collector, ClickHouse and Grafana.</figcaption></figure>
+
+<p>Two paths deserve the third level. The first is checkout and payment, where money is at risk. The checkout component reads the cart, validates the postcode, applies the coupon, creates the order and either parks a Pix charge or asks payments to authorise a card. Payments guards the operation with an idempotency store, scores the fraud risk and calls the acquirer with a deadline. The second path is the collector pipeline, where the evidence is at risk: an OTLP receiver, a memory limiter, two processors that remove personal data, a persistent queue with batching, and the ClickHouse exporter.</p>
+<figure id="fig-c4-component"><img src="img/c4-component.jpg" alt="C4 components of the two critical paths: checkout and payment, and the collector pipeline." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> C4 components of the two critical paths: checkout and payment, and the collector pipeline.</figcaption></figure>
+
+<p>The architecture has a limit that should be stated early. Order state, carts, pending Pix charges and the idempotency records live in the memory of single processes. A restart loses them. A production design would put that state in a database and add an outbox or a saga with compensating actions <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>The sequence below follows one card order in which the first call to the acquirer is too slow. Checkout calls payments; payments waits 700 milliseconds, records <code>store.payment.timeout</code>, pauses 100 milliseconds and calls again with the same key. When an answer arrives, the order is paid, stock is reserved and a message goes to Kafka. Everything after that happens asynchronously, in other traces.</p>
+<figure id="fig-sequence"><img src="img/sequence.jpg" alt="A card checkout in which the first acquirer call times out and the retry succeeds, followed by asynchronous fulfillment." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> A card checkout in which the first acquirer call times out and the retry succeeds, followed by asynchronous fulfillment.</figcaption></figure>
+
+<p>The exceptions deserve a diagram of their own, because each one ends in a different place. A shortage of stock and a rejected postcode stop the journey before an order exists. A fraud rule, a refusal or three timeouts cancel the order at payment. An unpaid Pix charge expires in the background and gives back its reservation. After payment, an invoice rejected a second time, or a picking error that cannot be resolved (half of them in the lab), cancels the order, releases the stock and asks for a refund, and a carrier can report a delay, a failed attempt, a loss or damage. Returns and chargebacks arrive after delivery. Figure 7 shows who acts in each case and which business event records it.</p>
+<figure id="fig-sequence-exceptions"><img src="img/sequence-exceptions.jpg" alt="The exception paths: which service acts when the journey breaks, and the business event it records." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> The exception paths: which service acts when the journey breaks, and the business event it records.</figcaption></figure>
+
+<h2 id="4-teaching-the-code-to-say-what-happened">4. Teaching the code to say what happened</h2>
+<p>OpenTelemetry is a vendor-neutral set of APIs, software development kits (SDKs) and a wire protocol. The project graduated in the Cloud Native Computing Foundation in May 2026 <a class="cite" href="#ref-13">[13]</a>. Its traces, metrics and logs protocols are stable, the metrics SDK specification is still described as mixed, and profiles remain under development <a class="cite" href="#ref-14">[14]</a>. In .NET, all three main signals are marked stable, and the lab uses the 1.22.0 packages <a class="cite" href="#ref-15">[15]</a>.</p>
+<p>Automatic instrumentation covers the plumbing. ASP.NET Core and the HTTP client create server and client spans and pass the W3C Trace Context between services <a class="cite" href="#ref-16">[16]</a>. HTTP semantic conventions, which fix the attribute names, are stable <a class="cite" href="#ref-17">[17]</a>. What no library can supply is the business meaning, and we found no OpenTelemetry convention for e-commerce, so the lab defines its own <code>store.*</code> namespace.</p>
+<h3 id="who-is-shopping-without-saying-who">Who is shopping, without saying who</h3>
+<p>The entry service reads four headers, the session, channel, device and state, strips every character that is not an ASCII letter, digit, hyphen or underscore, limits each to 40 characters and places them in W3C baggage. Baggage is a set of key and value pairs that travels with the request from service to service <a class="cite" href="#ref-16">[16]</a>. Downstream services can then label their events without new parameters in every call.</p>
+<div class="code" role="group" aria-label="src/XStore.App/Web.cs listing"><div class="codebar"><span class="cl"><b>src/XStore.App/Web.cs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>C#</i><button type="button" class="copy" aria-label="Copy src/XStore.App/Web.cs code">Copy</button></span></div><pre tabindex="0"><code class="language-csharp"><span class="c">// src/XStore.App/Web.cs (excerpt)</span>
+    <span class="c">/// &lt;summary&gt;Anything a client sends is cut to short identifier characters before it becomes telemetry.&lt;/summary&gt;</span>
+    <span class="k">private</span> <span class="k">static</span> <span class="k">string</span> <span class="f">Clean</span>(<span class="k">string</span>? v) =&gt; <span class="k">new</span>([.. (v ?? <span class="s">""</span>).<span class="f">Where</span>(c =&gt; char.<span class="f">IsAsciiLetterOrDigit</span>(c) || c <span class="k">is</span> <span class="s">'-'</span> <span class="k">or</span> <span class="s">'_'</span>).<span class="f">Take</span>(<span class="n">40</span>)]);
+
+    <span class="c">// ...</span>
+
+        <span class="c">// Entry point of the trace: turn client headers into baggage, pseudonymous ids only.</span>
+        app.<span class="f">Use</span>((ctx, next) =&gt;
+        {
+            <span class="k">if</span> (ctx.Request.Path.<span class="f">StartsWithSegments</span>(<span class="s">"/api"</span>))
+            {
+                <span class="k">var</span> h = ctx.Request.Headers;
+                <span class="k">new</span> <span class="f">Shopper</span>(<span class="f">Clean</span>(h[<span class="s">"x-session"</span>]), <span class="f">Clean</span>(h[<span class="s">"x-channel"</span>]), <span class="f">Clean</span>(h[<span class="s">"x-device"</span>]), <span class="f">Clean</span>(h[<span class="s">"x-uf"</span>])).<span class="f">Attach</span>();
+            }
+            <span class="k">return</span> <span class="f">next</span>(ctx);
+        });</code></pre></div>
+<p>Baggage does not appear on spans by itself. The lab copies the session and channel onto the current span where it sets the baggage, and each event copies all four values into its own attributes.</p>
+<p>Baggage is convenient inside the company and a leak outside it. An earlier version of the lab sent it to the simulated partners as well. Calls to the acquirer, the tax authority and the carrier now go through a separate HTTP client whose <code>NoBaggagePropagator</code> keeps only the trace context, and the OpenTelemetry baggage is cleared for the duration of the call. Both measures are needed, because the .NET runtime writes propagation headers of its own. A temporary probe at the partner service then counted no baggage.</p>
+<p>Propagation also has a gap that remains. Fulfillment calls the <code>/refunds</code> endpoint of payments from webhooks, returns and cancellations without baggage, so <code>store.payment.refunded</code> has an empty session, channel, device and state: 257 of 257 in the run. Net revenue by channel or state cannot be computed from these events alone. Joining on the order number is the workaround; passing the shopper context to <code>/refunds</code> is the repair.</p>
+<h3 id="the-business-event-is-a-log-record">The business event is a log record</h3>
+<p>The central design choice is that a business fact is emitted deliberately, not inferred from spans, as an OpenTelemetry log record that carries an event name. The older span events API was deprecated in March 2026 in favour of log-based events <a class="cite" href="#ref-18">[18]</a>, so this is also the direction of the project.</p>
+<div class="code" role="group" aria-label="src/XStore.App/Telemetry.cs listing"><div class="codebar"><span class="cl"><b>src/XStore.App/Telemetry.cs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>C#</i><button type="button" class="copy" aria-label="Copy src/XStore.App/Telemetry.cs code">Copy</button></span></div><pre tabindex="0"><code class="language-csharp"><span class="c">// src/XStore.App/Telemetry.cs (excerpt)</span>
+    <span class="c">/// &lt;summary&gt;</span>
+    <span class="c">/// Emits one business event as an OpenTelemetry log record with an EventName.</span>
+    <span class="c">/// ClickHouse routes it to store_events with a materialized view. It is never sampled.</span>
+    <span class="c">/// &lt;/summary&gt;</span>
+    <span class="k">public</span> <span class="k">static</span> <span class="k">void</span> <span class="f">Event</span>(<span class="k">this</span> ILogger log, <span class="k">string</span> name, Shopper? who = <span class="k">null</span>, LogLevel level = LogLevel.Information,
+        <span class="k">string</span>? orderId = <span class="k">null</span>, <span class="k">decimal</span>? amount = <span class="k">null</span>, <span class="k">string</span>? method = <span class="k">null</span>, <span class="k">string</span>? reason = <span class="k">null</span>, <span class="k">string</span>? sku = <span class="k">null</span>)
+    {
+        who ??= Shopper.Current;
+        <span class="k">var</span> state = <span class="k">new</span> List&lt;KeyValuePair&lt;<span class="k">string</span>, <span class="k">object</span>?&gt;&gt;
+        {
+            <span class="k">new</span>(<span class="s">"store.session.id"</span>, who.SessionId), <span class="k">new</span>(<span class="s">"store.channel"</span>, who.Channel),
+            <span class="k">new</span>(<span class="s">"store.device"</span>, who.Device), <span class="k">new</span>(<span class="s">"store.uf"</span>, who.Uf),
+        };
+        <span class="k">void</span> <span class="f">Add</span>(<span class="k">string</span> k, <span class="k">string</span>? v) { <span class="k">if</span> (v <span class="k">is</span> <span class="k">not</span> <span class="k">null</span>) state.<span class="f">Add</span>(<span class="k">new</span>(k, v)); }
+        <span class="f">Add</span>(<span class="s">"store.order.id"</span>, orderId);
+        <span class="f">Add</span>(<span class="s">"store.amount"</span>, amount?.<span class="f">ToString</span>(<span class="s">"0.00"</span>, CultureInfo.InvariantCulture));
+        <span class="f">Add</span>(<span class="s">"store.payment.method"</span>, method);
+        <span class="f">Add</span>(<span class="s">"store.reason"</span>, reason);
+        <span class="f">Add</span>(<span class="s">"store.sku"</span>, sku);
+        log.<span class="f">Log</span>(level, <span class="k">new</span> <span class="f">EventId</span>(<span class="n">0</span>, name), state, <span class="k">null</span>,
+            (_, _) =&gt; reason <span class="k">is</span> <span class="k">null</span> ? <span class="s">$"{name} {orderId}"</span>.<span class="f">TrimEnd</span>() : <span class="s">$"{name} {orderId} reason={reason}"</span>.<span class="f">Replace</span>(<span class="s">"  "</span>, <span class="s">" "</span>));
+        Activity.Current?.<span class="f">SetTag</span>(<span class="s">"store.order.id"</span>, orderId);
+    }</code></pre></div>
+<p>The record inherits the trace and span identifiers of the current request, which is what later lets an operator jump from a lost sale to the calls that lost it. It also has a different life from a span. Traces are often sampled to control cost; a sampled stream of purchases would understate revenue by an unknown factor. The lab keeps every trace, and a production system can sample traces in the collector while leaving this stream whole.</p>
+<p>Unsampled is not the same as guaranteed. Events leave the process through an in-memory batch, cross a network and wait in a queue, and each stage can drop under pressure. Reconcile the stream.</p>
+<p>Only four event names are accepted from the browser: the visit, the ad click, the page view and the page error. Everything that concerns money is emitted by a server. A browser is under the control of whoever holds it, and an endpoint that accepted <code>store.payment.authorized</code> from outside would let anyone manufacture revenue on a dashboard. The same endpoint cuts each value it receives, the reason and product code included, to the short identifier characters described above.</p>
+<h3 id="metrics-links-and-the-browser">Metrics, links and the browser</h3>
+<p>Five instruments measure the aggregate behaviour: counters for orders, revenue and payment attempts, and histograms for checkout duration and delivery lead time. They show trends; only the events say which order failed.</p>
+<p>Asynchronous work needs care. A carrier callback may arrive days after the purchase, and forcing it into the original trace would create a trace that never ends. The Kafka consumer therefore starts a new trace and attaches a span link, a pointer to the producer's context, as do the Pix expiry, the return and the chargeback.</p>
+<div class="code" role="group" aria-label="src/XStore.App/Bus.cs listing"><div class="codebar"><span class="cl"><b>src/XStore.App/Bus.cs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>C#</i><button type="button" class="copy" aria-label="Copy src/XStore.App/Bus.cs code">Copy</button></span></div><pre tabindex="0"><code class="language-csharp"><span class="c">// src/XStore.App/Bus.cs (excerpt)</span>
+    <span class="c">/// &lt;summary&gt;The consumer starts a new trace and links to the producer: the work may run much later.&lt;/summary&gt;</span>
+    <span class="k">public</span> <span class="k">static</span> Activity? <span class="f">Process</span>(ConsumeResult&lt;<span class="k">string</span>, <span class="k">string</span>&gt; <span class="k">record</span>)
+    {
+        <span class="k">var</span> parent = Propagators.DefaultTextMapPropagator.<span class="f">Extract</span>(<span class="k">default</span>, <span class="k">record</span>.Message.Headers,
+            (h, k) =&gt; h.<span class="f">TryGetLastBytes</span>(k, <span class="k">out</span> <span class="k">var</span> v) ? [Encoding.UTF8.<span class="f">GetString</span>(v)] : []);
+        Activity.Current = <span class="k">null</span>;
+        <span class="k">return</span> <span class="f">Span</span>(<span class="s">"process"</span>, ActivityKind.Consumer, <span class="k">record</span>.Message.Key, [<span class="k">new</span> <span class="f">ActivityLink</span>(parent.ActivityContext)]);
+    }</code></pre></div>
+<p>The OpenTelemetry messaging conventions, which name these attributes, are still in Development status <a class="cite" href="#ref-17">[17]</a>, so a future release may rename them.</p>
+<p>The browser is the least mature part. The project states that client instrumentation for the browser is experimental and mostly unspecified <a class="cite" href="#ref-19">[19]</a>. The lab uses the JavaScript SDK 3.x line, whose 3.0 release arrived in November 2026 <a class="cite" href="#ref-20">[20]</a>, records document load and fetch calls, and wraps the add to cart action in a span. Pin those versions and expect changes.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Instrumentation follows the code path, including its mistakes. The lab marks a business refusal, such as a declined card, as a span error. That makes refusals easy to find and also raises the error ratio of the payments service for reasons that are not faults. Decide deliberately which of the two you want to measure.</p></aside>
+<h2 id="5-one-door-into-storage">5. One door into storage</h2>
+<p>Every span, log record and metric reaches storage through the collector. It receives OTLP on port 4317 for gRPC and 4318 for HTTP, so storage can change without redeploying applications.</p>
+<div class="code" role="group" aria-label="otel/collector.yaml listing"><div class="codebar"><span class="cl"><b>otel/collector.yaml</b><span class="cf"> · excerpt</span></span><span class="cr"><i>YAML</i><button type="button" class="copy" aria-label="Copy otel/collector.yaml code">Copy</button></span></div><pre tabindex="0"><code class="language-yaml"><span class="c"># otel/collector.yaml (excerpt)</span>
+<span class="p">processors</span>:
+<span class="p">  memory_limiter</span>: { check_interval: 1s, limit_mib: <span class="n">512</span>, spike_limit_mib: <span class="n">128</span> }
+  <span class="c"># Defence in depth: the application must not emit these, the gateway removes them if it does.</span>
+  attributes/drop_pii:
+<span class="p">    actions</span>:
+      - { key: enduser.email, action: delete }
+      - { key: store.customer.cpf, action: delete }
+      - { key: http.request.header.authorization, action: delete }
+      - { key: url.query, action: delete }
+  redaction/cards:
+<span class="p">    allow_all_keys</span>: <span class="k">true</span>
+<span class="p">    blocked_values</span>:
+      - <span class="s">"\\b4[0-9]{12}(?:[0-9]{3})?\\b"</span>                            <span class="c"># Visa</span>
+      - <span class="s">"\\b(?:5[1-5][0-9]{14}|2[2-7][0-9]{14})\\b"</span>               <span class="c"># Mastercard</span>
+      - <span class="s">"\\b3[47][0-9]{13}\\b"</span>                                     <span class="c"># American Express</span>
+      - <span class="s">"\\b6(?:011|5[0-9]{2})[0-9]{12}\\b"</span>                        <span class="c"># Discover</span></code></pre></div>
+<p>The memory limiter refuses data before the process runs out of memory, which pushes the problem back to the sender instead of crashing the gateway. The two processors after it are a second line of defence for privacy. The application is written not to emit an e-mail address, a CPF (the Brazilian taxpayer number), an authorisation header or a query string; if a future change does, the gateway deletes the attribute from the span or log record. OpenTelemetry's own guidance places the responsibility for sensitive data with the implementer and names these processors as tools, not guarantees <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>The card patterns show both the use and the limit of such a net. They cover Visa numbers of 13 or 16 digits, Mastercard numbers in the 51 to 55 and 2-series ranges, American Express and Discover. They miss other schemes, Elo and Hipercard among them in a store priced in reais, and a number written with spaces or hyphens passes through. The metrics pipeline has no redaction at all. A pattern list is a safety net with holes, and the real control is never to put a card number in telemetry.</p>
+<p>Batching has changed this year. The collector's <code>batch</code> processor was deprecated in November 2026 in favour of batching inside the exporter's sending queue <a class="cite" href="#ref-22">[22]</a>, and the lab follows the new form.</p>
+<div class="code" role="group" aria-label="otel/collector.yaml listing"><div class="codebar"><span class="cl"><b>otel/collector.yaml</b><span class="cf"> · excerpt</span></span><span class="cr"><i>YAML</i><button type="button" class="copy" aria-label="Copy otel/collector.yaml code">Copy</button></span></div><pre tabindex="0"><code class="language-yaml"><span class="c"># otel/collector.yaml (excerpt)</span>
+<span class="p">    create_schema</span>: <span class="k">false</span>
+<span class="p">    async_insert</span>: <span class="k">true</span>
+<span class="p">    logs_table_name</span>: otel_logs
+<span class="p">    traces_table_name</span>: otel_traces
+<span class="p">    timeout</span>: 10s
+<span class="p">    retry_on_failure</span>: { enabled: <span class="k">true</span>, initial_interval: 1s, max_interval: 30s, max_elapsed_time: 300s }
+<span class="p">    sending_queue</span>:
+<span class="p">      enabled</span>: <span class="k">true</span>
+<span class="p">      queue_size</span>: <span class="n">2000</span>
+<span class="p">      storage</span>: file_storage
+<span class="p">      batch</span>: { flush_timeout: 1s, min_size: <span class="n">5000</span>, max_size: <span class="n">20000</span> }</code></pre></div>
+<p>Three settings carry the durability story. The queue is stored on disk through the <code>file_storage</code> extension, so a collector restart does not discard what was waiting. Retries continue for up to 300 seconds. The queue holds 2,000 requests, and because the exporter's default is not to block when full, data beyond that is dropped <a class="cite" href="#ref-23">[23]</a>. An outage of ClickHouse longer than the retry and queue budget loses telemetry. Monitor the collector's own failure counters.</p>
+<p>Delivery is at least once. A batch whose acknowledgement is lost will be sent again. ClickHouse can deduplicate repeated inserts, but a non-replicated MergeTree table does so only when <code>non_replicated_deduplication_window</code> is above zero <a class="cite" href="#ref-24">[24]</a>, and the lab does not set it. Duplicates are therefore possible after a retry. Counts of distinct sessions are unaffected, sums of revenue are not.</p>
+<p>The exporter is rated beta for traces and logs and alpha for metrics <a class="cite" href="#ref-23">[23]</a>. It can create its own tables, but its documentation advises against that in production, and the lab sets <code>create_schema: false</code> <a class="cite" href="#ref-23">[23]</a>. The schema is then a file under version control, which the next section reads closely.</p>
+<p>The lab runs one collector. Larger installations usually separate an agent tier beside the applications from a gateway tier. Tail sampling, which decides after a trace is complete whether to keep it, requires that all spans of a trace reach the same instance, so it needs a load-balancing tier in front <a class="cite" href="#ref-25">[25]</a>.</p>
+<h2 id="6-clickhouse-where-the-evidence-is-joined">6. ClickHouse, where the evidence is joined</h2>
+<p>ClickHouse is a column-oriented database built for scans and aggregations over large, mostly append-only data <a class="cite" href="#ref-26">[26]</a>. Telemetry fits that description closely: it arrives in time order, is rarely updated, and is read by a few columns at a time. Everything the operator sees is a query against it, with no separate metrics, log or trace store.</p>
+<p>For us the consequence matters more than speed: a payment timeout, the span that waited, the order it belongs to and the revenue at risk share identifiers and can be joined with SQL.</p>
+<p>The schema has three files. The first holds the tables that the exporter writes, derived from its version 0.167.0 templates <a class="cite" href="#ref-27">[27]</a>. The second turns business events into three further tables. The third defines who may do what.</p>
+<figure id="fig-datamodel"><img src="img/datamodel.jpg" alt="From signals to tables: the exporter tables, the materialized views and the business tables derived from log records." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> From signals to tables: the exporter tables, the materialized views and the business tables derived from log records.</figcaption></figure>
+
+<h3 id="the-sorting-key-decides-what-is-cheap">The sorting key decides what is cheap</h3>
+<p>A MergeTree table writes data in immutable parts, each sorted by the <code>ORDER BY</code> key, and merges parts in the background. The index is sparse: it records one entry per granule of 8,192 rows, not per row. A query that filters on the leading columns of the key reads a few granules; a query that filters on anything else reads many, unless another structure helps. Official guidance is to order by the columns most often filtered, from low cardinality to high <a class="cite" href="#ref-28">[28]</a>.</p>
+<div class="code" role="group" aria-label="clickhouse/01_otel.sql listing"><div class="codebar"><span class="cl"><b>clickhouse/01_otel.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy clickhouse/01_otel.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- clickhouse/01_otel.sql (excerpt)</span>
+) <span class="k">ENGINE</span> = MergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toDate(Timestamp)
+<span class="k">PRIMARY</span> <span class="k">KEY</span> (ServiceName, SpanName, toDateTime(Timestamp))
+<span class="k">ORDER</span> <span class="k">BY</span> (ServiceName, SpanName, toDateTime(Timestamp), Timestamp)
+<span class="k">TTL</span> toDateTime(Timestamp) + <span class="k">INTERVAL</span> <span class="n">14</span> <span class="k">DAY</span>
+<span class="k">SETTINGS</span> index_granularity = <span class="n">8192</span>, ttl_only_drop_parts = <span class="n">1</span>
+, text_index_dictionary_block_size = <span class="n">8192</span>;</code></pre></div>
+<p>For traces the key is service, span name, then time. The typical question, how slow was authorisation in payments during the last hour, matches it exactly. Logs use a different key, <code>(toStartOfFiveMinutes(Timestamp), ServiceName, Timestamp)</code>, which favours reading a window of time across services. The exporter's README advises filtering on the bucket as well as on the timestamp <a class="cite" href="#ref-23">[23]</a>; on ClickHouse 26.12.9, <code>EXPLAIN</code> shows that the server derives the bucket condition from a timestamp filter by itself. Check with <code>EXPLAIN</code> on your version. Metrics sort by service, metric name, hour, a hash of the attributes and time, keeping each series together.</p>
+<p>The business table makes its own choice, <code>ORDER BY (event, event_time)</code>. There are about forty event names, so a panel that asks for payment refusals today skips almost everything else. That key does not help to find one order, so the table also carries two bloom filters, on <code>order_id</code> and <code>session_id</code>. Each lets the server skip blocks of rows that cannot contain the value, which is what makes the journey of one order query of Section 7 work.</p>
+<h3 id="types-and-codecs">Types and codecs</h3>
+<p>Columnar compression rewards data that changes little from one row to the next, and codecs help by transforming values before compressing them. Delta stores differences between neighbours, DoubleDelta stores differences of differences and suits regular timestamps, T64 drops high bits that do not vary, and ZSTD then compresses the result <a class="cite" href="#ref-29">[29]</a>.</p>
+<div class="code" role="group" aria-label="clickhouse/02_business.sql listing"><div class="codebar"><span class="cl"><b>clickhouse/02_business.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy clickhouse/02_business.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- clickhouse/02_business.sql (excerpt)</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> otel.store_events
+(
+    event_time   DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>)   <span class="k">CODEC</span>(DoubleDelta, ZSTD(<span class="n">1</span>)),
+    event        LowCardinality(String),
+    session_id   String                 <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    order_id     String                 <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    channel      LowCardinality(String),
+    device       LowCardinality(String),
+    uf           LowCardinality(String),
+    method       LowCardinality(String),
+    reason       LowCardinality(String),
+    sku          LowCardinality(String),
+    amount       Decimal(<span class="n">14</span>, <span class="n">2</span>)         <span class="k">CODEC</span>(T64, ZSTD(<span class="n">1</span>)),
+    service      LowCardinality(String),
+    trace_id     String                 <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    span_id      String                 <span class="k">CODEC</span>(ZSTD(<span class="n">1</span>)),
+    <span class="k">INDEX</span> idx_order order_id <span class="k">TYPE</span> bloom_filter(<span class="n">0.01</span>) <span class="k">GRANULARITY</span> <span class="n">1</span>,
+    <span class="k">INDEX</span> idx_session session_id <span class="k">TYPE</span> bloom_filter(<span class="n">0.01</span>) <span class="k">GRANULARITY</span> <span class="n">1</span>
+)
+<span class="k">ENGINE</span> = MergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toYYYYMM(event_time)
+<span class="k">ORDER</span> <span class="k">BY</span> (event, event_time)
+<span class="k">TTL</span> toDateTime(event_time) + <span class="k">INTERVAL</span> <span class="n">400</span> <span class="k">DAY</span>;</code></pre></div>
+<p><code>LowCardinality(String)</code> replaces repeated strings with dictionary codes and suits event names, channels and service names. Money is a <code>Decimal(14, 2)</code>, because binary floating point cannot represent most cent values exactly. The revenue counter in the metrics pipeline is a double, one more reason to take money figures from the events.</p>
+<p>Attributes arrive as <code>Map(LowCardinality(String), String)</code>, so a new attribute needs no schema change. ClickHouse also has a native JSON type that gives each path its own typed column; its documentation recommends keeping the map for typical observability data and notes the added write cost of JSON <a class="cite" href="#ref-30">[30]</a>. The lab keeps the map, and lifts the few business attributes it queries constantly into real columns.</p>
+<h3 id="partitions-and-time-to-live">Partitions and time to live</h3>
+<p>Partitions group parts so that they can be handled together, above all for deletion. They are not a query optimisation to multiply at will. The exporter's telemetry tables partition by day and set <code>ttl_only_drop_parts</code>, so that expiry removes whole parts instead of rewriting them <a class="cite" href="#ref-31">[31]</a>. Expiry happens during background merges, so data may linger for some hours after its nominal end.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Partition</th>
+<th>Retention</th>
+<th>Reason</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>otel_traces</code>, <code>otel_logs</code></td>
+<td>Day</td>
+<td>14 days</td>
+<td>Debugging evidence, high volume</td>
+</tr>
+<tr>
+<td><code>otel_metrics_*</code></td>
+<td>Day</td>
+<td>30 days</td>
+<td>Trends across a month</td>
+</tr>
+<tr>
+<td><code>otel_traces_trace_id_ts</code></td>
+<td>Week</td>
+<td>14 days</td>
+<td>Trace lookup</td>
+</tr>
+<tr>
+<td><code>store_events</code></td>
+<td>Month</td>
+<td>400 days</td>
+<td>Year on year comparison</td>
+</tr>
+<tr>
+<td><code>store_events_1m</code></td>
+<td>Month</td>
+<td>800 days</td>
+<td>Two years of aggregates</td>
+</tr>
+<tr>
+<td><code>store_orders</code></td>
+<td>None</td>
+<td>No limit set</td>
+<td>A gap: it needs a policy</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are lab choices. Each signal deserves its own clock: short for raw detail, longer for anonymous aggregates.</p>
+<h3 id="indexes-for-the-needle">Indexes for the needle</h3>
+<p>Sorting cannot serve every question. A trace identifier is random, and an order identifier buried in a span attribute is not in any key. The current exporter templates answer this with text indexes, inverted indexes that map a token to the rows containing it, which became generally available in ClickHouse 26.2 <a class="cite" href="#ref-32">[32]</a>.</p>
+<div class="code" role="group" aria-label="clickhouse/01_otel.sql listing"><div class="codebar"><span class="cl"><b>clickhouse/01_otel.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy clickhouse/01_otel.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- clickhouse/01_otel.sql (excerpt)</span>
+    ResourceAttributeItems Array(String) ALIAS arrayMap(kv -&gt; concat(kv.<span class="n">1</span>, <span class="s">'='</span>, kv.<span class="n">2</span>), CAST(ResourceAttributes, <span class="s">'Array(Tuple(String, String))'</span>)),
+    SpanAttributeItems Array(String) ALIAS arrayMap(kv -&gt; concat(kv.<span class="n">1</span>, <span class="s">'='</span>, kv.<span class="n">2</span>), CAST(SpanAttributes, <span class="s">'Array(Tuple(String, String))'</span>)),
+
+    <span class="k">INDEX</span> idx_trace_id TraceId <span class="k">TYPE</span> text(tokenizer = <span class="s">'array'</span>),
+    <span class="k">INDEX</span> idx_res_attr_key mapKeys(ResourceAttributes) <span class="k">TYPE</span> text(tokenizer = <span class="s">'array'</span>),
+    <span class="k">INDEX</span> idx_res_attr_items ResourceAttributeItems <span class="k">TYPE</span> text(tokenizer = <span class="s">'array'</span>),
+    <span class="k">INDEX</span> idx_span_attr_key mapKeys(SpanAttributes) <span class="k">TYPE</span> text(tokenizer = <span class="s">'array'</span>),
+    <span class="k">INDEX</span> idx_span_attr_items SpanAttributeItems <span class="k">TYPE</span> text(tokenizer = <span class="s">'array'</span>),
+
+    <span class="k">INDEX</span> idx_duration Duration <span class="k">TYPE</span> minmax <span class="k">GRANULARITY</span> <span class="n">1</span>,
+    <span class="k">INDEX</span> idx_lower_span_name lower(SpanName) <span class="k">TYPE</span> tokenbf_v1(<span class="n">32768</span>, <span class="n">3</span>, <span class="n">0</span>) <span class="k">GRANULARITY</span> <span class="n">8</span></code></pre></div>
+<p><code>SpanAttributeItems</code> is an alias column that turns each map entry into a <code>key=value</code> string, computed at read time and indexed. A filter written as <code>has(SpanAttributeItems, 'store.order.id=XC-1234567')</code> can use the index on the pair. A filter written as <code>SpanAttributes['store.order.id'] = ...</code> can still prune by key, through the <code>mapKeys</code> text index, but not by value, so it helps only when the key is rare. Section 9 measures the map form with skip indexes disabled, which is the worst case rather than what a user would get by default. Teams that move to these templates should teach the first form to whoever writes queries.</p>
+<p>The trace lookup has a second aid from the same templates, a small table that records the first and last timestamp of each trace.</p>
+<div class="code" role="group" aria-label="clickhouse/01_otel.sql listing"><div class="codebar"><span class="cl"><b>clickhouse/01_otel.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy clickhouse/01_otel.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- clickhouse/01_otel.sql (excerpt)</span>
+<span class="k">CREATE</span> <span class="k">MATERIALIZED</span> <span class="k">VIEW</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> otel.otel_traces_trace_id_ts_mv 
+<span class="k">TO</span> otel.otel_traces_trace_id_ts
+<span class="k">AS</span> <span class="k">SELECT</span>
+    TraceId,
+    min(toDateTime(Timestamp)) <span class="k">AS</span> Start,
+    max(toDateTime(Timestamp)) <span class="k">AS</span> <span class="k">End</span>
+<span class="k">FROM</span> otel.otel_traces
+<span class="k">WHERE</span> TraceId != <span class="s">''</span>
+<span class="k">GROUP</span> <span class="k">BY</span> TraceId;</code></pre></div>
+<p>A client can read the time range from it and then restrict the search in <code>otel_traces</code> to those days and seconds. The lab's Grafana trace panel does not do so; it filters on the trace identifier alone and relies on the text index.</p>
+<h3 id="from-log-records-to-business-tables">From log records to business tables</h3>
+<p>A materialized view in ClickHouse is not a cached result that refreshes now and then. The incremental kind used here is a trigger on insert: each block written to the source table is transformed and written to a target. The first view turns business log records into typed rows.</p>
+<div class="code" role="group" aria-label="clickhouse/02_business.sql listing"><div class="codebar"><span class="cl"><b>clickhouse/02_business.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy clickhouse/02_business.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- clickhouse/02_business.sql (excerpt)</span>
+<span class="k">CREATE</span> <span class="k">MATERIALIZED</span> <span class="k">VIEW</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> otel.store_events_mv <span class="k">TO</span> otel.store_events <span class="k">AS</span>
+<span class="k">SELECT</span>
+    toDateTime64(Timestamp, <span class="n">3</span>, <span class="s">'UTC'</span>)                     <span class="k">AS</span> event_time,
+    EventName                                             <span class="k">AS</span> event,
+    LogAttributes[<span class="s">'store.session.id'</span>]                     <span class="k">AS</span> session_id,
+    LogAttributes[<span class="s">'store.order.id'</span>]                       <span class="k">AS</span> order_id,
+    LogAttributes[<span class="s">'store.channel'</span>]                        <span class="k">AS</span> channel,
+    LogAttributes[<span class="s">'store.device'</span>]                         <span class="k">AS</span> device,
+    LogAttributes[<span class="s">'store.uf'</span>]                             <span class="k">AS</span> uf,
+    LogAttributes[<span class="s">'store.payment.method'</span>]                 <span class="k">AS</span> method,
+    LogAttributes[<span class="s">'store.reason'</span>]                         <span class="k">AS</span> reason,
+    LogAttributes[<span class="s">'store.sku'</span>]                            <span class="k">AS</span> sku,
+    toDecimal64OrZero(LogAttributes[<span class="s">'store.amount'</span>], <span class="n">2</span>)   <span class="k">AS</span> amount,
+    ServiceName                                           <span class="k">AS</span> service,
+    TraceId                                               <span class="k">AS</span> trace_id,
+    SpanId                                                <span class="k">AS</span> span_id
+<span class="k">FROM</span> otel.otel_logs
+<span class="k">WHERE</span> startsWith(EventName, <span class="s">'store.'</span>);</code></pre></div>
+<p>The filter on <code>EventName</code> is the whole routing mechanism. No service writes to the business table, and no application change is needed to add a column that can be derived from the attributes. The cost is that the view runs inside the insert, so an error in it affects ingestion, and it sees only new blocks. Changing its logic does not rewrite history; that takes an explicit backfill. With asynchronous inserts, views run when the buffer is flushed <a class="cite" href="#ref-24">[24]</a>.</p>
+<h3 id="rollups-that-store-states">Rollups that store states</h3>
+<p>Counts add up across minutes. Distinct sessions do not, because the same session may appear in many minutes. An <code>AggregatingMergeTree</code> solves this by storing intermediate aggregation states, written with <code>-State</code> functions and combined at read time with <code>-Merge</code> <a class="cite" href="#ref-31">[31]</a>.</p>
+<div class="code" role="group" aria-label="clickhouse/02_business.sql listing"><div class="codebar"><span class="cl"><b>clickhouse/02_business.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy clickhouse/02_business.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- clickhouse/02_business.sql (excerpt)</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> otel.store_events_1m
+(
+    <span class="k">minute</span>   DateTime(<span class="s">'UTC'</span>),
+    event    LowCardinality(String),
+    channel  LowCardinality(String),
+    device   LowCardinality(String),
+    uf       LowCardinality(String),
+    method   LowCardinality(String),
+    reason   LowCardinality(String),
+    events   AggregateFunction(count),
+    sessions AggregateFunction(uniqCombined64, String),
+    amount   AggregateFunction(sum, Decimal(<span class="n">14</span>, <span class="n">2</span>))
+)
+<span class="k">ENGINE</span> = AggregatingMergeTree
+<span class="k">PARTITION</span> <span class="k">BY</span> toYYYYMM(<span class="k">minute</span>)
+<span class="k">ORDER</span> <span class="k">BY</span> (event, <span class="k">minute</span>, channel, device, uf, method, reason)
+<span class="k">TTL</span> <span class="k">minute</span> + <span class="k">INTERVAL</span> <span class="n">800</span> <span class="k">DAY</span>;
+
+<span class="k">CREATE</span> <span class="k">MATERIALIZED</span> <span class="k">VIEW</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> otel.store_events_1m_mv <span class="k">TO</span> otel.store_events_1m <span class="k">AS</span>
+<span class="k">SELECT</span> toStartOfMinute(event_time) <span class="k">AS</span> <span class="k">minute</span>, event, channel, device, uf, method, reason,
+       countState() <span class="k">AS</span> events, uniqCombined64State(session_id) <span class="k">AS</span> sessions, sumState(amount) <span class="k">AS</span> amount
+<span class="k">FROM</span> otel.store_events
+<span class="k">GROUP</span> <span class="k">BY</span> <span class="k">minute</span>, event, channel, device, uf, method, reason;</code></pre></div>
+<p><code>uniqCombined64State</code> keeps a compact summary from which an approximate distinct count can be computed, and summaries from different minutes can be united. Merges happen in the background at no fixed time, so a reader must always group and merge, never assume one row per key.</p>
+<p>One panel reads this rollup, events per minute on the funnel dashboard, using <code>countMerge</code>. No alert and no other panel reads it. The funnel queries <code>store_events</code> directly, because a funnel ordered by session cannot be rebuilt from per-minute totals. A rollup earns its place only when it has far fewer rows than its source. This one, with time at minute grain and six further dimensions, turned out to reduce very little at test scale. Section 9 gives the figures, which are a warning against copying a schema without counting its keys.</p>
+<h3 id="the-state-of-each-order">The state of each order</h3>
+<p>The operator's most frequent question is not statistical. It is where a particular order is now, and which orders have stopped moving. A third view maintains one row per order, after merges.</p>
+<div class="code" role="group" aria-label="clickhouse/02_business.sql listing"><div class="codebar"><span class="cl"><b>clickhouse/02_business.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy clickhouse/02_business.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- clickhouse/02_business.sql (excerpt)</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> otel.store_orders
+(
+    order_id   String,
+    session_id SimpleAggregateFunction(max, String),
+    created    SimpleAggregateFunction(min, DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>)),
+    updated    SimpleAggregateFunction(max, DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>)),
+    last       AggregateFunction(argMax, String, DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>)),
+    reason     AggregateFunction(argMax, String, DateTime64(<span class="n">3</span>, <span class="s">'UTC'</span>)),
+    amount     SimpleAggregateFunction(max, Decimal(<span class="n">14</span>, <span class="n">2</span>)),
+    method     SimpleAggregateFunction(max, String),
+    uf         SimpleAggregateFunction(max, String),
+    paid       SimpleAggregateFunction(max, UInt8)
+)
+<span class="k">ENGINE</span> = AggregatingMergeTree
+<span class="k">ORDER</span> <span class="k">BY</span> order_id;
+
+<span class="k">CREATE</span> <span class="k">MATERIALIZED</span> <span class="k">VIEW</span> <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> otel.store_orders_mv <span class="k">TO</span> otel.store_orders <span class="k">AS</span>
+<span class="k">SELECT</span> order_id,
+       max(session_id) <span class="k">AS</span> session_id,
+       min(event_time) <span class="k">AS</span> created,
+       max(event_time) <span class="k">AS</span> updated,
+       argMaxState(toString(event), event_time) <span class="k">AS</span> last,
+       argMaxState(toString(reason), event_time) <span class="k">AS</span> reason,
+       max(amount) <span class="k">AS</span> amount,
+       max(toString(method)) <span class="k">AS</span> method,
+       max(toString(uf)) <span class="k">AS</span> uf,
+       max(event = <span class="s">'store.payment.authorized'</span>) <span class="k">AS</span> paid
+<span class="k">FROM</span> otel.store_events
+<span class="k">WHERE</span> order_id != <span class="s">''</span>
+<span class="k">GROUP</span> <span class="k">BY</span> order_id;</code></pre></div>
+<p><code>argMaxState(event, event_time)</code> remembers the event with the latest timestamp, so late arrivals do not move an order backwards. Two subtleties are worth knowing. When two events carry the same millisecond, which one wins is not defined by this query. The run shows it: of the 300 expired Pix charges, 297 end on <code>store.payment.pix_expired</code> and 3 on <code>store.stock.reservation_expired</code>, two events the sweeper writes back to back. The other concerns columns that most events leave empty. Taking <code>method</code> with <code>anyLast</code>, as an earlier version did, keeps the last value seen even when it is empty, and most later events carry no payment method. The view now uses <code>max</code>, which prefers a value to an empty string, and no order in the run had an empty method. It also carries a <code>paid</code> flag, on which the stuck order query of Section 7 relies.</p>
+<p>This table has a cost that grows. It is ordered by a random order number and has no partition and no expiry, and the stuck order query, run by a panel and by an alert every ten seconds, aggregates the whole table with its time filter in <code>HAVING</code>. The work grows with every order ever placed. Retention, a separate table of open orders or a refreshable materialized view would contain it; we tested none of these.</p>
+<h3 id="access-control">Access control</h3>
+<p>Telemetry describes customers and money, so read and write are separated. The collector may insert. Grafana may read, within limits.</p>
+<div class="code" role="group" aria-label="clickhouse/03_access.sql listing"><div class="codebar"><span class="cl"><b>clickhouse/03_access.sql</b><span class="cf"> · excerpt</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy clickhouse/03_access.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- clickhouse/03_access.sql (excerpt)</span>
+<span class="c">-- Least privilege: the collector inserts, Grafana only reads. Lab passwords; use a secret store.</span>
+<span class="k">CREATE</span> USER <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> collector IDENTIFIED <span class="k">WITH</span> sha256_password <span class="k">BY</span> <span class="s">'collector_lab_pw'</span>;
+GRANT <span class="k">INSERT</span>, <span class="k">SELECT</span> <span class="k">ON</span> otel.* <span class="k">TO</span> collector;
+<span class="c">-- readonly = 1: no writes and no setting changes, except the query timeout the Grafana plugin sends,</span>
+<span class="c">-- and that one only inside a range.</span>
+<span class="k">CREATE</span> USER <span class="k">IF</span> <span class="k">NOT</span> <span class="k">EXISTS</span> grafana IDENTIFIED <span class="k">WITH</span> sha256_password <span class="k">BY</span> <span class="s">'grafana_lab_pw'</span>
+    <span class="k">SETTINGS</span> readonly = <span class="n">1</span>,
+             max_execution_time = <span class="n">30</span> MIN <span class="n">1</span> MAX <span class="n">60</span> CHANGEABLE_IN_READONLY,
+             max_memory_usage = <span class="n">2000000000</span> READONLY;
+GRANT <span class="k">SELECT</span> <span class="k">ON</span> otel.* <span class="k">TO</span> grafana;
+GRANT <span class="k">SELECT</span> <span class="k">ON</span> system.parts <span class="k">TO</span> grafana;</code></pre></div>
+<p>The Grafana account shows why limits need testing. An earlier version used <code>readonly = 2</code>, under which a user may issue <code>SET</code> <a class="cite" href="#ref-33">[33]</a>. We tested it: the account raised its own memory limit to 8 GB and set the execution time limit to zero, and the server accepted both. Those limits were defaults, not caps. The definition above uses <code>readonly = 1</code> and puts constraints on both settings <a class="cite" href="#ref-34">[34]</a>, so that the memory limit cannot be changed and the execution time, which the Grafana plugin sets for itself, can move only between 1 and 60 seconds. The server refused a higher memory limit and a time limit of zero, and accepted 45 seconds. Grafana itself does not block writes <a class="cite" href="#ref-35">[35]</a>, so the protection has to live in the database.</p>
+<p>All of this is undone by one remaining defect. The Compose file sets <code>CLICKHOUSE_SKIP_USER_SETUP=1</code>, which leaves the built-in <code>default</code> user without a password inside the Compose network, so any container there can bypass both accounts. A production system must disable or restrict <code>default</code>. The collector's grant also includes <code>SELECT</code>, which this lab's use does not need, and the passwords in the files are lab passwords.</p>
+<h3 id="writing-without-creating-a-mess">Writing without creating a mess</h3>
+<p>Every synchronous insert creates at least one part, and a table with thousands of tiny parts spends its time merging. Two layers of batching prevent this. The collector sends blocks of at least 5,000 items or whatever has accumulated after one second. ClickHouse can additionally buffer small inserts itself. Asynchronous inserts have been on by default since version 26.3 <a class="cite" href="#ref-36">[36]</a>, and the exporter requests them. By default the server acknowledges only after the buffer is flushed, a behaviour controlled by <code>wait_for_async_insert</code> that should be left alone, and a self-managed server flushes at 10 MiB, 200 milliseconds or 450 queries <a class="cite" href="#ref-24">[24]</a>.</p>
+<h3 id="sizing-from-measured-bytes">Sizing from measured bytes</h3>
+<p>The 20,000-session run gives a first unit of account. On disk, including indexes, traces took 15.5 MiB, logs 9.4 MiB, business events 4.1 MiB, the trace lookup table 1.9 MiB and the remaining four tables together 1.3 MiB, or about 32 MiB. Compressed column data alone was about 22 MiB. Most of the difference is text indexes, which make up about a third of the trace table and half of the log table.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>32 MiB for 20,000 sessions is about 1.7 KB per session, or about 1.6 GiB of new data a day at a million sessions. Retention turns a daily figure into a disk: traces, logs and the lookup table kept 14 days hold about 18 GiB, business events kept 400 days about 81 GiB, and the minute rollup kept 800 days at most 34 GiB, for roughly 135 GiB on one replica, before the order table, merge headroom and copies. This is our estimate by linear extrapolation from a synthetic run; the rollup in particular should grow more slowly than sessions. Real attributes, stack traces and log verbosity can multiply the total several times.</p></aside>
+<p>Memory for large aggregations and disk throughput during merges usually matter before volume does. Size from a week of real traffic, keep free disk for merges, and watch <code>system.parts</code> and <code>system.query_log</code>.</p>
+<h3 id="one-node-a-cluster-or-a-service">One node, a cluster, or a service</h3>
+<p>The lab is a single server, which is a single point of failure for both the data and the alerts. In self-managed ClickHouse, availability comes from <code>ReplicatedMergeTree</code>, coordinated by ClickHouse Keeper, which needs a quorum of its own, normally three nodes. Replication is asynchronous and multi-master, and by default an insert is confirmed by one replica unless <code>insert_quorum</code> asks for more <a class="cite" href="#ref-37">[37]</a>. Capacity beyond one machine comes from sharding, with a distributed table in front, and it brings a decision about the sharding key. The session identifier keeps a shopper's journey on one shard for business events, and the trace identifier does so for spans. The order number would not: events before the payment request have none. Refund events have no session identifier today, so they need it propagated first.</p>
+<p>In ClickHouse Cloud the engine is <code>SharedMergeTree</code>, which keeps data in shared object storage and converts ordinary MergeTree definitions automatically <a class="cite" href="#ref-38">[38]</a>. The trade is familiar: less to operate, less to control, and a bill that follows compute and storage. Regulated firms should also confirm where the service runs. For a store of modest size, our view is that one well-backed-up replica pair is enough to begin with, and sharding should wait for a measured reason.</p>
+<h2 id="7-asking-business-questions-in-sql">7. Asking business questions in SQL</h2>
+<p>How many visitors paid, and where did the others go? Because everything is a table, such a question is a query that an analyst can read. The business queries in this section (funnel, losses, order state and business alerts) run on <code>store_events</code> or <code>store_orders</code>, never on spans. The latency, trace, log and health panels of Section 8, and the latency budget alert, read the exporter tables.</p>
+<p>The funnel uses <code>windowFunnel</code>, a function that takes a time window and an ordered list of conditions and returns, per group, the deepest step reached in sequence <a class="cite" href="#ref-39">[39]</a>. The dashboard generator writes it from the list of steps.</p>
+<div class="code" role="group" aria-label="grafana/build_dashboards.py listing"><div class="codebar"><span class="cl"><b>grafana/build_dashboards.py</b><span class="cf"> · excerpt</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy grafana/build_dashboards.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># grafana/build_dashboards.py (excerpt)</span>
+CONDS = <span class="s">", "</span>.<span class="f">join</span>(<span class="s">f"event = 'store.{e}'"</span> <span class="k">for</span> _, e <span class="k">in</span> STEPS)
+NAMES = <span class="s">"["</span> + <span class="s">", "</span>.<span class="f">join</span>(<span class="s">f"'{n}'"</span> <span class="k">for</span> n, _ <span class="k">in</span> STEPS) + <span class="s">"]"</span>
+FUNNEL = <span class="s">f"""SELECT {NAMES}[step] AS stage, countIf(level &gt;= step) AS sessions
+FROM
+(
+    SELECT session_id, windowFunnel(86400)(toDateTime(event_time), {CONDS}) AS level
+    FROM otel.store_events
+    WHERE {F} AND session_id != ''
+    GROUP BY session_id
+)
+ARRAY JOIN range(1, {len(STEPS) + 1}) AS step
+GROUP BY step
+ORDER BY step"""</span></code></pre></div>
+<p>The inner query gives each session a level from 0 to 9. The outer query counts, for each step, the sessions that reached at least that far. The window is 86,400 seconds, which is generous in a lab where a delivery takes seconds. A real store needs weeks, because the window must cover payment, delivery and, for analysis of returns, the period after receipt. The unit follows the timestamp type, so 30 days is 2,592,000 <a class="cite" href="#ref-39">[39]</a>. The query truncates timestamps to whole seconds, so order inside one second is not enforced.</p>
+<p>One fresh run of 20,000 sessions supplies every count in this article that comes from the functional lab. It lasted a few minutes. After about 12,000 sessions the partner service's incident switch was turned on, raising the share of slow acquirer calls from 2% to 15% and the refusal rate from 7% to 45%, and it was turned off again before the run ended. The switch affects conversion and declines: 309 of the 381 refusals are <code>issuer_unavailable</code>, the only code it returns. The funnel read 19,997 visits, 12,899 product views, 6,791 carts, 4,007 checkouts, 3,873 payment requests, 3,092 paid orders, 3,084 invoices, 3,047 parcels with a carrier and 3,010 deliveries. By our arithmetic, 15.5% of visiting sessions paid and 15.1% received a parcel. The largest drops are between product view and cart and between cart and checkout, which is how the load generator was written. These are properties of the simulation.</p>
+<p>The same dashboard also splits paid conversion by device and state. In the run, desktop sessions in São Paulo converted at 16.8% and mobile sessions at 13.7%. The gap is programmed: the load generator abandons a mobile cart 45% of the time and any other cart 30%. The panel is there to find such gaps, not to prove this one. The dashboard's last panel plots visits, payments and deliveries per minute from the rollup.</p>
+<figure id="fig-ui-funnel"><img src="img/ui-funnel.jpg" alt="The funnel dashboard in Grafana after the 20,000-session run: headline figures, nine steps, the exceptions with their value, conversion by channel, device and state, and events per minute from the rollup. Simulated data." loading="lazy" width="3200" height="3004"><figcaption><b>Figure 9.</b> The funnel dashboard in Grafana after the 20,000-session run: headline figures, nine steps, the exceptions with their value, conversion by channel, device and state, and events per minute from the rollup. Simulated data.</figcaption></figure>
+
+<p>What makes the figures credible is that they reconcile. Every requested payment ended in one of four ways, and every paid order that did not arrive can be accounted for.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>3,092 authorised, 381 declined (3 of them with the outcome unknown, see Section 8), 100 rejected for fraud and 300 expired Pix charges add to 3,873 payment requests. The 134 checkouts without a payment request are the 134 rejected addresses. The 37 parcels that left with a carrier and did not arrive are 21 lost, 14 damaged and 2 whose delivery failed for good. The 257 refunds are 177 returns, 21 losses, 14 damages and 45 cancellations. The 45 cancellations are 8 invoices that failed and 37 stock divergences.</p></aside>
+<p>An identity of this kind is the best test a telemetry pipeline can have. If the two sides diverge, either an event was lost or a path was never instrumented. Run it every day, and run the same comparison against the ledger.</p>
+<p>The second question is where value leaks. The answer groups every event that carries a reason code.</p>
+<div class="code" role="group" aria-label="grafana/build_dashboards.py listing"><div class="codebar"><span class="cl"><b>grafana/build_dashboards.py</b><span class="cf"> · excerpt</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy grafana/build_dashboards.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># grafana/build_dashboards.py (excerpt)</span>
+LOSSES = <span class="s">f"""SELECT replaceOne(event, 'store.', '') AS exception, reason, count() AS events, uniqExact(session_id) AS sessions, sum(amount) AS value_brl
+FROM otel.store_events
+WHERE {F} AND reason != ''
+GROUP BY event, reason ORDER BY events DESC"""</span></code></pre></div>
+<p>The result ranks cart abandonment first by count (2,918), followed by empty searches (403), page errors (386) and out of stock (367). The <code>sum(amount)</code> column attaches money where the event carries it, so that a product owner can see that an expired Pix charge and an empty search are not problems of the same size: R$298,315 against zero in Figure 9. Events without a reason, such as refunds, do not appear, and timeouts appear with the attempt number as their reason.</p>
+<p>Definitions matter. "Paid revenue" in Figure 9 is the gross value authorised, not accounting revenue: refunds, cancellations and chargebacks are not deducted. "Abandoned cart value" is the list value, before coupons, of carts left idle without a completed checkout, including the 134 stopped by a rejected postcode; it is not revenue that would have been won. "Visit to paid" is paying sessions over visiting sessions in the selected period.</p>
+<p>Conversion by channel reuses the funnel with four steps and groups by the channel carried in baggage. In the lab the five channels converge between 15.4% and 15.6% paid, as they should, since the generator treats them alike.</p>
+<p>The third question is about orders that have gone quiet.</p>
+<div class="code" role="group" aria-label="grafana/build_dashboards.py listing"><div class="codebar"><span class="cl"><b>grafana/build_dashboards.py</b><span class="cf"> · excerpt</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy grafana/build_dashboards.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># grafana/build_dashboards.py (excerpt)</span>
+STUCK = <span class="s">"""SELECT order_id, replaceOne(argMaxMerge(last), 'store.', '') AS last_step,
+    dateDiff('second', max(updated), now64()) AS idle_seconds, max(amount) AS amount_brl, max(uf) AS uf
+FROM otel.store_orders
+GROUP BY order_id
+HAVING max(paid) = 1
+   AND argMaxMerge(last) NOT IN ('store.delivery.completed', 'store.order.cancelled', 'store.order.returned', 'store.payment.refunded',
+                                 'store.payment.chargeback', 'store.shipment.lost', 'store.shipment.damaged')
+   AND idle_seconds &gt; 24 AND max(updated) &gt; now() - INTERVAL 1 HOUR
+ORDER BY idle_seconds DESC LIMIT 50"""</span></code></pre></div>
+<p>The query merges each order's state, keeps the paid orders whose last step is not terminal, and lists those idle for more than 24 seconds, six business days in lab time. Terminal here means delivered, cancelled, returned, refunded, charged back, lost or damaged. No service emits a "stuck" event, because a service that is stuck rarely says so. Absence has to be computed.</p>
+<p>Which list to write matters. Naming the open states instead is easy to get wrong: one omitted state, such as <code>store.delivery.failed</code>, and a parcel whose third attempt failed never appears. Naming the terminal states and treating everything else as open errs on the side of showing too much, which we think is the right error. In Figure 11 the panel lists two orders, both ending on <code>store.delivery.failed</code>, the same two that complete the parcel identity above. One blind spot remains: an order that has not moved for more than an hour drops off the list. The <code>max(uf)</code> is deliberate, because refund events carry an empty state.</p>
+<figure id="fig-states"><img src="img/states.jpg" alt="The order state machine as coded in the domain library." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> The order state machine as coded in the domain library.</figcaption></figure>
+
+<p>The state machine in the domain library is what keeps the events honest. It refuses transitions that make no sense, so a duplicated "delivered" webhook does not count twice. The partner simulator sends such duplicates on purpose. In Figure 10 the dashed transitions are allowed by the table but no code path uses them.</p>
+<div class="code" role="group" aria-label="src/XStore.Domain/Order.cs listing"><div class="codebar"><span class="cl"><b>src/XStore.Domain/Order.cs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>C#</i><button type="button" class="copy" aria-label="Copy src/XStore.Domain/Order.cs code">Copy</button></span></div><pre tabindex="0"><code class="language-csharp"><span class="c">// src/XStore.Domain/Order.cs (excerpt)</span>
+        [OrderStatus.Created] = [OrderStatus.PaymentPending, OrderStatus.Cancelled],
+        [OrderStatus.PaymentPending] = [OrderStatus.Paid, OrderStatus.Cancelled],
+        [OrderStatus.Paid] = [OrderStatus.Invoiced, OrderStatus.Cancelled],
+        [OrderStatus.Invoiced] = [OrderStatus.Picked, OrderStatus.Cancelled],
+        [OrderStatus.Picked] = [OrderStatus.InTransit, OrderStatus.Cancelled],
+        [OrderStatus.InTransit] = [OrderStatus.OutForDelivery, OrderStatus.Lost, OrderStatus.Cancelled],
+        [OrderStatus.OutForDelivery] = [OrderStatus.Delivered, OrderStatus.InTransit, OrderStatus.Lost],
+        [OrderStatus.Delivered] = [OrderStatus.Returned, OrderStatus.ChargedBack],
+        [OrderStatus.Returned] = [OrderStatus.ChargedBack],
+        [OrderStatus.Cancelled] = [],
+        [OrderStatus.Lost] = [],
+        [OrderStatus.ChargedBack] = [],</code></pre></div>
+<figure id="fig-ui-orders"><img src="img/ui-orders.jpg" alt="The orders dashboard from the same run: last step of each order, lead time, stuck orders, the journey of one order, after-sales events and time per stage. Simulated data." loading="lazy" width="3200" height="3200"><figcaption><b>Figure 11.</b> The orders dashboard from the same run: last step of each order, lead time, stuck orders, the journey of one order, after-sales events and time per stage. Simulated data.</figcaption></figure>
+
+<p>The orders dashboard puts these together with lead time percentiles, the time spent in each stage and after-sales exceptions. A customer service agent would use its last panel: given an order number, it lists each step with time, service, reason, amount and trace identifier.</p>
+<p>Time per stage shows where the days go. With one business day compressed to four seconds, invoicing took a median of 1.0 seconds, picking 3.3, collection by the carrier 2.3 and the road to the door 11.7. Picking has the long tail: its 99th percentile was 37.9 seconds, about nine business days, because the lab gives 2% of orders a warehouse backlog twelve times longer than usual. The query takes the first occurrence of each event per order with <code>minIf</code>, and the last delivery with <code>maxIf</code>, turns the four pairs into rows with <code>arrayJoin</code> and computes quantiles by stage.</p>
+<h2 id="8-what-grafana-shows-and-when-it-raises-the-alarm">8. What Grafana shows, and when it raises the alarm</h2>
+<p>Grafana stores none of the data; it sends SQL to ClickHouse through a data source plugin. The lab runs Grafana 13.4.0 with plugin 4.26.0 <a class="cite" href="#ref-40">[40]</a>, <a class="cite" href="#ref-41">[41]</a>. Both the data source and the dashboards are files, generated from a short Python script and provisioned at start, so that a change to an alert goes through the same review as a change to code.</p>
+<div class="code" role="group" aria-label="grafana/provisioning/datasources/clickhouse.yaml listing"><div class="codebar"><span class="cl"><b>grafana/provisioning/datasources/clickhouse.yaml</b><span class="cf"> · excerpt</span></span><span class="cr"><i>YAML</i><button type="button" class="copy" aria-label="Copy grafana/provisioning/datasources/clickhouse.yaml code">Copy</button></span></div><pre tabindex="0"><code class="language-yaml"><span class="c"># grafana/provisioning/datasources/clickhouse.yaml (excerpt)</span>
+<span class="p">    jsonData</span>:
+<span class="p">      host</span>: ${CLICKHOUSE_HOST}
+<span class="p">      port</span>: <span class="n">9000</span>
+<span class="p">      protocol</span>: native
+<span class="p">      username</span>: grafana
+<span class="p">      defaultDatabase</span>: otel
+<span class="p">      logs</span>: { defaultDatabase: otel, defaultTable: otel_logs, otelEnabled: <span class="k">true</span> }
+<span class="p">      traces</span>: { defaultDatabase: otel, defaultTable: otel_traces, otelEnabled: <span class="k">true</span> }</code></pre></div>
+<p>Five dashboards cover the funnel, orders and delivery, payments, traces and logs, and service health. The health view is conventional: requests, error ratio and latency percentiles per service, computed from server and consumer spans. It is necessary. On its own it is not enough. In the run it showed an error ratio of zero for six of the seven services (the seventh, payments, counts business refusals as errors, as Section 4 cautions) while the store was losing sales to abandonment and expired charges, none of which is a fault of a service.</p>
+<p>The payments dashboard is where the injected incident shows. Figure 12 was captured during the incident, before the run ended, so its totals are smaller than the final ones. The card approval line falls from around 90% to between about 40% and 60%, and the 95th percentile of acquirer latency rises to the client's 700 millisecond deadline. The Pix line stays at 100% by construction, since the lab approves a paid Pix charge without calling anyone. Approval rate here means authorised divided by authorised, declined and fraud rejected, per payment method.</p>
+<figure id="fig-ui-payments"><img src="img/ui-payments.jpg" alt="The payments dashboard during the injected incident: card approval falls while the acquirer p95 climbs to the 700 ms client timeout. Simulated data." loading="lazy" width="3200" height="1888"><figcaption><b>Figure 12.</b> The payments dashboard during the injected incident: card approval falls while the acquirer p95 climbs to the 700 ms client timeout. Simulated data.</figcaption></figure>
+
+<p>The latency panel selects client spans whose <code>url.full</code> contains <code>/acquirer/</code>, not a port number, which differs between deployments. The counter panel draws one series per method and result. The counter records one outcome per payment decision, not one per call to the acquirer, so retries show up in the timeout events instead.</p>
+<p>From a slow checkout an operator moves to its trace. The panel lists the slowest checkout requests and, for a trace identifier pasted into the variable box, draws its waterfall and lists its log records.</p>
+<figure id="fig-ui-trace"><img src="img/ui-trace.jpg" alt="A checkout that exhausted three acquirer attempts: the slowest-checkouts table, the trace waterfall (first attempt visible: the client gives up at about 700 ms while the partner span runs for 1.5 s) and the log records of that trace. Simulated data." loading="lazy" width="3200" height="3184"><figcaption><b>Figure 13.</b> A checkout that exhausted three acquirer attempts: the slowest-checkouts table, the trace waterfall (first attempt visible: the client gives up at about 700 ms while the partner span runs for 1.5 s) and the log records of that trace. Simulated data.</figcaption></figure>
+
+<p>The trace shown is the case from the opening. The first call to the acquirer was abandoned after about 700 milliseconds, while the partner span ran for 1.5 seconds: the acquirer went on working after the client had given up. The capture shows only the first attempt in the waterfall; the log panel below it shows all three timeouts and then the decline. By our arithmetic, the checkout duration of 2.73 seconds matches three such attempts with pauses of 100, 200 and 300 milliseconds. A timeout is therefore not evidence that no charge occurred.</p>
+<p>Logs and traces meet through the trace identifier. The collector stores it on every log record, because each business event is written inside the request's current span, and the panel filters on it:</p>
+<div class="code" role="group" aria-label="SQL listing"><div class="codebar"><span class="cl"><b>SQL</b><span class="cf"> · 3 lines</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy SQL code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- grafana/build_dashboards.py, the LOGS query</span>
+<span class="k">SELECT</span> Timestamp <span class="k">AS</span> timestamp, Body <span class="k">AS</span> body, SeverityText <span class="k">AS</span> level, TraceId <span class="k">AS</span> traceID, ServiceName <span class="k">AS</span> service
+<span class="k">FROM</span> otel.otel_logs <span class="k">WHERE</span> $__timeFilter(Timestamp) <span class="k">AND</span> TraceId = <span class="s">'${traceid}'</span> <span class="k">ORDER</span> <span class="k">BY</span> Timestamp <span class="k">LIMIT</span> <span class="n">200</span></code></pre></div>
+<p>It returns one story in time order: checkout started, coupon rejected, payment requested, three timeout warnings and a decline with the reason <code>acquirer_unavailable</code>. No search by free text or by clock time is needed.</p>
+<p>The code sends the order number as the idempotency key on every attempt, so that an acquirer which honours it charges at most once.</p>
+<div class="code" role="group" aria-label="src/XStore.App/Payments.cs listing"><div class="codebar"><span class="cl"><b>src/XStore.App/Payments.cs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>C#</i><button type="button" class="copy" aria-label="Copy src/XStore.App/Payments.cs code">Copy</button></span></div><pre tabindex="0"><code class="language-csharp"><span class="c">// src/XStore.App/Payments.cs (excerpt)</span>
+        <span class="k">var</span> http = f.<span class="f">CreateClient</span>(<span class="s">"partners"</span>);
+        http.Timeout = TimeSpan.<span class="f">FromMilliseconds</span>(<span class="n">700</span>);
+        <span class="k">for</span> (<span class="k">var</span> attempt = <span class="n">1</span>; attempt &lt;= <span class="n">3</span>; attempt++)
+        {
+            <span class="k">try</span>
+            {
+                <span class="c">// The same idempotency key on every attempt: the acquirer charges at most once.</span>
+                <span class="k">using</span> <span class="k">var</span> req = <span class="k">new</span> <span class="f">HttpRequestMessage</span>(HttpMethod.Post, <span class="s">$"{Cfg.Partners}/acquirer/authorize"</span>) { Content = JsonContent.<span class="f">Create</span>(p) };
+                req.Headers.<span class="f">Add</span>(<span class="s">"Idempotency-Key"</span>, p.OrderId);
+                <span class="k">using</span> <span class="k">var</span> res = <span class="k">await</span> Outbound.<span class="f">WithoutBaggage</span>(() =&gt; http.<span class="f">SendAsync</span>(req));
+                <span class="k">var</span> answer = (<span class="k">await</span> res.Content.ReadFromJsonAsync&lt;PaymentResult&gt;())!;
+                <span class="k">return</span> answer.Authorized ? <span class="f">Approve</span>() : <span class="f">Refuse</span>(Ev.PaymentDeclined, answer.Reason!);
+            }
+            <span class="k">catch</span> (TaskCanceledException)
+            {
+                log.<span class="f">Event</span>(Ev.PaymentTimeout, level: LogLevel.Warning, orderId: p.OrderId, method: p.Method, reason: <span class="s">$"attempt_{attempt}"</span>);
+                <span class="k">await</span> Task.<span class="f">Delay</span>(<span class="n">100</span> * attempt);
+            }
+        }
+        <span class="k">return</span> <span class="f">Refuse</span>(Ev.PaymentDeclined, <span class="s">"acquirer_unavailable"</span>);</code></pre></div>
+<p>The limits must be stated plainly. The simulated acquirer ignores the key and keeps no record, and the store's own idempotency cache is in memory. After the third timeout the lab cancels the order and records a decline, as Figure 13 shows. That is wrong: the outcome is unknown, not negative, and in production it risks charging a customer for an order the store has cancelled, or charging twice if the customer then pays another way. Such orders need their own pending state and event, must stay out of the approval rate until resolved, and must be queried or reversed with the acquirer before the shopper is invited to pay again. The key also protects only the retries of one order. A shopper who presses Pay again while the screen spins gets a new order number, a new key and possibly a second charge. The lab does not prevent this; a production checkout needs a key created with the checkout attempt, sent by the browser and honoured by the server. The lab demonstrates that the situation is visible, not that it is safe.</p>
+<p>The list of slow checkouts selects the web service's <code>POST /api/checkout</code> span by name, without requiring it to be the root of the trace, because a checkout from the instrumented browser has a browser span above it.</p>
+<h3 id="alerts-on-business-outcomes">Alerts on business outcomes</h3>
+<p>The seven rules are evaluated every ten seconds, most over the last minute of events.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Fires when</th>
+<th>Guard</th>
+<th>Severity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Card approval rate</td>
+<td>Below 75%</td>
+<td>At least 20 decisions</td>
+<td>Page</td>
+</tr>
+<tr>
+<td>Acquirer timeouts</td>
+<td>More than 5</td>
+<td>None</td>
+<td>Ticket</td>
+</tr>
+<tr>
+<td>Visit to paid conversion</td>
+<td>Below 8%</td>
+<td>At least 100 visiting sessions</td>
+<td>Page</td>
+</tr>
+<tr>
+<td>Orders stuck after payment</td>
+<td>More than 5</td>
+<td>Updated in the last hour</td>
+<td>Ticket</td>
+</tr>
+<tr>
+<td>Pix charges expiring</td>
+<td>More than 15</td>
+<td>None</td>
+<td>Ticket</td>
+</tr>
+<tr>
+<td>No business events</td>
+<td>Fewer than 1, for one minute</td>
+<td>None</td>
+<td>Page</td>
+</tr>
+<tr>
+<td>Checkout latency budget</td>
+<td>Burn rate above 3</td>
+<td>Both the 1 and the 5 minute windows</td>
+<td>Page</td>
+</tr>
+</tbody>
+</table></div>
+<div class="code" role="group" aria-label="grafana/build_dashboards.py listing"><div class="codebar"><span class="cl"><b>grafana/build_dashboards.py</b><span class="cf"> · excerpt</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy grafana/build_dashboards.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># grafana/build_dashboards.py (excerpt)</span>
+    <span class="f">rule</span>(<span class="s">"xs-approval"</span>, <span class="s">"Card approval rate below 75%"</span>,
+         <span class="s">f"SELECT if(count() &lt; 20, 1, countIf(event = 'store.payment.authorized') / count()) AS v FROM otel.store_events WHERE {W} AND method = 'card' AND event IN ('store.payment.authorized','store.payment.declined','store.fraud.rejected')"</span>,
+         <span class="s">"lt"</span>, <span class="n">0.75</span>, <span class="s">"Issuers or the acquirer are refusing payments. Open the Payments dashboard."</span>),</code></pre></div>
+<p>The rule looks at card only, because Pix is always approved in the lab and pooling the two would let a large card fall go unnoticed. The guard matters: with three payments in a minute, one refusal is a 67% approval rate and not an incident. The guard returns a healthy value for small samples, and a separate rule on missing business events covers total silence. Grafana lets each rule choose what missing data and query errors mean <a class="cite" href="#ref-42">[42]</a>; the lab treats no data as healthy, a choice to revisit for payments.</p>
+<p>The last rule watches a service level objective and not a count. The objective is that 99% of checkouts finish within 700 milliseconds, the client's deadline for the acquirer, which leaves an error budget of 1%. The burn rate is the share of slow checkouts divided by that 1%. The rule takes the lower of the 1 minute and 5 minute rates, so a brief spike does not page and a problem that has ended stops paging quickly. The Site Reliability Workbook recommends this pairing of a long and a short window, with longer windows and higher factors, such as 14.4 over one hour and five minutes, for a 30 day objective <a class="cite" href="#ref-43">[43]</a>. The factor of 3 and the windows here are sized for a run of a few minutes, not for production.</p>
+<p>All seven rules were seen firing, as the webhook log records. The evidence comes from a failure drill, <code>scripts/drill.sh</code>, run after the measured run: the acquirer incident under load, then a stop of the payments service. Figure 14 was captured just after payments stopped, with five rules firing: card approval, acquirer timeouts, conversion, stuck orders and Pix expiry. The budget rule had fired during the incident and cleared when payments stopped, since checkouts then failed quickly instead of slowly. The silence rule fired when the load ended. Attribution needs care. The incident switch changes only the acquirer, and Pix never calls it: the load generator leaves 16% of Pix charges unpaid at all times, so the Pix expiry threshold is crossed by ordinary load. The stuck orders rule also fires under ordinary load, because warehouse backlogs and failed deliveries leave a few orders idle. The notifications go to the webhook in the partner service, which is part of the monitored system; a production alert path should not depend on what it watches.</p>
+<figure id="fig-ui-alerts"><img src="img/ui-alerts.jpg" alt="The seven provisioned alert rules during the failure drill, with five firing just after the payments service stopped. Simulated data." loading="lazy" width="3200" height="1970"><figcaption><b>Figure 14.</b> The seven provisioned alert rules during the failure drill, with five firing just after the payments service stopped. Simulated data.</figcaption></figure>
+
+<p>Fixed thresholds are a starting point. For a store with service level objectives, more of the pages should come from the rate at which an error budget is being consumed, an approach that pages less often and for better reasons <a class="cite" href="#ref-43">[43]</a>.</p>
+<h2 id="9-what-the-lab-measured">9. What the lab measured</h2>
+<p>The figures below come from one machine with 4 virtual CPUs (Intel Xeon, 2.10 GHz) and 16 GB of memory, running everything: the services, Kafka, the collector 0.167.0, ClickHouse 26.12.9 and Grafana. They describe this setup and are not a benchmark of any product.</p>
+<p>The functional figures come from the single run of 20,000 simulated sessions described in Section 7, made with the current code, and the Grafana screenshots were taken from it. The query benchmark is a separate test on synthetic scale data. The table shows what the run left in ClickHouse, in compressed and uncompressed column data.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Table</th>
+<th>Rows</th>
+<th>Compressed</th>
+<th>Uncompressed</th>
+<th>Ratio</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>otel_traces</code></td>
+<td>240,254</td>
+<td>10.26 MiB</td>
+<td>109.59 MiB</td>
+<td>10.7</td>
+</tr>
+<tr>
+<td><code>otel_logs</code></td>
+<td>109,384</td>
+<td>4.70 MiB</td>
+<td>46.58 MiB</td>
+<td>9.9</td>
+</tr>
+<tr>
+<td><code>store_events</code></td>
+<td>109,210</td>
+<td>3.96 MiB</td>
+<td>12.92 MiB</td>
+<td>3.3</td>
+</tr>
+<tr>
+<td><code>otel_traces_trace_id_ts</code></td>
+<td>93,301</td>
+<td>1.83 MiB</td>
+<td>4.27 MiB</td>
+<td>2.3</td>
+</tr>
+<tr>
+<td><code>otel_metrics_sum</code></td>
+<td>20,119</td>
+<td>125.27 KiB</td>
+<td>8.40 MiB</td>
+<td>68.7</td>
+</tr>
+<tr>
+<td><code>store_events_1m</code></td>
+<td>11,958</td>
+<td>886.65 KiB</td>
+<td>1.16 MiB</td>
+<td>1.3</td>
+</tr>
+<tr>
+<td><code>store_orders</code></td>
+<td>3,877</td>
+<td>193.06 KiB</td>
+<td>560.63 KiB</td>
+<td>2.9</td>
+</tr>
+<tr>
+<td><code>otel_metrics_histogram</code></td>
+<td>2,493</td>
+<td>42.58 KiB</td>
+<td>1.70 MiB</td>
+<td>40.8</td>
+</tr>
+</tbody>
+</table></div>
+<p>Twenty thousand sessions are too few to say anything about query speed. A separate script generated 9.1 million business events, from 3 million sessions spread over 90 days, and 30 million spans in 2 million traces, all synthetic, into copies of the schema. Each query ran four times; the figure is the median of the last three, with the query cache and the query condition cache switched off.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Method</th>
+<th>Time</th>
+<th>Rows read</th>
+<th>Data read</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Funnel, 90 days</td>
+<td><code>windowFunnel</code> on raw events</td>
+<td>573 ms</td>
+<td>9,099,388</td>
+<td>272.9 MB</td>
+</tr>
+<tr>
+<td>Funnel, 1 day</td>
+<td><code>windowFunnel</code> on raw events</td>
+<td>37 ms</td>
+<td>512,530</td>
+<td>14.9 MB</td>
+</tr>
+<tr>
+<td>Events per day and channel</td>
+<td>Raw events</td>
+<td>41 ms</td>
+<td>3,061,884</td>
+<td>30.6 MB</td>
+</tr>
+<tr>
+<td>Events per day and channel</td>
+<td>Hourly rollup</td>
+<td>4 ms</td>
+<td>15,324</td>
+<td>0.3 MB</td>
+</tr>
+<tr>
+<td>Same, with distinct sessions</td>
+<td>Raw events</td>
+<td>142 ms</td>
+<td>3,061,884</td>
+<td>94.9 MB</td>
+</tr>
+<tr>
+<td>Same, with distinct sessions</td>
+<td>Hourly rollup of states</td>
+<td>280 ms</td>
+<td>15,324</td>
+<td>2.7 MB</td>
+</tr>
+<tr>
+<td>Daily revenue and distinct sessions</td>
+<td>Raw events</td>
+<td>35 ms</td>
+<td>598,016</td>
+<td>22.2 MB</td>
+</tr>
+<tr>
+<td>Daily revenue and distinct sessions</td>
+<td>Minute rollup</td>
+<td>26 ms</td>
+<td>507,904</td>
+<td>91.9 MB</td>
+</tr>
+<tr>
+<td>Trace by identifier</td>
+<td>Skip indexes off</td>
+<td>655 ms</td>
+<td>30,000,000</td>
+<td>45.2 MB</td>
+</tr>
+<tr>
+<td>Trace by identifier</td>
+<td>Text index</td>
+<td>37 ms</td>
+<td>122,880</td>
+<td>18.3 MB</td>
+</tr>
+<tr>
+<td>Trace by identifier</td>
+<td>Lookup table and time range</td>
+<td>40 ms</td>
+<td>172,032</td>
+<td>18.7 MB</td>
+</tr>
+<tr>
+<td>Span attribute equality</td>
+<td>Map access, skip indexes off</td>
+<td>475 ms</td>
+<td>30,000,000</td>
+<td>2,023.3 MB</td>
+</tr>
+<tr>
+<td>Span attribute equality</td>
+<td>Text index on pairs</td>
+<td>9 ms</td>
+<td>30,000,000</td>
+<td>0.0 MB</td>
+</tr>
+<tr>
+<td>Errors and latency per service, 1 hour</td>
+<td>Raw spans</td>
+<td>10 ms</td>
+<td>319,530</td>
+<td>5.8 MB</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-bench"><img src="img/bench.jpg" alt="Measured query times on the synthetic scale data: median of three warm runs, query cache and query condition cache off." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 15.</b> Measured query times on the synthetic scale data: median of three warm runs, query cache and query condition cache off.</figcaption></figure>
+
+<p>Several results agree with expectation. The funnel over one day reads one day. The text index turns a scan of 30 million trace identifiers into a read of 122,880 rows. For attribute equality the index answers the count by itself, which is why the data read rounds to zero although the reported row count does not fall; the alternative read 2 GB. The lookup table run kept skip indexes on, so it shows that both routes are fast rather than isolating the table's own contribution.</p>
+<p>Two results contradict the usual advice, and they are the more useful ones. The hourly rollup of distinct sessions was twice as slow as scanning the raw events, 280 milliseconds against 142. It read fewer rows and far less data, but merging tens of thousands of distinct-count states cost more than counting from the source. For plain event counts, the same rollup was ten times faster. The hourly table used in these four comparisons exists only in the benchmark script, not in the lab schema.</p>
+<p>The minute rollup was barely faster for daily revenue and distinct sessions, 26 milliseconds against 35, while reading four times as many bytes, mostly distinct-count states. Its size shows why it saves so little: 8.14 million rows against 9.10 million events. The synthetic events arrive at about 70 a minute over 90 days, and with minute grain and six other dimensions almost every one forms its own group; at a higher rate the same rollup would reduce more. We did not measure revenue without the distinct count. The lesson is to count the distinct combinations of a rollup key before building it, and to choose grain and dimensions for the questions asked.</p>
+<p>The scale data compressed to 160.8 MB from 575.7 MB for events, and to 974 MB from 5.98 GB for spans, or about 32 bytes per span. Synthetic data repeats more regularly than real traffic, so do not carry those ratios into a budget. The code also has unit tests. They cover 100% of lines and 96% of branches of the domain library only, which holds the state machine, coupons, postcode rules and idempotency. They do not measure the services, the SQL or the collector configuration. The Docker Compose stack was verified end to end with a locally built Grafana plugin, because the plugin site was unreachable from the test machine; the compose file uses Grafana's official preinstall setting, which was therefore not exercised.</p>
+<h2 id="10-privacy-payments-and-the-law">10. Privacy, payments and the law</h2>
+<p>A system that records every click and payment processes personal data, and the first design question is how to collect less of it. This section is engineering guidance, not legal advice.</p>
+<p>The lab records a random session identifier, a channel, a device class and a state. It records no name, e-mail address, street address, taxpayer number or card data. For real browsers, ASP.NET Core instrumentation can also record the user agent string on server spans. A pseudonymous identifier is still not an anonymous one: once an order number links a session to a customer record elsewhere, the telemetry is about a person.</p>
+<p>Brazil's LGPD states a necessity principle, requires deletion when processing ends subject to exceptions, demands security measures and requires notification of incidents that may cause relevant risk or damage <a class="cite" href="#ref-44">[44]</a>. The data protection authority's Resolution 15/2024 sets a period of three business days to notify the authority and the affected people of such an incident, doubled for small agents <a class="cite" href="#ref-44">[44]</a>. The European GDPR requires minimisation, storage limitation and protection by design (Articles 5 and 25), notification of the supervisory authority within 72 hours unless a risk is unlikely, and notification of individuals when the risk is high (Articles 33 and 34) <a class="cite" href="#ref-45">[45]</a>. Asia and Oceania move in the same direction, with their own clocks. Singapore requires organisations to notify its commission within three calendar days of assessing that a breach is notifiable <a class="cite" href="#ref-46">[46]</a>. India's Digital Personal Data Protection Rules of November 2025 require the Data Protection Board of India to be told without delay, with a detailed report within 72 hours, and these duties apply from May 2027 <a class="cite" href="#ref-47">[47]</a>. In Australia the notifiable data breaches scheme is in force, and an exposure draft of September 2026 proposes notice within 72 hours and a wider definition of personal information; it is not yet law <a class="cite" href="#ref-48">[48]</a>. A session identifier that can be joined to an order should be treated as personal data under such a definition.</p>
+<p>Short raw retention with longer anonymous aggregates is the schema's answer to the first set of concerns, though the order table still lacks a limit.</p>
+<p>Baggage deserves a separate warning. It is sent on outgoing requests, including, unless it is stopped, calls to outside parties. The W3C specification advises keeping confidential data out of baggage or stopping it at trust boundaries <a class="cite" href="#ref-16">[16]</a>; the lab does the latter, as Section 4 describes. The browser is a second boundary. The event endpoint accepts only browser event names and cuts each value to at most 40 safe characters, but it does not compare them with allowed values, so a hostile client can still invent a reason or a product code, or report visits that never happened. The checkout endpoint shows the stricter rule: it accepts only Pix or card and rejects anything else, because that value becomes a metric label. Validate against allowed values at every entry. The second browser path is wider still: the trace endpoint, <code>/otlp/v1/traces</code>, forwards whatever spans it receives, up to 256 KiB a request, so a client can write forged spans or personal data into the trace table. It needs rate limits and an attribute allow-list.</p>
+<p>Card data has its own regime. PCI DSS 4.0.1 is the current version; it prohibits storing sensitive authentication data after authorisation and requires the card number to be masked on display and unreadable wherever stored <a class="cite" href="#ref-49">[49]</a>. Its logging requirement, as summarised in secondary sources that we have not checked against the official 4.0.1 text, asks for defined fields on each entry, protection of logs and retention of twelve months with three months immediately available <a class="cite" href="#ref-49">[49]</a>. Those periods concern audit logs for the card data environment. They are not a reason to keep debugging traces for a year, and a 14-day trace table is not an audit log.</p>
+<p>Scope is the practical point. If a card number reaches a span or a log, the collector, its disk queue, ClickHouse and its backups store or transmit cardholder data and can fall within PCI DSS scope; the standard names troubleshooting logs among the places where a card number must be protected <a class="cite" href="#ref-49">[49]</a>. Pattern redaction in the collector acts after the application has already sent the value and does not by itself take those systems out of scope. Security codes and PINs have no usable pattern and must never be captured. Confirm the scope with your assessor.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>The cheapest compliance control in observability is the field that was never collected. Ask each team to list what it puts into telemetry, and treat any addition of personal or payment data as a change that needs approval.</p></aside>
+<p>Payment rules shape what should be measured. In Europe, the strong customer authentication standards allow exemptions for low-value payments and for transaction risk analysis, the latter conditional on reference fraud rates, so an issuer or acquirer relying on them has to measure fraud rates by amount band <a class="cite" href="#ref-50">[50]</a>. The European Parliament adopted PSD2's successors, PSD3 and the payment services regulation, on 15 December 2026; until they are published and apply, PSD2 remains in force <a class="cite" href="#ref-50">[50]</a>. Card schemes watch fraud and dispute ratios. Visa's monitoring programme divides fraud reports plus disputes by settled card-not-present transactions; its excessive merchant threshold fell from 2.2% to 1.5% on 1 April 2026 in the United States, Canada, the European Union and Asia Pacific, with other values or separate programmes elsewhere, Brazil included <a class="cite" href="#ref-51">[51]</a>. Chargeback events help to watch the trend, but the ratio also needs the scheme's fraud reports and the card brand, which the lab does not record.</p>
+<p>Instant payments raise different questions at a large scale: Pix handled a record 331.3 million transactions on 18 December 2026 <a class="cite" href="#ref-52">[52]</a>, and India's UPI 24.72 billion in November <a class="cite" href="#ref-53">[53]</a>. Since September 2026 the recipient of a Pix fraud reversal has 80 days, up from 30, to contest it, and the payer has 80 days from the transfer to request one <a class="cite" href="#ref-54">[54]</a>. Both exceed the 14 days the lab keeps its logs and traces. Evidence for disputes belongs in the payment system of record.</p>
+<p>Consumer law gives the funnel an ending later than delivery. In Brazil, article 49 of the consumer code allows withdrawal within seven days for purchases made away from business premises, including online <a class="cite" href="#ref-55">[55]</a>. The United Kingdom's 2013 regulations give 14 days from physical possession of goods <a class="cite" href="#ref-56">[56]</a>. The European Union directive on consumer rights also gives 14 days, and since 19 June 2026 its amendment requires an online withdrawal function <a class="cite" href="#ref-57">[57]</a>. The lab's domain library encodes the seven and fourteen day periods, but the lab simulates every return inside the window and marks it with the reason <code>withdrawal_cdc49</code>.</p>
+<p>Brazil's tax reform is moving under our feet. A joint notice of the federal revenue service and the IBS Management Committee, dated 24 December 2026, sets the start of the new CBS, IBS and selective tax at 1 March 2027, with PIS and Cofins remaining until 28 February <a class="cite" href="#ref-58">[58]</a>. Electronic fiscal documents must still carry the CBS and IBS figures on a staged schedule, with dates on 1 January, 15 February and 1 March 2027; until 28 February this is a test, with no tax collected <a class="cite" href="#ref-58">[58]</a>. The engineering response holds: record the invoice schema version as an attribute, and alert on rejection codes from the tax authority, because a rejected invoice stops a paid order.</p>
+<h2 id="11-where-the-design-stops">11. Where the design stops</h2>
+<p>What has been shown is that the approach works end to end at small scale. Nothing here shows that it holds in production.</p>
+<p>Partners have no real protocol, the acquirer keeps no idempotency record and service state lives in memory. An unanswered card payment is recorded as a decline, a resubmitted checkout creates a new order and key, and refunds are only logged events without the shopper's context. The fulfillment consumer lets Kafka offsets be committed automatically while processing is still running in a background task, so a crash can lose orders that are in flight. No deduplication window is set, so a retried batch can be stored twice. An expired Pix charge, or an order cancelled after payment, releases its reservation record, but the lab counts no stock units. ClickHouse and the collector are single instances. The trace endpoint accepts arbitrary client spans, the ClickHouse <code>default</code> user has no password inside the Compose network, the connections are unencrypted and the passwords are in the repository. Every trace is kept, so the lab says nothing about sampling behaviour. The browser instrumentation is experimental. Delivery days last four seconds, which hides every problem that only time produces, such as part counts after months or a window function over long journeys.</p>
+<p>This design is also sometimes the wrong one. A shop on a hosted commerce platform gets more from the platform's reports and a web analytics product. A team with nobody to own a database should buy a managed service before running one. Transactional questions about individual orders belong in the order database, and accounting, tax and regulatory records in systems built for audit. At a few hundred orders a day, a relational database will do with less to learn.</p>
+<p>The design earns its cost when several services take part in each sale, when volume makes per-gigabyte or per-series pricing painful, when the questions cross technical and business data, and when someone will act on the answers. In our view the last is the one most often missing.</p>
+<p>Before starting, check these points.</p>
+<ul>
+<li>Name the business events and agree them as a contract, with an owner for each exception.</li>
+<li>Keep the business stream unsampled, and reconcile it daily against the ledger and the acquirer.</li>
+<li>Choose sorting keys from real questions, and give every table a retention period.</li>
+<li>Count the distinct keys of each rollup before building it, and measure it against the raw query.</li>
+<li>Cap the dashboard account with <code>readonly = 1</code> or settings constraints, and test the cap.</li>
+<li>Keep personal and card data out at source, and stop baggage at the boundary.</li>
+<li>Alert on business outcomes and on silence, and rehearse each alert with an injected fault.</li>
+</ul>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is technical information, not legal, regulatory, investment or procurement advice. Product features, versions and rules change; verify them at the sources before relying on them. The store, shoppers, orders, partners and faults in the lab are simulated. The measurements were taken on one machine and are not a benchmark of any product.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa, Founder and CEO/CTO of xCoreng Technologies, works on software architecture, observability, data engineering, e-commerce and payment systems.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">22 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Acquirer</strong>: the institution that processes card payments on behalf of a merchant.</p><p><strong>Approval rate</strong>: authorised payments divided by authorised, declined and fraud rejected payments, per method.</p><p><strong>Authorisation</strong>: the issuer's approval to charge a card, before capture and settlement.</p><p><strong>AggregatingMergeTree</strong>: a ClickHouse table engine that combines partial aggregation states during background merges.</p><p><strong>Baggage</strong>: key and value pairs propagated with a request across services under a W3C specification.</p><p><strong>C4 model</strong>: a way of drawing software architecture at the levels of context, container, component and code.</p><p><strong>Chargeback</strong>: a card payment reversed after the holder disputes it.</p><p><strong>Codec</strong>: a column transformation or compression method applied before data is written to disk.</p><p><strong>Collector</strong>: the OpenTelemetry service that receives, processes and exports telemetry.</p><p><strong>Granule</strong>: the smallest block of rows that ClickHouse reads through its primary index, 8,192 rows by default.</p><p><strong>Idempotency key</strong>: an identifier that lets a repeated request be recognised so that its effect happens once.</p><p><strong>Materialized view</strong>: in the incremental ClickHouse form, a transformation applied to each inserted block and written to another table.</p><p><strong>OTLP</strong>: the OpenTelemetry protocol for sending traces, metrics and logs.</p><p><strong>Part</strong>: an immutable, sorted set of rows on disk, created by inserts and combined by merges.</p><p><strong>Pix</strong>: the instant payment system operated by the Central Bank of Brazil.</p><p><strong>SEFAZ</strong>: a Brazilian state tax authority, which authorises electronic invoices.</p><p><strong>Span</strong>: one timed operation within a trace.</p><p><strong>Span link</strong>: a reference from a span to another span context that is not its parent.</p><p><strong>Text index</strong>: an inverted index that maps tokens to the rows that contain them.</p><p><strong>Trace</strong>: the set of spans that describe one request or unit of work.</p><p><strong>TTL</strong>: time to live, the age after which data is removed.</p><p><strong>windowFunnel</strong>: a ClickHouse aggregate function that finds the longest ordered chain of events within a time window.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">58 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>US Census Bureau, "Quarterly Retail E-Commerce Sales, 3rd Quarter 2026", 19 November 2026. <a href="https://www.census.gov/retail/mrts/www/data/pdf/ec_current.pdf" rel="noopener">https://www.census.gov/retail/mrts/www/data/pdf/ec_current.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Mercado&amp;Consumo, report of Abiacom figures on Brazilian e-commerce in 2025 and the 2026 forecast, 16 February 2026. <a href="https://mercadoeconsumo.com.br/16/02/2026/ecommerce/e-commerce-cresce-15-no-brasil-e-se-aproxima-de-r-260-bilhoes-em-2026/" rel="noopener">https://mercadoeconsumo.com.br/16/02/2026/ecommerce/e-commerce-cresce-15-no-brasil-e-se-aproxima-de-r-260-bilhoes-em-2026/</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>National Bureau of Statistics of China, "Statistical Communiqué of the People's Republic of China on the 2025 National Economic and Social Development", 28 February 2026. <a href="https://www.stats.gov.cn/english/PressRelease/202602/t20260228_1962661.html" rel="noopener">https://www.stats.gov.cn/english/PressRelease/202602/t20260228_1962661.html</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Australia Post, "eCommerce Report 2026". <a href="https://auspost.com.au/content/dam/auspost_corp/media/documents/ecommerce-reports/annual-ecommerce-reports/ecommerce-report-2026.pdf" rel="noopener">https://auspost.com.au/content/dam/auspost_corp/media/documents/ecommerce-reports/annual-ecommerce-reports/ecommerce-report-2026.pdf</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Baymard Institute, "Cart Abandonment Rate Statistics", updated 28 October 2026. <a href="https://baymard.com/blog/cart-abandonment-rate" rel="noopener">https://baymard.com/blog/cart-abandonment-rate</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Beyer et al., "Site Reliability Engineering", chapter "Monitoring Distributed Systems", O'Reilly, 2016. <a href="https://sre.google/sre-book/monitoring-distributed-systems/" rel="noopener">https://sre.google/sre-book/monitoring-distributed-systems/</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Sigelman et al., "Dapper, a Large-Scale Distributed Systems Tracing Infrastructure", Google, 2010. <a href="https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/" rel="noopener">https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Majors, Fong-Jones and Miranda, "Observability Engineering", 2nd edition, O'Reilly, 2026, <a href="https://www.oreilly.com/library/view/observability-engineering-2nd/9781098179915/" rel="noopener">https://www.oreilly.com/library/view/observability-engineering-2nd/9781098179915/</a> ; Kleppmann and Riccomini, "Designing Data-Intensive Applications", 2nd edition, O'Reilly, 2026, <a href="https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html" rel="noopener">https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html</a> (cited for general background).</span></li><li id="ref-9"><span class="rn">[9]</span><span>Banco Central do Brasil, "Manual de Padrões para Iniciação do Pix" (manual of Pix initiation standards). <a href="https://www.bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/II_ManualdePadroesparaIniciacaodoPix.pdf" rel="noopener">https://www.bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/II_ManualdePadroesparaIniciacaodoPix.pdf</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>S. Brown, "The C4 model for visualising software architecture". <a href="https://c4model.com/diagrams" rel="noopener">https://c4model.com/diagrams</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Microsoft, ".NET and .NET Core official support policy". <a href="https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core" rel="noopener">https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>C. Richardson, "Pattern: Saga", microservices.io. <a href="https://microservices.io/patterns/data/saga" rel="noopener">https://microservices.io/patterns/data/saga</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Cloud Native Computing Foundation, announcement of the graduation of OpenTelemetry, 21 May 2026. <a href="https://www.cncf.io/announcements/2026/05/21/cloud-native-computing-foundation-announces-opentelemetrys-graduation-solidifying-status-as-the-de-facto-observability-standard/" rel="noopener">https://www.cncf.io/announcements/2026/05/21/cloud-native-computing-foundation-announces-opentelemetrys-graduation-solidifying-status-as-the-de-facto-observability-standard/</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>OpenTelemetry, "Specification Status Summary", accessed 26 December 2026. <a href="https://opentelemetry.io/docs/specs/status/" rel="noopener">https://opentelemetry.io/docs/specs/status/</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>OpenTelemetry, ".NET documentation" and "opentelemetry-dotnet releases". <a href="https://opentelemetry.io/docs/languages/dotnet/" rel="noopener">https://opentelemetry.io/docs/languages/dotnet/</a> ; <a href="https://github.com/open-telemetry/opentelemetry-dotnet/releases" rel="noopener">https://github.com/open-telemetry/opentelemetry-dotnet/releases</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>W3C, "Trace Context Level 2" (Candidate Recommendation Draft, 2024) and "Baggage" (Candidate Recommendation Snapshot, 2024). <a href="https://www.w3.org/TR/trace-context-2/" rel="noopener">https://www.w3.org/TR/trace-context-2/</a> ; <a href="https://www.w3.org/TR/baggage/" rel="noopener">https://www.w3.org/TR/baggage/</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>OpenTelemetry, semantic conventions for HTTP spans and messaging spans. <a href="https://opentelemetry.io/docs/specs/semconv/http/http-spans/" rel="noopener">https://opentelemetry.io/docs/specs/semconv/http/http-spans/</a> ; <a href="https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/" rel="noopener">https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>OpenTelemetry blog, "Deprecating Span Events API", 17 March 2026. <a href="https://opentelemetry.io/blog/2026/deprecating-span-events/" rel="noopener">https://opentelemetry.io/blog/2026/deprecating-span-events/</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>OpenTelemetry, "Browser getting started". <a href="https://opentelemetry.io/docs/languages/js/getting-started/browser/" rel="noopener">https://opentelemetry.io/docs/languages/js/getting-started/browser/</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>OpenTelemetry blog, "Announcing the OpenTelemetry JavaScript SDK 3.0", 5 November 2026. <a href="https://opentelemetry.io/blog/2026/otel-js-sdk-3-0/" rel="noopener">https://opentelemetry.io/blog/2026/otel-js-sdk-3-0/</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>OpenTelemetry, "Handling sensitive data". <a href="https://opentelemetry.io/docs/security/handling-sensitive-data/" rel="noopener">https://opentelemetry.io/docs/security/handling-sensitive-data/</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>OpenTelemetry blog, "Deprecating the Collector Batch Processor", 11 November 2026. <a href="https://opentelemetry.io/blog/2026/collector-batching-migration/" rel="noopener">https://opentelemetry.io/blog/2026/collector-batching-migration/</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>OpenTelemetry Collector Contrib, "ClickHouse Exporter" README, v0.167.0. <a href="https://raw.githubusercontent.com/open-telemetry/opentelemetry-collector-contrib/v0.167.0/exporter/clickhouseexporter/README.md" rel="noopener">https://raw.githubusercontent.com/open-telemetry/opentelemetry-collector-contrib/v0.167.0/exporter/clickhouseexporter/README.md</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>ClickHouse documentation, "Asynchronous inserts". <a href="https://clickhouse.com/docs/optimize/asynchronous-inserts" rel="noopener">https://clickhouse.com/docs/optimize/asynchronous-inserts</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>OpenTelemetry Collector Contrib, "Tail Sampling Processor" README, v0.167.0. <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/processor/tailsamplingprocessor/README.md" rel="noopener">https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/processor/tailsamplingprocessor/README.md</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Schulze et al., "ClickHouse: Lightning Fast Analytics for Everyone", PVLDB 17(12), 3731-3744, 2024. <a href="https://vldb.org/pvldb/vol17/p3731-schulze.pdf" rel="noopener">https://vldb.org/pvldb/vol17/p3731-schulze.pdf</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>OpenTelemetry Collector Contrib, ClickHouse exporter SQL templates, v0.167.0. <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.167.0/exporter/clickhouseexporter/internal/sqltemplates" rel="noopener">https://github.com/open-telemetry/opentelemetry-collector-contrib/tree/v0.167.0/exporter/clickhouseexporter/internal/sqltemplates</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>ClickHouse documentation, "Designing a schema for observability". <a href="https://clickhouse.com/docs/use-cases/observability/schema-design" rel="noopener">https://clickhouse.com/docs/use-cases/observability/schema-design</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>ClickHouse documentation, "Column compression codecs", accessed December 2026. <a href="https://clickhouse.com/docs/reference/statements/create/table/codec.md" rel="noopener">https://clickhouse.com/docs/reference/statements/create/table/codec.md</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>ClickHouse documentation, "JSON data type" and "Map vs JSON type". <a href="https://clickhouse.com/docs/reference/data-types/newjson" rel="noopener">https://clickhouse.com/docs/reference/data-types/newjson</a> ; <a href="https://clickhouse.com/docs/clickstack/ingesting-data/schema/map-vs-json" rel="noopener">https://clickhouse.com/docs/clickstack/ingesting-data/schema/map-vs-json</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>ClickHouse documentation, "Managing data (TTL)" and "AggregatingMergeTree". <a href="https://clickhouse.com/docs/observability/managing-data" rel="noopener">https://clickhouse.com/docs/observability/managing-data</a> ; <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/aggregatingmergetree" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/aggregatingmergetree</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>ClickHouse documentation, "Full-text search with text indexes". <a href="https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/textindexes" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/textindexes</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>ClickHouse documentation, "Permissions for queries". <a href="https://clickhouse.com/docs/operations/settings/permissions-for-queries" rel="noopener">https://clickhouse.com/docs/operations/settings/permissions-for-queries</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>ClickHouse documentation, "Constraints on settings". <a href="https://clickhouse.com/docs/operations/settings/constraints-on-settings" rel="noopener">https://clickhouse.com/docs/operations/settings/constraints-on-settings</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Grafana Labs, "Configure the ClickHouse data source". <a href="https://grafana.com/docs/plugins/grafana-clickhouse-datasource/latest/configure/" rel="noopener">https://grafana.com/docs/plugins/grafana-clickhouse-datasource/latest/configure/</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>ClickHouse blog, "ClickHouse Release 26.3", 7 April 2026. <a href="https://clickhouse.com/blog/clickhouse-release-26-03" rel="noopener">https://clickhouse.com/blog/clickhouse-release-26-03</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>ClickHouse documentation, "Data replication". <a href="https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication" rel="noopener">https://clickhouse.com/docs/engines/table-engines/mergetree-family/replication</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>ClickHouse documentation, "SharedMergeTree". <a href="https://clickhouse.com/docs/cloud/reference/shared-merge-tree" rel="noopener">https://clickhouse.com/docs/cloud/reference/shared-merge-tree</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>ClickHouse documentation, "Parametric aggregate functions" (windowFunnel). <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/parametric-functions" rel="noopener">https://clickhouse.com/docs/sql-reference/aggregate-functions/parametric-functions</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Changelogs.us, "Grafana v13.4.0 release notes" (third party), 8 December 2026. <a href="https://changelogs.us/grafana/updates/v13.4.0/" rel="noopener">https://changelogs.us/grafana/updates/v13.4.0/</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Grafana Labs, "ClickHouse data source changelog". <a href="https://grafana.com/grafana/plugins/grafana-clickhouse-datasource/changelog/" rel="noopener">https://grafana.com/grafana/plugins/grafana-clickhouse-datasource/changelog/</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Grafana Labs, "No Data and Error states". <a href="https://grafana.com/docs/grafana/latest/alerting/fundamentals/alert-rule-evaluation/nodata-and-error-states/" rel="noopener">https://grafana.com/docs/grafana/latest/alerting/fundamentals/alert-rule-evaluation/nodata-and-error-states/</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Google, "The Site Reliability Workbook", chapter "Alerting on SLOs". <a href="https://sre.google/workbook/alerting-on-slos/" rel="noopener">https://sre.google/workbook/alerting-on-slos/</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Lei 13.709/2018 (LGPD), Planalto, <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a> ; Resolution CD/ANPD 15/2024 (copy hosted by the State of Mato Grosso do Sul), <a href="https://www.lgpd.ms.gov.br/wp-content/uploads/2024/05/REGULAMENTO-DE-COMUNICACAO-DE-INCIDENTE-DE-SEGURANCA-ABRIL-2024-ANPD-.pdf" rel="noopener">https://www.lgpd.ms.gov.br/wp-content/uploads/2024/05/REGULAMENTO-DE-COMUNICACAO-DE-INCIDENTE-DE-SEGURANCA-ABRIL-2024-ANPD-.pdf</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Regulation (EU) 2016/679 (GDPR), articles 5, 25, 33 and 34, EUR-Lex. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A32016R0679" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A32016R0679</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Baker McKenzie, "Global Data and Cyber Handbook: Singapore, security requirements and breach notification". <a href="https://resourcehub.bakermckenzie.com/en/resources/global-data-and-cyber-handbook/asia-pacific/singapore/topics/security-requirements-and-breach-notification" rel="noopener">https://resourcehub.bakermckenzie.com/en/resources/global-data-and-cyber-handbook/asia-pacific/singapore/topics/security-requirements-and-breach-notification</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Hogan Lovells, "India's Digital Personal Data Protection Act 2023 brought into force", November 2025. <a href="https://ca.hoganlovells.com/en/publications/indias-digital-personal-data-protection-act-2023-brought-into-force-" rel="noopener">https://ca.hoganlovells.com/en/publications/indias-digital-personal-data-protection-act-2023-brought-into-force-</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>Norton Rose Fulbright, "Australia's privacy overhaul for the digital age", September 2026. <a href="https://www.nortonrosefulbright.com/en/insights/publications/2026/09/australias-privacy-overhaul-for-the-digital-age" rel="noopener">https://www.nortonrosefulbright.com/en/insights/publications/2026/09/australias-privacy-overhaul-for-the-digital-age</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>PCI Security Standards Council, "Just published: PCI DSS v4.0.1", 11 June 2024, <a href="https://blog.pcisecuritystandards.org/just-published-pci-dss-v4-0-1" rel="noopener">https://blog.pcisecuritystandards.org/just-published-pci-dss-v4-0-1</a> ; SAQ D for Merchants (v4.0), <a href="https://listings.pcisecuritystandards.org/documents/PCI-DSS-v4-0-SAQ-D-Merchant.pdf" rel="noopener">https://listings.pcisecuritystandards.org/documents/PCI-DSS-v4-0-SAQ-D-Merchant.pdf</a> ; secondary summary of logging requirements, <a href="https://pcidsscertification.com/blog/pci-dss-logging-requirements/" rel="noopener">https://pcidsscertification.com/blog/pci-dss-logging-requirements/</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Commission Delegated Regulation (EU) 2018/389, articles 16, 18 and 20, EUR-Lex, <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A32018R0389" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A32018R0389</a> ; Stibbe, "What changes now that the European Parliament has adopted PSD3 and the PSR?", December 2026, <a href="https://www.stibbe.com/publications-and-insights/what-changes-now-that-the-european-parliament-has-adopted-psd3-and-the" rel="noopener">https://www.stibbe.com/publications-and-insights/what-changes-now-that-the-european-parliament-has-adopted-psd3-and-the</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Visa, "Visa Acquirer Monitoring Program", fact sheet, 2025. <a href="https://corporate.visa.com/content/dam/VCOM/corporate/visa-perspectives/security-and-trust/documents/visa-acquirer-monitoring-program-fact-sheet-2025.pdf" rel="noopener">https://corporate.visa.com/content/dam/VCOM/corporate/visa-perspectives/security-and-trust/documents/visa-acquirer-monitoring-program-fact-sheet-2025.pdf</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Agência Brasil, report of the daily Pix record, December 2026. <a href="https://agenciabrasil.ebc.com.br/economia/noticia/2026-12/pix-bate-recorde-e-supera-331-milhoes-de-transacoes-em-um-dia" rel="noopener">https://agenciabrasil.ebc.com.br/economia/noticia/2026-12/pix-bate-recorde-e-supera-331-milhoes-de-transacoes-em-um-dia</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Business Today, "UPI in November" (NPCI data), 1 December 2026. <a href="https://www.businesstoday.in/latest/trends/photo/upi-in-november-about-9500-payments-every-second-and-a-record-824-million-a-day-570538-2026-12-01" rel="noopener">https://www.businesstoday.in/latest/trends/photo/upi-in-november-about-9500-payments-every-second-and-a-record-824-million-a-day-570538-2026-12-01</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>Agência Brasil, report of the longer deadline to contest a Pix fraud reversal (IN BCB 766), September 2026. <a href="https://agenciabrasil.ebc.com.br/economia/noticia/2026-09/nova-regra-do-pix-amplia-prazo-para-contestar-golpe" rel="noopener">https://agenciabrasil.ebc.com.br/economia/noticia/2026-09/nova-regra-do-pix-amplia-prazo-para-contestar-golpe</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>Lei 8.078/1990 (Brazilian Consumer Defence Code), article 49, Planalto. <a href="https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>The Consumer Contracts (Information, Cancellation and Additional Charges) Regulations 2013, legislation.gov.uk. <a href="https://www.legislation.gov.uk/uksi/2013/3134" rel="noopener">https://www.legislation.gov.uk/uksi/2013/3134</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>EUR-Lex, summary of Directive 2011/83/EU on consumer rights, including the amendment by Directive (EU) 2023/2673. <a href="https://eur-lex.europa.eu/EN/legal-content/summary/consumer-information-right-of-withdrawal-and-other-consumer-rights.html" rel="noopener">https://eur-lex.europa.eu/EN/legal-content/summary/consumer-information-right-of-withdrawal-and-other-consumer-rights.html</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>Receita Federal do Brasil and Comitê Gestor do IBS, joint notice on the start of CBS, IBS and the selective tax (in Portuguese), 24 December 2026. <a href="https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/comunicado-conjunto-receita-federal-do-brasil-2013-rfb-e-comite-gestor-do-ibs-2013-cgibs" rel="noopener">https://www.gov.br/receitafederal/pt-br/assuntos/noticias/2026/dezembro/comunicado-conjunto-receita-federal-do-brasil-2013-rfb-e-comite-gestor-do-ibs-2013-cgibs</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>From Click to Doorstep · figures and lab by xCoreng Technologies. All store data are simulated; lab numbers come from one small machine.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
