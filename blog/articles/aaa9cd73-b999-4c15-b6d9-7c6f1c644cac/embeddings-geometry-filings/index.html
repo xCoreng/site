@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Embeddings: The Geometry of Meaning, Measured on Corporate Filings</title>
+<meta name="description" content="Cosine, dimension, compression and failure modes of text embeddings, measured with four open models on 150 questions about company filings and 20,000 passages of 10-K text.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/aaa9cd73-b999-4c15-b6d9-7c6f1c644cac/embeddings-geometry-filings/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Embeddings: The Geometry of Meaning, Measured on Corporate Filings">
+<meta property="og:description" content="Cosine, dimension, compression and failure modes of text embeddings, measured with four open models on 150 questions about company filings and 20,000 passages of 10-K text.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/aaa9cd73-b999-4c15-b6d9-7c6f1c644cac/embeddings-geometry-filings/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/aaa9cd73-b999-4c15-b6d9-7c6f1c644cac/embeddings-geometry-filings/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/aaa9cd73-b999-4c15-b6d9-7c6f1c644cac/embeddings-geometry-filings/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Dark 3D wire sphere covered in points, with a query vector and its nearest neighbours highlighted, beside the title Embeddings">
+<meta property="article:published_time" content="2026-12-28">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Embeddings: The Geometry of Meaning, Measured on Corporate Filings">
+<meta name="twitter:description" content="Cosine, dimension, compression and failure modes of text embeddings, measured with four open models on 150 questions about company filings and 20,000 passages of 10-K text.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/aaa9cd73-b999-4c15-b6d9-7c6f1c644cac/embeddings-geometry-filings/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+.map{list-style:none;padding:0;margin:28px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.map li{margin:0}.map a{display:block;height:100%;text-decoration:none;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);font:600 15px/1.35 'Space Grotesk',sans-serif;transition:transform .15s,border-color .15s}
+.map a:hover,.map a:focus-visible{transform:translateY(-3px);border-color:var(--acc);outline:none}
+.map b{display:block;font:700 12px 'JetBrains Mono',monospace;color:var(--acc);margin-bottom:4px;letter-spacing:.1em}
+.map li:nth-child(n+9) a{border-top:3px solid var(--amber)}.map li:nth-child(n+9) b{color:var(--amber)}
+.map small{display:block;font:500 11px 'JetBrains Mono',monospace;color:var(--amber);margin-top:4px}
+@media(max-width:760px){.map{grid-template-columns:repeat(2,minmax(0,1fr))}}
+section.step{margin-top:56px}
+h3.sh{display:flex;align-items:center;gap:14px;font-size:26px}
+h3.sh .n{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font:700 20px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);box-shadow:0 10px 24px -10px #4FD8FF}
+section.step.new h3.sh .n{background:linear-gradient(135deg,#FFC857,#FF6B6B)}
+.badge{font:600 11px 'JetBrains Mono',monospace;letter-spacing:.14em;color:var(--amber);border:1px solid var(--amber);border-radius:99px;padding:2px 9px;text-transform:uppercase}
+figure.scene{margin:22px auto}
+.scene .stage{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#070D24;box-shadow:0 24px 50px -24px rgba(7,13,36,.7)}
+.scene .stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0;box-shadow:none}
+.scene .stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;display:block}
+.scene .stage canvas:active{cursor:grabbing}.scene .stage canvas:focus-visible{outline:3px solid #4FD8FF;outline-offset:-3px}
+.scene.live .stage img{visibility:hidden}
+.ctrls{display:none;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--line);font-size:13px}
+.live .ctrls{display:flex}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ctl>span{font:600 11px 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.ctl input{width:170px;accent-color:#3B6CE0;min-height:36px}.ctl output{font:600 13px 'JetBrains Mono',monospace;color:var(--acc);min-width:44px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button,.tools button{min-height:36px;min-width:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--tint);color:var(--ink);font:600 12.5px 'JetBrains Mono',monospace;cursor:pointer}
+.seg button[aria-pressed=true]{background:#4FD8FF;border-color:#4FD8FF;color:#070D24}
+.tools{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+figure.scene.full{position:fixed;inset:0;margin:0!important;max-width:none!important;z-index:900;background:#050A1C;padding:10px;display:flex;flex-direction:column;overflow:auto}
+figure.scene.full .stage{flex:1;aspect-ratio:auto;min-height:50vh}figure.scene.full figcaption{color:#C8D7F5}
+.hint{font:500 12px 'JetBrains Mono',monospace;color:var(--soft);margin:6px 0 0}
+.tabs{margin-top:20px}.tablist{display:none;gap:6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.js .tablist{display:flex}
+.tablist button{appearance:none;border:0;background:none;color:var(--soft);font:600 15px 'Space Grotesk',sans-serif;padding:10px 16px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent}
+.tablist button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
+.pane h4{margin-top:18px}.js .pane>h4{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.quiz{margin:18px 0;border:1px dashed var(--ring);border-radius:12px;padding:12px 16px;background:var(--paper)}
+.quiz summary{cursor:pointer;font-weight:600;min-height:32px}.quiz summary b{color:var(--acc)}.quiz p{margin:8px 0 0}
+.rail{position:fixed;left:50%;bottom:10px;transform:translate(-50%,90px);z-index:50;display:flex;gap:3px;padding:6px;border-radius:999px;background:rgba(11,22,64,.95);border:1px solid #2C5FA0;transition:transform .25s;max-width:calc(100vw - 16px);overflow-x:auto}
+.rail.on{transform:translate(-50%,0)}
+.rail a{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 12px 'JetBrains Mono',monospace;color:#8DB6F2;text-decoration:none}
+.rail a.done{background:#1B2A6B;color:#D6E6FF}.rail a[aria-current]{background:#4FD8FF;color:#070D24}
+@media(prefers-reduced-motion:reduce){.rail,.map a{transition:none}}
+@media print{.rail,.ctrls,.hint,.tablist{display:none!important}.scene .stage canvas{display:none}.scene.live .stage img{visibility:visible}.js .pane>h4{position:static;width:auto;height:auto;clip:auto}.quiz p{display:block}}
+
+@media(max-width:600px){.rail{gap:0;padding:4px}.rail a{width:29px;height:32px;font-size:11px}}
+
+@media print{.map{break-inside:avoid}.map li,.quiz{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Dark 3D wire sphere covered in points, with a query vector and its nearest neighbours highlighted, beside the title Embeddings" width="3200" height="1800"></div>
+<div class="head"><div><h1>Embeddings<span class="sub">The Geometry of Meaning, Measured on Corporate Filings</span></h1><p>What cosine similarity, dimension and compression really do when a question meets twenty thousand passages of annual reports</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 25 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-coordinates-for-text">Coordinates</a><a href="#2-from-counting-words-to-sentence-encoders">Lineage</a><a href="#3-three-measures-one-ordering-sometimes">Measures</a><a href="#4-what-high-dimensions-do">Dimensions</a><a href="#5-the-laboratory">Lab</a><a href="#6-searching-the-filings">Retrieval</a><a href="#7-making-vectors-smaller">Compression</a><a href="#8-where-similarity-lies-to-you">Failures</a><a href="#9-supervision-and-model-risk">Oversight</a><a href="#10-when-not-to-use-embeddings-and-what-we-would-do">Decision</a></div></nav>
+<main><article>
+<p class="lead">Search a filing archive for "did the company repurchase shares" and a modern system will not look for those words. It will turn the question into a few hundred numbers, do the same for every passage it holds, and return the passages whose numbers point in the most similar direction. Those numbers are an embedding. They are cheap to produce, small to store and surprisingly good at finding a paragraph that says the same thing in other words. They are also capable of ranking "did not repurchase" above a faithful restatement of the original sentence, and of preferring the right sentence about the wrong year.</p>
+<p>This paper treats embeddings as points in a high-dimensional space and asks what follows from that geometry. Every number we report as our own was measured on open models running on four CPU cores, against 150 expert-written questions about public company filings and 20,000 passages of distractor text from 10-K reports. Some of the results contradict comfortable assumptions. The most useful concerns a single subtraction: removing the average passage vector from every vector improved recall by 5 to 9 points on three of the four models, as much as changing model sometimes does. We treat this as a hypothesis until it is confirmed on fresh questions.</p>
+<h2 id="1-coordinates-for-text">1 Coordinates for text</h2>
+<p>A database can test whether two strings are equal. It cannot say whether "net sales rose" and "revenue grew" report the same event. To compare meaning with arithmetic, text needs coordinates, and the coordinates need one property: passages that a knowledgeable reader would treat as related should sit near each other.</p>
+<p>The idea that usage can stand in for meaning is older than computing practice. Harris argued in 1954 that differences in meaning go with differences in distribution <a class="cite" href="#ref-1">[1]</a>, and Firth compressed the thought into the line that a word is known by the company it keeps <a class="cite" href="#ref-2">[2]</a>. Neither proposed a vector. They supplied the reason a vector could work: if related words occur in related contexts, then a representation built from contexts will place them together.</p>
+<p>An embedding model is a function that maps a piece of text to a vector of fixed length <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span>, written <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi><mo stretchy="false">(</mo><mi>x</mi><mo stretchy="false">)</mo><mo>∈</mo><msup><mi mathvariant="double-struck">R</mi><mi>d</mi></msup></mrow><annotation encoding="application/x-tex">f(x) \in \mathbb{R}^d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">∈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8491em;"></span><span class="mord"><span class="mord mathbb">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">d</span></span></span></span></span></span></span></span></span></span></span>. In the small models used here, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> is 384 or 768. No single coordinate means "revenue" or "risk". What carries information is the position of a vector relative to other vectors, so the subject is geometric from the start. The map below shows 1,500 of our filing passages after projecting their 384 coordinates down to three.</p>
+<figure class="scene" data-scene="1" id="fig-1"><div class="stage"><img src="img/step01.jpg" alt="The passage space in three dimensions: 1,500 filing passages placed by the first three principal components of their BGE-small vectors, coloured by the section they came from." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 1.</b> The passage space in three dimensions: 1,500 filing passages placed by the first three principal components of their BGE-small vectors, coloured by the section they came from. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>Three axes keep only a small part of the variation (about 15% here), so the picture should be read as a shadow and not as the object. Even so, the three filing sections that we sampled, the business description, the risk factors and the management discussion, occupy visibly different regions, although the model was never told that sections exist.</p>
+<h2 id="2-from-counting-words-to-sentence-encoders">2 From counting words to sentence encoders</h2>
+<p>The first widely used geometry of documents was literal. In the vector space model of Salton, Wong and Yang, each dimension is a term and each document is a long, mostly empty vector of term weights <a class="cite" href="#ref-3">[3]</a>. Comparing two documents means comparing two such vectors. The descendant of this line that still matters is BM25, which counts matching terms, discounts words that appear everywhere, and stops rewarding a term for repeating too often or a document for being long <a class="cite" href="#ref-4">[4]</a>. It has no notion of synonyms, and it remains a demanding baseline.</p>
+<p>Latent semantic analysis took the next step in 1990 by factorising the term by document matrix with a truncated singular value decomposition, keeping about a hundred dimensions <a class="cite" href="#ref-5">[5]</a>. Terms that never co-occur but keep similar company move closer. This was already a dense embedding, learned by linear algebra, and it came with an early version of a limitation that persists: a word with two meanings gets one position.</p>
+<p>In 2013 and 2014, word2vec <a class="cite" href="#ref-6">[6]</a> and GloVe <a class="cite" href="#ref-7">[7]</a> made word vectors cheap to learn from very large corpora, the first by predicting words from their neighbours and the second by fitting global co-occurrence statistics. Both assign one vector to each word type, so "bank" of a river and "bank" of deposits still share a point. BERT removed that restriction by computing a vector for each token in its context <a class="cite" href="#ref-8">[8]</a>. BERT alone, however, is awkward for search, because comparing a question with a passage requires running both through the network together. Reimers and Gurevych's Sentence-BERT trained the network in a paired arrangement so that each sentence could be encoded once and compared by cosine afterwards, which in their example reduced the search for the most similar pair among 10,000 sentences from about 65 hours to about 5 seconds <a class="cite" href="#ref-9">[9]</a>.</p>
+<p>That arrangement, one encoder applied separately to the question and to the passage, is the bi-encoder. Dense Passage Retrieval showed that a trained bi-encoder could beat BM25 by wide margins on several question-answering sets, and also reported a set where BM25 won because the questions borrowed the wording of the passages <a class="cite" href="#ref-10">[10]</a>. The BEIR benchmark later found BM25 a hard baseline to beat across 18 datasets, with dense models often generalising poorly outside their training domain <a class="cite" href="#ref-11">[11]</a>, and the MTEB benchmark found no single embedding model ahead on every task <a class="cite" href="#ref-12">[12]</a>. For a team choosing a model, this means that the leader of a public table has not been tested on your filings.</p>
+<h3 id="how-the-geometry-is-learned">How the geometry is learned</h3>
+<p>Nothing in a freshly initialised network puts related sentences together. The arrangement is produced by training on pairs that belong together, such as a question and the passage that answers it, against pairs that do not. A common objective, the contrastive or InfoNCE loss, takes a batch of <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>N</mi></mrow><annotation encoding="application/x-tex">N</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span></span> such pairs and asks each question to pick out its own passage among all the passages in the batch:</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi mathvariant="script">L</mi><mo>=</mo><mo>−</mo><mfrac><mn>1</mn><mi>N</mi></mfrac><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mi>log</mi><mo>⁡</mo><mfrac><mrow><mi>exp</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>s</mi><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>p</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mi>τ</mi><mo stretchy="false">)</mo></mrow><mrow><munderover><mo>∑</mo><mrow><mi>j</mi><mo>=</mo><mn>1</mn></mrow><mi>N</mi></munderover><mi>exp</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>s</mi><mo stretchy="false">(</mo><msub><mi>q</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>p</mi><mi>j</mi></msub><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mi>τ</mi><mo stretchy="false">)</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">\mathcal{L} = -\frac{1}{N}\sum_{i=1}^{N} \log \frac{\exp(s(q_i,p_i)/\tau)}{\sum_{j=1}^{N} \exp(s(q_i,p_j)/\tau)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:3.1354em;vertical-align:-1.307em;"></span><span class="mord">−</span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3214em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.8283em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">i</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span><span style="top:-4.3em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">lo<span style="margin-right:0.0139em;">g</span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.427em;"><span style="top:-2.1288em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9812em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span><span class="mrel mtight">=</span><span class="mord mtight">1</span></span></span></span><span style="top:-3.2029em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.109em;">N</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4358em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">exp</span><span class="mopen">(</span><span class="mord mathnormal">s</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0572em;">j</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose">)</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mop">exp</span><span class="mopen">(</span><span class="mord mathnormal">s</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span><span class="mclose">)</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.307em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>Here <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>s</mi></mrow><annotation encoding="application/x-tex">s</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">s</span></span></span></span> is the similarity function, often the cosine or the dot product, and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>τ</mi></mrow><annotation encoding="application/x-tex">\tau</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.1132em;">τ</span></span></span></span> is a temperature that sets how sharply the right answer must stand out. Dense Passage Retrieval trained its two encoders with this kind of objective and drew part of its negative examples from passages that BM25 had ranked highly but that did not contain the answer <a class="cite" href="#ref-10">[10]</a>. Three points about this objective matter later in the paper. The geometry is only as good as the pairs that shaped it, so a model trained on web questions has never been taught that two fiscal years must be kept apart. The similarity function used in training is the one the vectors were arranged for. And the temperature affects the range of the scores: the E5 card attributes its narrow, high band of cosines to a low temperature of 0.01 <a class="cite" href="#ref-13">[13]</a>.</p>
+<h2 id="3-three-measures-one-ordering-sometimes">3 Three measures, one ordering, sometimes</h2>
+<p>Once texts are points, similarity needs a ruler. Three are in common use. The dot product <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>⋅</mo><mi>b</mi><mo>=</mo><msub><mo>∑</mo><mi>i</mi></msub><msub><mi>a</mi><mi>i</mi></msub><msub><mi>b</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">a \cdot b = \sum_i a_i b_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4445em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.0497em;vertical-align:-0.2997em;"></span><span class="mop"><span class="mop op-symbol small-op" style="position:relative;top:0em;">∑</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.162em;"><span style="top:-2.4003em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2997em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> grows with both the alignment of two vectors and their lengths. The cosine divides the lengths out:</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>cos</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>a</mi><mo separator="true">,</mo><mi>b</mi><mo stretchy="false">)</mo><mo>=</mo><mfrac><mrow><mi>a</mi><mo>⋅</mo><mi>b</mi></mrow><mrow><mo stretchy="false">∥</mo><mi>a</mi><mo stretchy="false">∥</mo><mtext> </mtext><mo stretchy="false">∥</mo><mi>b</mi><mo stretchy="false">∥</mo></mrow></mfrac></mrow><annotation encoding="application/x-tex">\cos(a,b) = \frac{a \cdot b}{\lVert a \rVert \, \lVert b \rVert}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">cos</span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.3074em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mopen">∥</span><span class="mord mathnormal">a</span><span class="mclose">∥</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mopen">∥</span><span class="mord mathnormal">b</span><span class="mclose">∥</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">⋅</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">b</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>The Euclidean distance <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">∥</mo><mi>a</mi><mo>−</mo><mi>b</mi><mo stretchy="false">∥</mo></mrow><annotation encoding="application/x-tex">\lVert a-b \rVert</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">∥</span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">b</span><span class="mclose">∥</span></span></span></span> measures the straight line between the two tips. On unit vectors these are one measurement written three ways, because</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo stretchy="false">∥</mo><mi>a</mi><mo>−</mo><mi>b</mi><msup><mo stretchy="false">∥</mo><mn>2</mn></msup><mo>=</mo><mn>2</mn><mo>−</mo><mn>2</mn><mi>cos</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi>a</mi><mo separator="true">,</mo><mi>b</mi><mo stretchy="false">)</mo><mspace width="1em"/><mtext>when</mtext><mspace width="1em"/><mo stretchy="false">∥</mo><mi>a</mi><mo stretchy="false">∥</mo><mo>=</mo><mo stretchy="false">∥</mo><mi>b</mi><mo stretchy="false">∥</mo><mo>=</mo><mn>1</mn></mrow><annotation encoding="application/x-tex">\lVert a-b \rVert^2 = 2 - 2\cos(a,b) \quad \text{when} \quad \lVert a \rVert = \lVert b \rVert = 1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">∥</span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.1141em;vertical-align:-0.25em;"></span><span class="mord mathnormal">b</span><span class="mclose"><span class="mclose">∥</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">cos</span><span class="mopen">(</span><span class="mord mathnormal">a</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span><span class="mclose">)</span><span class="mspace" style="margin-right:1em;"></span><span class="mord text"><span class="mord">when</span></span><span class="mspace" style="margin-right:1em;"></span><span class="mopen">∥</span><span class="mord mathnormal">a</span><span class="mclose">∥</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">∥</span><span class="mord mathnormal">b</span><span class="mclose">∥</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">1</span></span></span></span></span></div>
+<p>so sorting by highest cosine, highest dot product or smallest distance returns the same list <a class="cite" href="#ref-14">[14]</a>. When lengths differ, the three can disagree completely.</p>
+<figure class="scene" data-scene="2" id="fig-2"><div class="stage"><img src="img/step02.jpg" alt="Cosine, dot product and Euclidean distance for one query and one passage vector. In the web version, turn the angle or stretch the passage vector and watch which measures move." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 2.</b> Cosine, dot product and Euclidean distance for one query and one passage vector. In the web version, turn the angle or stretch the passage vector and watch which measures move. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>A small example shows the difference. Let the question be <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>=</mo><mo stretchy="false">(</mo><mn>1</mn><mo separator="true">,</mo><mn>0</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">q=(1,0)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">1</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0</span><span class="mclose">)</span></span></span></span>, one passage <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mo stretchy="false">(</mo><mn>0.9</mn><mo separator="true">,</mo><mn>0.3</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">a=(0.9,0.3)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">0.9</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">0.3</span><span class="mclose">)</span></span></span></span> and another <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi><mo>=</mo><mo stretchy="false">(</mo><mn>3</mn><mo separator="true">,</mo><mn>4</mn><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">b=(3,4)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord">3</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">4</span><span class="mclose">)</span></span></span></span>. The dot products are 0.9 and 3.0, so the dot product prefers <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span>. The cosines are <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>0.9</mn><mi mathvariant="normal">/</mi><msqrt><mn>0.90</mn></msqrt><mo>=</mo><mn>0.95</mn></mrow><annotation encoding="application/x-tex">0.9/\sqrt{0.90} = 0.95</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.1572em;vertical-align:-0.25em;"></span><span class="mord">0.9/</span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9072em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord">0.90</span></span></span><span style="top:-2.8672em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
+c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
+c0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54
+c44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10
+s173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429
+c69,-144,104.5,-217.7,106.5,-221
+l0 -0
+c5.3,-9.3,12,-14,20,-14
+H400000v40H845.2724
+s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
+c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
+M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1328em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.95</span></span></span></span> and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3</mn><mi mathvariant="normal">/</mi><mn>5</mn><mo>=</mo><mn>0.60</mn></mrow><annotation encoding="application/x-tex">3/5 = 0.60</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">3/5</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.60</span></span></span></span>, so the cosine prefers <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi></mrow><annotation encoding="application/x-tex">a</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span></span></span></span>. The longer vector wins the first contest without pointing anywhere near the question.</p>
+<p>How much they disagree is an empirical property of the model. We took the vectors exactly as each network produces them, before any normalisation, and searched with all three measures. The score is recall at 5, the share of questions whose evidence page appears among the first five results, over our 150 test questions (section 5 describes the test). The results show why the choice cannot be treated as a detail.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Length of raw vectors (min to max)</th>
+<th>Recall at 5, cosine</th>
+<th>Raw dot product</th>
+<th>Raw Euclidean</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>all-MiniLM-L6-v2</td>
+<td>1.2 to 5.2</td>
+<td>45.3%</td>
+<td>18.7%</td>
+<td>46.7%</td>
+</tr>
+<tr>
+<td>bge-small-en-v1.5</td>
+<td>8.9 to 9.3</td>
+<td>49.3%</td>
+<td>50.0%</td>
+<td>48.7%</td>
+</tr>
+<tr>
+<td>e5-small-v2</td>
+<td>6.6 to 8.9</td>
+<td>54.7%</td>
+<td>1.3%</td>
+<td>54.7%</td>
+</tr>
+<tr>
+<td>nomic-embed-text-v1.5</td>
+<td>17.1 to 22.2</td>
+<td>60.7%</td>
+<td>66.7%</td>
+<td>50.7%</td>
+</tr>
+</tbody>
+</table></div>
+<p>For BGE-small the raw vectors all have nearly the same length, so the choice barely matters. For MiniLM and E5-small it matters enormously. E5-small searched with a raw dot product finds the evidence page in its first five results for only 2 of the 150 questions (1.3%), against 54.7% with cosine. Its card normalises the vectors, so this is what happens when that step is skipped: the longest vectors in the corpus win almost every query, whatever was asked. No error is raised; the system simply returns five ranked passages.</p>
+<p>Nomic is the exception: its raw dot product scored higher than its cosine here (66.7% against 60.7%), a difference we did not test for significance and would not rely on without doing so.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>the similarity function is part of the model. Follow the model card, normalise to unit length at indexing time and at query time where it asks for cosine, configure the vector database with the same measure, and verify on judged questions.</p></aside>
+<p>A second mistake concerns the value of a cosine. A score of 0.8 is not 80% similarity and not a probability. Each model has its own baseline, because its vectors do not spread evenly over the sphere, a property documented for contextual encoders as anisotropy <a class="cite" href="#ref-15">[15]</a>. We measured the cosine between 50,000 random pairs of unrelated filing passages and between each question and its best evidence passage.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Mean cosine, random pairs</th>
+<th>5th to 95th percentile</th>
+<th>Mean cosine, question and evidence</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>all-MiniLM-L6-v2</td>
+<td>0.21</td>
+<td>0.02 to 0.43</td>
+<td>0.49</td>
+</tr>
+<tr>
+<td>bge-small-en-v1.5</td>
+<td>0.60</td>
+<td>0.49 to 0.71</td>
+<td>0.68</td>
+</tr>
+<tr>
+<td>e5-small-v2</td>
+<td>0.80</td>
+<td>0.75 to 0.85</td>
+<td>0.84</td>
+</tr>
+<tr>
+<td>nomic-embed-text-v1.5</td>
+<td>0.63</td>
+<td>0.53 to 0.72</td>
+<td>0.71</td>
+</tr>
+</tbody>
+</table></div>
+<p>For E5-small two passages picked at random score about 0.80, and a question scores about 0.84 against the passage that answers it. The useful signal lives in a band a few hundredths wide, consistent with the model card's note that its scores cluster near the top of the range <a class="cite" href="#ref-13">[13]</a>. A rule such as "accept results above 0.75" would accept more than nine in ten random pairs from one model and reject most correct answers from another. Thresholds must be calibrated on labelled pairs, per model and per corpus. Steck and colleagues go further and show that in some regularised linear models the cosine between learned vectors can be arbitrary <a class="cite" href="#ref-16">[16]</a>. Their result does not prove that cosine fails for encoders trained with a cosine objective, but it is a fair reason to validate the measure against judged examples rather than assume it.</p>
+<h2 id="4-what-high-dimensions-do">4 What high dimensions do</h2>
+<p>Intuition built in three dimensions misleads in 384. Three effects are worth knowing because they shape what a search engine can do.</p>
+<p>The first is that random directions become almost perpendicular. The cosine between two random unit vectors in <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> dimensions has a standard deviation of about <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mi mathvariant="normal">/</mi><msqrt><mi>d</mi></msqrt></mrow><annotation encoding="application/x-tex">1/\sqrt{d}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.1822em;vertical-align:-0.25em;"></span><span class="mord">1/</span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9322em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord mathnormal">d</span></span></span><span style="top:-2.8922em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
+c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
+c0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54
+c44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10
+s173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429
+c69,-144,104.5,-217.7,106.5,-221
+l0 -0
+c5.3,-9.3,12,-14,20,-14
+H400000v40H845.2724
+s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
+c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
+M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1078em;"><span></span></span></span></span></span></span></span></span>, or 0.051 at <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi><mo>=</mo><mn>384</mn></mrow><annotation encoding="application/x-tex">d = 384</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">384</span></span></span></span> <a class="cite" href="#ref-17">[17]</a>. This is the source of the capacity that makes embeddings useful: there is room for an enormous number of directions that barely interfere.</p>
+<p>The second is concentration of distances. Beyer and colleagues showed that under broad conditions the nearest and the farthest neighbour of a query approach the same distance as dimension grows, in some of their experiments by 10 to 15 dimensions <a class="cite" href="#ref-18">[18]</a>. Aggarwal and colleagues showed that the choice of norm changes how fast contrast disappears <a class="cite" href="#ref-19">[19]</a>. We reproduced the effect with Gaussian noise.</p>
+<figure class="scene" data-scene="3" id="fig-3"><div class="stage"><img src="img/step03.jpg" alt="Distance concentration in Gaussian noise: the contrast between the farthest and the nearest point collapses as dimension grows (logarithmic height)." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 3.</b> Distance concentration in Gaussian noise: the contrast between the farthest and the nearest point collapses as dimension grows (logarithmic height). <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>At two dimensions the farthest random point is more than a hundred times as far as the nearest, relative to the nearest. By 768 dimensions that contrast has collapsed to a small fraction of one. Real embeddings are not noise: they have clusters and use far fewer effective directions than their nominal count, which is why search still works. In our corpus the relative contrast of a question against 20,000 passages lies between 0.45 and 0.56, depending on the model. Gaussian noise gives 0.27 at 384 dimensions and 0.18 at 768. The contrast is small but usable, and the margin that separates a right answer from a plausible one is smaller still.</p>
+<p>The third effect is hubs, points that turn up in the neighbour lists of a great many other points for no good reason <a class="cite" href="#ref-20">[20]</a>. We counted how often each passage appears among the ten nearest neighbours of the others. A fair share would be ten times. With bge-small, the most frequent passage appeared 152 times and 3.6% of passages never appeared at all; across the four models the maximum ran from 123 to 176. In a filing corpus, where legal boilerplate repeats across issuers, a hub is a passage that will surface in answers it has nothing to do with, and it is worth listing the most frequent ones before going live.</p>
+<p>A theorem often quoted in this context is worth stating precisely. Johnson and Lindenstrauss showed that <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>n</mi></mrow><annotation encoding="application/x-tex">n</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">n</span></span></span></span> points can be projected at random into</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>k</mi><mo>≥</mo><mfrac><mrow><mn>4</mn><mi>ln</mi><mo>⁡</mo><mi>n</mi></mrow><mrow><msup><mi>ε</mi><mn>2</mn></msup><mi mathvariant="normal">/</mi><mn>2</mn><mo>−</mo><msup><mi>ε</mi><mn>3</mn></msup><mi mathvariant="normal">/</mi><mn>3</mn></mrow></mfrac></mrow><annotation encoding="application/x-tex">k \ge \frac{4 \ln n}{\varepsilon^2/2 - \varepsilon^3/3}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8304em;vertical-align:-0.136em;"></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≥</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.3074em;vertical-align:-0.936em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">ε</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7401em;"><span style="top:-2.989em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mord">/2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">ε</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7401em;"><span style="top:-2.989em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span></span></span></span></span><span class="mord">/3</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">4</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.936em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>dimensions while keeping every pairwise squared distance within a factor of <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>1</mn><mo>±</mo><mi>ε</mi></mrow><annotation encoding="application/x-tex">1 \pm \varepsilon</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">±</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">ε</span></span></span></span> <a class="cite" href="#ref-21">[21]</a> <a class="cite" href="#ref-22">[22]</a>. For our 20,000 passages and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ε</mi><mo>=</mo><mn>0.1</mn></mrow><annotation encoding="application/x-tex">\varepsilon = 0.1</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">ε</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.1</span></span></span></span> the bound is 8,489 dimensions, more than twenty times the length of the vectors being compressed. The bound is a worst-case guarantee about distances, not a licence to shrink a vector and not a statement about meaning. Measured on 1,000 of our passages, a random projection to 128 dimensions distorts 95% of squared distances by up to 23.7%, and, as section 7 shows, the damage to retrieval is larger than that figure suggests.</p>
+<h2 id="5-the-laboratory">5 The laboratory</h2>
+<p>The test had to use real filings and questions that somebody else wrote. The questions are the 150 of the open FinanceBench sample, each tied by its authors to the evidence that answers it <a class="cite" href="#ref-23">[23]</a>, in the retrieval packaging published by the MTEB project <a class="cite" href="#ref-24">[24]</a>. They are demanding: many ask for a figure that must be read from a financial statement, or for a judgement such as whether a company is capital intensive. To make the search harder and more realistic, we added 20,000 passages sampled from the business, risk factor and management discussion sections of 686 reports for fiscal 2020 in the EDGAR-CORPUS collection <a class="cite" href="#ref-25">[25]</a>.</p>
+<p>Every text was cut into pieces of at most 900 characters, and an evidence page split into several pieces counts as found if any of them is retrieved. Each question has one evidence page, so recall at 5 is the share of questions whose page appears in the first five. Four open encoders were run with ONNX Runtime inside a Docker container with no network access: all-MiniLM-L6-v2 <a class="cite" href="#ref-26">[26]</a>, bge-small-en-v1.5 <a class="cite" href="#ref-27">[27]</a>, e5-small-v2 <a class="cite" href="#ref-13">[13]</a> and nomic-embed-text-v1.5 <a class="cite" href="#ref-28">[28]</a>. Each received the query and passage prefixes its card asks for, and BM25 <a class="cite" href="#ref-4">[4]</a>, in a plain implementation without stemming or stop word removal, served as the baseline.</p>
+<figure class="scene" data-scene="4" id="fig-4"><div class="stage"><img src="img/step04.jpg" alt="The laboratory pipeline: passages are encoded once, each question at query time, and the two meet in an exact cosine search." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 4.</b> The laboratory pipeline: passages are encoded once, each question at query time, and the two meet in an exact cosine search. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>The main measure is recall at 5, the share of the evidence that appears among the first five results, which is roughly what a retrieval pipeline hands to a language model. We also report normalised discounted cumulative gain at 10 (nDCG), which rewards placing evidence higher <a class="cite" href="#ref-14">[14]</a>. With 150 questions, chance matters, so every comparison comes with a 95% interval from 10,000 bootstrap resamples of the questions.</p>
+<p>The laboratory, with its pinned library versions, probe sentences and scripts, can be <a href="embeddings-lab.zip">downloaded here</a> and rerun by following its README: one script fetches the public data and model files, and three Docker commands build and run the experiments.</p>
+<p>The core of the exact search is short and needs no vector database (the laboratory also keeps only the best piece of each evidence page before ranking):</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code><span class="k">def</span> unit(x):
+    <span class="k">return</span> x / np.linalg.norm(x, axis=<span class="n">1</span>, keepdims=<span class="k">True</span>)
+
+P = unit(passage_vectors)           <span class="c"># (20337, d), built once</span>
+q = unit(query_vector)              <span class="c"># (1, d), per question</span>
+scores = (q @ P.T)[<span class="n">0</span>]               <span class="c"># cosine, because both sides are unit length</span>
+top = np.argsort(-scores)[:<span class="n">5</span>]</code></pre></div>
+<p>The laboratory has limits that bound what follows. FinanceBench covers large companies and its questions are unusual, the distractors are from one fiscal year and include reports of some of the companies the questions ask about, whose passages may be partly relevant yet are scored as misses, the models are small, and we did not fine-tune anything, rerank anything or add metadata filters. Absolute numbers will differ on another corpus, and our interest is in the comparisons.</p>
+<h2 id="6-searching-the-filings">6 Searching the filings</h2>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Recall at 1</th>
+<th>Recall at 5</th>
+<th>95% interval</th>
+<th>nDCG at 10</th>
+<th>Passages per second</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM25 (lexical)</td>
+<td>21.3%</td>
+<td>44.7%</td>
+<td>36.7 to 52.7</td>
+<td>0.370</td>
+<td>not applicable</td>
+</tr>
+<tr>
+<td>all-MiniLM-L6-v2</td>
+<td>25.3%</td>
+<td>45.3%</td>
+<td>37.3 to 53.3</td>
+<td>0.392</td>
+<td>92.9</td>
+</tr>
+<tr>
+<td>bge-small-en-v1.5</td>
+<td>24.0%</td>
+<td>49.3%</td>
+<td>41.3 to 57.3</td>
+<td>0.398</td>
+<td>51.3</td>
+</tr>
+<tr>
+<td>e5-small-v2</td>
+<td>33.3%</td>
+<td>54.7%</td>
+<td>46.7 to 62.7</td>
+<td>0.469</td>
+<td>52.5</td>
+</tr>
+<tr>
+<td>nomic-embed-text-v1.5</td>
+<td>30.7%</td>
+<td>60.7%</td>
+<td>52.7 to 68.0</td>
+<td>0.504</td>
+<td>10.5</td>
+</tr>
+</tbody>
+</table></div>
+<p>The results are less flattering to dense retrieval than its reputation would suggest. On recall at 5, MiniLM and BGE-small are not distinguishable from BM25: MiniLM leads by 0.7 points with an interval from 8.7 points behind to 10.0 ahead, and BGE-small by 4.7 points with an interval from 3.3 behind to 13.3 ahead. E5-small is ahead by 10.0 points (2.0 to 18.7) and Nomic by 16.0 points (7.3 to 24.7). Nomic also beats MiniLM and BGE-small beyond sampling noise, while its lead over E5-small (6.0 points, interval from 0.7 behind to 12.7 ahead) does not clear it. Nomic's first place has a cost. Its vector is twice as long, it indexes 10.5 passages per second, about one fifth of the rate of BGE-small and E5-small, which share its 512-token limit, and it takes a median of 46 ms to encode a question against roughly 6 to 13 ms for the others.</p>
+<p>Corpus size changes the picture more than the choice of model does. The same questions against only the 145 evidence pages give far higher scores, and every thousand passages of similar language from other reports takes some of that away.</p>
+<figure class="scene" data-scene="5" id="fig-5"><div class="stage"><img src="img/step05.jpg" alt="Recall at 5 for BM25 and four encoders as distractor passages are added to the 145 evidence pages." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 5.</b> Recall at 5 for BM25 and four encoders as distractor passages are added to the 145 evidence pages. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>A demonstration built on a handful of documents therefore says little about a system that will hold millions of passages. An evaluation that counts has to use production distractors at production scale.</p>
+<p>It also helps to see where the misses come from. Recall of about one half on these questions is far from a solved problem, and other work on FinanceBench points to the same weakness with another encoder: the right document is often found while the right page is not <a class="cite" href="#ref-29">[29]</a>. Financial statements are tables of labels and numbers, and a question phrased as analysis shares little vocabulary or direction with a balance sheet. The original FinanceBench authors reported that a 2023 pipeline with a shared vector store answered only 19% of the questions correctly <a class="cite" href="#ref-23">[23]</a>, a result about systems of that time that nonetheless shows how much can be lost before a language model writes a word. Adding the company and period to each passage before embedding it has been reported to help on repetitive regulatory filings <a class="cite" href="#ref-30">[30]</a>; it is also the cheapest thing to try first.</p>
+<p>Text similarity on filings is not new to finance. Hoberg and Phillips built competitor networks from the similarity of the product descriptions in 10-K reports, matching the rivals that managers themselves name better than industry codes do <a class="cite" href="#ref-31">[31]</a>. Cohen, Malloy and Nguyen found that changes in the wording of filings between 1995 and 2014 predicted later returns and operating performance <a class="cite" href="#ref-32">[32]</a>, a historical result and not a current trading claim. Both used word-based representations. Domain also changes meaning: Loughran and McDonald found that almost three quarters of the words a general dictionary marks as negative are not negative in a financial context <a class="cite" href="#ref-33">[33]</a>, and financial adaptations of BERT were built for a related reason, although the best known was trained for sentiment classification and not for search <a class="cite" href="#ref-34">[34]</a>.</p>
+<h2 id="7-making-vectors-smaller">7 Making vectors smaller</h2>
+<p>A production index is large. A single 384-dimensional vector in 32-bit floating point takes 1,536 bytes, so ten million passages need about 15 GB before any index structure, and 768 dimensions double it. There are two ways to shrink this: fewer numbers, or fewer bits per number.</p>
+<h3 id="fewer-numbers">Fewer numbers</h3>
+<p>Removing coordinates from the end of a vector is free and tempting. It is safe only when the model was trained to make its leading coordinates self-sufficient, which is the idea of Matryoshka representation learning <a class="cite" href="#ref-35">[35]</a>. Nomic's model was trained this way and documents the required order: normalise the layer across all 768 values, cut, then normalise to unit length <a class="cite" href="#ref-28">[28]</a>. The often quoted savings of up to 14 times come from image classification experiments, not from text retrieval <a class="cite" href="#ref-35">[35]</a>. Principal component analysis (PCA) is the classical alternative: find the directions in which your own passages vary most and keep those. A random Gaussian projection, the construction behind the Johnson and Lindenstrauss bound, is the third option.</p>
+<figure class="scene" data-scene="6" id="fig-6"><div class="stage"><img src="img/step06.jpg" alt="Recall at 5 for the Nomic model after shortening its vectors by Matryoshka normalisation, tail truncation, PCA and random projection." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 6.</b> Recall at 5 for the Nomic model after shortening its vectors by Matryoshka normalisation, tail truncation, PCA and random projection. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>On the Nomic model, Matryoshka shortening from 768 to 256 dimensions lowered recall at 5 from 60.7% to 57.3%, a modest price for a vector one third as long, and 128 dimensions brought it to 45.3%. The layer normalisation that the card prescribes made little difference here compared with simply cutting the tail. PCA fitted on our distractor passages did better than truncation at every reduced length except the shortest, where the two tied at 36.0%, and at 512 dimensions it even exceeded the full vector (65.3%). The random projection was worst, as expected from a method that ignores the data.</p>
+<p>The 384-dimensional models show the effect of the same operations more starkly. Keeping the first 128 of 384 coordinates, which these models were never trained for, cost 18 points of recall on BGE-small and 14 on E5-small. PCA to 256 dimensions held recall (within one question on MiniLM) or improved it on all three, and on E5-small it raised it from 54.7% to 64.7% (interval of the gain, 4.7 to 15.3 points). A shorter vector that searches better is a sign that something other than compression is at work, and the last part of this section identifies it.</p>
+<h3 id="fewer-bits">Fewer bits</h3>
+<p>Scalar quantisation stores each coordinate in one byte (int8), a fourfold saving. Binary quantisation keeps only the sign, 48 bytes per 384-dimensional vector, and compares vectors by counting differing bits. A common remedy for the lost precision is to use the binary codes to select candidates and to rescore those with a finer copy <a class="cite" href="#ref-36">[36]</a>.</p>
+<figure class="scene" data-scene="7" id="fig-7"><div class="stage"><img src="img/step07.jpg" alt="Memory per passage against recall at 5 for BGE-small with float32, int8, binary and binary with int8 rescoring (the last also stores int8 copies)." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 7.</b> Memory per passage against recall at 5 for BGE-small with float32, int8, binary and binary with int8 rescoring (the last also stores int8 copies). <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>On all four models int8 was indistinguishable from float32. Binary codes were not: recall at 5 fell from 45.3% to 33.3% on MiniLM, from 49.3% to 38.7% on BGE-small, from 60.7% to 46.7% on Nomic and from 54.7% to 16.7% on E5-small. Rescoring 200 binary candidates with int8 copies recovered the full result, to within two questions, on three models but reached only 39.3% on E5-small, because a candidate list built from poor codes cannot be repaired by better scoring. Hamming distances tie often, and we break ties at random; a first version of our script broke them in favour of the evidence pages and flattered binary codes by a point or two. Published figures for binary retention come from particular, usually larger, models <a class="cite" href="#ref-36">[36]</a> and should be measured again on yours.</p>
+<p>At this scale, latency does not drive the decision. Exact float search over our 20,337 vectors takes under a millisecond per query on four CPU cores, and encoding the question takes several times longer. At millions of vectors the arithmetic changes and approximate indexes enter, which is a subject of its own in this series.</p>
+<h3 id="centring">Centring</h3>
+<p>The clue is in the cosine table of section 3. When random passages already score 0.60 or 0.80, every vector shares a large common component that says nothing about its content. That component can be estimated once, as the average of the passage vectors, and subtracted from passages and questions before normalising, a step called centring. The mean is taken over the raw vectors as the network produces them. The model is not retrained and the index does not grow.</p>
+<figure class="scene" data-scene="8" id="fig-8"><div class="stage"><img src="img/step08.jpg" alt="Recall at 5 before and after subtracting the mean passage vector, in full precision (the web version also shows binary codes)." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 8.</b> Recall at 5 before and after subtracting the mean passage vector, in full precision (the web version also shows binary codes). <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Model</th>
+<th>Recall at 5, as published</th>
+<th>Recall at 5, centred</th>
+<th>95% interval of the change (points)</th>
+<th>Binary, as published</th>
+<th>Binary, centred</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>all-MiniLM-L6-v2</td>
+<td>45.3%</td>
+<td>44.0%</td>
+<td>-5.3 to +2.0</td>
+<td>33.3%</td>
+<td>33.3%</td>
+</tr>
+<tr>
+<td>bge-small-en-v1.5</td>
+<td>49.3%</td>
+<td>54.0%</td>
+<td>+0.0 to +9.3</td>
+<td>38.7%</td>
+<td>46.7%</td>
+</tr>
+<tr>
+<td>e5-small-v2</td>
+<td>54.7%</td>
+<td>64.0%</td>
+<td>+4.0 to +15.3</td>
+<td>16.7%</td>
+<td>50.7%</td>
+</tr>
+<tr>
+<td>nomic-embed-text-v1.5</td>
+<td>60.7%</td>
+<td>66.0%</td>
+<td>+1.3 to +10.0</td>
+<td>46.7%</td>
+<td>65.3%</td>
+</tr>
+</tbody>
+</table></div>
+<p>On E5-small the gain is large and clear, on Nomic it is smaller but clears zero, on BGE-small it sits on the boundary, and on MiniLM, whose random pairs already average only 0.21, there is none. Binary codes benefit most: on E5-small they recover from 16.7% to 50.7%, because a sign carries information only when values fall on both sides of zero. After centring, random pairs average 0.00 on all four models. This also bears on the PCA result above: PCA subtracts the mean before it projects, so the shorter PCA vectors were centred as well as compressed, which is the likely source of their gain.</p>
+<p>Two cautions apply. We tried centring after seeing the geometry, on the same 150 questions, so the gains are a hypothesis to confirm on a fresh set rather than a settled result. And the mean is now part of the system: it must be versioned with the model, computed from passages and not from test questions, and recomputed with a re-evaluation when the corpus changes materially. Removing a common direction from embeddings is an established idea <a class="cite" href="#ref-37">[37]</a>, and we suggest checking whether your model needs it.</p>
+<h2 id="8-where-similarity-lies-to-you">8 Where similarity lies to you</h2>
+<p>Retrieval scores are averages, while the risk sits in particular sentences. We therefore built a probe set where the right answer is known by construction. Each case has a base statement about a company, a faithful paraphrase in different words, and an altered copy of the base statement with one decisive change: a negation, a different percentage, a different year, or a different company. A search system should rank the paraphrase above the altered copy. The figure shows how often it does the opposite.</p>
+<figure class="scene" data-scene="9" id="fig-9"><div class="stage"><img src="img/step09.jpg" alt="Failure probes: how often a negated statement, or one with the wrong number, year or company, outranks a faithful paraphrase." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 9.</b> Failure probes: how often a negated statement, or one with the wrong number, year or company, outranks a faithful paraphrase. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>The probe set has 20 sentence templates, giving 80 cases each for negation, year and company and 32 for number; cases from one template are not independent. Nomic, the strongest retriever in our table, ranked the altered sentence above the paraphrase in every negation, every wrong number and every wrong year. Its mean cosine between a statement and its own negation was 0.99. BGE-small and E5-small did better on negation, being fooled 21% and 16% of the time, but the wrong year still won in 83% and 96% of cases. The wrong company was the one change that three of the models usually caught, with the exception of E5-small, which preferred it to the paraphrase 88% of the time.</p>
+<p>The probes are deliberately severe. The altered sentence shares almost every word with the original and the paraphrase shares few, so the test measures how strongly each model leans on surface form when the facts differ. They are templates, not a sample of real filing language, and the rates should be read as evidence that the failure exists and is common, not as a forecast of its frequency in production. A model that does well here is not thereby safe, and a better retriever on the benchmark was not a safer one on the probes.</p>
+<p>The pattern follows from how these models work, and the literature reports it. Ranking two documents that differ only by a negation, most retrieval models in the NevIR study performed at or below chance, with bi-encoders among the weakest <a class="cite" href="#ref-38">[38]</a>. A study of 13 embedding models found that they generally fail to capture numerical detail in financial text <a class="cite" href="#ref-39">[39]</a>. An embedding compresses a sentence into a direction, and a changed digit moves that direction very little, while a change of phrasing moves it more. There is also a theoretical ceiling: for single-vector retrieval the dimension limits which combinations of documents can ever be returned together, and strong models fail a deliberately simple test built on that limit <a class="cite" href="#ref-40">[40]</a>.</p>
+<p>None of this makes embeddings unfit for filings, but it does define their job. They are good at proposing candidates and poor at deciding questions that turn on a sign, an amount, a period or an identity. Those belong to structured data (XBRL facts, the tagged values in US filings; in Brazil, the CSV files of the DFP and ITR financial statements <a class="cite" href="#ref-41">[41]</a> and the structured tables of the Formulário de Referência <a class="cite" href="#ref-42">[42]</a>), to metadata filters applied before similarity, and to a second stage that reads the question and the passage together.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>put issuer, form type, fiscal period, filing date and version in filterable fields, filter first, and search second. A filter will not mix up the 2019 and 2018 reports, but each report also carries comparative years, so take the period of a figure from the structured fact and not from the filing label.</p></aside>
+<h2 id="9-supervision-and-model-risk">9 Supervision and model risk</h2>
+<p>A retrieval component that feeds a credit memo, a surveillance alert or a disclosure review is part of a decision process, and supervisors treat it through the process it serves. In the United States, the Federal Reserve, with the FDIC and the OCC, replaced the long-standing SR 11-7 guidance with SR 26-2 on 17 April 2026 <a class="cite" href="#ref-43">[43]</a>. The new text keeps non-generative AI in scope and leaves generative and agentic AI outside it (while still expecting ordinary risk management and governance for them), and it is aimed chiefly at banking organisations above USD 30 billion in assets. It does not mention embeddings. Our reading is that an encoder inside a quantitative decision chain can meet the definition of a model and should be inventoried as one. Canada's OSFI guideline E-23, effective May 2027, names AI and machine learning explicitly <a class="cite" href="#ref-44">[44]</a>, and the United Kingdom's SS1/23 sets principles on identification, governance, development, validation and risk mitigation for UK banks, building societies and investment firms with internal model approval for regulatory capital <a class="cite" href="#ref-45">[45]</a>. A report of the Bank of England's AI Consortium, which states members' views rather than official policy, proposes governing a generative AI application, including its retrieval step, as an "AI Model System" whose components are tested both separately and together <a class="cite" href="#ref-46">[46]</a>.</p>
+<p>In the European Union, the AI Act classifies by intended use and not by technique <a class="cite" href="#ref-47">[47]</a>, so semantic search over filings is not high-risk merely because it uses embeddings, although a component inside a system that assesses the creditworthiness of natural persons is a different case, that use being listed as high-risk; the 2026 omnibus regulation also moved the main obligations for stand-alone high-risk uses to December 2027 <a class="cite" href="#ref-48">[48]</a>. ESMA has said that MiFID II duties apply when firms use AI <a class="cite" href="#ref-49">[49]</a> and announced a common supervisory action on the subject for 2027 <a class="cite" href="#ref-50">[50]</a>. In Asia and Oceania, Singapore's MAS issued risk management guidelines in October 2026 that take effect a year later <a class="cite" href="#ref-51">[51]</a>, the Hong Kong Monetary Authority updated its guidance on responsible adoption <a class="cite" href="#ref-52">[52]</a>, Japan's FSA published version 1.1 of its AI discussion paper <a class="cite" href="#ref-53">[53]</a>, and ASIC warned that governance can lag adoption <a class="cite" href="#ref-54">[54]</a>. In Brazil we located no binding rule specific to AI for regulated firms from the CVM or the central bank; reporting on a central bank survey indicates that governance maturity trails the pace of adoption <a class="cite" href="#ref-55">[55]</a>.</p>
+<p>For the retrieval component, our translation of these texts is a short and concrete list. Know which model and which version produced each vector. Keep a labelled test set and rerun it when either changes, because vectors from different model versions are not comparable and a re-embedding is a model change. Record what was retrieved for each answer. Document what the component must not be used to decide.</p>
+<h2 id="10-when-not-to-use-embeddings-and-what-we-would-do">10 When not to use embeddings, and what we would do</h2>
+<p>Several tasks are better served by older tools. Exact identifiers (a Brazilian company number or CNPJ, an SEC company key or CIK, a ticker, an ISIN, a note number) want keys or keyword search. Arithmetic, thresholds, date ranges and the direction of a change want structured data and a query language. A requirement to find every filing that mentions something cannot be met by a top-k list, which promises no completeness. A corpus small enough to read, or to search exactly with words, may need nothing more.</p>
+<p>For search over filings, our working recipe follows from the measurements. Start with BM25 and keep it as the baseline every later change must beat. Add a small encoder, normalise the vectors, and treat the similarity function and the prefixes as part of the model. Put issuer and period in metadata, and apply access entitlements and information barriers as filters before retrieval when internal documents enter the index. Measure on questions written by the people who will use the system, at the corpus size they will face, and report an honest uncertainty interval with each score. Probe negation, numbers, years and names before anyone relies on the output. Compress only after measuring what compression costs, and combine lexical and dense results when both find things the other misses, a topic this series takes up separately.</p>
+<p>The limits of this geometry can be measured in an afternoon. A direction in a 384-dimensional space is a good summary of what a passage is about. It is a poor record of exactly what the passage says.</p>
+<p>For related reading, see <a href="https://xcoreng.com/blog/articles/d076047a-8312-4a4c-a057-bb4a27a2bc1f/twelve-steps-transformer/">Twelve Steps Inside the Transformer</a> for how token vectors are computed, <a href="https://xcoreng.com/blog/articles/d26798f8-2383-48ed-90f6-48ce449fa115/twelve-kinds-of-rag/">Twelve Kinds of RAG</a> for what happens after retrieval, and <a href="https://xcoreng.com/blog/articles/31d239e3-9db4-4f0b-8edd-95741ceaee5a/math-for-machine-learning/">Math for Machine Learning</a> for the linear algebra.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on retrieval and analytics systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">14 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Embedding</strong>: a fixed-length vector that represents a piece of text, produced by a trained model.</p><p><strong>Bi-encoder</strong>: a design that encodes the question and the passage separately, so passages can be encoded in advance.</p><p><strong>Cosine similarity</strong>: the dot product of two vectors divided by the product of their lengths.</p><p><strong>Normalisation</strong>: rescaling a vector to length one.</p><p><strong>Anisotropy</strong>: the tendency of a model's vectors to occupy a narrow region of directions instead of the whole sphere.</p><p><strong>Centring</strong>: subtracting the average passage vector from each vector before normalising.</p><p><strong>Hubness</strong>: the tendency of a few points to appear in the neighbour lists of many others in high dimensions.</p><p><strong>BM25</strong>: a lexical ranking function based on term frequency, term rarity and document length.</p><p><strong>Recall at k</strong>: the share of relevant items found among the first k results.</p><p><strong>nDCG</strong>: a ranking measure that gives more credit to relevant items placed higher.</p><p><strong>PCA</strong>: principal component analysis, a projection onto the directions of greatest variance in a sample.</p><p><strong>Matryoshka representation</strong>: a vector trained so that its leading coordinates work as a shorter embedding.</p><p><strong>Quantisation</strong>: storing each coordinate with fewer bits, such as one byte (int8) or one bit (binary).</p><p><strong>Bootstrap interval</strong>: an uncertainty range obtained by resampling the test questions with replacement.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">55 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Harris, Z. S. "Distributional Structure", <i>Word</i> 10(2-3), 1954. <a href="https://www.gwern.net/doc/psychology/linguistics/1954-harris.pdf" rel="noopener">https://www.gwern.net/doc/psychology/linguistics/1954-harris.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Firth, J. R. "A Synopsis of Linguistic Theory 1930-1955", <i>Studies in Linguistic Analysis</i>, Blackwell, 1957. <a href="https://languagelog.ldc.upenn.edu/myl/Firth1957.pdf" rel="noopener">https://languagelog.ldc.upenn.edu/myl/Firth1957.pdf</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Salton, G., Wong, A., Yang, C. S. "A Vector Space Model for Automatic Indexing", <i>Communications of the ACM</i> 18(11), 1975. <a href="https://wiki.eecs.yorku.ca/course_archive/2010-11/F/6390/_media/p613-salton.pdf" rel="noopener">https://wiki.eecs.yorku.ca/course_archive/2010-11/F/6390/_media/p613-salton.pdf</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Robertson, S., Zaragoza, H. "The Probabilistic Relevance Framework: BM25 and Beyond", <i>Foundations and Trends in Information Retrieval</i> 3(4), 2009. <a href="https://staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf" rel="noopener">https://staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Deerwester, S. et al. "Indexing by Latent Semantic Analysis", <i>JASIS</i> 41(6), 1990. <a href="https://www.stat.cmu.edu/~cshalizi/350/2008/readings/Deerwester-et-al.pdf" rel="noopener">https://www.stat.cmu.edu/~cshalizi/350/2008/readings/Deerwester-et-al.pdf</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Mikolov, T., Chen, K., Corrado, G., Dean, J. "Efficient Estimation of Word Representations in Vector Space", arXiv:1301.3781, 2013. <a href="https://arxiv.org/abs/1301.3781" rel="noopener">https://arxiv.org/abs/1301.3781</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Pennington, J., Socher, R., Manning, C. "GloVe: Global Vectors for Word Representation", EMNLP 2014. <a href="https://aclanthology.org/D14-1162.pdf" rel="noopener">https://aclanthology.org/D14-1162.pdf</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Devlin, J., Chang, M.-W., Lee, K., Toutanova, K. "BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding", NAACL 2019. <a href="https://aclanthology.org/N19-1423/" rel="noopener">https://aclanthology.org/N19-1423/</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Reimers, N., Gurevych, I. "Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks", EMNLP 2019. <a href="https://aclanthology.org/D19-1410" rel="noopener">https://aclanthology.org/D19-1410</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Karpukhin, V. et al. "Dense Passage Retrieval for Open-Domain Question Answering", EMNLP 2020. <a href="https://aclanthology.org/2020.emnlp-main.550" rel="noopener">https://aclanthology.org/2020.emnlp-main.550</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Thakur, N. et al. "BEIR: A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval Models", NeurIPS 2021. <a href="https://arxiv.org/abs/2104.08663" rel="noopener">https://arxiv.org/abs/2104.08663</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Muennighoff, N., Tazi, N., Magne, L., Reimers, N. "MTEB: Massive Text Embedding Benchmark", EACL 2023. <a href="https://aclanthology.org/2023.eacl-main.148" rel="noopener">https://aclanthology.org/2023.eacl-main.148</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Microsoft (intfloat). "e5-small-v2" model card. <a href="https://huggingface.co/intfloat/e5-small-v2" rel="noopener">https://huggingface.co/intfloat/e5-small-v2</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Manning, C., Raghavan, P., Schütze, H. <i>Introduction to Information Retrieval</i>, Cambridge University Press, 2008. <a href="https://nlp.stanford.edu/IR-book/" rel="noopener">https://nlp.stanford.edu/IR-book/</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Ethayarajh, K. "How Contextual are Contextualized Word Representations?", EMNLP 2019. <a href="https://aclanthology.org/D19-1006/" rel="noopener">https://aclanthology.org/D19-1006/</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Steck, H., Ekanadham, C., Kallus, N. "Is Cosine-Similarity of Embeddings Really About Similarity?", WWW 2024 Companion. <a href="https://arxiv.org/abs/2403.05440" rel="noopener">https://arxiv.org/abs/2403.05440</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Vershynin, R. <i>High-Dimensional Probability</i>, 2nd edition, Cambridge University Press, 2026. <a href="https://webapps.math.uci.edu/~rvershyn/papers/HDP-book/HDP-book.html" rel="noopener">https://webapps.math.uci.edu/~rvershyn/papers/HDP-book/HDP-book.html</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Beyer, K., Goldstein, J., Ramakrishnan, R., Shaft, U. "When Is Nearest Neighbor Meaningful?", ICDT 1999. <a href="https://link.springer.com/chapter/10.1007%2F3-540-49257-7_15" rel="noopener">https://link.springer.com/chapter/10.1007%2F3-540-49257-7_15</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Aggarwal, C., Hinneburg, A., Keim, D. "On the Surprising Behavior of Distance Metrics in High Dimensional Space", ICDT 2001. <a href="https://link.springer.com/chapter/10.1007/3-540-44503-X_27" rel="noopener">https://link.springer.com/chapter/10.1007/3-540-44503-X_27</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Radovanovic, M., Nanopoulos, A., Ivanovic, M. "Hubs in Space: Popular Nearest Neighbors in High-Dimensional Data", <i>Journal of Machine Learning Research</i> 11, 2010. <a href="https://jmlr.org/papers/v11/radovanovic10a.html" rel="noopener">https://jmlr.org/papers/v11/radovanovic10a.html</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Johnson, W., Lindenstrauss, J. "Extensions of Lipschitz Mappings into a Hilbert Space", <i>Contemporary Mathematics</i> 26, 1984. <a href="https://web.stanford.edu/class/cs114/readings/JL-Johnson.pdf" rel="noopener">https://web.stanford.edu/class/cs114/readings/JL-Johnson.pdf</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Dasgupta, S., Gupta, A. "An Elementary Proof of a Theorem of Johnson and Lindenstrauss", <i>Random Structures and Algorithms</i> 22(1). <a href="https://cse.hkust.edu.hk/mjg_lib/bibs/EmbeddingsCourse/Papers/Dimension/Dasgupta.pdf" rel="noopener">https://cse.hkust.edu.hk/mjg_lib/bibs/EmbeddingsCourse/Papers/Dimension/Dasgupta.pdf</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Islam, P. et al. "FinanceBench: A New Benchmark for Financial Question Answering", arXiv:2311.11944, 2023. <a href="https://arxiv.org/abs/2311.11944" rel="noopener">https://arxiv.org/abs/2311.11944</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>MTEB project. "FinanceBenchRetrieval" dataset, revision c5215673. <a href="https://huggingface.co/datasets/mteb/FinanceBenchRetrieval" rel="noopener">https://huggingface.co/datasets/mteb/FinanceBenchRetrieval</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Loukas, L., Fergadiotis, M., Androutsopoulos, I., Malakasiotis, P. "EDGAR-CORPUS: Billions of Tokens Make The World Go Round", ECONLP 2021; dataset revision 7e90f0f3. <a href="https://huggingface.co/datasets/eloukas/edgar-corpus" rel="noopener">https://huggingface.co/datasets/eloukas/edgar-corpus</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Sentence Transformers. "all-MiniLM-L6-v2" model card. <a href="https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2" rel="noopener">https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>BAAI. "bge-small-en-v1.5" model card. <a href="https://huggingface.co/BAAI/bge-small-en-v1.5" rel="noopener">https://huggingface.co/BAAI/bge-small-en-v1.5</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Nomic AI. "nomic-embed-text-v1.5" model card. <a href="https://huggingface.co/nomic-ai/nomic-embed-text-v1.5" rel="noopener">https://huggingface.co/nomic-ai/nomic-embed-text-v1.5</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Kobeissi, A., Langlais, P. "Decomposing Retrieval Failures in RAG for Long-Document Financial Question Answering", arXiv:2602.17981, 2026 (preprint). <a href="https://arxiv.org/abs/2602.17981" rel="noopener">https://arxiv.org/abs/2602.17981</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Yousuf, R. B. et al. "Utilizing Metadata for Better Retrieval-Augmented Generation", arXiv:2601.11863, 2026 (preprint). <a href="https://arxiv.org/abs/2601.11863" rel="noopener">https://arxiv.org/abs/2601.11863</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Hoberg, G., Phillips, G. "Text-Based Network Industries and Endogenous Product Differentiation", <i>Journal of Political Economy</i> 124(5), 2016. <a href="https://www.journals.uchicago.edu/doi/10.1086/688176" rel="noopener">https://www.journals.uchicago.edu/doi/10.1086/688176</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Cohen, L., Malloy, C., Nguyen, Q. "Lazy Prices", <i>Journal of Finance</i> 75(3), 2020. <a href="https://www.nber.org/papers/w25084" rel="noopener">https://www.nber.org/papers/w25084</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Loughran, T., McDonald, B. "When Is a Liability Not a Liability? Textual Analysis, Dictionaries, and 10-Ks", <i>Journal of Finance</i> 66(1), 2011. <a href="https://papers.ssrn.com/abstract=1331573" rel="noopener">https://papers.ssrn.com/abstract=1331573</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Araci, D. "FinBERT: Financial Sentiment Analysis with Pre-trained Language Models", arXiv:1908.10063, 2019. <a href="https://arxiv.org/abs/1908.10063" rel="noopener">https://arxiv.org/abs/1908.10063</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Kusupati, A. et al. "Matryoshka Representation Learning", NeurIPS 2022. <a href="https://arxiv.org/abs/2205.13147" rel="noopener">https://arxiv.org/abs/2205.13147</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Shakir, A., Aarsen, T., Lee, S. "Binary and Scalar Embedding Quantization for Significantly Faster and Cheaper Retrieval", Hugging Face, 2024. <a href="https://huggingface.co/blog/embedding-quantization" rel="noopener">https://huggingface.co/blog/embedding-quantization</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Mu, J., Viswanath, P. "All-but-the-Top: Simple and Effective Postprocessing for Word Representations", ICLR 2018. <a href="https://arxiv.org/abs/1702.01417" rel="noopener">https://arxiv.org/abs/1702.01417</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Weller, O., Lawrie, D., Van Durme, B. "NevIR: Negation in Neural Information Retrieval", EACL 2024. <a href="https://aclanthology.org/2024.eacl-long.139" rel="noopener">https://aclanthology.org/2024.eacl-long.139</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Deng, N., Duan, H., Tang, Y., Yang, Y. "Revealing the Numeracy Gap: An Empirical Investigation of Text Embedding Models", Findings of EACL 2026. <a href="https://aclanthology.org/2026.findings-eacl.289/" rel="noopener">https://aclanthology.org/2026.findings-eacl.289/</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Weller, O., Boratko, M., Naim, I., Lee, J. "On the Theoretical Limitations of Embedding-Based Retrieval", ICLR 2026. <a href="https://arxiv.org/abs/2508.21038" rel="noopener">https://arxiv.org/abs/2508.21038</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>CVM Open Data Portal. "Demonstrações Financeiras Padronizadas (DFP)" of listed companies. <a href="https://dados.cvm.gov.br/dataset/cia_aberta-doc-dfp" rel="noopener">https://dados.cvm.gov.br/dataset/cia_aberta-doc-dfp</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>CVM Open Data Portal. "Formulário de Referência" of listed companies. <a href="https://dados.cvm.gov.br/dataset/02c2bda8-c0b7-4154-b6ec-8a3c9ab75a1c" rel="noopener">https://dados.cvm.gov.br/dataset/02c2bda8-c0b7-4154-b6ec-8a3c9ab75a1c</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Board of Governors of the Federal Reserve System. "SR 26-2: Revised Guidance on Model Risk Management", 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>OSFI. "Guideline E-23, Model Risk Management", 2025. <a href="https://www.osfi-bsif.gc.ca/node/1893" rel="noopener">https://www.osfi-bsif.gc.ca/node/1893</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Prudential Regulation Authority. "SS1/23 Model Risk Management Principles for Banks". <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Bank of England. "Artificial Intelligence Consortium Report", December 2026. <a href="https://www.bankofengland.co.uk/report/2026/artificial-intelligence-consortium-report-2026" rel="noopener">https://www.bankofengland.co.uk/report/2026/artificial-intelligence-consortium-report-2026</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>European Union. "Regulation (EU) 2024/1689 (Artificial Intelligence Act)". <a href="https://eur-lex.europa.eu/eli/reg/2024/1689/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg/2024/1689/oj</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>European Union. "Regulation (EU) 2026/1744 (Digital Omnibus on AI)", 2026. <a href="https://www.efta.int/eea-lex/32026R1744" rel="noopener">https://www.efta.int/eea-lex/32026R1744</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>ESMA. "Public Statement on AI and Investment Services", ESMA35-335435667-5924, 2024. <a href="https://esma.europa.eu/press-news/esma-news/esma-provides-guidance-firms-using-artificial-intelligence-investment-services" rel="noopener">https://esma.europa.eu/press-news/esma-news/esma-provides-guidance-firms-using-artificial-intelligence-investment-services</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>ESMA. "ESMA and National Authorities to Examine Use of AI in Investment Services", December 2026. <a href="https://esma.europa.eu/press-news/esma-news/esma-and-national-authorities-examine-use-ai-investment-services" rel="noopener">https://esma.europa.eu/press-news/esma-news/esma-and-national-authorities-examine-use-ai-investment-services</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Monetary Authority of Singapore. "Guidelines on Artificial Intelligence Risk Management for Financial Institutions", October 2026. <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Hong Kong Monetary Authority. "ART Framework" press release, 15 October 2026. <a href="https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/" rel="noopener">https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Financial Services Agency of Japan. "AI Discussion Paper, Version 1.1", March 2026. <a href="https://www.fsa.go.jp/en/news/2026/20260303/aidp.html" rel="noopener">https://www.fsa.go.jp/en/news/2026/20260303/aidp.html</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>ASIC. "REP 798 Beware the Gap: Governance Arrangements in the Face of AI Innovation", 2024. <a href="https://asic.gov.au/regulatory-resources/find-a-document/reports/rep-798-beware-the-gap-governance-arrangements-in-the-face-of-ai-innovation/" rel="noopener">https://asic.gov.au/regulatory-resources/find-a-document/reports/rep-798-beware-the-gap-governance-arrangements-in-the-face-of-ai-innovation/</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>Finsiders Brasil. "IA no setor financeiro cresce, mostra pesquisa do BC", December 2026. <a href="https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/" rel="noopener">https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · December 2026</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script src="data.js"></script><script src="scenes.js"></script><script src="web.js"></script>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
