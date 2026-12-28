@@ -22,7 +22,8 @@ You run after the three content reviewers (Editorial, Technology Architect, Fina
 
 **B. Images (open and look at every PNG and JPG, do not trust scripts)**
 - Cover: shows the wordmark, the kicker, the article TITLE and subtitle in the left title block, the author name and role, 3 to 4 HUD stats that appear in the article text; 3D isometric look; title block and stats survive the 1.91:1 center crop (check `og-cover.jpg` and `linkedin-cover-1200x627@2x.jpg` too).
-- Every figure: kicker "FIGURE N" matching its caption number, title, footer and source line, no overlapping, clipped or overflowing labels, no empty boxes, legible text, numbers and names identical to the text and `figure-facts.md`, house palette and 3D style, footer title of THIS article (not a previous one).
+- Every figure: kicker "FIGURE N" matching its caption number, title, footer and source line, no overlapping, clipped or overflowing labels, no empty boxes, legible text, numbers and names identical to the text and `figure-facts.md`, house palette, footer title of THIS article (not a previous one).
+- 3D share: count N (graphics and diagrams in the body; cover, share images, thumbnails, tables, equations and code excluded) and the 3D ones (real depth only). REDO if N is below 5, if 3D figures exceed 20% of N or fall below 5% of N, or if any chart type that SKILL.md bans in 3D is drawn in 3D. Report both numbers.
 - No em dash (U+2014) or en dash (U+2013) in any visible text.
 
 **C. Article text**
