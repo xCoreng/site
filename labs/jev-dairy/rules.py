@@ -23,7 +23,7 @@ def valid(name: str, value) -> bool:
 def check(kind: str, r: dict | None) -> list[str]:
     if kind not in KINDS:                       # a typo must not switch the rules off
         return [f"HOLD unknown event kind: {kind}"]
-    r = r or {}
+    r = r if isinstance(r, dict) else {}       # "n/a" or a list is no reading
     missing = [n for n in REQUIRED.get(kind, ()) if not valid(n, r.get(n))]
     bad = [f"HOLD missing or invalid reading: {n}" for n in missing]
     ok = {k: v for k, v in r.items() if k not in missing}

@@ -52,6 +52,9 @@ class PolicyTests(unittest.TestCase):
         for kind in ("pasteuriser", "Reception", ""):
             self.assertTrue(check(kind, {}), kind)
         self.assertEqual(run(None)["queue"], "quality-now")
+        for readings in ("abc", [1], 5):
+            self.assertTrue(check("reception", readings), readings)
+            self.assertEqual(run(readings)["queue"], "quality-now")
 
     def test_risk_above_threshold_holds(self):
         self.assertEqual(run(GOOD, risk=0.51)["steps"][0]["action"], "place_hold")
