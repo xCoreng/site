@@ -1,0 +1,85 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using BloodLab.Domain.Laboratory;
+
+namespace BloodLab.Harness;
+
+public sealed record ExtractedResult(string Analyte, double Value);
+
+/// <summary>Turns model output into domain objects. The schema and the catalogue are the contract.</summary>
+public static partial class Extraction
+{
+    [GeneratedRegex(@"<think>.*?</think>", RegexOptions.Singleline)]
+    private static partial Regex Thinking();
+
+    public static string StripThinking(string text) => Thinking().Replace(text, "").Trim();
+
+    public static IReadOnlyList<ExtractedResult> ParseJson(string modelOutput)
+    {
+        var text = StripThinking(modelOutput);
+        var start = text.IndexOf('{');
+        if (start < 0) return [];
+        try
+        {
+            // Read exactly one JSON value: small models often add a stray brace or a sentence after it.
+            var reader = new Utf8JsonReader(Encoding.UTF8.GetBytes(text[start..]));
+            using var doc = JsonDocument.ParseValue(ref reader);
+            var list = new List<ExtractedResult>();
+            foreach (var field in doc.RootElement.EnumerateObject())
+            {
+                // Values may arrive as 118, "118" or "118 ng/mL"; an empty string means "not in the report".
+                var key = field.Name.Trim().ToLowerInvariant();
+                if (!AnalyteCatalog.Contains(key)) continue;
+                double value;
+                if (field.Value.ValueKind == JsonValueKind.Number) value = field.Value.GetDouble();
+                else if (field.Value.ValueKind != JsonValueKind.String
+                         || !double.TryParse(field.Value.GetString()!.Trim().Split(' ')[0], NumberStyles.Float, CultureInfo.InvariantCulture, out value)) continue;
+                if (value >= 0 && double.IsFinite(value)) list.Add(new ExtractedResult(key, value));
+            }
+            return [.. list.DistinctBy(r => r.Analyte)];
+        }
+        catch (JsonException)
+        {
+            return [];
+        }
+    }
+
+    [GeneratedRegex(@"^[^:\n]+:\s*\d", RegexOptions.Multiline)]
+    private static partial Regex ResultLine();
+
+    /// <summary>How many result lines the source has, counted without the model.</summary>
+    public static int ExpectedCount(string rawReport) => ResultLine().Count(rawReport);
+
+    /// <summary>Grounding: a value is accepted only if a source line names that analyte and carries that number.</summary>
+    public static IReadOnlyList<ExtractedResult> Ground(IReadOnlyList<ExtractedResult> results, string rawReport)
+    {
+        var lines = rawReport.Split('\n');
+        return [.. results.Where(r => lines.Any(line =>
+        {
+            var colon = line.IndexOf(':');
+            if (colon < 0) return false;
+            var name = line[..colon];
+            var first = line[(colon + 1)..].Trim().Split(' ')[0];
+            return Names(name, r.Analyte)
+                   && double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+                   && Math.Abs(value - r.Value) < 1e-9;
+        }))];
+    }
+
+    private static bool Names(string label, string key)
+    {
+        var analyte = AnalyteCatalog.Get(key);
+        // "Hemoglobin A1c" must not count as "Hemoglobin".
+        if (key == "hemoglobin" && label.Contains("A1c", StringComparison.OrdinalIgnoreCase)) return false;
+        return label.Contains(analyte.Name, StringComparison.OrdinalIgnoreCase) || Policy.Mentions(label + " ", key);
+    }
+
+    public static LabOrder ToOrder(IReadOnlyList<ExtractedResult> results, LabOrder source)
+    {
+        var order = new LabOrder(source.OrderId, source.Patient, source.CollectedAt);
+        foreach (var r in results) order.Record(r.Analyte, r.Value);
+        return order;
+    }
+}
