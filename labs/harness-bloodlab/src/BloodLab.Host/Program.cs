@@ -68,7 +68,9 @@ switch (command)
         {
             var c = SyntheticData.Create(seed);
             var r = await harness.RunAsync(c.Order, c.RawReport, ct);
-            return Results.Ok(new { r.RunId, State = r.Report.State.ToString(), r.Report.Text, r.Report.ApprovedBy });
+            // Text leaves only after a named approval; rejected and escalated drafts stay inside.
+            var released = r.Report.State == ReportState.Released;
+            return Results.Ok(new { r.RunId, State = r.Report.State.ToString(), Text = released ? r.Report.Text : null, r.Report.ApprovedBy });
         });
         app.MapGet("/approvals", () => approvals.List());
         app.MapPost("/approvals/{orderId}", (string orderId, ApprovalDecision decision) =>
