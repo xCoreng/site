@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tokenised Is Not Liquid: Yield, Exit Queues and Looping in Real-World-Asset Funds</title>
+<meta name="description" content="What tokenised real-world-asset funds really offer when holders leave together: exit queues, gates, looping and the limits of a composite score, with our own checks of a new paper.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/6eed33e5-3265-48dc-8d1c-04fc2981a4ff/tokenised-is-not-liquid/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Tokenised Is Not Liquid: Yield, Exit Queues and Looping in Real-World-Asset Funds">
+<meta property="og:description" content="What tokenised real-world-asset funds really offer when holders leave together: exit queues, gates, looping and the limits of a composite score, with our own checks of a new paper.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/6eed33e5-3265-48dc-8d1c-04fc2981a4ff/tokenised-is-not-liquid/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/6eed33e5-3265-48dc-8d1c-04fc2981a4ff/tokenised-is-not-liquid/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/6eed33e5-3265-48dc-8d1c-04fc2981a4ff/tokenised-is-not-liquid/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Dark 3D scene of a queue of tokens waiting before a narrow gate, slow assets behind it and a borrowing loop above, beside the title Tokenised Is Not Liquid">
+<meta property="article:published_time" content="2026-12-28">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Tokenised Is Not Liquid: Yield, Exit Queues and Looping in Real-World-Asset Funds">
+<meta name="twitter:description" content="What tokenised real-world-asset funds really offer when holders leave together: exit queues, gates, looping and the limits of a composite score, with our own checks of a new paper.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/6eed33e5-3265-48dc-8d1c-04fc2981a4ff/tokenised-is-not-liquid/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+.map{list-style:none;padding:0;margin:28px 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.map li{margin:0}.map a{display:block;height:100%;text-decoration:none;background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);font:600 15px/1.35 'Space Grotesk',sans-serif;transition:transform .15s,border-color .15s}
+.map a:hover,.map a:focus-visible{transform:translateY(-3px);border-color:var(--acc);outline:none}
+.map b{display:block;font:700 12px 'JetBrains Mono',monospace;color:var(--acc);margin-bottom:4px;letter-spacing:.1em}
+.map li:nth-child(n+9) a{border-top:3px solid var(--amber)}.map li:nth-child(n+9) b{color:var(--amber)}
+.map small{display:block;font:500 11px 'JetBrains Mono',monospace;color:var(--amber);margin-top:4px}
+@media(max-width:760px){.map{grid-template-columns:repeat(2,minmax(0,1fr))}}
+section.step{margin-top:56px}
+h3.sh{display:flex;align-items:center;gap:14px;font-size:26px}
+h3.sh .n{flex:none;width:52px;height:52px;border-radius:14px;display:grid;place-items:center;font:700 20px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);box-shadow:0 10px 24px -10px #4FD8FF}
+section.step.new h3.sh .n{background:linear-gradient(135deg,#FFC857,#FF6B6B)}
+.badge{font:600 11px 'JetBrains Mono',monospace;letter-spacing:.14em;color:var(--amber);border:1px solid var(--amber);border-radius:99px;padding:2px 9px;text-transform:uppercase}
+figure.scene{margin:22px auto}
+.scene .stage{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#070D24;box-shadow:0 24px 50px -24px rgba(7,13,36,.7)}
+.scene .stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:0;box-shadow:none}
+.scene .stage canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:pan-y;cursor:grab;display:block}
+.scene .stage canvas:active{cursor:grabbing}.scene .stage canvas:focus-visible{outline:3px solid #4FD8FF;outline-offset:-3px}
+.scene.live .stage img{visibility:hidden}
+.ctrls{display:none;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--paper);border:1px solid var(--line);font-size:13px}
+.live .ctrls{display:flex}
+.ctl{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ctl>span{font:600 11px 'JetBrains Mono',monospace;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.ctl input{width:170px;accent-color:#3B6CE0;min-height:36px}.ctl output{font:600 13px 'JetBrains Mono',monospace;color:var(--acc);min-width:44px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}.seg button,.tools button{min-height:36px;min-width:36px;padding:0 10px;border-radius:8px;border:1px solid var(--line);background:var(--tint);color:var(--ink);font:600 12.5px 'JetBrains Mono',monospace;cursor:pointer}
+.seg button[aria-pressed=true]{background:#4FD8FF;border-color:#4FD8FF;color:#070D24}
+.tools{display:flex;gap:6px;margin-left:auto;flex-wrap:wrap}
+figure.scene.full{position:fixed;inset:0;margin:0!important;max-width:none!important;z-index:900;background:#050A1C;padding:10px;display:flex;flex-direction:column;overflow:auto}
+figure.scene.full .stage{flex:1;aspect-ratio:auto;min-height:50vh}figure.scene.full figcaption{color:#C8D7F5}
+.hint{font:500 12px 'JetBrains Mono',monospace;color:var(--soft);margin:6px 0 0}
+.tabs{margin-top:20px}.tablist{display:none;gap:6px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.js .tablist{display:flex}
+.tablist button{appearance:none;border:0;background:none;color:var(--soft);font:600 15px 'Space Grotesk',sans-serif;padding:10px 16px;min-height:44px;cursor:pointer;border-bottom:3px solid transparent}
+.tablist button[aria-selected=true]{color:var(--acc);border-bottom-color:var(--acc)}
+.pane h4{margin-top:18px}.js .pane>h4{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.quiz{margin:18px 0;border:1px dashed var(--ring);border-radius:12px;padding:12px 16px;background:var(--paper)}
+.quiz summary{cursor:pointer;font-weight:600;min-height:32px}.quiz summary b{color:var(--acc)}.quiz p{margin:8px 0 0}
+.rail{position:fixed;left:50%;bottom:10px;transform:translate(-50%,90px);z-index:50;display:flex;gap:3px;padding:6px;border-radius:999px;background:rgba(11,22,64,.95);border:1px solid #2C5FA0;transition:transform .25s;max-width:calc(100vw - 16px);overflow-x:auto}
+.rail.on{transform:translate(-50%,0)}
+.rail a{flex:none;width:34px;height:34px;border-radius:50%;display:grid;place-items:center;font:700 12px 'JetBrains Mono',monospace;color:#8DB6F2;text-decoration:none}
+.rail a.done{background:#1B2A6B;color:#D6E6FF}.rail a[aria-current]{background:#4FD8FF;color:#070D24}
+@media(prefers-reduced-motion:reduce){.rail,.map a{transition:none}}
+@media print{.rail,.ctrls,.hint,.tablist{display:none!important}.scene .stage canvas{display:none}.scene.live .stage img{visibility:visible}.js .pane>h4{position:static;width:auto;height:auto;clip:auto}.quiz p{display:block}}
+
+@media(max-width:600px){.rail{gap:0;padding:4px}.rail a{width:29px;height:32px;font-size:11px}}
+
+@media print{.map{break-inside:avoid}.map li,.quiz{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Dark 3D scene of a queue of tokens waiting before a narrow gate, slow assets behind it and a borrowing loop above, beside the title Tokenised Is Not Liquid" width="3200" height="1800"></div>
+<div class="head"><div><h1>Tokenised Is Not Liquid<span class="sub">Yield, Exit Queues and Looping in Real-World-Asset Funds</span></h1><p>A token can change hands at three in the morning while the loan behind it stays where it is. This article asks what that gap is worth and who pays for it, including when borrowed money wants to leave at the same time</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 34 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-a-faster-wrapper-around-slow-assets">Mismatch</a><a href="#2-seventeen-funds-under-one-lens">Universe</a><a href="#3-how-an-exit-is-actually-paid">Exits</a><a href="#4-what-the-score-rewards">Score</a><a href="#5-checking-the-numbers">Audit</a><a href="#6-when-many-ask-at-once">Queues</a><a href="#7-is-the-extra-yield-enough">Yield</a><a href="#8-looping-the-same-exit-borrowed">Looping</a><a href="#9-rules-of-the-road-from-brussels-to-brasilia">Rules</a><a href="#10-what-to-ask-before-you-buy-lend-or-list">Diligence</a></div></nav>
+<main><article>
+<p class="lead">A fund share used to be a line in a transfer agent's register. Put the same share on a blockchain and it acquires new habits: it moves at weekends, it can be posted as collateral, and a smart contract can sell it without asking its owner. The home-equity line, reinsurance treaty or private loan underneath runs no faster than before, and the loan does not start repaying on request.</p>
+<p>That distinction is old finance in new packaging. Open-ended funds that offer frequent exits against slow assets have always carried a first-mover problem, and banks carried it before them <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-2">[2]</a>. The new element is that many tokenised fund shares are now used to borrow money that buys more of the same share, so part of the investor register is leveraged and runs on the timetable of its debt.</p>
+<p>A preprint published on 2 November 2026 by Stylianos Kampakis and Linas Stankevičius tries to measure the result for seventeen real-world-asset (RWA) funds, a universe built largely from tokens that Solana lending venues accept as collateral <a class="cite" href="#ref-3">[3]</a>. It simulates each fund through nine market conditions and scores what an investor experiences: extra return over Treasury bills, waiting time, exit discount, capital stability and ready liquidity.</p>
+<p>The paper asks the right questions and deserves a careful reading, partly because its answers depend heavily on assumptions that the authors themselves describe as synthetic. The paper has not been peer reviewed. Its authors built the simulation framework it uses and sell tokenomics advisory services, which they disclose, and they report no relationship with the issuers or venues discussed <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>We checked what could be checked from the outside. Our laboratory consists of arithmetic tests and small models that we wrote from scratch from the paper's equations and tables. We did not execute the authors' TokenLab code, although we read parts of it and its configuration file <a class="cite" href="#ref-4">[4]</a>. Nothing here is a reproduction of their results, and nothing here is investment advice. The scores discussed below are model outputs, not credit ratings.</p>
+<h2 id="1-a-faster-wrapper-around-slow-assets">1 A faster wrapper around slow assets</h2>
+<p>Funds offer daily exits on portfolios that take months to turn into cash because investors pay for the option, and on most days very few of them use it. A fund can meet ordinary redemptions from a thin cash buffer and from repayments that arrive anyway. The arrangement looks free until many holders ask at once.</p>
+<p>At that point the order of arrival matters. If early leavers are paid from the liquid part of the portfolio, those who stay own a slower, riskier remainder, and may also bear the cost of the sales made to pay others. Anticipating this, a sensible holder leaves early. Diamond and Dybvig formalised the logic for bank deposits in 1983 <a class="cite" href="#ref-1">[1]</a>, and Chen, Goldstein and Jiang later found that outflows from funds holding illiquid assets react more strongly to poor performance, with the effect weaker where large holders dominate <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>Gates and fees are the usual answer, and they cut both ways. A limit on withdrawals protects the portfolio from fire sales, yet the mere possibility that a gate may close can give investors a reason to run before it does, as work at the Federal Reserve Bank of New York has argued <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>Tokenisation leaves the underlying arithmetic untouched while changing the speed and reach of the claim. The Financial Stability Board warned in 2024 that tokens redeemable at any time against assets of different liquidity raise run risk, and that a token "could give a false impression of ample market liquidity" <a class="cite" href="#ref-6">[6]</a>. The European Central Bank made a closely related point about tokenised money market funds in April 2026: the token trades around the clock while the fund behind it processes subscriptions and redemptions at fixed cut-off times <a class="cite" href="#ref-7">[7]</a>. The Bank for International Settlements describes their risks as mirroring and potentially amplifying those of conventional money funds, including liquidity mismatches <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>The market is no longer a curiosity, though it remains small. IOSCO, citing RWA.xyz, puts tokenised real-world assets on public blockchains at about USD 16 billion on 1 July 2025 and USD 37 billion on 30 June 2026, and says trading is still constrained by thin liquidity and limited maturity <a class="cite" href="#ref-9">[9]</a>. A later press report citing the same data provider gave USD 41.62 billion, excluding stablecoins, at 30 November 2026, against USD 25.12 billion a year earlier, with about USD 14.17 billion in tokenised US Treasury bills <a class="cite" href="#ref-10">[10]</a>. The International Monetary Fund calls tokenised assets still small but able to create new channels for leverage and for mismatches of liquidity and maturity <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>In a market this small and still growing, plumbing choices are cheap to change, but there is very little stress history to learn from. A simulation can therefore be useful, provided its limits are stated as loudly as its rankings.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>ask two separate questions of any tokenised fund. How quickly can the token move, and how quickly can the portfolio produce cash? The answer to the first is usually seconds, but the second is the one that tells you when you get paid.</p></aside>
+<h2 id="2-seventeen-funds-under-one-lens">2 Seventeen funds under one lens</h2>
+<p>The authors did not choose their funds from marketing lists. They read the lending reserves of Kamino and the loans of Loopscale, two Solana venues, kept the tokens backed by real-world assets, and added Treasury-bill funds and one private-credit fund as benchmarks <a class="cite" href="#ref-3">[3]</a>. Terms are dated 28 October 2026 and come largely from issuer pages and the data aggregator rwa.xyz.</p>
+<p>The result is a deliberately mixed population. It holds four dollar Treasury-bill products (BUIDL, USTB, USDY and wYLDS), a Mexican peso bill fund (CETES), lending and private-credit funds (syrupUSDC, HLSCOPE and ACRED), home-equity lines (PRIME), near-prime auto loans (AUTO), two reinsurance structures (ONyc and reUSD), payments and trade receivables (PST and oTFY), Brazilian card receivables (nOPAL), loans secured by graphics processors (sUSDai) and a crypto cash-and-carry fund (USCC).</p>
+<figure class="scene" data-scene="1" id="fig-1"><div class="stage"><img src="img/step01.jpg" alt="The 17 funds in the paper&#x27;s universe: gross yield, exit terms and share of supply posted as Kamino collateral, terms as of 28 October 2026. Source: Kampakis and Stankevičius (2026), Table 1." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 1.</b> The 17 funds in the paper's universe: gross yield, exit terms and share of supply posted as Kamino collateral, terms as of 28 October 2026. Source: Kampakis and Stankevičius (2026), Table 1. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>Three features of that universe matter more than the headline yields. Exit terms range from no lag at all to a monthly gate of 1.7% with a three-month settlement delay for ACRED. Gross yields run from about 3.9% to 13.62%. The share of each fund posted as Kamino collateral, which the paper calls the looped share, ranges from zero to 95% for AUTO, with ONyc at 56%, oTFY at 24% and PRIME at 15% <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>The looped share is measured on Kamino alone, so it says nothing about collateral posted elsewhere. It also measures tokens posted as collateral, not a verified count of recursive positions.</p>
+<p>The quality of the inputs varies just as much. Each fund has a list of parameters, and those without a documented public source are flagged. For BUIDL seven of 22 are assumed. For ACRED and sUSDai it is 15 of 21 <a class="cite" href="#ref-3">[3]</a>. Smaller issuers publish less, so more of their simulated behaviour is the modeller's judgement. The paper finds that for most credit funds the most influential assumption is the settlement lag, the cash buffer or the gate, and that these are rarely disclosed.</p>
+<p>Fund sizes move quickly in this market. The paper records AUTO at USD 103 million, PRIME at USD 579 million and ACRED at USD 95 million <a class="cite" href="#ref-3">[3]</a>. When we read rwa.xyz on 28 December 2026, its ACRED page showed about USD 77 million <a class="cite" href="#ref-12">[12]</a> and its USCC page about USD 32 million against the paper's USD 110 million <a class="cite" href="#ref-13">[13]</a>, while the fund's own page showed about USD 54 million on 23 December <a class="cite" href="#ref-14">[14]</a>. The aggregator pages carry no clear as-of date for these figures and may count share classes or chains differently, so we do not treat the differences as measured outflows. They are a reason to date every number.</p>
+<p>One further detail comes from the repository and not from the text of the paper. The configuration file for the seventeen-fund run states that every fund is simulated at a normalised starting size of USD 25 million over 36 months <a class="cite" href="#ref-4">[4]</a>. The comparison is therefore between structures, holding size constant. It does not tell us what happens when a specific fund of a specific size meets a specific market.</p>
+<h2 id="3-how-an-exit-is-actually-paid">3 How an exit is actually paid</h2>
+<p>Consider what a redemption request has to travel through. The fund's gross value is made of invested assets, cash and the receivables from assets already sold but not yet settled:</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>V</mi><mi>t</mi></msub><mo>=</mo><msub><mi>A</mi><mi>t</mi></msub><mo>+</mo><msub><mi>C</mi><mi>t</mi></msub><mo>+</mo><msub><mi>R</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">V_t = A_t + C_t + R_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.2222em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">A</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">C</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0715em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0077em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></span></div>
+<p>Net asset value is what remains after drawn borrowing, unpaid fees and, in one of two pricing designs, redemption claims already fixed in money <a class="cite" href="#ref-3">[3]</a>. Only cash can pay a redeemer. Receivables become cash after the settlement lag. Invested assets must first be sold, possibly at a haircut, and then wait out the same lag.</p>
+<figure class="scene" data-scene="2" id="fig-2"><div class="stage"><img src="img/step02.jpg" alt="How a tokenised fund pays an exit: assets, receivables and cash behind a first-in, first-out queue with an optional gate, beside a secondary market that sells time at a discount. Schematic based on the paper&#x27;s model." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 2.</b> How a tokenised fund pays an exit: assets, receivables and cash behind a first-in, first-out queue with an optional gate, beside a secondary market that sells time at a discount. Schematic based on the paper's model. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>The requests join a first-in, first-out queue, paid as cash permits and subject to an optional gate expressed as a share of investor equity per month. So the queue has two possible brakes, a mechanical one (the time needed to turn assets into cash) and a contractual one (the gate). A fund with a three-month asset lag and no gate makes investors wait because it has no money yet. A fund with a tight gate may have the money and still not hand it over.</p>
+<p>The model offers two conventions for pricing a queued claim, and the choice is more than accounting. Under payment-date pricing the shares stay in the fund until they are paid, continue to earn, and share later gains and losses. Under request-date pricing the holder's claim is fixed in money on the day of the request, so every later loss falls on those who stayed. The second design restores exactly the advantage of leaving early that gates are meant to remove, so an investor needs to know which of the two applies.</p>
+<p>There is a third exit, which is to sell the token to someone else. A buyer will take it at a price low enough to be paid for waiting in the queue. The paper models that discount as the return the buyer gives up while waiting plus a premium for illiquidity:</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msubsup><mi>p</mi><mi>t</mi><mrow><mi>s</mi><mi>e</mi><mi>c</mi></mrow></msubsup><mo>=</mo><msub><mi>p</mi><mi>t</mi></msub><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mi>ϕ</mi><mo stretchy="false">)</mo><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><mi>min</mi><mo>⁡</mo><mrow><mo fence="true">{</mo><mover accent="true"><mi>d</mi><mo>ˉ</mo></mover><mo separator="true">,</mo><mtext>  </mtext><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mo stretchy="false">(</mo><msub><mi>r</mi><mrow><mi>r</mi><mi>e</mi><mi>q</mi></mrow></msub><mo>−</mo><msub><mi>y</mi><mi>t</mi></msub><mo stretchy="false">)</mo><msub><mi>w</mi><mi>t</mi></msub><mi mathvariant="normal">/</mi><mn>12</mn></mrow></msup><mo>+</mo><mi>π</mi><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><msub><mi>w</mi><mi>t</mi></msub></mrow></msup><mo fence="true">)</mo></mrow><mo fence="true">}</mo></mrow><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">p^{sec}_t = p_t(1-\phi)\left(1-\min\left\{\bar d,\; 1-e^{-(r_{req}-y_t)w_t/12} + \pi\left(1-e^{-w_t}\right)\right\}\right)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.9614em;vertical-align:-0.247em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.7144em;"><span style="top:-2.453em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">sec</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.247em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1.8em;vertical-align:-0.65em;"></span><span class="mord mathnormal">ϕ</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size2">(</span></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mop">min</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size2">{</span></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8312em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">d</span></span><span style="top:-3.2634em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.0833em;"><span class="mord">ˉ</span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mopen mtight">(</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1645em;"><span style="top:-2.357em;margin-left:-0.0278em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2819em;"><span></span></span></span></span></span></span><span class="mbin mtight">−</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2963em;"><span style="top:-2.357em;margin-left:-0.0359em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mclose mtight">)</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2963em;"><span style="top:-2.357em;margin-left:-0.0269em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span><span class="mord mtight">/12</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size1">(</span></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8213em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2963em;"><span style="top:-2.357em;margin-left:-0.0269em;margin-right:0.0714em;"><span class="pstrut" style="height:2.5em;"></span><span class="sizing reset-size3 size1 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.143em;"><span></span></span></span></span></span></span></span></span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size1">)</span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size2">}</span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size2">)</span></span></span></span></span></span></span></div>
+<p>Here <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>p</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">p_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal">p</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> is net asset value per share, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ϕ</mi></mrow><annotation encoding="application/x-tex">\phi</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">ϕ</span></span></span></span> the exit fee, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>r</mi><mrow><mi>r</mi><mi>e</mi><mi>q</mi></mrow></msub></mrow><annotation encoding="application/x-tex">r_{req}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> the return a secondary buyer requires, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">y_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> the yield the position keeps earning while queued, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>w</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">w_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0269em;">w</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0269em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> the expected wait in months, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>π</mi></mrow><annotation encoding="application/x-tex">\pi</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">π</span></span></span></span> the illiquidity premium and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>d</mi><mo>ˉ</mo></mover></mrow><annotation encoding="application/x-tex">\bar d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8312em;"></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8312em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal">d</span></span><span style="top:-3.2634em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.0833em;"><span class="mord">ˉ</span></span></span></span></span></span></span></span></span></span> a cap on the discount. With no queue the discount is zero and only the fee remains.</p>
+<p>In economic terms the discount is the price of time, and it is a gentle price. Because the queued position keeps earning <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mi>t</mi></msub></mrow><annotation encoding="application/x-tex">y_t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2806em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>, only the gap between the required return and that yield is charged for waiting. A buyer facing doubts about the net asset value itself, which is the usual companion of a run, would demand more than a carry adjustment. The secondary price in the paper is modelled, not observed, and the authors say so <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Real venues show why it matters. IOSCO notes that secondary liquidity in tokenised products remains thin <a class="cite" href="#ref-9">[9]</a>. The Hong Kong Securities and Futures Commission, when it opened secondary trading of tokenised authorised funds in April 2026, asked product providers to use best endeavours to secure at least one market maker, required three months' notice before a market maker withdraws, and said trading platforms must alert investors when execution prices depart significantly from indicative net asset value <a class="cite" href="#ref-15">[15]</a>. Those are sensible provisions, since an order book does not fill itself.</p>
+<p>Issuers' descriptions of redemption can differ from a model's assumptions. The paper gives ONyc a three-month lag and nOPAL one month <a class="cite" href="#ref-3">[3]</a>. The rwa.xyz pages we read describe ONyc redemptions as priced on-chain by the issuer's smart contract, with a 0.30% fee and a "right to redeem" field marked no <a class="cite" href="#ref-16">[16]</a>, and list nOPAL redemptions as instant <a class="cite" href="#ref-17">[17]</a>. Neither description is evidence of behaviour under stress. Instant redemption lasts only as long as there is cash behind it.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>"redeemable on-chain" describes a function you can call. It does not describe how much cash that function can pay, in what order, or whether a manager may suspend it.</p></aside>
+<h2 id="4-what-the-score-rewards">4 What the score rewards</h2>
+<p>A ranking needs a yardstick, and the yardstick decides more than readers usually notice. The paper's investor score is a weighted mean of four parts, each running from 0 to 100: yield at 30%, exit at 30%, capital stability at 20% and ready liquidity at 20% <a class="cite" href="#ref-3">[3]</a>.</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>S</mi><mrow><mi>y</mi><mi>i</mi><mi>e</mi><mi>l</mi><mi>d</mi></mrow></msub><mo>=</mo><mn>100</mn><mtext> </mtext><msub><mrow><mi mathvariant="normal">c</mi><mi mathvariant="normal">l</mi><mi mathvariant="normal">i</mi><mi mathvariant="normal">p</mi></mrow><mrow><mo stretchy="false">[</mo><mn>0</mn><mo separator="true">,</mo><mn>1</mn><mo stretchy="false">]</mo></mrow></msub><mfrac><mrow><msup><mi>R</mi><mrow><mi>T</mi><mi>W</mi><mi>R</mi></mrow></msup><mo>+</mo><msub><mi>y</mi><mrow><mi>r</mi><mi>e</mi><mi>w</mi><mi>a</mi><mi>r</mi><mi>d</mi></mrow></msub><mo>−</mo><msub><mi>r</mi><mi>f</mi></msub></mrow><mrow><mn>5</mn><mi mathvariant="normal">%</mi></mrow></mfrac><mo separator="true">,</mo><mspace width="2em"/><msub><mi>S</mi><mrow><mi>e</mi><mi>x</mi><mi>i</mi><mi>t</mi></mrow></msub><mo>=</mo><mn>50</mn><msup><mi>e</mi><mrow><mo>−</mo><mover accent="true"><mi>w</mi><mo>ˉ</mo></mover><mi mathvariant="normal">/</mi><mn>2</mn></mrow></msup><mo>+</mo><mn>50</mn><msup><mi>e</mi><mrow><mo>−</mo><mi>δ</mi><mi mathvariant="normal">/</mi><mn>4</mn><mi mathvariant="normal">%</mi></mrow></msup></mrow><annotation encoding="application/x-tex">S_{yield}=100\,\mathrm{clip}_{[0,1]}\frac{R^{TWR}+y_{reward}-r_f}{5\%},\qquad S_{exit}=50e^{-\bar w/2}+50e^{-\delta/4\%}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.9694em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">y</span><span class="mord mathnormal mtight">i</span><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">d</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.2599em;vertical-align:-0.7416em;"></span><span class="mord">100</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord"><span class="mord mathrm">clip</span></span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.2809em;"><span style="top:-2.4559em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mopen mtight">[</span><span class="mord mtight">0</span><span class="mpunct mtight">,</span><span class="mord mtight">1</span><span class="mclose mtight">]</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.4191em;"><span></span></span></span></span></span></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.5183em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">5%</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal" style="margin-right:0.0077em;">R</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8413em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.1389em;">T</span><span class="mord mathnormal mtight" style="margin-right:0.1389em;">W</span><span class="mord mathnormal mtight" style="margin-right:0.0077em;">R</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span><span class="mord mathnormal mtight">a</span><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">d</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1076em;">f</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7416em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight">x</span><span class="mord mathnormal mtight">i</span><span class="mord mathnormal mtight">t</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.0213em;vertical-align:-0.0833em;"></span><span class="mord">50</span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord accent mtight"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-2.7em;"><span class="pstrut" style="height:2.7em;"></span><span class="mord mathnormal mtight" style="margin-right:0.0269em;">w</span></span><span style="top:-2.7em;"><span class="pstrut" style="height:2.7em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord mtight">ˉ</span></span></span></span></span></span></span><span class="mord mtight">/2</span></span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.938em;"></span><span class="mord">50</span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mathnormal mtight" style="margin-right:0.0379em;">δ</span><span class="mord mtight">/4%</span></span></span></span></span></span></span></span></span></span></span></span></span></div>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>S</mi><mrow><mi>s</mi><mi>t</mi><mi>a</mi><mi>b</mi></mrow></msub><mo>=</mo><mn>100</mn><msup><mi>e</mi><mrow><mo>−</mo><mi>D</mi><mi>D</mi><mi mathvariant="normal">/</mi><mn>5</mn><mi mathvariant="normal">%</mi></mrow></msup><mo separator="true">,</mo><mspace width="2em"/><msub><mi>S</mi><mrow><mi>r</mi><mi>e</mi><mi>s</mi></mrow></msub><mo>=</mo><mn>100</mn><mrow><mo fence="true">(</mo><mn>1</mn><mo>−</mo><msup><mi>e</mi><mrow><mo>−</mo><mi mathvariant="normal">ℓ</mi><mi mathvariant="normal">/</mi><mn>10</mn><mi mathvariant="normal">%</mi></mrow></msup><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">S_{stab}=100e^{-DD/5\%},\qquad S_{res}=100\left(1-e^{-\ell/10\%}\right)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8333em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight">s</span><span class="mord mathnormal mtight">t</span><span class="mord mathnormal mtight">ab</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.1324em;vertical-align:-0.1944em;"></span><span class="mord">100</span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mathnormal mtight" style="margin-right:0.0278em;">D</span><span class="mord mathnormal mtight" style="margin-right:0.0278em;">D</span><span class="mord mtight">/5%</span></span></span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:2em;"></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">S</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0576em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">es</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.8em;vertical-align:-0.65em;"></span><span class="mord">100</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size2">(</span></span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">e</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.938em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">ℓ</span><span class="mord mtight">/10%</span></span></span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size2">)</span></span></span></span></span></span></span></div>
+<p>The inputs are the time-weighted return plus any token rewards, less the Treasury-bill rate <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>r</mi><mi>f</mi></msub></mrow><annotation encoding="application/x-tex">r_f</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.1076em;">f</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span></span></span></span> of 3.96%; the dollar-weighted wait <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mover accent="true"><mi>w</mi><mo>ˉ</mo></mover></mrow><annotation encoding="application/x-tex">\bar w</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5678em;"></span><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.5678em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord mathnormal" style="margin-right:0.0269em;">w</span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.1667em;"><span class="mord">ˉ</span></span></span></span></span></span></span></span></span></span> in months; the largest immediate-exit discount <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>δ</mi></mrow><annotation encoding="application/x-tex">\delta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal" style="margin-right:0.0379em;">δ</span></span></span></span>, fees included; the maximum drawdown <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>D</mi><mi>D</mi></mrow><annotation encoding="application/x-tex">DD</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span><span class="mord mathnormal" style="margin-right:0.0278em;">D</span></span></span></span>; and the lowest same-period liquidity cover <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi mathvariant="normal">ℓ</mi></mrow><annotation encoding="application/x-tex">\ell</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord">ℓ</span></span></span></span>. Sponsor revenue enters only through what the investor experiences, so a higher sponsor fee can never raise a score. That is a good design choice.</p>
+<figure class="scene" data-scene="3" id="fig-3"><div class="stage"><img src="img/step03.jpg" alt="Investor score by fund in each of nine market conditions, with the reported across-scenario median. Model outputs under synthetic assumptions, not ratings. Source: the paper, Table 2." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 3.</b> Investor score by fund in each of nine market conditions, with the reported across-scenario median. Model outputs under synthetic assumptions, not ratings. Source: the paper, Table 2. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>Across the nine conditions USCC ranks first with a median of 84.2, followed by nOPAL at 80.5, AUTO at 78.7 and ONyc at 78.4. The dollar Treasury-bill funds sit at 70.0 in every condition. ACRED ranks last at 45.0, and in the run by large investors its holders wait up to 17 months <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>The flat line at 70 can be read as a finding about Treasury bills, although it is mostly a property of the formula. A fund with no return above the bill rate scores zero on yield. If it also pays at once, with no discount, no drawdown and ample cover, it collects full marks on the other three parts: 30 for exit, 20 for stability and very nearly 20 for liquidity. The sum is 70. No amount of safety can take a fund with no excess yield higher.</p>
+<p>The yield part also has a floor at zero. The paper's own risk table shows the dollar bill funds earning 0.25 to 0.53 points a year less than the bill rate after fees <a class="cite" href="#ref-3">[3]</a>, and their score is unaffected. The part stops at the top too: beyond five points of excess return, more yield earns nothing.</p>
+<p>Once the formula is written out, it can be turned around. For a fund that is otherwise perfect, how much excess yield buys back a given blemish? We computed these exchange rates directly from the published scales and weights.</p>
+<figure class="scene" data-scene="4" id="fig-4"><div class="stage"><img src="img/step04.jpg" alt="Excess yield, in points per year, needed to offset a wait, a discount, a drawdown or a lack of liquidity cover in an otherwise perfect fund. Our calculation from the paper&#x27;s equations 7 and 8." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 4.</b> Excess yield, in points per year, needed to offset a wait, a discount, a drawdown or a lack of liquidity cover in an otherwise perfect fund. Our calculation from the paper's equations 7 and 8. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Blemish in an otherwise perfect fund</th>
+<th>Excess yield needed to offset it (points per year, our calculation)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Wait of 1 month</td>
+<td>0.98</td>
+</tr>
+<tr>
+<td>Wait of 3 months</td>
+<td>1.94</td>
+</tr>
+<tr>
+<td>Wait of 17 months</td>
+<td>2.50</td>
+</tr>
+<tr>
+<td>Exit discount of 4%</td>
+<td>1.58</td>
+</tr>
+<tr>
+<td>Drawdown of 5%</td>
+<td>2.11</td>
+</tr>
+<tr>
+<td>No liquidity cover at all</td>
+<td>3.33</td>
+</tr>
+</tbody>
+</table></div>
+<p>The table says something an investment committee can argue with. On this yardstick a one-month wait is worth about one point of yield a year. A 17-month wait is worth only about two and a half, because the waiting term decays exponentially: once a wait is long, making it longer barely changes the score. An investor who must pay wages from the holding would not agree that month 17 is nearly the same as month 6.</p>
+<p>The score is not wrong for this. Every composite index embeds preferences, and the paper is open about testing random weights and scales, under which USCC ranks first in 62% of local perturbations and 42% of much broader ones <a class="cite" href="#ref-3">[3]</a>. But rank probabilities explore the weights around a chosen shape. They do not ask whether the shape itself, with its ceilings, floors and decay, matches the reader's liabilities.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>before using any fund score, write down the one thing that would actually hurt you, such as being unable to withdraw within 30 days. Then check that the score cannot be high when that thing happens.</p></aside>
+<details class="quiz"><summary><b>Check yourself:</b> a fund earns exactly the bill rate, pays instantly, never draws down and holds ample liquid assets. What does it score?</summary><p>Seventy. It scores zero of the 30 yield points and essentially all of the other 70.</p></details>
+
+<h2 id="5-checking-the-numbers">5 Checking the numbers</h2>
+<p>Before debating assumptions, we checked whether the published tables agree with themselves, and in the main they do.</p>
+<p>The paper's test of whether extra yield is sufficient compares the spread a fund pays over bills, already net of credit losses, with a required spread:</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>s</mi><mrow><mi>r</mi><mi>e</mi><mi>q</mi></mrow></msub><mo>=</mo><mi>q</mi><mo>×</mo><mtext>forced exit cost</mtext><mo>+</mo><mi>λ</mi><mo>×</mo><mtext>volatility</mtext></mrow><annotation encoding="application/x-tex">s_{req} = q \times \text{forced exit cost} + \lambda \times \text{volatility}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal">s</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0278em;">r</span><span class="mord mathnormal mtight">e</span><span class="mord mathnormal mtight" style="margin-right:0.0359em;">q</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.7778em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">forced exit cost</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord text"><span class="mord">volatility</span></span></span></span></span></span></div>
+<p>Here <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi></mrow><annotation encoding="application/x-tex">q</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span></span></span></span> is the chance of having to leave at the worst moment and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> the extra return demanded per unit of volatility. The central case uses <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>q</mi><mo>=</mo><mn>25</mn><mi mathvariant="normal">%</mi></mrow><annotation encoding="application/x-tex">q = 25\%</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">q</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8056em;vertical-align:-0.0556em;"></span><span class="mord">25%</span></span></span></span> and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mn>0.3</mn></mrow><annotation encoding="application/x-tex">\lambda = 0.3</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.3</span></span></span></span> <a class="cite" href="#ref-3">[3]</a>. We transcribed the 17 rows of the paper's Table 4 and recomputed the required spread and margin: every row is consistent within rounding. We then recomputed all 153 cells of Table 5, which repeats the margin over three values of each parameter. Again, all agree within rounding.</p>
+<p>That establishes the internal arithmetic only, since a spreadsheet can add up perfectly and still rest on a loss rate that is too low.</p>
+<p>The second test turned up something that needs explaining. Table 2 of the paper shows each fund's score in each of nine conditions, next to a median across conditions. The paper says the across-scenario score is a probability-weighted mean, with the weights held "in the bundle" <a class="cite" href="#ref-3">[3]</a>. We took those weights from the repository's configuration file: 40% on the calm baseline, 15% on low inflows, 10% each on two adverse cases, 7.5% each on two others and 5% each on the last three. They sum to 1.05, and the code divides by the total, so they are normalised <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>We then weighted the published scenario cells with those probabilities and compared the result with the published median. The table shows selected funds.</p>
+<figure class="scene" data-scene="5" id="fig-5"><div class="stage"><img src="img/step05.jpg" alt="Published scenario cells weighted with the repository&#x27;s declared probabilities (normalised) compared with the reported median, fund by fund. Our calculation; the authors&#x27; code was not executed." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 5.</b> Published scenario cells weighted with the repository's declared probabilities (normalised) compared with the reported median, fund by fund. Our calculation; the authors' code was not executed. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Fund</th>
+<th>Weighted published cells (our calculation)</th>
+<th>Reported median</th>
+<th>Difference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ACRED</td>
+<td>64.0</td>
+<td>45.0</td>
+<td>19.0</td>
+</tr>
+<tr>
+<td>CETES</td>
+<td>76.7</td>
+<td>63.1</td>
+<td>13.6</td>
+</tr>
+<tr>
+<td>syrupUSDC</td>
+<td>51.8</td>
+<td>46.7</td>
+<td>5.1</td>
+</tr>
+<tr>
+<td>HLSCOPE</td>
+<td>62.2</td>
+<td>57.5</td>
+<td>4.7</td>
+</tr>
+<tr>
+<td>AUTO</td>
+<td>83.0</td>
+<td>78.7</td>
+<td>4.3</td>
+</tr>
+<tr>
+<td>nOPAL</td>
+<td>82.7</td>
+<td>80.5</td>
+<td>2.2</td>
+</tr>
+<tr>
+<td>USCC</td>
+<td>85.0</td>
+<td>84.2</td>
+<td>0.8</td>
+</tr>
+<tr>
+<td>BUIDL</td>
+<td>70.0</td>
+<td>70.0</td>
+<td>0.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>A median of weighted means over random paths need not equal a weighted mean of single runs. Reading the code, our understanding is that the cells in Table 2 come from one deterministic run per fund and condition, while the median comes from a Monte Carlo in which each repetition perturbs yields, inflows and withdrawal shocks and adds path noise <a class="cite" href="#ref-4">[4]</a>. The redemption noise is one-sided, because negative draws are set to zero, so it adds about 0.5% a month on average to each investor group, against base rates of 0.8% to 1.5%. We infer that this explains much of the gap for ACRED, which is gated at 1.7% a month. The paper does not explain the gap, and does not say that the scenario cells are single deterministic runs. We offer this as our reading of the code, which we did not execute, and not as a demonstrated error.</p>
+<p>The gap still matters for interpretation. If our inference is right, much of the gap reflects heavier redemptions and not ordinary noise, and ACRED's score is very sensitive to them. A reader looking at the calm cell of 81 and the median of 45 has no way to tell which describes the fund. Publishing the median cell for every condition would settle it.</p>
+<p>The choice of weights also matters, although less than one might fear at the top of the table. With the declared weights, equal weights or only the stressed conditions, USCC, AUTO, nOPAL and ONyc stay in the first four places in our recomputation. Ranking instead by each fund's worst condition changes the picture entirely: the four dollar bill funds, each at 70, move to the top, followed by ONyc at 64 and USCC at 58. A ranking by average and a ranking by worst case answer different questions, and neither is the neutral one.</p>
+<p>Two smaller points are worth noting for anyone citing the paper. Section 4.3 of the paper says that random draws are shared "by all three funds", apparently left from an earlier three-fund version that the revision note describes. And the sponsor economics table shows sUSDai with no documented assets under management but a headroom of 0.5 times break-even <a class="cite" href="#ref-3">[3]</a>, a ratio that cannot be derived from the columns shown.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>when a study publishes both single-path tables and Monte Carlo summaries, check that they describe the same quantity before quoting one against the other.</p></aside>
+<h2 id="6-when-many-ask-at-once">6 When many ask at once</h2>
+<p>Liquidity transformation becomes concrete in the queue. To see how much of the paper's behaviour follows from structure alone, we wrote a monthly first-in, first-out queue with very few moving parts. A share of investors asks to leave in the first month. The fund holds cash equal to 2% of equity. It sells enough to cover the rest, and the money arrives after the settlement lag. A gate, where there is one, caps each month's payment at a share of the equity still in the fund.</p>
+<p>The listing below reproduces the behaviour of our own laboratory script, including the discount used to price the wait. It is not the authors' code.</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code><span class="k">import</span> math
+
+<span class="k">def</span> months_to_full_payment(run, gate, lag, cash=<span class="n">0.02</span>, horizon=<span class="n">60</span>):
+    <span class="s">""</span><span class="s">"Month index in which a single run is fully paid (0 = same month)."</span><span class="s">""</span>
+    equity, queue, buffer = <span class="n">1.0</span>, run, cash
+    arrivals = [<span class="n">0.0</span>] * (horizon + lag + <span class="n">2</span>)
+    arrivals[ lag ] += max(<span class="n">0.0</span>, run - cash)       <span class="c"># asset sales settle after lag</span>
+    <span class="k">for</span> t <span class="k">in</span> range(horizon):
+        buffer += arrivals[ t ]
+        cap = gate * equity <span class="k">if</span> gate <span class="k">else</span> queue  <span class="c"># gate on remaining equity</span>
+        pay = min(queue, buffer, cap)
+        queue -= pay
+        buffer -= pay
+        equity -= pay
+        <span class="k">if</span> queue &lt;= <span class="n">1e-9</span>:
+            <span class="k">return</span> t
+    <span class="k">return</span> <span class="k">None</span>
+
+<span class="k">def</span> waiting_discount(wait, required=<span class="n">0.10</span>, holding=<span class="n">0.085</span>, premium=<span class="n">0.02</span>):
+    <span class="k">return</span> (<span class="n">1</span> - math.exp(-(required - holding) * wait / <span class="n">12</span>)
+            + premium * (<span class="n">1</span> - math.exp(-wait)))
+
+<span class="k">for</span> gate, lag <span class="k">in</span> [(<span class="k">None</span>, <span class="n">0</span>), (<span class="k">None</span>, <span class="n">1</span>), (<span class="k">None</span>, <span class="n">3</span>), (<span class="n">0.05</span>, <span class="n">2</span>), (<span class="n">0.017</span>, <span class="n">3</span>)]:
+    <span class="k">for</span> run <span class="k">in</span> (<span class="n">0.15</span>, <span class="n">0.30</span>):
+        w = months_to_full_payment(run, gate, lag)
+        print(gate, lag, run, w, round(<span class="n">100</span> * waiting_discount(w), <span class="n">2</span>))</code></pre></div>
+<p>The yields, the 10% required return and the 2% premium are illustrative choices of ours.</p>
+<figure class="scene" data-scene="6" id="fig-6"><div class="stage"><img src="img/step06.jpg" alt="Months to full payment by structure for runs of 15% and 30% in our monthly first-in, first-out queue. Illustrative parameters; not the paper&#x27;s simulation." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 6.</b> Months to full payment by structure for runs of 15% and 30% in our monthly first-in, first-out queue. Illustrative parameters; not the paper's simulation. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Structure (illustrative)</th>
+<th>Months, 15% run</th>
+<th>Months, 30% run</th>
+<th>Waiting discount, 15% and 30%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Daily exits, liquid assets</td>
+<td>0</td>
+<td>0</td>
+<td>0.00% and 0.00%</td>
+</tr>
+<tr>
+<td>1-month settlement</td>
+<td>1</td>
+<td>1</td>
+<td>1.39% and 1.39%</td>
+</tr>
+<tr>
+<td>3-month settlement</td>
+<td>3</td>
+<td>3</td>
+<td>2.27% and 2.27%</td>
+</tr>
+<tr>
+<td>5% monthly gate, 2-month assets</td>
+<td>4</td>
+<td>8</td>
+<td>2.46% and 2.99%</td>
+</tr>
+<tr>
+<td>1.7% monthly gate, 3-month assets</td>
+<td>11</td>
+<td>22</td>
+<td>3.37% and 4.71%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Without a gate, the wait equals the asset lag and does not depend on how many leave, because this toy sells whatever it needs with no haircut and no capacity limit. With a gate, the wait roughly doubles when the run doubles, because the gate turns the size of the crowd into time.</p>
+<p>The last row resembles ACRED's terms. We obtain 22 months for a 30% run and 15 months for a 21% run. The paper reports up to 17 for its institutional run, in which 30% of one investor group and smaller shares of two others leave, about 21% of the fund in total <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a>. The two numbers should not be expected to match: our queue has no continuing income, a single wave of requests, one class of investor and no rule for how large holders behave. What they share is the order of magnitude. A gate of 1.7% a month turns a large tender into well over a year of payments, whatever the model.</p>
+<p>Note also how modest the discounts look beside the waits. Twenty-two months for a discount under 5% follows from the assumption that the queued money keeps earning 8.5% against a required 10%. Change the holding yield, or add doubt about the asset values, and the price of immediacy rises fast.</p>
+<p>Gates are not hypothetical, and the best recent examples sit off-chain. In the first quarter of 2026 a BlackRock private-credit fund of about USD 26 billion, managed by HPS, received requests of about USD 1.2 billion, roughly 9.3% of net asset value, and paid USD 620 million under a 5% quarterly threshold <a class="cite" href="#ref-18">[18]</a>. In a round priced on 1 December 2026, a Cliffwater lending fund of about USD 30 billion faced requests of about 15% of shares and repurchased 5%, its fourth consecutive quarter of capping, according to a market news report <a class="cite" href="#ref-19">[19]</a>. Neither is a tokenised fund. Both show how a limit disclosed in ordinary times behaves when it binds.</p>
+<p>The IMF's October 2026 report adds the scale of the exposure: semiliquid vehicles accounted for more than half of new US direct-lending fundraising in 2025 <a class="cite" href="#ref-11">[11]</a>. A token on top of such a vehicle would not shorten its queue.</p>
+<details class="quiz"><summary><b>Check yourself:</b> two funds have the same asset lag of two months. One has a 5% monthly gate. A run doubles from 15% to 30%. What happens to each wait in our toy queue?</summary><p>The ungated fund still waits two months. The gated one goes from about four months to about eight.</p></details>
+
+<h2 id="7-is-the-extra-yield-enough">7 Is the extra yield enough?</h2>
+<p>The paper's most quotable result is that 12 of the 13 higher-yielding funds pay at least what their risks require in the central case. The exception is the peso bill fund, whose currency volatility of 7.61% a year overwhelms its extra return <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>The margins look generous. AUTO pays 4.70 points over bills against a requirement of 0.49. nOPAL pays 5.23 against 0.49, and sUSDai 5.44 against 0.54. Markets do not usually leave four points a year lying on the floor, so the likelier explanation is that something is missing from the requirement or the payment, and the authors name it themselves: expected credit losses come only from the write-downs inside their stress scenarios, and are "likely understated" for consumer, card, GPU-backed and emerging-market credit <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>The modelled losses are small: 0.30% a year for AUTO and nOPAL, 0.35% for sUSDai, 0.21% for PRIME, 0.17% for ACRED. So we asked a blunt question. Suppose every higher-yielding fund loses some additional amount every year, beyond what the scenarios contain. How many still pay enough?</p>
+<figure class="scene" data-scene="7" id="fig-7"><div class="stage"><img src="img/step07.jpg" alt="Number of the 13 higher-yielding funds that still pay their required spread as a uniform extra annual credit loss rises. Our sensitivity on the paper&#x27;s Table 4." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 7.</b> Number of the 13 higher-yielding funds that still pay their required spread as a uniform extra annual credit loss rises. Our sensitivity on the paper's Table 4. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Extra annual credit loss (points)</th>
+<th>Funds of 13 still paid enough (our calculation)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>12</td>
+</tr>
+<tr>
+<td>0.5</td>
+<td>11</td>
+</tr>
+<tr>
+<td>1</td>
+<td>9</td>
+</tr>
+<tr>
+<td>2</td>
+<td>7</td>
+</tr>
+<tr>
+<td>3</td>
+<td>5</td>
+</tr>
+<tr>
+<td>4</td>
+<td>4</td>
+</tr>
+<tr>
+<td>5</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>The same information can be stated fund by fund as a break-even total loss rate, meaning the scenario loss plus the margin. PRIME breaks even at 1.17% a year, HLSCOPE at 1.00% and syrupUSDC at 0.61%. ACRED breaks even at 2.01%, PST at 2.86% and USCC at 2.81%. AUTO, ONyc, nOPAL and sUSDai have more room, at 4.51%, 4.71%, 5.05% and 5.25%.</p>
+<p>This is a sensitivity, not a forecast. The same extra loss is applied to every fund, which no real portfolio would experience, and it leaves volatility and exit cost unchanged although higher losses would probably raise both.</p>
+<p>Public series give a sense of which loss rates are plausible, but none is like-for-like. In the third quarter of 2026, US commercial banks charged off, at annualised seasonally adjusted rates, 3.64% of credit card balances, 2.62% of consumer loans and 0.55% of commercial and industrial loans <a class="cite" href="#ref-20">[20]</a>. Those are bank portfolios. Fitch's index of securitised subprime auto loans showed annualised net losses of 9.81% in its January 2026 reading <a class="cite" href="#ref-21">[21]</a>; AUTO holds near-prime loans, a materially better tier. Fitch's trailing US private-credit default rate was 5.8% in November 2026, but that headline includes payment-in-kind arrangements and stressed maturity extensions, and the narrower measure of bankruptcies, liquidations and restructurings was 0.6% <a class="cite" href="#ref-22">[22]</a>. A default is not a loss: recoveries sit between them.</p>
+<p>The honest conclusion is that a loss rate of 0.30% for AUTO's near-prime loans looks low beside the bank consumer-loan and subprime-auto figures, while the right figure for any particular fund remains unknown without its loan tape, advance rates and first-loss protection.</p>
+<p>Brazil offers a good illustration of why the structure must be read before the statistics. The paper labels nOPAL as Brazilian credit-card receivables. A trade report describes the assets more precisely as payments owed to merchants after card transactions, held in a BlackOpal vault <a class="cite" href="#ref-23">[23]</a>. If that is right, the household that swiped the card is not the party whose failure to pay the fund is mainly exposed to. The money is owed to a merchant by the payment chain, so the relevant risks would lie with card issuers and acquirers, fraud, legal assignment of the receivable, operations and, for a dollar investor, the Brazilian real. We have not examined the transaction documents and cannot confirm the structure or any currency hedge.</p>
+<p>For that reason, the alarming Brazilian card figures are context and not a loss rate for nOPAL. Banco Central data reported by the broadcaster SBT put delinquency across all card modalities at 10.1% in October 2026, against 8.7% a year earlier <a class="cite" href="#ref-24">[24]</a>, and the central bank's own release shows household delinquency of 6.1% <a class="cite" href="#ref-25">[25]</a>. A weakening consumer can still matter indirectly, through volumes, disputes and the health of intermediaries. The same trade report says no defaults have been recorded since the product's launch in late 2025 <a class="cite" href="#ref-23">[23]</a>. That is about a year of history, which is short.</p>
+<p>Realised returns offer a second check, and they are mixed. rwa.xyz showed twelve-month returns of 7.02% for PRIME (the paper's gross yield is 6.50%), 11.45% for nOPAL (10.50%) and 11.07% for ONyc (13.62%) <a class="cite" href="#ref-26">[26]</a><a class="cite" href="#ref-17">[17]</a><a class="cite" href="#ref-16">[16]</a>. We have no comparable figure for AUTO. ACRED and USCC fall much further short. The paper assumes a gross yield of 8.50% for ACRED. On 28 December 2026 rwa.xyz showed a trailing twelve-month return of 2.57% and a 30-day yield of 3.52%, against a stated target of 8 to 10% <a class="cite" href="#ref-12">[12]</a>. Securitize, the issuance platform, reports 3.94% net of fees for the twelve months to 30 November 2026, on a net asset value basis <a class="cite" href="#ref-27">[27]</a>. The two figures differ and we have not reconciled them. For USCC, the top-ranked fund, the paper uses 8.05%, while the rwa.xyz page showed 3.62% over twelve months and 6.42% over 30 days <a class="cite" href="#ref-13">[13]</a>. The fund's own page, dated 23 December, showed a 30-day yield of 0.68% and USD 54 million under management, with Bitwise as investment manager <a class="cite" href="#ref-14">[14]</a>. All three twelve-month figures quoted for ACRED and USCC are below the 3.96% bill rate that the paper uses as its hurdle.</p>
+<p>The rwa.xyz pages give no clear as-of date for their figures, and a trailing net return is not the same quantity as a forward gross yield. USCC's carry is also volatile by nature, as the authors acknowledge. Still, a score that starts from recent yield will favour whatever has paid most recently, and the paper calls this its strongest counterargument <a class="cite" href="#ref-3">[3]</a>. The pages also matter for exit terms: USCC redemption requests are typically processed by the next market day, payment can take two or more market days, and the manager may suspend redemptions <a class="cite" href="#ref-13">[13]</a>.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>ask for net realised return over several periods, the loss history on the actual pool, and who absorbs the first loss. Without those three, a yield says little about the risk taken.</p></aside>
+<h2 id="8-looping-the-same-exit-borrowed">8 Looping: the same exit, borrowed</h2>
+<p>A holder of a 10% fund token has a reason to borrow against it: if the borrowing costs less than the asset earns, each turn of the loop adds the difference to the holder's return. Post the token, borrow stablecoins, buy more token, post again. With a loan-to-value ratio <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi></mrow><annotation encoding="application/x-tex">L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span>, asset yield <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>y</mi></mrow><annotation encoding="application/x-tex">y</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">y</span></span></span></span> and borrowing rate <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>b</mi></mrow><annotation encoding="application/x-tex">b</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">b</span></span></span></span>, the return on the holder's own money is</p>
+<div class="eq" tabindex="0" role="group" aria-label="Equation"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>r</mi><mrow><mi>l</mi><mi>o</mi><mi>o</mi><mi>p</mi></mrow></msub><mo>=</mo><mfrac><mrow><mi>y</mi><mo>−</mo><mi>L</mi><mtext> </mtext><mi>b</mi></mrow><mrow><mn>1</mn><mo>−</mo><mi>L</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">r_{loop} = \frac{y - L\,b}{1-L}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7167em;vertical-align:-0.2861em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0278em;">r</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:-0.0278em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.0197em;">l</span><span class="mord mathnormal mtight">oo</span><span class="mord mathnormal mtight">p</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2861em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.1408em;vertical-align:-0.7693em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">L</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">b</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></div>
+<p>At 70% the denominator is 0.3, so every point of spread is magnified more than three times, and so is every point of disappointment. Using the paper's gross yields less fees and illustrative borrowing rates, our calculation gives the following.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Borrowing rate (illustrative)</th>
+<th>ONyc, 13.12% asset yield</th>
+<th>AUTO, 9.70%</th>
+<th>PRIME, 6.00%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>6%</td>
+<td>29.7%</td>
+<td>18.3%</td>
+<td>6.0%</td>
+</tr>
+<tr>
+<td>10%</td>
+<td>20.4%</td>
+<td>9.0%</td>
+<td>minus 3.3%</td>
+</tr>
+<tr>
+<td>14%</td>
+<td>11.1%</td>
+<td>minus 0.3%</td>
+<td>minus 12.7%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The ONyc column is arithmetic only at this leverage: the maximum opening ratio Kamino was reported to allow for it is 66%, below 70% <a class="cite" href="#ref-28">[28]</a>. The table also ignores fees and price changes. Its point is how quickly a comfortable carry turns when borrowing costs rise, which they tend to do exactly when a lending pool is short of cash.</p>
+<p>The scale is meaningful. Sentora counted USD 2.20 billion of RWA collateral supporting USD 1.66 billion of loans on 1 October 2026, with about 83% of the collateral priced off net asset value and average leverage of about 4.6 times on those positions <a class="cite" href="#ref-29">[29]</a>.</p>
+<p>The paper treats looped holders as a separate group that reacts strongly to disappointing yields, falling values and queues, and adds a scenario in which they sell 60% of their position in month 12 and a further 20% in month 13. ONyc, with 56% looped and a three-month lag, falls from 89.6 to 70.1. AUTO, with 95% looped and a one-month lag, falls only from 88.1 to 82.6 <a class="cite" href="#ref-3">[3]</a>. The lesson drawn is that looping bites hardest where assets are slow.</p>
+<p>The scenario is a voluntary exit. The paper says plainly that it omits liquidation cascades through decentralised exchange pools, so its figures are a lower bound <a class="cite" href="#ref-3">[3]</a>. That omitted mechanism is the one that distinguishes leverage from an ordinary run. Brunnermeier and Pedersen described the spiral in conventional markets: falling prices tighten funding, forced sales push prices further, and market liquidity and funding liquidity fail together <a class="cite" href="#ref-30">[30]</a>.</p>
+<p>To see the mechanism we built a toy. It is synthetic and every parameter is illustrative. Looped positions open at loan-to-value ratios spread from 65% to 75% and are liquidated above 80%. A first sale equal to 5% of looped supply hits a constant-product exit pool, of the kind used by many decentralised exchanges, and each liquidation sells into the same pool. Pool depth is the amount of token on its side as a fraction of total supply. Arbitrage capital is the amount that redemption arbitrageurs will buy near net asset value before the price moves. Finally, the lending venue marks collateral either at the pool price (a market oracle) or at net asset value (a NAV oracle).</p>
+<figure class="scene" data-scene="8" id="fig-8"><div class="stage"><img src="img/step08.jpg" alt="Toy looping cascade: exit discount under a market oracle and a NAV oracle, by pool depth and looped share. The static image shows no arbitrage capital; the web version adds a switch for arbitrage capital of 2% of supply. Synthetic parameters; shows mechanisms and thresholds, not predictions, and very large discounts are artefacts of a thin pool without redemption arbitrage." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 8.</b> Toy looping cascade: exit discount under a market oracle and a NAV oracle, by pool depth and looped share. The static image shows no arbitrage capital; the web version adds a switch for arbitrage capital of 2% of supply. Synthetic parameters; shows mechanisms and thresholds, not predictions, and very large discounts are artefacts of a thin pool without redemption arbitrage. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Looped share</th>
+<th>Pool depth</th>
+<th>Arbitrage capital</th>
+<th>Discount, market oracle</th>
+<th>Discount, NAV oracle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>15%</td>
+<td>0.1</td>
+<td>none</td>
+<td>83.1%</td>
+<td>13.5%</td>
+</tr>
+<tr>
+<td>56%</td>
+<td>0.25</td>
+<td>none</td>
+<td>89.3%</td>
+<td>19.1%</td>
+</tr>
+<tr>
+<td>56%</td>
+<td>0.25</td>
+<td>2% of supply</td>
+<td>6.1%</td>
+<td>6.1%</td>
+</tr>
+<tr>
+<td>56%</td>
+<td>1.0</td>
+<td>none</td>
+<td>5.4%</td>
+<td>5.4%</td>
+</tr>
+<tr>
+<td>95%</td>
+<td>0.25</td>
+<td>none</td>
+<td>95.8%</td>
+<td>29.4%</td>
+</tr>
+<tr>
+<td>95%</td>
+<td>1.0</td>
+<td>none</td>
+<td>73.8%</td>
+<td>8.9%</td>
+</tr>
+<tr>
+<td>95%</td>
+<td>1.0</td>
+<td>2% of supply</td>
+<td>5.3%</td>
+<td>5.3%</td>
+</tr>
+</tbody>
+</table></div>
+<p>These are thresholds and mechanisms, not predictions. A 95% discount is an artefact of a thin pool with no one able to redeem against the fund; any functioning redemption channel would attract buyers long before a token traded at a twentieth of its asset value. The toy also has no liquidation bonus, no partial repayments and no time dimension.</p>
+<p>The thresholds depend heavily on how close the most leveraged positions start to liquidation. With a market oracle, the outcome is bimodal: either the first sale is absorbed and nothing is liquidated, or the threshold is crossed and every looped position goes. Depth, arbitrage capital and that starting distance decide which side one lands on. If opening ratios run from 61% to 79% instead (runs not shown in the table), a price fall of just over 1% starts liquidations: with 56% looped, the discount is then about 90% at a depth of 0.25 despite 2% arbitrage capital, and about 57% at a depth of 1.0 without arbitrage. Back on the 65% to 75% range, with 56% looped and a pool depth of 0.25, arbitrage capital of 2% of supply is the difference between a discount of 89.3% and one of 6.1%. With 95% looped, the same pool and the same capital still leave a discount of 94.8% (also not shown in the table).</p>
+<p>The calm of the NAV oracle should give no comfort. In our runs it produces no liquidations, because the venue never sees the market price. The pool can still trade far below net asset value. In a run not shown in the table, with 56% looped and depth 0.1, the discount is 39.0%. By simple arithmetic, a position borrowed at 70% against collateral that can only be sold for 61% of its marked value is under water, although the protocol's books show it as healthy. The loss has moved from the borrower's liquidation to the lender's balance sheet, waiting for the net asset value to be revised or the lender to ask for money.</p>
+<p>That is a fair description of the choice venues face. NAV-based pricing protects borrowers from a noisy, shallow market, and Kamino's own documentation notes that oracles for these assets may use net asset value and that slow oracles can lag <a class="cite" href="#ref-31">[31]</a>. Protofire reports Kamino warning that such collateral "may not be liquidatable as rapidly as on-chain assets in a stress scenario", and that its liquidators must be allowlisted <a class="cite" href="#ref-28">[28]</a>.</p>
+<figure class="scene" data-scene="9" id="fig-9"><div class="stage"><img src="img/step09.jpg" alt="Price fall that would liquidate a position opened at maximum loan-to-value if collateral were marked at market price. Kamino ratios as reported by Protofire, data of 18 October 2026; the venue uses issuer NAV feeds." width="3200" height="1800" loading="lazy"></div><div class="ctrls"></div><figcaption><b>Figure 9.</b> Price fall that would liquidate a position opened at maximum loan-to-value if collateral were marked at market price. Kamino ratios as reported by Protofire, data of 18 October 2026; the venue uses issuer NAV feeds. <span class="hint">Drag to rotate.</span></figcaption></figure>
+
+<p>It is also instructive to ask how small a discount would matter if collateral were marked at market price. A position opened at the maximum permitted ratio is liquidated when the price falls by one minus the ratio of maximum to liquidation loan-to-value.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Token</th>
+<th>Maximum and liquidation LTV (Kamino, 18 October 2026)</th>
+<th>Price fall that would liquidate a maximum loop (our calculation)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>AUTO</td>
+<td>78% and 80%</td>
+<td>2.5%</td>
+</tr>
+<tr>
+<td>PRIME</td>
+<td>88% and 91%</td>
+<td>3.3%</td>
+</tr>
+<tr>
+<td>PST</td>
+<td>82% and 86%</td>
+<td>4.7%</td>
+</tr>
+<tr>
+<td>ONyc</td>
+<td>66% and 75%</td>
+<td>12.0%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The parameters are as reported by Protofire <a class="cite" href="#ref-28">[28]</a>. The venue in fact uses issuer NAV feeds, so a discount in a secondary pool would not by itself trigger these liquidations. A write-down of net asset value of that size would. Protofire found no liquidations or incidents in Kamino's tokenised-collateral markets up to 19 October 2026 <a class="cite" href="#ref-28">[28]</a>.</p>
+<p>Two episodes elsewhere show the channels separately. In December 2025 a tokenised Fasanara strategy used as collateral on Morpho took a net asset value markdown of about 2% after a credit default in its portfolio. According to Chaos Labs, utilisation reached about 97.5%, the borrowing rate about 16% and instant redemption capacity fell towards zero, with a large leveraged borrower near a health factor of 1.04; no bad debt resulted <a class="cite" href="#ref-32">[32]</a>. Nothing collapsed, yet borrowers could neither refinance cheaply nor redeem quickly. In August 2026, a fall of about 3% in the market price of a Pendle token derived from reUSD was followed by about USD 36 million of debt repaid through 33 liquidations in roughly 14 minutes, with no realised bad debt <a class="cite" href="#ref-33">[33]</a>. That trigger was the market price of a derivative token, not a loss in the underlying fund, which is precisely why the choice of oracle is a risk decision.</p>
+<p>The ECB has already drawn the link back to traditional portfolios: automatic liquidation of under-collateralised token positions could transmit shocks to the underlying funds <a class="cite" href="#ref-7">[7]</a>. Looped holders are therefore part of a fund's liability side, and their redemption decision can be taken by software.</p>
+<details class="quiz"><summary><b>Check yourself:</b> why can a NAV oracle show no liquidations while lenders are exposed?</summary><p>Because it values collateral at the issuer's figure, not at what a forced sale would raise. The gap is absorbed only when someone has to sell or the figure is revised.</p></details>
+
+<h2 id="9-rules-of-the-road-from-brussels-to-brasilia">9 Rules of the road, from Brussels to Brasília</h2>
+<p>Regulators have mostly taken the position that a token does not change what an asset is. The interesting work lies in what tokenisation changes around it: hours, transferability, collateral use and speed.</p>
+<p>In the United States, the staff of the Securities and Exchange Commission stated in January 2026 that federal securities laws apply to tokenised securities regardless of format, distinguished issuer-sponsored from third-party models, and flagged that tokenised share classes can raise questions under the Investment Company Act <a class="cite" href="#ref-34">[34]</a>.</p>
+<p>The European Union's amended fund rules required, from 16 April 2026, managers of open-ended alternative investment funds to select at least two liquidity management tools, such as gates, notice periods, swing pricing or anti-dilution levies, with a further year for some detailed standards for existing funds <a class="cite" href="#ref-35">[35]</a>. The European Securities and Markets Authority opened a call for evidence on tokenised collateral in October, noting that tokenisation leaves an asset's economic nature unchanged but can alter how quickly and reliably value is realised <a class="cite" href="#ref-36">[36]</a>.</p>
+<p>The United Kingdom's Financial Conduct Authority finalised its fund tokenisation guidance in April 2026, including an optional model for investors to deal directly with the fund <a class="cite" href="#ref-37">[37]</a>. It improves how shares are issued and registered, without shortening the life of any asset. Hong Kong, as noted above, attached market-maker, contingency and price-alert expectations to secondary trading <a class="cite" href="#ref-15">[15]</a>. The Monetary Authority of Singapore says tokenising money market funds does not change their economic substance and sees them as potential tokenised collateral, while observing that the tokenised market is still small <a class="cite" href="#ref-38">[38]</a>. In Australia, a report prepared for the securities regulator by the Digital Finance Cooperative Research Centre records that BlackRock's BUIDL became tradable through UniswapX for whitelisted investors in February 2026 <a class="cite" href="#ref-39">[39]</a>. It is a commissioned study, not a statement of the regulator's policy.</p>
+<p>Brazil is at an earlier and unusually methodical stage for tokenised securities. Resolution CVM 249, dated 13 October 2026, created a pilot for distributed-ledger operations using test tokens that represent fictitious securities and funds, with no economic value and no real investors. Fund quotas and receivable certificates are among the instruments that may be tested, over sixty days, extendable by thirty <a class="cite" href="#ref-40">[40]</a>. In December the central bank and the securities commission agreed to coordinate on tokenised and crypto assets, with central bank staff observing the pilot's test environments <a class="cite" href="#ref-41">[41]</a>. The commission's 2027 agenda continues the pilot and includes revising parts of Resolution CVM 175, its general fund rulebook <a class="cite" href="#ref-42">[42]</a>.</p>
+<p>For Brazilian readers the natural point of comparison is the FIDC, the receivables investment fund governed by an annex to that same resolution. The local market has long experience of what matters in such a vehicle: who assigns the receivable, whether the assignment survives the assignor's insolvency, how subordination absorbs losses, who checks that the receivable exists, and on what terms quotas can be redeemed. A token answers none of these questions. We make no claim that nOPAL is a FIDC or falls under any Brazilian fund rule; a vault offered abroad over Brazilian receivables raises its own questions of jurisdiction and enforcement, which the sources we used do not resolve.</p>
+<p>The common thread is that conduct rules follow the instrument while liquidity risk follows the portfolio. What few frameworks yet address directly is the combination at the heart of the paper: a regulated or semi-regulated fund share whose largest block of holders is financed on a permissioned or permissionless lending venue. The fund manager may not know the leverage on its own register. The lending venue may not know the gate terms in detail, which leaves each of them seeing half the run.</p>
+<h2 id="10-what-to-ask-before-you-buy-lend-or-list">10 What to ask before you buy, lend or list</h2>
+<p>The paper's conclusion is that putting a fund on-chain changes how its shares move, not how fast its assets do <a class="cite" href="#ref-3">[3]</a>. We think that is right, and that it is the finding most likely to survive better data. The rankings are far more fragile. They rest on synthetic investor behaviour, synthetic shocks, assumed loss sensitivities, recent yields and, for several funds, more assumed terms than documented ones.</p>
+<p>Our own checks narrow the claims in three ways. The risk-compensation tables are arithmetically sound. The flat Treasury-bill score is a feature of the formula more than a discovery. And the headline that 12 of 13 funds pay enough erodes steadily as credit losses rise: nine at one extra point, five at three, none at five. We would quote it only with that qualification attached. The gap between the scenario table and the medians, 19 points for ACRED, appears to owe much to the one-sided redemption noise, which the authors should confirm.</p>
+<p>For an investor, the diligence questions follow from the mechanics. What is the settlement lag of the assets, as opposed to the token? Is there a gate, on what base is it measured, and who can change or suspend it? Is a queued claim priced on the request date or the payment date? How much cash and same-day liquidity is held? Who makes a secondary market, and on what obligation? What share of supply is posted as collateral, across all venues, and at what ratios?</p>
+<p>For a lender or a venue curator, the list is shorter and harder. How much of this collateral could be sold or redeemed in a week without moving the price or meeting a gate? What does the oracle report when the market and the net asset value disagree? Who is allowed to liquidate, with what capital, and how long would they hold the token while waiting for cash? The value of a liquidation threshold depends on the buyer behind it.</p>
+<p>For an issuer, disclosure is the cheapest improvement available. Publishing gate terms, settlement times, the cash buffer, the loss history and the leveraged share of holders would replace many of the paper's assumptions with facts. The authors themselves list asset-class loss histories, actual notice terms, observed redemption times in stress and on-chain behaviour in past drawdowns as the evidence that could change their conclusions <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Technologists have a part here that is larger than it looks. Queue position, pricing convention, gate base, oracle choice and liquidation permissions are lines of contract code and integration design. They allocate losses between holders. They deserve the review we would give any other piece of financial infrastructure, including a test in which everybody leaves at once.</p>
+<p>In place of asking whether a token is liquid, we would ask where the cash comes from, on what day, and who is ahead of you in the line.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on market systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">17 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Real-world asset (RWA)</strong>: A token representing a claim linked to an off-chain asset such as a bill, loan, receivable or fund share.</p><p><strong>Net asset value (NAV)</strong>: The value of a fund's assets less its liabilities, often expressed per share.</p><p><strong>Liquidity transformation</strong>: Offering investors quicker access to money than the underlying assets can provide.</p><p><strong>Redemption</strong>: Returning fund shares to the issuer in exchange for cash or stablecoins.</p><p><strong>Settlement lag</strong>: The time between selling an asset and receiving usable cash.</p><p><strong>Gate</strong>: A contractual cap on how much can be redeemed in a period.</p><p><strong>Redemption queue</strong>: The ordered list of requests waiting to be paid.</p><p><strong>Secondary market</strong>: Trading of the token between investors, without the fund redeeming it.</p><p><strong>Discount to NAV</strong>: The amount by which a sale price falls short of net asset value.</p><p><strong>Loan-to-value (LTV)</strong>: A loan divided by the value of the collateral securing it.</p><p><strong>Looping</strong>: Repeatedly borrowing against a token to buy more of it.</p><p><strong>Liquidation</strong>: The forced sale or seizure of collateral when a loan breaches its threshold.</p><p><strong>Oracle</strong>: The data feed a smart contract uses to value collateral.</p><p><strong>Drawdown</strong>: The fall from a previous peak in a value or return index.</p><p><strong>Constant-product pool</strong>: An automated exchange that keeps the product of its two token balances constant, so large sales move the price sharply.</p><p><strong>Monte Carlo simulation</strong>: Repeated model runs with random variation, used to describe a range of outcomes.</p><p><strong>FIDC</strong>: Fundo de Investimento em Direitos Creditórios, the Brazilian receivables investment fund.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">42 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Diamond, D. W. and Dybvig, P. H. (1983). Bank Runs, Deposit Insurance, and Liquidity. Journal of Political Economy 91(3), 401 to 419. <a href="https://knowledge.uchicago.edu/record/4957/files/Bank-Runs-Deposit-Insurance-and-Liquidity.pdf" rel="noopener">https://knowledge.uchicago.edu/record/4957/files/Bank-Runs-Deposit-Insurance-and-Liquidity.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Chen, Q., Goldstein, I. and Jiang, W. (2010). Payoff complementarities and financial fragility: evidence from mutual fund outflows. Journal of Financial Economics 97(2), 239 to 262. <a href="https://ideas.repec.org/a/eee/jfinec/v97y2010i2p239-262.html" rel="noopener">https://ideas.repec.org/a/eee/jfinec/v97y2010i2p239-262.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Kampakis, S. and Stankevičius, L. (2026). Yield, Exit Liquidity and Looping in Tokenised Real-World-Asset Funds: A Stock-Flow Simulation of Seventeen Funds on Solana Lending Venues. arXiv:2612.31416v1, preprint, 2 November 2026. <a href="https://arxiv.org/abs/2612.31416" rel="noopener">https://arxiv.org/abs/2612.31416</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Kampakis, S. TokenLab repository, including the seventeen-fund universe configuration and product case study code (read, not executed). <a href="https://github.com/stelios12312312/TokenLab" rel="noopener">https://github.com/stelios12312312/TokenLab</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Cipriani, M., Martin, A., McCabe, P. and Parigi, B. (2014). Gates, Fees, and Preemptive Runs. Federal Reserve Bank of New York Staff Report 670. <a href="https://www.newyorkfed.org/research/staff_reports/sr670" rel="noopener">https://www.newyorkfed.org/research/staff_reports/sr670</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Financial Stability Board (2024). The Financial Stability Implications of Tokenisation, 22 October 2024. <a href="https://www.fsb.org/uploads/P221024-2.pdf" rel="noopener">https://www.fsb.org/uploads/P221024-2.pdf</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Born, A., Grill, M. and co-authors (2026). Tokenised money market funds: new technology, familiar risks? ECB Macroprudential Bulletin, 13 April 2026. <a href="https://www.ecb.europa.eu/press/financial-stability-publications/macroprudential-bulletin/html/ecb.mpbu202604_04.en.html" rel="noopener">https://www.ecb.europa.eu/press/financial-stability-publications/macroprudential-bulletin/html/ecb.mpbu202604_04.en.html</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Aquilina, M., Lewrick, U., Ravenna, F. and Schönleber, L. (2025). The rise of tokenised money market funds. BIS Bulletin 115, 26 November 2025. <a href="https://www.bis.org/publ/bisbull115.htm" rel="noopener">https://www.bis.org/publ/bisbull115.htm</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>IOSCO (2026). Tokenization of Financial Assets: 2026 Monitoring Report, FR/06/26, 26 November 2026. <a href="https://www.iosco.org/library/pubdocs/pdf/IOSCOPD832.pdf" rel="noopener">https://www.iosco.org/library/pubdocs/pdf/IOSCOPD832.pdf</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>FXStreet (2026). On-chain capital markets 2026: the rise of tokenized real-world assets, citing RWA.xyz, 8 December 2026. <a href="https://www.fxstreet.com/cryptocurrencies/news/on-chain-capital-markets-2026-rise-of-tokenized-real-world-assets-202612080900" rel="noopener">https://www.fxstreet.com/cryptocurrencies/news/on-chain-capital-markets-2026-rise-of-tokenized-real-world-assets-202612080900</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>International Monetary Fund (2026). Global Financial Stability Report, October 2026. <a href="https://www.imf.org/-/media/files/publications/gfsr/2026/october/english/text.pdf" rel="noopener">https://www.imf.org/-/media/files/publications/gfsr/2026/october/english/text.pdf</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>RWA.xyz. ACRED asset page, read 28 December 2026. <a href="https://app.rwa.xyz/assets/ACRED" rel="noopener">https://app.rwa.xyz/assets/ACRED</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>RWA.xyz. USCC asset page, read 28 December 2026. <a href="https://app.rwa.xyz/assets/USCC" rel="noopener">https://app.rwa.xyz/assets/USCC</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Superstate. USCC fund page, data as of 23 December 2026. <a href="https://superstate.com/uscc" rel="noopener">https://superstate.com/uscc</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Simmons and Simmons (2026). SFC framework for secondary trading of tokenised funds, 22 April 2026. <a href="https://www.simmons-simmons.com/en/publications/cmocg2dcc012mukkkgi9uk1j2/sfc-framework-for-secondary-trading-of-tokenised-funds" rel="noopener">https://www.simmons-simmons.com/en/publications/cmocg2dcc012mukkkgi9uk1j2/sfc-framework-for-secondary-trading-of-tokenised-funds</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>RWA.xyz. ONyc asset page, read 28 December 2026. <a href="https://app.rwa.xyz/assets/ONyc" rel="noopener">https://app.rwa.xyz/assets/ONyc</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>RWA.xyz. nOPAL asset page, read 28 December 2026. <a href="https://app.rwa.xyz/assets/nOPAL" rel="noopener">https://app.rwa.xyz/assets/nOPAL</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>InvestmentNews (2026). BlackRock curbs redemptions at HPS private credit fund, 6 March 2026. <a href="https://www.investmentnews.com/alternatives/blackrock-curbs-redemptions-at-hps-private-credit-fund-as-investors-weigh-risks/265581" rel="noopener">https://www.investmentnews.com/alternatives/blackrock-curbs-redemptions-at-hps-private-credit-fund-as-investors-weigh-risks/265581</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Stock Analysis (2026). Cliffwater caps fund withdrawals, 3 December 2026. <a href="https://stockanalysis.com/news/cliffwater-caps-fund-withdrawals-q4-2026/" rel="noopener">https://stockanalysis.com/news/cliffwater-caps-fund-withdrawals-q4-2026/</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Board of Governors of the Federal Reserve System, via FRED. Charge-off rates on loans at commercial banks, third quarter 2026. https://fred.stlouisfed.org/release/tables?eid=148355&amp;rid=231</span></li><li id="ref-21"><span class="rn">[21]</span><span>Auto Remarketing (2026). Stress in subprime surfaces through auto ABS trends, reporting Fitch Ratings, 21 May 2026. <a href="https://www.autoremarketing.com/subprime/fitch-stress-in-subprime-surfaces-through-auto-abs-trends/" rel="noopener">https://www.autoremarketing.com/subprime/fitch-stress-in-subprime-surfaces-through-auto-abs-trends/</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Global Finance (2026). Private credit defaults ease, but Fitch sees little relief in 2027, 18 December 2026. <a href="https://gfmag.com/private-credit/private-credit-defaults-ease-but-fitch-sees-little-relief-in-2027/" rel="noopener">https://gfmag.com/private-credit/private-credit-defaults-ease-but-fitch-sees-little-relief-in-2027/</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>CryptoNews (2026). Market report on the nOPAL vault, 19 November 2026. <a href="https://cryptonews.net/news/analytics/33780492/" rel="noopener">https://cryptonews.net/news/analytics/33780492/</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>SBT News (2026). Card revolving credit rate and delinquency, citing Banco Central do Brasil, 27 November 2026. <a href="https://sbtnews.sbt.com.br/noticia/economia/rotativo-do-cartao-tem-juros-de-446-e-inadimplencia-de-66" rel="noopener">https://sbtnews.sbt.com.br/noticia/economia/rotativo-do-cartao-tem-juros-de-446-e-inadimplencia-de-66</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Banco Central do Brasil (2026). Estatísticas monetárias e de crédito, October 2026 data, 27 November 2026. <a href="https://www.bcb.gov.br/content/estatisticas/hist_estatisticasmonetariascredito/202611_Texto_de_estatisticas_monetarias_e_de_credito.pdf" rel="noopener">https://www.bcb.gov.br/content/estatisticas/hist_estatisticasmonetariascredito/202611_Texto_de_estatisticas_monetarias_e_de_credito.pdf</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>RWA.xyz. PRIME asset page, read 28 December 2026. <a href="https://app.rwa.xyz/assets/PRIME" rel="noopener">https://app.rwa.xyz/assets/PRIME</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Securitize. Apollo Diversified Credit Securitize Fund page, performance to 30 November 2026. <a href="https://securitize.io/funds/apollo-diversified-credit" rel="noopener">https://securitize.io/funds/apollo-diversified-credit</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Protofire (2026). Lending Against Tokenized Assets: Aave vs Morpho, data of 18 October 2026. <a href="https://protofire.io/guides/lending-against-tokenized-assets/" rel="noopener">https://protofire.io/guides/lending-against-tokenized-assets/</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Sentora Research (2026). Inside the USD 2.2 Billion RWA Collateral Market, 2 October 2026. <a href="https://sentora.com/research/articles/inside-the-2.2-billion-rwa-collateral-market" rel="noopener">https://sentora.com/research/articles/inside-the-2.2-billion-rwa-collateral-market</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Brunnermeier, M. K. and Pedersen, L. H. (2009). Market Liquidity and Funding Liquidity. Review of Financial Studies 22(6), 2201 to 2238. <a href="https://markus.scholar.princeton.edu/document/98" rel="noopener">https://markus.scholar.princeton.edu/document/98</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Kamino. Plan your market, developer documentation, read December 2026. <a href="https://docs.kamino.com/build/borrow/plan-your-market" rel="noopener">https://docs.kamino.com/build/borrow/plan-your-market</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Chaos Labs (2026). mF-ONE: private credit, public liquidity, 23 February 2026. <a href="https://chaoslabs.xyz/posts/mf-one-private-credit-public-liquidity" rel="noopener">https://chaoslabs.xyz/posts/mf-one-private-credit-public-liquidity</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Decentralized Finance Review (2026). Morpho PT-reUSD liquidations, August 2026. <a href="https://decentralized-finance.io/article/morpho-pt-reusd-liquidations-august-2026/" rel="noopener">https://decentralized-finance.io/article/morpho-pt-reusd-liquidations-august-2026/</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Dechert LLP (2026). SEC staff maps tokenization models: tokenized securities are still securities, February 2026. <a href="https://www.dechert.com/content/dechert/en/knowledge/onpoint/2026/2/sec-staff-maps-tokenization-models--tokenized-securities-are-sti.html" rel="noopener">https://www.dechert.com/content/dechert/en/knowledge/onpoint/2026/2/sec-staff-maps-tokenization-models--tokenized-securities-are-sti.html</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Regulation Tomorrow, Norton Rose Fulbright (2026). AIFMD and UCITS: new obligations for fund managers from 16 April 2026. <a href="https://www.regulationtomorrow.com/2026/04/aifmd-ucits-directive-new-obligations-for-fund-managers-from-16-april-2026/" rel="noopener">https://www.regulationtomorrow.com/2026/04/aifmd-ucits-directive-new-obligations-for-fund-managers-from-16-april-2026/</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>ESMA (2026). Call for evidence on tokenisation, 9 October 2026. <a href="https://www.esma.europa.eu/sites/default/files/2026-10/ESMA91-1505572268-4934_-_Call_for_evidence_tokenisation.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2026-10/ESMA91-1505572268-4934_-_Call_for_evidence_tokenisation.pdf</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Financial Conduct Authority (2026). PS26/7: Progressing fund tokenisation, 30 April 2026. <a href="https://www.fca.org.uk/publications/policy-statements/ps26-7-progressing-fund-tokenisation" rel="noopener">https://www.fca.org.uk/publications/policy-statements/ps26-7-progressing-fund-tokenisation</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Monetary Authority of Singapore (2026). Advancing the Future of Finance: From Foundation to Scale, 19 November 2026. <a href="https://www.mas.gov.sg/news/speeches/2026/keynote-address-by-md-at-the-singapore-fintech-festival-2026" rel="noopener">https://www.mas.gov.sg/news/speeches/2026/keynote-address-by-md-at-the-singapore-fintech-festival-2026</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Digital Finance Cooperative Research Centre for ASIC (2026). Report 835: Innovation in financial markets and market infrastructures, June 2026. <a href="https://download.asic.gov.au/media/d0fp1zbv/rep835-published-30-june-2026.pdf" rel="noopener">https://download.asic.gov.au/media/d0fp1zbv/rep835-published-30-june-2026.pdf</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Comissão de Valores Mobiliários (2026). Resolução CVM 249, 13 October 2026. <a href="https://conteudo.cvm.gov.br/legislacao/resolucoes/anexos/200/resol249.htm" rel="noopener">https://conteudo.cvm.gov.br/legislacao/resolucoes/anexos/200/resol249.htm</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>TI Inside (2026). BC e CVM atuarão em conjunto na supervisão de ativos tokenizados, 22 December 2026. <a href="https://tiinside.com.br/de/22/12/2026/bc-e-cvm-atuarao-em-conjunto-na-supervisao-de-ativos-tokenizados/" rel="noopener">https://tiinside.com.br/de/22/12/2026/bc-e-cvm-atuarao-em-conjunto-na-supervisao-de-ativos-tokenizados/</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Finsiders Brasil (2026). CVM 2027 regulatory agenda focuses on tokenisation and funds, 3 December 2026. <a href="https://finsidersbrasil.com.br/regulamentacao/agenda-regulatoria-da-cvm-2027-foca-em-tokenizacao-e-fundos/" rel="noopener">https://finsidersbrasil.com.br/regulamentacao/agenda-regulatoria-da-cvm-2027-foca-em-tokenizacao-e-fundos/</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · December 2026</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script src="data.js"></script><script src="scenes.js"></script><script src="web.js"></script>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
