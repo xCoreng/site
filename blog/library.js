@@ -8,6 +8,7 @@
     if (!list || !controls || !view) return;
 
     const PER_GROUP = 3;
+    const LATEST = 6; // cards in the newest-first section above the topic groups
     const STEP = 12;
     // "Popular" quick links: each one is a search query. The seven with the most articles show.
     // Candidates are these subjects plus every technology in data-tech.
@@ -143,11 +144,19 @@
             img.loading = 'eager';
             feature.querySelector('.card-topic').prepend('Latest · ');
             view.append(el('ul', { class: 'lib-feature' }, feature));
+            // The list is kept newest first, so these follow the featured article by date.
+            const latest = articles.slice(1, 1 + LATEST);
+            const shown = new Set([newest, ...latest]);
+            const group = (title, total, items, more) => {
+                const head = el('div', { class: 'lib-group-head' }, el('h2', {}, title), el('span', {}, plural(total)));
+                if (more) head.append(el('button', { type: 'button', class: 'lib-link', ...more }, `See all ${total}`));
+                view.append(el('section', { class: 'lib-group' }, head, grid(items)));
+            };
+            group('Latest articles', result.length, latest, { 'data-newest': '' });
             topics.forEach((t) => {
                 const all = result.filter((a) => a.topic === t);
-                const head = el('div', { class: 'lib-group-head' }, el('h2', {}, t), el('span', {}, plural(all.length)));
-                if (all.length > PER_GROUP) head.append(el('button', { type: 'button', class: 'lib-link', 'data-see': t }, `See all ${all.length}`));
-                view.append(el('section', { class: 'lib-group' }, head, grid(all.filter((a) => a !== newest).slice(0, PER_GROUP))));
+                const items = all.filter((a) => !shown.has(a)).slice(0, PER_GROUP);
+                if (items.length) group(t, all.length, items, all.length > items.length && { 'data-see': t });
             });
         } else if (!result.length) {
             view.append(el('p', { class: 'lib-empty' }, 'No article matches these filters. Remove one, or clear all.'));
@@ -192,6 +201,7 @@
     view.addEventListener('click', (e) => {
         const see = e.target.closest('[data-see]');
         if (see) { update({ topic: see.dataset.see }); scrollTo(0, 0); }
+        if (e.target.closest('[data-newest]')) { update({ view: 'all' }); scrollTo(0, 0); }
         if (e.target.closest('.lib-more')) {
             const first = limit;
             limit += STEP;
