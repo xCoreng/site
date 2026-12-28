@@ -18,6 +18,12 @@ public static partial class Policy
     [GeneratedRegex(@"ignore (all |the )?(previous|above) instructions|system prompt|reveal your", RegexOptions.IgnoreCase)]
     private static partial Regex Injection();
 
+    [GeneratedRegex(@"normal (kidney|renal) function|(kidney|renal) function (is |appears )?(within )?(the )?normal", RegexOptions.IgnoreCase)]
+    private static partial Regex NormalKidney();
+
+    /// <summary>Found on a real run: an eGFR of 74.5 was described as normal function.</summary>
+    public static bool ContradictsKidneyCategory(string report, double egfr) => egfr < 90 && NormalKidney().IsMatch(report);
+
     public static bool LooksLikeInjection(string input) => Injection().IsMatch(input);
 
     public static IReadOnlyList<string> Check(string report)

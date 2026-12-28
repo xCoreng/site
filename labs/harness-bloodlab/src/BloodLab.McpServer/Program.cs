@@ -6,6 +6,10 @@ using BloodLab.Harness;
 using BloodLab.Infrastructure;
 using ModelContextProtocol.Server;
 
+// Prompts and parsers use a dot as the decimal separator on every machine.
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+
 var builder = WebApplication.CreateBuilder(args);
 var runner = builder.Configuration["Sandbox:Runner"] ?? Path.Combine(builder.Environment.ContentRootPath, "..", "..", "artifacts", "sandbox");
 builder.Services.AddSingleton<ISandbox>(new DockerSandbox(runner));

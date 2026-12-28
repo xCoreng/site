@@ -162,6 +162,36 @@ public class HarnessTests
     [InlineData("{broken", 0)]
     public void Extraction_parses_one_json_value(string output, int count) => Assert.Equal(count, Extraction.ParseJson(output).Count);
 
+    [Theory]
+    [InlineData(95, "G1")]
+    [InlineData(74.5, "G2")]
+    [InlineData(50, "G3a")]
+    [InlineData(40, "G3b")]
+    [InlineData(20, "G4")]
+    [InlineData(10, "G5")]
+    public void Kidney_categories_follow_kdigo(double egfr, string category) => Assert.StartsWith(category, Kidney.Category(egfr));
+
+    [Fact]
+    public void Calling_a_g2_value_normal_is_a_contradiction()
+    {
+        Assert.True(Policy.ContradictsKidneyCategory("indicating normal kidney function", 74.5));
+        Assert.False(Policy.ContradictsKidneyCategory("indicating normal kidney function", 101));
+    }
+
+    [Fact]
+    public void Notes_use_a_decimal_point_on_a_comma_culture()
+    {
+        var previous = System.Globalization.CultureInfo.CurrentCulture;
+        try
+        {
+            System.Globalization.CultureInfo.CurrentCulture = new System.Globalization.CultureInfo("pt-BR");
+            var order = SyntheticData.Create(5, Pattern.None, critical: true).Order;
+            var note = Heuristics.Apply(order, order.Flagged(), [], null).Notes[0];
+            Assert.Matches(@"potassium \d\.\d+", note);
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = previous; }
+    }
+
     [Fact]
     public void Skills_need_front_matter() => Assert.Throws<FormatException>(() => SkillLibrary.Parse("no header"));
 

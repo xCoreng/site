@@ -7,6 +7,10 @@ var command = args.FirstOrDefault() ?? "help";
 string Option(string name, string fallback) => Array.IndexOf(args, name) is var i and >= 0 && i + 1 < args.Length ? args[i + 1] : fallback;
 bool Has(string name) => args.Contains(name);
 using var stop = new CancellationTokenSource();
+
+// Prompts and parsers use a dot as the decimal separator on every machine.
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
 Console.CancelKeyPress += (_, e) => { e.Cancel = true; stop.Cancel(); };
 
 if (command is not ("seed" or "run" or "eval" or "serve"))

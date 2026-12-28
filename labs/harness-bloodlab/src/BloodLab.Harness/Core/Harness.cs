@@ -146,7 +146,8 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
             state.Triage = Heuristics.Apply(order, state.Findings, state.Patterns, ports.Classifier?.Classify(order));
             context.Add("Flagged findings (computed)", 100, Describe(state.Findings));
             context.Add("Notes", 95, string.Join('\n', state.Triage.Notes));
-            if (Kidney.Egfr(order) is { } egfr) context.Add("eGFR", 60, $"eGFR (CKD-EPI 2021): {egfr.ToString(CultureInfo.InvariantCulture)} mL/min/1.73m2");
+            if (Kidney.Egfr(order) is { } egfr) context.Add("eGFR", 60, $"eGFR (CKD-EPI 2021): {egfr.ToString(CultureInfo.InvariantCulture)} mL/min/1.73m2, KDIGO category {Kidney.Category(egfr)}. "
+                    + "A category alone does not establish kidney disease.");
         }
         context.Add("Results", options.Heuristics ? 50 : 100, state.RawReport);
 
@@ -192,7 +193,9 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
             span?.SetTag("run.id", state.RunId);
             var issues = new List<string>();
             if (options.Constraints) issues.AddRange(Policy.Check(draft));
-            foreach (var f in Policy.Missing(draft, state.Findings)) issues.Add($"Mention {f.AnalyteKey} ({f.Value} {f.Unit}).");
+            if (options.Heuristics && Kidney.Egfr(state.Order!) is { } gfr && Policy.ContradictsKidneyCategory(draft, gfr))
+                issues.Add($"Do not call kidney function normal: the category is {Kidney.Category(gfr)}.");
+            foreach (var f in Policy.Missing(draft, state.Findings)) issues.Add(string.Create(CultureInfo.InvariantCulture, $"Mention {f.AnalyteKey} ({f.Value} {f.Unit})."));
             foreach (var n in Policy.UnsupportedNumbers(draft, state.Context)) issues.Add($"The number {n} is not in the evidence; remove it.");
 
             if (issues.Count == 0 && options.AgentReview)

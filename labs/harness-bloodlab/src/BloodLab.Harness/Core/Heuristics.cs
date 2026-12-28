@@ -1,3 +1,4 @@
+using System.Globalization;
 using BloodLab.Domain.Interpretation;
 using BloodLab.Domain.Laboratory;
 
@@ -14,7 +15,7 @@ public static class Heuristics
         var notes = new List<string>();
         var critical = findings.Where(f => f.IsCritical).ToList();
         foreach (var f in critical)
-            notes.Add($"CRITICAL: {f.AnalyteKey} {f.Value} {f.Unit}. Say that a clinician must be contacted now.");
+            notes.Add(string.Create(CultureInfo.InvariantCulture, $"CRITICAL: {f.AnalyteKey} {f.Value} {f.Unit}. Say that a clinician must be contacted now."));
         if (order.ValueOf("hemoglobin") is not null && order.ValueOf("ferritin") is null)
             notes.Add("Ferritin was not measured: recommend it before discussing iron status.");
 

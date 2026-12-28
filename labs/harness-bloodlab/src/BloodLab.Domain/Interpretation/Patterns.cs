@@ -36,6 +36,17 @@ public static class Kidney
         return Math.Round(egfr, 1);
     }
 
+    /// <summary>KDIGO GFR category. A category alone does not establish chronic kidney disease.</summary>
+    public static string Category(double egfr) => egfr switch
+    {
+        >= 90 => "G1, normal or high",
+        >= 60 => "G2, mildly decreased",
+        >= 45 => "G3a, mildly to moderately decreased",
+        >= 30 => "G3b, moderately to severely decreased",
+        >= 15 => "G4, severely decreased",
+        _ => "G5, kidney failure range",
+    };
+
     public static double? Egfr(LabOrder order) =>
         order.ValueOf("creatinine") is { } c ? Egfr(c, order.Patient.AgeYears, order.Patient.Sex) : null;
 }

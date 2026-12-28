@@ -5,6 +5,10 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using OllamaSharp;
 
+// Prompts and parsers use a dot as the decimal separator on every machine.
+System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+System.Globalization.CultureInfo.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
+
 var builder = WebApplication.CreateBuilder(args);
 var url = builder.Configuration["Urls"] ?? "http://127.0.0.1:5102";
 var model = builder.Configuration["Ollama:Model"] ?? "qwen3:8b";
