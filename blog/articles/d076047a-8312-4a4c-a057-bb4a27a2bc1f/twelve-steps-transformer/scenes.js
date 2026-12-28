@@ -1,4 +1,4 @@
-/* xCoreng 3D scenes: a small canvas renderer (orbit camera, painter's order) plus twelve scenes and the cover.
+/* xCoreng 3D scenes: a small canvas renderer (orbit camera, painter's order) for two 3D scenes, flat 2D drawing for ten diagrams, and the cover.
    Every number drawn comes from window.LAB (the measured lab run). No external library. */
 (function () {
 'use strict';
@@ -48,44 +48,6 @@ const choice = (label, key, opts, val) => ({ type: 'choice', label, key, opts, v
 const maxAbs = m => Math.max(...m.flat().map(Math.abs));
 
 const SCENES = {};
-SCENES[1] = { title: 'Tokens to vectors', sub: 'Six rows lifted out of the 29 x 32 embedding matrix E', cam: { yaw: -0.5, pitch: 0.55, zoom: 0.95, target: [0, 0.6, 0] },
-  controls: [choice('Token', 'tok', sent.map((s, i) => [i, s]), 2)],
-  draw(v, S) {
-    v.floor(-0.05, 8, 1);
-    const m = maxAbs(L.emb);
-    for (let r = 0; r < L.words.length; r++) for (let c = 0; c < 32; c += 1) v.box(-9.2 + c * 0.13, 0, -2.6 + r * 0.18, 0.1, 0.08, 0.13, sent.includes(L.words[r]) ? C.royal : '#1B2A6B');
-    v.text([v.narrow ? -6 : -7.2, v.narrow ? 1.6 : 1.0, -2.6], v.narrow ? 'E' : 'E  (|V| x d)', C.sky, 22);
-    L.emb.forEach((row, i) => { const z = -3 + i * 1.2, on = i == S.tok; row.forEach((val, c) => { const h = Math.abs(val) / m * 1.5 + 0.04; v.box(-3 + c * 0.27, 0, z, 0.2, h, 0.42, val >= 0 ? (on ? C.cyan : C.royal) : (on ? C.coral : '#8B4A7A')); });
-      v.text([-3.9, 0.35, z], sent[i], on ? C.cyan : C.ice, 22, 'right'); v.line([-5.1, 0.1, -2.6 + L.words.indexOf(sent[i]) * 0.18], [-3.7, 0.1, z], on ? C.cyan : 'rgba(141,182,242,.3)', on ? 3 : 1.5); });
-    v.hud(0.03, 0.95, 'bar height = |component|, warm = negative');
-  } };
-
-SCENES[2] = { title: 'Positional information', sub: 'Each frequency pair of the sinusoidal code turns like a clock hand along the positions', cam: { yaw: -0.65, pitch: 0.34, zoom: 0.98, target: [0, 0, 0] }, anim: true,
-  controls: [range('Position', 'pos', 0, 63, 1, 12, v => v)],
-  draw(v, S) {
-    const pairs = [[0, C.cyan, 'dims 0,1'], [4, C.amber, 'dims 4,5'], [8, C.mint, 'dims 8,9'], [12, C.coral, 'dims 12,13']];
-    pairs.forEach(([d, col, name], k) => { const y0 = 2.9 - k * 2.05, pts = [];
-      const f = Math.pow(10000, -d / 32);
-      for (let p = 0; p <= 63 * 6; p++) { const u = p / 6, q = [-7 + u * 0.22, y0 + Math.cos(u * f) * 0.75, Math.sin(u * f) * 0.75]; if (p % 6 == 0) pts.push(q); if (p % 12 == 0) v.line([q[0], y0, 0], q, shade(col, 1, 0.22), 1); }
-      const fine = []; for (let p = 0; p <= 63 * 6; p++) fine.push([-7 + p / 6 * 0.22, y0 + Math.cos(p / 6 * f) * 0.75, Math.sin(p / 6 * f) * 0.75]);
-      v.line([-7.3, y0, 0], [7.2, y0, 0], 'rgba(141,182,242,.45)', 1.5); v.path(fine, col, 3.5);
-      const h = pts[S.pos]; v.line([h[0], y0, 0], h, C.white, 3); v.ball(h, 0.17, col, true); v.text([7.4, y0, 0], name, col, 19, 'left'); });
-    v.line([-7 + S.pos * 0.22, -4.4, 0], [-7 + S.pos * 0.22, 4.4, 0], 'rgba(244,248,255,.4)', 1.5, [6, 6]);
-    v.hud(0.03, 0.95, 'position ' + S.pos + ' of 63, d = 32');
-  } };
-
-SCENES[3] = { title: 'Input representation', sub: 'The trained 29-word vocabulary projected on its first three principal components', cam: { yaw: 0.6, pitch: 0.3, zoom: 1.2, target: [0, 0, 0] }, spin: true,
-  controls: [],
-  draw(v) {
-    const m = Math.max(...L.pca.flat().map(Math.abs)), P = L.pca.map(p => p.map(x => x / m * 4.6));
-    v.floor(-4.8, 6, 1);
-    [[[5.6, 0, 0], 'PC1'], [[0, 3.6, 0], 'PC2'], [[0, 0, 5.6], 'PC3']].forEach(([e, s]) => { v.line([0, 0, 0], e, C.line, 2); v.text(e, s, C.muted, 16); });
-    const idx = sent.map(s => L.words.indexOf(s));
-    P.forEach((p, i) => { const on = idx.indexOf(i); v.line([p[0], -4.8, p[2]], p, on >= 0 ? 'rgba(79,216,255,.5)' : 'rgba(141,182,242,.14)', 1.2, [4, 5]); v.ball(p, on >= 0 ? 0.24 : 0.13, on >= 0 ? C.cyan : C.royal, on >= 0); const off = v.narrow && on >= 0 ? [[-1.4, 0.2], [0.9, -0.5], [0.8, 1.2], [-0.6, -0.8], [1.2, 0.6], [-0.9, 0.7]][on] : [0, 0.42]; if (!v.narrow || on >= 0) v.text([p[0] + off[0], p[1] + off[1], p[2]], L.words[i], on >= 0 ? C.white : C.muted, on >= 0 ? 22 : 15, 'center', true, on >= 0 ? 100 : 0); });
-    v.path(idx.map(i => P[i]), 'rgba(255,200,87,.85)', 2.5);
-    v.hud(0.03, 0.95, 'amber path = reading order of the sentence');
-  } };
-
 function attn(layer, head, scale, mask) {
   const dk = 8;
   return L.S[layer][head].map((row, i) => softmax(row.map((s, j) => (mask && j > i) ? -1e9 : (scale ? s / Math.sqrt(dk) : s))));
@@ -95,17 +57,6 @@ function matrix(v, A, x0, y0, z0, cell, col, hmax, sel, labels) {
     v.box(x, y0, z, cell * 0.82, 0.05 + a * hmax, cell * 0.82, mix('#1B2A6B', col, 0.15 + a), sel < 0 || sel === i ? 1 : 0.28);
     if (labels && a >= 0.2 && (!labels.narrow || a >= 0.6 || sel === i)) v.text([x, y0 + a * hmax + 0.35, z], a.toFixed(2), C.white, 16); }
 }
-SCENES[4] = { title: 'Causal self-attention', sub: 'Attention weights: each row is a query token, each column a key it may read', cam: { yaw: -0.55, pitch: 0.72, zoom: 0.92, target: [0, 0.6, 0.3] },
-  controls: [choice('Block', 'layer', [[0, '1'], [1, '2']], 1), choice('Head', 'head', [[0, '1'], [1, '2'], [2, '3'], [3, '4']], 0), choice('Divide by sqrt(d_k)', 'scale', [[1, 'on'], [0, 'off']], 1), choice('Causal mask', 'mask', [[1, 'on'], [0, 'off']], 1), choice('Query row', 'row', [[-1, 'all']].concat(sent.map((s, i) => [i, s])), -1)],
-  draw(v, S) {
-    const A = attn(S.layer, S.head, S.scale, S.mask), c = 1.25, x0 = -c * 2.5, z0 = -c * 2.5;
-    v.floor(-0.05, 7, 1);
-    matrix(v, A, x0, 0, z0, c, HEADS[S.head], 3, S.row, { narrow: v.narrow });
-    sent.forEach((s, i) => { v.text([x0 - 1.1, 0.15, z0 + i * c], s, C.ice, 20, 'right'); v.text([x0 + i * c, 0.15, z0 + 5 * c + 1.15], s, C.sky, 19); });
-    v.hud(0.97, 0.9, 'rows: query   columns: key', C.muted, 20, 'right');
-    v.hud(0.03, 0.95, S.mask ? 'every entry above the diagonal is exactly zero' : 'mask off: what-if on the masked-trained weights, rows read the future', S.mask ? C.muted : C.coral);
-  } };
-
 SCENES[5] = { title: 'Multi-head attention', sub: 'Four heads of block 2 read the same sentence in parallel, then are concatenated and projected', cam: { yaw: -0.62, pitch: 0.42, zoom: 0.78, target: [0, -0.35, 0] },
   controls: [range('Separate the heads', 'gap', 0.6, 2.4, 0.05, 1.9, v => v.toFixed(2))],
   draw(v, S) {
@@ -123,61 +74,6 @@ SCENES[5] = { title: 'Multi-head attention', sub: 'Four heads of block 2 read th
     v.text([7.1, -1.5, 0], 'n x d', C.cyan, 19);
   } };
 
-const gelu = x => 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)));
-SCENES[6] = { title: 'Position-wise feed-forward network', sub: 'Each token on its own: widen 32 to 128, bend with GELU, narrow back to 32', cam: { yaw: -0.42, pitch: 0.3, zoom: 0.93, target: [0, 0.4, 0] },
-  controls: [range('Input value to GELU', 'x', -3, 3, 0.1, 1, v => v.toFixed(1)), choice('Token', 'tok', sent.map((s, i) => [i, s]), 3)],
-  draw(v, S) {
-    v.floor(-3, 8, 1);
-    const inp = L.input[S.tok], m = Math.max(...inp.map(Math.abs));
-    for (let k = 0; k < 32; k++) { v.box(-6.6, -1, -2 + k * 0.13, 0.4, 0.15 + Math.abs(inp[k]) / m * 1.3, 0.09, C.royal); v.box(6.6, -1, -2 + k * 0.13, 0.4, 0.8, 0.09, C.mint); }
-    for (let k = 0; k < 128; k++) { const col = k % 16; v.box(-2.9 + Math.floor(k / 16) * 0.22, -1, -2.4 + col * 0.32, 0.14, 0.8, 0.22, mix(C.royal, C.cyan, k / 128)); }
-    [[-6.2, -3.1], [-0.9, 0.3], [4.2, 6.2]].forEach(([a, b]) => v.line([a, -0.6, 0], [b, -0.6, 0], C.sky, 3));
-    v.text([-6.6, 1.5, 0], 'x  (32)', C.ice); v.text([-2.1, 0.6, 0], 'x W1 + b1  (128)', C.ice); v.text([6.6, 0.8, 0], 'W2, out (32)', C.ice);
-    const pts = []; for (let x = -3; x <= 3.001; x += 0.15) pts.push([2.3 + x * 0.55, -0.6 + gelu(x) * 0.8, 0]);
-    v.line([0.5, -0.6, 0], [4.1, -0.6, 0], C.line, 1.5); v.line([2.3, -1.4, 0], [2.3, 2.1, 0], C.line, 1.5); v.path(pts, C.amber, 4);
-    const q = [2.3 + S.x * 0.55, -0.6 + gelu(S.x) * 0.8, 0]; v.ball(q, 0.17, C.white, true);
-    v.text([2.3, 2.6, 0], 'GELU(' + S.x.toFixed(1) + ') = ' + gelu(S.x).toFixed(3), C.amber, 22);
-  } };
-
-SCENES[7] = { title: 'The Transformer block', sub: 'The residual stream of the sentence through two pre-norm blocks (vector length per token)', cam: { yaw: -0.58, pitch: 0.4, zoom: 0.9, target: [0, 0.7, 0] },
-  controls: [range('Stage shown', 'stage', 0, 2, 1, 2, v => ['input', 'after block 1', 'after block 2'][v])],
-  draw(v, S) {
-    v.floor(0, 8, 1);
-    const stages = [L.input, L.hidden[0], L.hidden[1]], norm = r => Math.hypot(...r), m = Math.max(...stages.flat().map(norm));
-    stages.forEach((st, s) => { const x = -6 + s * 6, on = s <= S.stage;
-      st.forEach((row, i) => { const z = -3 + i * 1.2; v.box(x, 0, z, 0.8, norm(row) / m * 3.4, 0.8, on ? [C.royal, C.cyan, C.mint][s] : '#1B2A6B', on ? 1 : 0.4);
-        if (s == 0) v.text([x - 1.0, 0.2, z], sent[i], C.ice, 19, 'right'); if (s < 2) v.line([x + 0.4, 0.3, z], [x + 5.6, 0.3, z], s < S.stage ? C.sky : C.line, 2); });
-      v.text([x, 4.3, 0], ['input', 'block 1', 'block 2'][s], on ? C.white : C.muted, 22); });
-    [-3, 3].forEach((x, b) => { v.box(x - 0.7, 0.9, 0, 0.7, 0.55, 7, C.royal, b < S.stage ? 0.75 : 0.2); v.box(x + 0.7, 0.9, 0, 0.7, 0.55, 7, C.amber, b < S.stage ? 0.75 : 0.2);
-      v.text([x - 0.8, 2.1, -3.4], 'LN+MHA', C.sky, 17); v.text([x + 0.9, 2.1, 3.4], 'LN+FFN', C.amber, 17); });
-    v.hud(0.03, 0.95, 'x + sublayer(LayerNorm(x)): the identity path never closes');
-  } };
-
-function topk(p, k) { return p.map((v, i) => [v, L.words[i]]).sort((a, b) => b[0] - a[0]).slice(0, k); }
-SCENES[8] = { title: 'Next-token prediction', sub: 'Softmax over the vocabulary at every position of the sentence: the six likeliest tokens', cam: { yaw: -0.38, pitch: 0.42, zoom: 0.9, target: [0, 1.4, 0] },
-  controls: [range('Read up to', 'pos', 0, 4, 1, 3, v => sent.slice(0, v + 1).join(' '))],
-  draw(v, S) {
-    v.floor(0, 8, 1);
-    for (let p = 0; p <= 4; p++) { const z = -3.6 + p * 1.8, on = p == S.pos;
-      topk(softmax(L.logits[p]), 6).forEach(([pr, w], k) => { const x = -4.2 + k * 2; v.box(x, 0, z, 0.95, 0.04 + pr * 4, 0.7, on ? mix(C.royal, C.cyan, pr * 1.6) : '#233A85', on ? 1 : 0.55);
-        if (on) { v.text([x, pr * 4 + 0.75, z], w, C.white, 20); v.text([x, pr * 4 + 0.35, z], pr.toFixed(3), C.cyan, 17); } });
-      v.text([-6, 0.2, z], 'after ' + sent[p], on ? C.cyan : C.muted, 18, 'right'); }
-  } };
-
-SCENES[9] = { title: 'Loss and backpropagation', sub: 'The measured cross-entropy over 900 updates, and the gradient travelling back through the model', cam: { yaw: 0, pitch: 0.3, zoom: 0.93, target: [0, 0.6, 0] }, anim: true,
-  controls: [range('Training step', 'step', 0, 899, 1, 120, v => v)],
-  draw(v, S, t) {
-    v.floor(-3, 8, 1);
-    const lx = i => -7 + i / 899 * 14, ly = l => -3 + Math.log10(l / 0.45) / Math.log10(4.6 / 0.45) * 3.6;
-    const pts = L.loss.map((l, i) => [lx(i), ly(l), 2.6]); v.path(pts.filter((_, i) => i % 6 == 0 || i == 899), C.cyan, 3.5);
-    v.line([-7, ly(L.floor), 2.6], [7, ly(L.floor), 2.6], C.mint, 2, [8, 6]); v.text([0, ly(L.floor) - 0.4, 2.6], 'entropy floor ' + L.floor.toFixed(3), C.mint, 17);
-    v.ball(pts[S.step], 0.18, C.white, true); v.text([lx(S.step), ly(L.loss[S.step]) + 0.6, 2.6], 'loss ' + L.loss[S.step].toFixed(3), C.white, 21);
-    const names = ['embeddings', 'block 1', 'block 2', 'logits', 'loss'];
-    names.forEach((s, i) => { const x = -6 + i * 3; v.box(x, 0.9, -1.5, 1.6, 1.3, 1.6, i == 4 ? C.coral : C.royal, 0.9); v.text([x, 2.75, -1.5], s, C.ice, 19);
-      if (i < 4) { v.line([x + 0.8, 1.55, -1.5], [x + 2.2, 1.55, -1.5], C.line, 3); const g = Math.min(1, 0.25 + L.gnorm[S.step] / 2); for (let k = 0; k < 3; k++) { const u = ((t * 0.5 + k / 3) % 1); v.ball([x + 2.2 - u * 1.4, 1.55, -1.5 + 0.9], 0.06 + g * 0.09, C.amber, true); } } });
-    if (!v.narrow) v.hud(0.03, 0.93, 'amber = gradient, from the loss back to E'); v.hud(0.97, 0.9, 'gradient norm ' + L.gnorm[S.step].toFixed(3), C.amber, 20, 'right');
-  } };
-
 SCENES[10] = { title: 'Optimisation with AdamW', sub: 'A measured two-dimensional slice of the loss around the training path', cam: { yaw: 0.55, pitch: 0.62, zoom: 0.76, target: [0, -0.3, 0] },
   controls: [range('Checkpoint', 'k', 0, 7, 1, 7, v => 'step ' + L.surf.steps[v])],
   draw(v, S) {
@@ -192,39 +88,208 @@ SCENES[10] = { title: 'Optimisation with AdamW', sub: 'A measured two-dimensiona
     v.hud(0.03, 0.95, 'height = log loss on the slice (a projection, not the full space)');
   } };
 
+/* ---------- flat (2D) diagrams: logical canvas 1600 wide (720 on narrow screens) ---------- */
+function Pen(c) {
+  const p = {
+    t(s, x, y, col = C.ice, size = 24, align = 'center', font = 'JBM', w = 600) { c.font = `${w} ${size}px ${font},monospace`; c.textAlign = align; c.textBaseline = 'middle'; c.fillStyle = col; c.fillText(s, x, y); },
+    r(x, y, w, h, fill, stroke, rad = 6, lw = 1.5) { c.beginPath(); c.roundRect(x, y, Math.max(0, w), Math.max(0, h), Math.min(rad, Math.max(0, w) / 2, Math.max(0, h) / 2)); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.lineWidth = lw; c.stroke(); } },
+    l(pts, col, lw = 2, dash) { c.beginPath(); c.setLineDash(dash || []); pts.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); c.strokeStyle = col; c.lineWidth = lw; c.lineJoin = c.lineCap = 'round'; c.stroke(); c.setLineDash([]); },
+    dot(x, y, r, col, ring) { c.beginPath(); c.arc(x, y, r, 0, 7); c.fillStyle = col; c.fill(); if (ring) { c.strokeStyle = ring; c.lineWidth = 2.5; c.stroke(); } },
+    arrow(x1, y1, x2, y2, col, lw = 3) { const a = Math.atan2(y2 - y1, x2 - x1); p.l([[x1, y1], [x2, y2]], col, lw); c.beginPath(); c.moveTo(x2, y2); c.lineTo(x2 - 13 * Math.cos(a - 0.45), y2 - 13 * Math.sin(a - 0.45)); c.lineTo(x2 - 13 * Math.cos(a + 0.45), y2 - 13 * Math.sin(a + 0.45)); c.fillStyle = col; c.fill(); }
+  };
+  return p;
+}
+const diverge = (val, m) => mix('#10194A', val >= 0 ? C.cyan : C.coral, Math.abs(val) / m);
+const flat = (id, o) => { SCENES[id] = Object.assign({ flat: true, cam: {} }, o); };
+
+flat(1, { title: 'Tokens to vectors', sub: 'Six rows selected from the 29 x 32 embedding matrix E',
+  controls: [choice('Token', 'tok', sent.map((s, i) => [i, s]), 2)],
+  draw(p, S, B) {
+    const m = maxAbs(L.emb), tok = +S.tok, E_ = L.words.length;
+    const left = B.narrow ? null : { x: B.x, y: B.y + 36, w: 330, h: B.h - 80 };
+    const rx = B.narrow ? B.x + 130 : B.x + 620, rw = B.x + B.w - rx, ry = B.y + 46, rh = Math.min(B.h - 130, 540), ch = rh / n, cw = rw / 32;
+    if (left) { const h = left.h / E_, sel = sent.map(s => L.words.indexOf(s));
+      p.t('E  (29 words x 32)', left.x + left.w / 2 + 40, B.y + 12, C.sky, 24);
+      L.words.forEach((w, i) => { const on = sel.indexOf(i), y = left.y + i * h; p.r(left.x + 90, y + 1, left.w - 90, h - 2, on >= 0 ? (on === tok ? C.cyan : C.royal) : '#1B2A6B', null, 3);
+        if (on >= 0) { p.t(w, left.x + 80, y + h / 2, on === tok ? C.cyan : C.ice, 17, 'right'); p.l([[left.x + left.w, y + h / 2], [left.x + left.w + 50, y + h / 2], [rx - 130, ry + on * ch + ch / 2]], on === tok ? C.cyan : 'rgba(141,182,242,.35)', on === tok ? 3 : 1.5); } }); }
+    p.t(B.narrow ? '6 rows of E (row number at left)' : 'selected rows  (6 x 32)', rx + rw / 2, B.y + 12, C.sky, 24);
+    sent.forEach((s, i) => { const y = ry + i * ch, on = i === tok; p.t(B.narrow ? s + ' ' + L.words.indexOf(s) : s, rx - 14, y + ch / 2, on ? C.cyan : C.ice, B.narrow ? 19 : 22, 'right');
+      for (let c = 0; c < 32; c++) p.r(rx + c * cw + 1, y + 4, cw - 2, ch - 8, diverge(L.emb[i][c], m), null, 3);
+      if (on) p.r(rx - 2, y + 1, rw + 4, ch - 2, null, C.white, 6, 3); });
+    p.t('row "' + sent[tok] + '", first values: ' + L.emb[tok].slice(0, B.narrow ? 2 : 5).map(v => v.toFixed(3)).join(', ') + ' ...', rx + rw / 2, ry + rh + 32, C.ice, B.narrow ? 20 : 22);
+    p.t('cyan = positive component, coral = negative, brighter = larger', B.x + B.w / 2, B.y + B.h - 8, C.muted, B.narrow ? 18 : 20);
+  } });
+
+flat(2, { title: 'Positional information', sub: 'Each frequency pair of the sinusoidal code turns like a clock hand along the positions', anim: false,
+  controls: [range('Position', 'pos', 0, 63, 1, 12, v => v)],
+  draw(p, S, B) {
+    const pairs = [[0, C.cyan, 'dims 0,1'], [4, C.amber, 'dims 4,5'], [8, C.mint, 'dims 8,9'], [12, C.coral, 'dims 12,13']], rowH = (B.h - 70) / 4, dial = Math.min(rowH * 0.4, B.narrow ? 46 : 68);
+    const x0 = B.x + 10, x1 = B.x + B.w - dial * 2 - 50, X = q => x0 + q / 63 * (x1 - x0);
+    pairs.forEach(([d, col, name], k) => { const mid = B.y + 24 + rowH * k + rowH / 2, A = rowH * 0.34, f = Math.pow(10000, -d / 32);
+      p.t(name, x0, mid - rowH / 2 + 6, col, 20, 'left'); p.l([[x0, mid], [x1, mid]], C.line, 1.5);
+      const sn = [], cs = []; for (let q = 0; q <= 63.001; q += 0.25) { sn.push([X(q), mid - Math.sin(q * f) * A]); cs.push([X(q), mid - Math.cos(q * f) * A]); }
+      p.l(sn, col, 3.5); p.l(cs, shade(col, 1, 0.55), 2.5, [7, 7]);
+      p.dot(X(S.pos), mid - Math.sin(S.pos * f) * A, 8, col, C.white); p.dot(X(S.pos), mid - Math.cos(S.pos * f) * A, 6, shade(col, 0.6), C.white);
+      const cx = B.x + B.w - dial - 8, a = S.pos * f; p.dot(cx, mid, dial, 'rgba(11,22,64,.9)', C.line); p.arrow(cx, mid, cx + Math.cos(a) * dial * 0.86, mid - Math.sin(a) * dial * 0.86, col, 4); });
+    p.l([[X(S.pos), B.y + 24], [X(S.pos), B.y + B.h - 46]], 'rgba(244,248,255,.45)', 1.5, [6, 6]);
+    p.t('position ' + S.pos + ' of 63, d = 32', x0, B.y + B.h - 10, C.muted, 20, 'left');
+    p.t('solid = sine, dashed = cosine', x1, B.y + B.h - (B.narrow ? 36 : 10), C.muted, B.narrow ? 17 : 20, 'right');
+  } });
+
+flat(3, { title: 'Input representation', sub: 'The trained 29-word vocabulary projected on its first two principal components', controls: [],
+  draw(p, S, B) {
+    const xs = L.pca.map(q => q[0]), ys = L.pca.map(q => q[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+    const k = Math.min((B.w - 120) / (Math.max(...xs) - Math.min(...xs)), (B.h - 110) / (Math.max(...ys) - Math.min(...ys)));
+    const cx = B.x + B.w / 2 - mx * k, cy = B.y + (B.h - 40) / 2 + my * k;
+    const P = L.pca.map(q => [cx + q[0] * k, cy - q[1] * k]), idx = sent.map(s => L.words.indexOf(s));
+    p.l([[B.x + 10, cy], [B.x + B.w - 10, cy]], C.line, 1.5); p.l([[cx, B.y + 8], [cx, B.y + B.h - 48]], C.line, 1.5);
+    p.t('PC1', B.x + B.w - 10, cy - 16, C.muted, 18, 'right');
+    p.l(idx.map(i => P[i]), 'rgba(255,200,87,.85)', 3);
+    const used = [[cx - 70, B.y, 140, 30]], size = i => idx.includes(i) ? (B.narrow ? 24 : 25) : (B.narrow ? 17 : 18);
+    p.t('PC2', cx - 10, B.y + 14, C.muted, 18, 'right');
+    P.forEach((q, i) => p.dot(q[0], q[1], idx.includes(i) ? 11 : 6, idx.includes(i) ? C.cyan : C.royal));
+    const segs = idx.slice(1).map((j, k) => [P[idx[k]], P[j]]);
+    const hits = (b, i, avoidPath) => b[0] < B.x || b[0] + b[2] > B.x + B.w || b[1] < B.y || b[1] + b[3] > B.y + B.h - 34 ||
+      used.some(u => b[0] < u[0] + u[2] && u[0] < b[0] + b[2] && b[1] < u[1] + u[3] && u[1] < b[1] + b[3]) ||
+      P.some((q, j) => j !== i && q[0] > b[0] - 9 && q[0] < b[0] + b[2] + 9 && q[1] > b[1] - 9 && q[1] < b[1] + b[3] + 9) ||
+      (avoidPath && segs.some(([u, v]) => { for (let t = 0; t <= 1; t += 0.02) { const x = u[0] + (v[0] - u[0]) * t, y = u[1] + (v[1] - u[1]) * t; if (x > b[0] && x < b[0] + b[2] && y > b[1] && y < b[1] + b[3]) return true; } return false; }));
+    const order = idx.concat(L.words.map((w, i) => i).filter(i => !idx.includes(i)));
+    order.forEach(i => { const on = idx.includes(i), s = L.words[i], sz = size(i), w = s.length * sz * 0.62, h = sz * 1.1;
+      let found = null;
+      for (const avoidPath of [true, false]) { for (let r = 0; r <= 240 && !found; r += 8) for (const a of [-90, 90, 0, 180, -45, -135, 45, 135, -20, -160, 20, 160, -70, -110, 70, 110]) {
+        const c = Math.cos(a * Math.PI / 180), d = Math.sin(a * Math.PI / 180), x = P[i][0] + c * (r + w / 2 + 12), y = P[i][1] + d * (r + h / 2 + 10), b = [x - w / 2, y - h / 2, w, h];
+        if (!hits(b, i, avoidPath)) { found = [x, y, r, b]; break; } } if (found) break; }
+      if (!found) return; const [x, y, r, b] = found; used.push(b);
+      if (r > 10) p.l([P[i], [Math.max(b[0], Math.min(b[0] + b[2], P[i][0])), Math.max(b[1], Math.min(b[1] + b[3], P[i][1]))]], 'rgba(141,182,242,.55)', 1.2);
+      p.t(s, x, y, on ? C.white : C.muted, sz); });
+    if (window.XCDEBUG) window.XCDEBUG.labels = used.length - 1;
+    p.t('amber path = reading order; same scale on both axes', B.x + 10, B.y + B.h - 10, C.muted, 20, 'left');
+  } });
+
+function grid(p, A, x0, y0, cell, col, sel, mask, numbers) {
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const a = A[i][j], x = x0 + j * cell, y = y0 + i * cell, dim = sel >= 0 && sel !== i, masked = mask && j > i;
+    p.r(x + 3, y + 3, cell - 6, cell - 6, masked ? '#0A1238' : shade(mix('#16245E', col, a), 1, dim ? 0.3 : 1), masked ? C.line : null, 8);
+    if (masked) p.l([[x + 12, y + cell - 12], [x + cell - 12, y + 12]], C.line, 1.5);
+    else if (numbers) p.t(a.toFixed(2), x + cell / 2, y + cell / 2, a > 0.55 ? '#06102E' : C.white, Math.min(26, cell * 0.28)); }
+}
+flat(4, { title: 'Causal self-attention', sub: 'Attention weights: each row is a query token, each column a key it may read',
+  controls: [choice('Block', 'layer', [[0, '1'], [1, '2']], 1), choice('Head', 'head', [[0, '1'], [1, '2'], [2, '3'], [3, '4']], 0), choice('Divide by sqrt(d_k)', 'scale', [[1, 'on'], [0, 'off']], 1), choice('Causal mask', 'mask', [[1, 'on'], [0, 'off']], 1), choice('Query row', 'row', [[-1, 'all']].concat(sent.map((s, i) => [i, s])), -1)],
+  draw(p, S, B) {
+    const cell = Math.min((B.h - 105) / n, (B.w - 150) / n), x0 = B.x + (B.w - cell * n + 130) / 2, y0 = B.y + 56;
+    grid(p, attn(S.layer, S.head, S.scale, S.mask), x0, y0, cell, HEADS[S.head], +S.row, !!+S.mask, true);
+    p.t('keys (columns)', x0 + cell * n / 2, B.y + 8, C.sky, 22);
+    sent.forEach((s, i) => { p.t(s, x0 + i * cell + cell / 2, y0 - 18, C.sky, Math.min(B.narrow ? 19 : 22, cell * 0.19)); p.t(s, x0 - 12, y0 + i * cell + cell / 2, C.ice, 22, 'right'); });
+    if (!B.narrow) { p.t('queries (rows)', x0 - 190, y0 + cell * n / 2, C.ice, 22, 'right'); p.t('each row sums to 1', x0 + cell * n + 40, y0 + cell * n / 2, C.muted, 20, 'left'); }
+    p.t(+S.mask ? (B.narrow ? 'above the diagonal: exactly zero' : 'every entry above the diagonal is exactly zero') : (B.narrow ? 'mask off: rows read the future' : 'mask off: what-if on the masked-trained weights, rows read the future'), B.x + B.w / 2, B.y + B.h - 12, +S.mask ? C.muted : C.coral, B.narrow ? 19 : 22);
+  } });
+
+const gelu = x => 0.5 * x * (1 + Math.tanh(Math.sqrt(2 / Math.PI) * (x + 0.044715 * x ** 3)));
+flat(6, { title: 'Position-wise feed-forward network', sub: 'Each token on its own: widen 32 to 128, bend with GELU, narrow back to 32',
+  controls: [range('Input value to GELU', 'x', -3, 3, 0.1, 1, v => v.toFixed(1)), choice('Token', 'tok', sent.map((s, i) => [i, s]), 3)],
+  draw(p, S, B) {
+    const inp = L.input[+S.tok], m = Math.max(...inp.map(Math.abs)), nw = B.narrow;
+    const top = B.y + 40, hh = nw ? B.h * 0.46 : B.h - 90, U = B.w / 100;
+    const col = (x, w, fill, label) => { for (let k = 0; k < 32; k++) p.r(x, top + k * hh / 32 + 1, w, hh / 32 - 2, fill(k), null, 2); p.t(label, x + w / 2, top - 20, C.ice, 22); };
+    col(B.x + U * 2, U * (nw ? 10 : 5), k => diverge(inp[k], m), 'input (32)');
+    const gx = B.x + U * (nw ? 34 : 16), gw = U * (nw ? 32 : 16); for (let k = 0; k < 128; k++) p.r(gx + (k % 8) * gw / 8 + 1, top + Math.floor(k / 8) * hh / 16 + 1, gw / 8 - 2, hh / 16 - 2, mix(C.royal, C.cyan, k / 128), null, 3);
+    p.t('x W1 + b1 (128)', gx + gw / 2, top - 20, C.ice, 22);
+    col(B.x + U * (nw ? 87 : 93), U * (nw ? 10 : 5), () => C.mint, 'out (32)');
+    const q = nw ? { x: B.x + U * 8, y: top + hh + 70, w: B.w - U * 16, h: B.h - hh - 140 } : { x: B.x + U * 42, y: top + 30, w: U * 40, h: hh - 30 };
+    const X = v => q.x + (v + 3) / 6 * q.w, Y = v => q.y + q.h - (v + 0.4) / 3.5 * q.h;
+    p.l([[q.x, Y(0)], [q.x + q.w, Y(0)]], C.line, 2); p.l([[X(0), q.y], [X(0), q.y + q.h]], C.line, 2);
+    const pts = []; for (let v = -3; v <= 3.001; v += 0.1) pts.push([X(v), Y(gelu(v))]); p.l(pts, C.amber, 5);
+    p.dot(X(+S.x), Y(gelu(+S.x)), 11, C.white, C.amber);
+    p.t('GELU(' + (+S.x).toFixed(1) + ') = ' + gelu(+S.x).toFixed(3), q.x + q.w / 2, q.y - 8, C.amber, 26);
+    if (nw) { p.arrow(B.x + U * 15, top + hh / 2, gx - U * 3, top + hh / 2, C.sky); p.arrow(gx + gw / 2, top + hh + 4, gx + gw / 2, q.y - 30, C.sky); p.arrow(q.x + q.w - 10, q.y + 10, B.x + U * 92, top + hh + 8, C.sky); }
+    else { p.arrow(B.x + U * 9, top + hh / 2, gx - U, top + hh / 2, C.sky); p.arrow(gx + gw + U, top + hh / 2, q.x - U, top + hh / 2, C.sky); p.arrow(q.x + q.w + U, top + hh / 2, B.x + U * 91, top + hh / 2, C.sky); }
+    p.t((nw ? 'block input of "' : 'column shows the block input of "') + sent[+S.tok] + (nw ? '"; the FFN reads LN(r)' : '"; inside a block the FFN reads LN(r) after attention'), B.x + B.w / 2, B.y + B.h - 10, C.muted, nw ? 18 : 22);
+  } });
+
+flat(7, { title: 'The Transformer block', sub: 'The residual stream of the sentence through two pre-norm blocks (vector length per token)',
+  controls: [range('Stage shown', 'stage', 0, 2, 1, 2, v => ['input', 'after block 1', 'after block 2'][v])],
+  draw(p, S, B) {
+    const stages = [L.input, L.hidden[0], L.hidden[1]], norm = r => Math.hypot(...r), m = Math.max(...stages.flat().map(norm)), cols = [C.royal, C.cyan, C.mint], nw = B.narrow;
+    const y = B.y + 92, names = ['input', 'block 1', 'block 2'], U = B.w / 100;
+    [0, 1].forEach(b => { const x = B.x + U * (4 + b * 48), w = U * 44, on = b < S.stage, a = on ? 1 : 0.3;
+      p.r(x, B.y + 44, w, 96, null, on ? C.sky : C.line, 14); p.t('block ' + (b + 1), x + w / 2, B.y + 26, on ? C.white : C.muted, 22);
+      p.l([[x - U * 3, y], [x + w + U * 2, y]], on ? C.ice : C.line, 4);
+      [['LN+MHA', C.royal], ['LN+FFN', C.amber]].forEach(([s, col], k) => { const bx = x + w * (0.08 + k * 0.48), bw = w * 0.34;
+        p.l([[bx - w * 0.03, y], [bx - w * 0.03, y - 28], [bx, y - 28]], on ? col : C.line, 2.5); p.r(bx, y - 44, bw, 32, shade(col, 1, a * 0.85), null, 8); p.t(s, bx + bw / 2, y - 28, on ? (k ? '#06102E' : C.white) : C.muted, nw ? 15 : 20);
+        p.arrow(bx + bw, y - 28, bx + bw + w * 0.045, y - 4, on ? col : C.line, 2.5); p.dot(bx + bw + w * 0.05, y, 14, '#0B1640', on ? C.ice : C.line); p.t('+', bx + bw + w * 0.05, y, C.ice, 22); }); });
+    const base = B.y + B.h - 62, hmax = base - (B.y + 205), gw = B.w / n;
+    sent.forEach((s, i) => { const x = B.x + i * gw, tags = []; p.t(s, x + gw / 2, base + 22, C.ice, nw ? 19 : 23);
+      stages.forEach((st, k) => { const v = norm(st[i]), h = v / m * hmax, bw = gw * 0.24, bx = x + gw * 0.12 + k * gw * 0.26, on = k <= S.stage;
+        p.r(bx, base - h, bw, h, on ? cols[k] : '#1B2A6B', null, 5); if (on && (!nw || k === +S.stage)) tags.push([v.toFixed(1), bx + bw / 2, base - h - 14]); }); tags.forEach(q => p.t(q[0], q[1], q[2], C.white, 18)); });
+    names.forEach((s, k) => { const x = B.x + B.w - (3 - k) * 150; p.r(x, B.y + 166, 18, 18, cols[k], null, 4); p.t(s, x + 26, B.y + 175, C.ice, 19, 'left'); });
+    p.t(nw ? 'x + sublayer(LN(x)): identity path stays open' : 'x + sublayer(LayerNorm(x)): the identity path never closes', B.x + B.w / 2, B.y + B.h - 8, C.muted, nw ? 18 : 22);
+  } });
+
+function topk(pr, k) { return pr.map((v, i) => [v, L.words[i]]).sort((a, b) => b[0] - a[0]).slice(0, k); }
+flat(8, { title: 'Next-token prediction', sub: 'Softmax over the vocabulary at every position of the sentence: the six likeliest tokens',
+  controls: [range('Read up to', 'pos', 0, 4, 1, 3, v => sent.slice(0, v + 1).join(' '))],
+  draw(p, S, B) {
+    const nw = B.narrow, cw = B.w / 5;
+    for (let q = 0; q <= 4; q++) { const x = B.x + q * cw, on = q === +S.pos, [pr, w] = topk(softmax(L.logits[q]), 1)[0];
+      p.r(x + 6, B.y, cw - 12, 108, on ? '#1B2A6B' : '#0B1640', on ? C.cyan : C.line, 14, on ? 3 : 1.5);
+      p.t('after ' + sent[q], x + cw / 2, B.y + 26, on ? C.cyan : C.muted, nw ? 14 : 21); p.t(w, x + cw / 2, B.y + 58, C.white, nw ? 20 : 28); p.t(pr.toFixed(3), x + cw / 2, B.y + 88, C.sky, nw ? 17 : 21); }
+    const lx = B.x + (nw ? 140 : 250), bw = B.w - (nw ? 260 : 430), y0 = B.y + 175, rh = (B.h - 185) / 6;
+    p.t('after "' + sent.slice(0, +S.pos + 1).join(' ') + '"', B.x + B.w / 2, B.y + 142, C.ice, nw ? 20 : 25);
+    topk(softmax(L.logits[+S.pos]), 6).forEach(([pr, w], k) => { const y = y0 + k * rh; p.t(w, lx - 16, y + rh / 2, C.white, 24, 'right'); p.r(lx, y + 7, bw, rh - 14, '#101C55', null, 8); p.r(lx, y + 7, Math.max(4, bw * pr), rh - 14, mix(C.royal, C.cyan, pr * 1.6), null, 8); p.t(pr.toFixed(3), lx + bw + 14, y + rh / 2, C.cyan, 22, 'left'); });
+  } });
+
+flat(9, { title: 'Loss and backpropagation', sub: 'The measured cross-entropy over 900 updates, and the gradient travelling back through the model', anim: true,
+  controls: [range('Training step', 'step', 0, 899, 1, 120, v => v)],
+  draw(p, S, B, t) {
+    const nw = B.narrow, ch = (B.h - 60) * 0.64, x0 = B.x + 70, x1 = B.x + B.w - 20;
+    const X = i => x0 + i / 899 * (x1 - x0), Y = l => B.y + 20 + (1 - Math.log10(l / 0.45) / Math.log10(4.6 / 0.45)) * ch;
+    [0.5, 1, 2, 4].forEach(v => { p.l([[x0, Y(v)], [x1, Y(v)]], 'rgba(74,108,240,.25)', 1.5); p.t(String(v), x0 - 12, Y(v), C.muted, 19, 'right'); });
+    p.t('loss (log scale)', x0, B.y + 2, C.muted, 18, 'left'); p.t('900 updates', x1, Y(0.45) + 16, C.muted, 18, 'right');
+    p.l([[x0, Y(L.floor)], [x1, Y(L.floor)]], C.mint, 2.5, [10, 8]); p.t('entropy floor ' + L.floor.toFixed(3), x1, Y(L.floor) + 22, C.mint, 20, 'right');
+    p.l(L.loss.map((l, i) => [X(i), Y(l)]).filter((_, i) => i % 3 === 0 || i === 899), C.cyan, 4);
+    p.dot(X(+S.step), Y(L.loss[S.step]), 10, C.white, C.cyan); p.t('loss ' + L.loss[S.step].toFixed(3), Math.min(x1 - 80, Math.max(x0 + 80, X(+S.step))), Y(L.loss[S.step]) - 30, C.white, 24);
+    const names = ['embeddings', 'block 1', 'block 2', 'logits', 'loss'], y = B.y + 20 + ch + 80, gap = B.w / 5, bw = gap * 0.72;
+    names.forEach((s, i) => { const x = B.x + i * gap + (gap - bw) / 2; p.r(x, y - 30, bw, 60, i === 4 ? C.coral : '#243A9A', C.sky, 12); p.t(s, x + bw / 2, y, C.white, nw ? 16 : 22);
+      if (i < 4) { p.arrow(x + gap - 6, y, x + bw + 6, y, C.amber, 2.5); const g = Math.min(1, 0.25 + L.gnorm[S.step] / 2), u = (t * 0.6) % 1; p.dot(x + gap - u * (gap - bw), y, 4 + g * 7, C.amber); } });
+    p.t(nw ? 'amber = gradient' : 'amber = gradient, from the loss back to E', B.x, B.y + B.h - 10, C.muted, 20, 'left'); p.t('gradient norm ' + L.gnorm[S.step].toFixed(3), B.x + B.w, B.y + B.h - 10, C.amber, 20, 'right');
+  } });
+
 function sampling(T, topp, pos) {
-  const p = softmax(L.logits[pos].map(z => z / T)), ord = p.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
+  const pr = softmax(L.logits[pos].map(z => z / T)), ord = pr.map((v, i) => [v, i]).sort((a, b) => b[0] - a[0]);
   let c = 0; const keep = [];
   for (const [v, i] of ord) { keep.push([v, i]); c += v; if (c >= topp) break; }
   return { top: ord.slice(0, 6), keep: new Set(keep.map(k => k[1])), mass: c };
 }
-SCENES[11] = { title: 'Generation: cache, temperature, top-p', sub: 'Keys and values are kept for past tokens; the next token is sampled from the filtered distribution', cam: { yaw: -0.45, pitch: 0.42, zoom: 0.9, target: [0, 0.8, 0] },
+flat(11, { title: 'Generation: cache, temperature, top-p', sub: 'Keys and values are kept for past tokens; the next token is sampled from the filtered distribution',
   controls: [range('Tokens in cache', 'len', 1, 5, 1, 4, v => v), range('Temperature', 'T', 0.2, 3, 0.05, 1, v => v.toFixed(2)), range('top-p', 'p', 0.5, 1, 0.01, 0.9, v => v.toFixed(2))],
-  draw(v, S) {
-    v.floor(0, 8, 1);
-    for (let i = 0; i < 6; i++) { const z = -3 + i * 1.1, on = i < S.len, last = i == S.len - 1;
-      for (let h = 0; h < 4; h++) { v.box(-6.6 + h * 0.55, 0, z, 0.42, on ? 0.9 : 0.08, 0.8, on ? HEADS[h] : '#1B2A6B', on ? (last ? 1 : 0.55) : 0.5); }
-      v.text([-7.3, 0.25, z], sent[i], on ? C.white : C.muted, 19, 'right'); }
-    v.text([-5.8, 2, -3], 'KV cache', C.ice, 22);
-    const s = sampling(S.T, S.p, S.len - 1);
-    s.top.forEach(([pr, i], k) => { const x = -1.6 + k * 1.6, on = s.keep.has(i); v.box(x, 0, 0, 0.95, 0.05 + pr * 4.6, 0.95, on ? C.cyan : '#5B2A48', on ? 1 : 0.6); v.text([x, pr * 4.6 + 0.8, 0], L.words[i], on ? C.white : C.muted, 20); v.text([x, pr * 4.6 + 0.4, 0], pr.toFixed(3), on ? C.cyan : C.coral, 16); });
-    v.hud(0.97, 0.9, 'kept: ' + s.keep.size + ' token(s), mass ' + s.mass.toFixed(3), C.cyan, 20, 'right');
-    v.hud(0.03, 0.95, 'positions processed per step: 1 with cache, ' + S.len + ' without');
-  } };
+  draw(p, S, B) {
+    const nw = B.narrow, cache = nw ? { x: B.x + 130, y: B.y + 40, w: B.w - 140, h: 240 } : { x: B.x + 130, y: B.y + 60, w: 420, h: B.h - 130 }, rh = cache.h / 6, cw = cache.w / 4;
+    p.t('KV cache: 1 of 2 blocks, 4 heads', cache.x + cache.w / 2, cache.y - 24, C.ice, 23);
+    for (let i = 0; i < 6; i++) { const on = i < +S.len, last = i === S.len - 1, y = cache.y + i * rh;
+      p.t(sent[i], cache.x - 14, y + rh / 2, on ? C.white : C.muted, 21, 'right');
+      for (let h = 0; h < 4; h++) { p.r(cache.x + h * cw + 4, y + 4, cw - 8, rh - 8, on ? shade(HEADS[h], 1, last ? 1 : 0.45) : '#101C55', on ? null : C.line, 7); if (on) p.t('K,V', cache.x + h * cw + cw / 2, y + rh / 2, last ? '#06102E' : C.white, 17); } }
+    const s = sampling(S.T, S.p, S.len - 1), ch = nw ? { x: B.x, y: cache.y + cache.h + 70, w: B.w, h: B.h - cache.h - 190 } : { x: B.x + 660, y: B.y + 70, w: B.w - 660, h: B.h - 190 }, gw = ch.w / 6, base = ch.y + ch.h;
+    p.t('kept: ' + s.keep.size + ' token(s), mass ' + s.mass.toFixed(3), ch.x + ch.w / 2, ch.y - 30, C.cyan, 23);
+    s.top.forEach(([pr, i], k) => { const x = ch.x + k * gw + gw * 0.16, w = gw * 0.68, h = Math.max(4, pr * (ch.h - 30)), on = s.keep.has(i); p.r(x, base - h, w, h, on ? C.cyan : '#5B2A48', null, 7); p.t(pr.toFixed(3), x + w / 2, base - h - 16, on ? C.cyan : C.coral, nw ? 18 : 21); p.t(L.words[i], x + w / 2, base + 24, on ? C.white : C.muted, nw ? 18 : 23); });
+    p.l([[ch.x, base], [ch.x + ch.w, base]], C.line, 2);
+    p.t('positions processed per step: 1 with cache, ' + S.len + ' without', B.x + B.w / 2, B.y + B.h - 10, C.muted, nw ? 19 : 22);
+  } });
 
-SCENES[12] = { title: 'From predictor to assistant', sub: 'Toy DPO: prefer "risk" over "options" after "the trader hedges", and watch where the mass goes', cam: { yaw: -0.4, pitch: 0.4, zoom: 0.9, target: [0, 1.3, 0] },
-  controls: [range('DPO step', 'step', 0, 60, 1, 20, v => v)],
-  draw(v, S) {
-    v.floor(0, 8, 1);
-    const h = L.dpo[S.step], base = L.dpo[0];
-    const want = ['risk', 'options', 'trades', 'the'];
-    let other = 1, other0 = 1;
-    want.forEach((w, k) => { const i = L.words.indexOf(w), p = h.p_next[i], p0 = base.p_next[i], x = -4.6 + k * 2.3; other -= p; other0 -= p0;
-      v.box(x, 0, -0.8, 1, 0.04 + p0 * 4, 0.9, '#3A4C8F', 0.6); v.box(x, 0, 0.6, 1, 0.04 + p * 4, 0.9, k == 0 ? C.mint : k == 1 ? C.coral : C.amber);
-      v.text([x, p * 4 + 0.5, 0.6], p.toFixed(3), C.white, 19); v.text([x, -0.5, 1.6], w, C.ice, 21); });
-    v.box(4.6, 0, -0.8, 1, 0.04 + other0 * 4, 0.9, '#3A4C8F', 0.6); v.box(4.6, 0, 0.6, 1, 0.04 + other * 4, 0.9, C.royal); v.text([4.6, Math.max(0, other) * 4 + 0.5, 0.6], Math.max(0, other).toFixed(3), C.white, 19); v.text([4.6, -0.5, 1.6], 'all else', C.ice, 21);
-    v.hud(0.03, 0.93, 'back row: before   front row: step ' + S.step); v.hud(0.97, 0.9, 'loss ' + h.loss.toFixed(3) + '   KL to reference ' + h.kl.toFixed(3), C.amber, 20, 'right');
-  } };
+flat(12, { title: 'From predictor to assistant', sub: 'Toy DPO: prefer "risk" over "options" after "the trader hedges", and watch where the mass goes',
+  controls: [range('DPO step', 'step', 0, 60, 1, 60, v => v)],
+  draw(p, S, B) {
+    const nw = B.narrow, h = L.dpo[S.step], base = L.dpo[0], want = ['risk', 'options', 'trades', 'the'];
+    const vals = want.map(w => { const i = L.words.indexOf(w); return [w, base.p_next[i], h.p_next[i]]; });
+    vals.push(['all else', Math.max(0, 1 - vals.reduce((a, v) => a + v[1], 0)), Math.max(0, 1 - vals.reduce((a, v) => a + v[2], 0))]);
+    const ch = nw ? { x: B.x, y: B.y + 60, w: B.w, h: B.h * 0.5 - 90 } : { x: B.x, y: B.y + 60, w: B.w * 0.6, h: B.h - 180 }, gw = ch.w / 5, bot = ch.y + ch.h, cols = [C.mint, C.coral, C.amber, C.amber, C.royal];
+    vals.forEach(([w, a, b], k) => { const x = ch.x + k * gw, bw = gw * 0.32; [[a, '#3A4C8F', 0.14], [b, cols[k], 0.52]].forEach(([v, col, o]) => { const hh = Math.max(3, v * (ch.h - 30)); p.r(x + gw * o, bot - hh, bw, hh, col, null, 6); }); p.t(a.toFixed(3), x + gw * 0.26, bot - Math.max(3, a * (ch.h - 30)) - 16, C.muted, nw ? 16 : 20); p.t(b.toFixed(3), x + gw * 0.74, bot - Math.max(3, b * (ch.h - 30)) - 16, C.white, nw ? 18 : 22); p.t(w, x + gw / 2, bot + 24, C.ice, nw ? 19 : 23); });
+    p.l([[ch.x, bot], [ch.x + ch.w, bot]], C.line, 2); p.t('left bar: before   right bar: step ' + S.step, ch.x + ch.w / 2, B.y + 16, C.muted, 21);
+    const q = nw ? { x: B.x + 50, y: bot + 100, w: B.w - 80, h: B.y + B.h - bot - 170 } : { x: B.x + B.w * 0.68, y: B.y + 60, w: B.w * 0.3, h: B.h - 180 };
+    const X = i => q.x + i / 60 * q.w, Y = v => q.y + q.h - v * q.h;
+    [0, 0.5, 1].forEach(v => { p.l([[q.x, Y(v)], [q.x + q.w, Y(v)]], C.line, 1.5); p.t(v.toFixed(1), q.x - 10, Y(v), C.muted, 18, 'right'); });
+    [['risk', C.mint], ['options', C.coral]].forEach(([w, col], k) => { const i = L.words.indexOf(w); p.l(L.dpo.map((d, s) => [X(s), Y(d.p_next[i])]), col, 4); p.dot(X(+S.step), Y(h.p_next[i]), 8, col, C.white); p.t(w, q.x + q.w * (0.25 + k * 0.5), q.y - 22, col, 21); });
+    p.t('DPO step 0 to 60', q.x + q.w / 2, q.y + q.h + 24, C.muted, 18);
+    p.t('loss ' + h.loss.toFixed(3) + '   KL to reference ' + h.kl.toFixed(3), B.x + B.w / 2, B.y + B.h - 10, C.amber, 22);
+  } });
 
 /* cover: twelve numbered platforms climbing a helix around a column of attention light */
 SCENES.cover = { title: 'cover', cam: { yaw: -0.62, pitch: 0.55, zoom: 0.72, target: [-5.2, 0.2, -2.6] }, controls: [],
@@ -247,6 +312,8 @@ function paint(canvas, id, S, t, cam, dpr) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   const g = ctx.createRadialGradient(W * 0.6, H * 0.3, 0, W * 0.5, H * 0.5, W * 0.75); g.addColorStop(0, '#13246A'); g.addColorStop(0.55, C.bg1); g.addColorStop(1, C.bg0);
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  if (SCENES[id].flat) { const narrow = W / (dpr || 1) < 600, LW = narrow ? 720 : 1600, k = W / LW, pad = cam.pad || [22, 22];
+    ctx.setTransform(k, 0, 0, k, 0, 0); SCENES[id].draw(Pen(ctx), S, { x: 30, y: pad[0], w: LW - 60, h: H / k - pad[0] - pad[1], narrow }, t); return; }
   const v = View(ctx, W, H, Object.assign({ dpr }, cam)); SCENES[id].draw(v, S, t); v.flush();
 }
 const defaults = id => Object.fromEntries(SCENES[id].controls.map(c => [c.key, c.val]));
