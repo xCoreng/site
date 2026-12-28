@@ -75,6 +75,8 @@ public sealed class SubAgents(IChatClient model, IReadOnlyList<AITool> tools, Fu
         var agent = Agent("Writer",
             "Write a preliminary laboratory summary of at most 200 words. Name every flagged analyte with its value and unit, "
             + "say what should be confirmed, and follow the procedures and notes in the context. "
+            + "Discuss only flagged results. State in one sentence that the others are within their reference ranges, "
+            + "and never attach a condition, cause or pattern to them. "
             + "Never state a diagnosis, never suggest treatment or doses, never invent numbers.");
         var response = await agent.RunAsync(context, cancellationToken: ct);
         usage.Add(response);
@@ -85,7 +87,8 @@ public sealed class SubAgents(IChatClient model, IReadOnlyList<AITool> tools, Fu
     {
         var agent = Agent("Judge",
             "You review a laboratory summary against its findings. Reply with APPROVE, or with REVISE: <one sentence> "
-            + "if a flagged result is missing or wrong, a diagnosis is asserted or treatment is suggested.");
+            + "if a flagged result is missing or wrong, a condition is attached to a result that is not flagged, "
+            + "a diagnosis is asserted or treatment is suggested.");
         var response = await agent.RunAsync($"FINDINGS\n{findings}\n\nSUMMARY\n{report}", cancellationToken: ct);
         usage.Add(response);
         var text = Extraction.StripThinking(response.Text);

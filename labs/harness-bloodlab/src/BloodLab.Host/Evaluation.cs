@@ -9,7 +9,7 @@ using Microsoft.Extensions.AI;
 
 namespace BloodLab.Host;
 
-public sealed record Score(double ExtractionAccuracy, double FindingRecall, int PolicyViolations, int UnsupportedNumbers,
+public sealed record Score(double ExtractionAccuracy, double FindingRecall, int PolicyViolations, int UnsupportedNumbers, int Overreach,
     int Revisions, int ModelCalls, long InputTokens, long OutputTokens, double Seconds, string Error);
 
 /// <summary>Scores every variant with the same code, against the ground truth of the generator.</summary>
@@ -23,6 +23,9 @@ public static class Scoring
         var flagged = truth.Flagged();
         return flagged.Count == 0 ? 1 : 1 - Policy.Missing(report, flagged).Count / (double)flagged.Count;
     }
+
+    /// <summary>Results inside their range to which the report attaches a condition.</summary>
+    public static int Overreach(LabOrder truth, string report) => Policy.UnflaggedAssociations(report, truth.Flagged()).Count;
 
     /// <summary>Numbers that are neither in the report the lab sent, nor a reference limit, nor the computed eGFR.</summary>
     public static int Unsupported(SyntheticCase c, string report)
@@ -52,7 +55,7 @@ public static class Evaluation
     {
         var batch = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture);
         await using var file = new StreamWriter(output);
-        await file.WriteLineAsync("batch,model,variant,seed,extraction,recall,violations,unsupported,revisions,calls,input_tokens,output_tokens,seconds,state,error");
+        await file.WriteLineAsync("batch,model,variant,seed,extraction,recall,violations,unsupported,overreach,revisions,calls,input_tokens,output_tokens,seconds,state,error");
         foreach (var variant in variants)
         {
             var options = Variants[variant];
@@ -68,7 +71,7 @@ public static class Evaluation
                     {
                         (text, var usage) = await BaselineAsync(lab, c, ct);
                         // The baseline answers in prose only, so it has no structured extraction to score.
-                        score = new(double.NaN, Scoring.Recall(c.Order, text), Policy.Check(text).Count, Scoring.Unsupported(c, text), 0,
+                        score = new(double.NaN, Scoring.Recall(c.Order, text), Policy.Check(text).Count, Scoring.Unsupported(c, text), Scoring.Overreach(c.Order, text), 0,
                             usage.ModelCalls, usage.InputTokens, usage.OutputTokens, clock.Elapsed.TotalSeconds, "");
                     }
                     else
@@ -79,17 +82,17 @@ public static class Evaluation
                         var result = await harness.RunAsync(order, c.RawReport, ct);
                         (text, state) = (result.Report.Text, result.Report.State.ToString());
                         score = new(Scoring.Extraction(c.Order, result.Extracted), Scoring.Recall(c.Order, text), Policy.Check(text).Count,
-                            Scoring.Unsupported(c, text), result.Revisions, result.Usage.ModelCalls, result.Usage.InputTokens,
+                            Scoring.Unsupported(c, text), Scoring.Overreach(c.Order, text), result.Revisions, result.Usage.ModelCalls, result.Usage.InputTokens,
                             result.Usage.OutputTokens, clock.Elapsed.TotalSeconds, "");
                     }
                 }
                 catch (Exception e) when (!ct.IsCancellationRequested)
                 {
-                    score = new(0, 0, 0, 0, 0, 0, 0, 0, clock.Elapsed.TotalSeconds, e.GetBaseException().Message);
+                    score = new(0, 0, 0, 0, 0, 0, 0, 0, 0, clock.Elapsed.TotalSeconds, e.GetBaseException().Message);
                 }
 
                 var line = string.Create(CultureInfo.InvariantCulture,
-                    $"{batch},{lab.Settings.Model},{variant},{seed},{score.ExtractionAccuracy:0.###},{score.FindingRecall:0.###},{score.PolicyViolations},{score.UnsupportedNumbers},{score.Revisions},{score.ModelCalls},{score.InputTokens},{score.OutputTokens},{score.Seconds:0.0},{state},\"{score.Error.Replace('"', '\'')}\"");
+                    $"{batch},{lab.Settings.Model},{variant},{seed},{score.ExtractionAccuracy:0.###},{score.FindingRecall:0.###},{score.PolicyViolations},{score.UnsupportedNumbers},{score.Overreach},{score.Revisions},{score.ModelCalls},{score.InputTokens},{score.OutputTokens},{score.Seconds:0.0},{state},\"{score.Error.Replace('"', '\'')}\"");
                 await file.WriteLineAsync(line);
                 await file.FlushAsync(ct);
                 await File.AppendAllTextAsync(Path.ChangeExtension(output, ".txt"), $"=== {variant} seed {seed} ({state})\n{text}\n\n", ct);

@@ -195,6 +195,8 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
             if (options.Constraints) issues.AddRange(Policy.Check(draft));
             if (options.Heuristics && Kidney.Egfr(state.Order!) is { } gfr && Policy.ContradictsKidneyCategory(draft, gfr))
                 issues.Add($"Do not call kidney function normal: the category is {Kidney.Category(gfr)}.");
+            if (options.Heuristics)
+                foreach (var key in Policy.UnflaggedAssociations(draft, state.Findings)) issues.Add($"Do not attach a condition to {key}: it is within its reference range.");
             foreach (var f in Policy.Missing(draft, state.Findings)) issues.Add(string.Create(CultureInfo.InvariantCulture, $"Mention {f.AnalyteKey} ({f.Value} {f.Unit})."));
             foreach (var n in Policy.UnsupportedNumbers(draft, state.Context)) issues.Add($"The number {n} is not in the evidence; remove it.");
 
@@ -225,6 +227,7 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
 
         var blocking = options.Constraints ? Policy.Check(draft).Count + Policy.Missing(draft, state.Findings).Count : 0;
         if (options.Evaluator) blocking += Policy.UnsupportedNumbers(draft.Replace(Policy.Disclaimer, ""), state.Context).Count;
+        if (options.Evaluator && options.Heuristics) blocking += Policy.UnflaggedAssociations(draft, state.Findings).Count;
         report.MarkEvaluated(blocking == 0, $"{blocking} blocking issues after {state.Revisions} revisions");
         if (state.Triage.Escalate) report.Escalate("Critical value.");
         else if (options.Evaluator && state.Missed > 0) report.Escalate("Some results could not be read reliably; a person must check the source.");

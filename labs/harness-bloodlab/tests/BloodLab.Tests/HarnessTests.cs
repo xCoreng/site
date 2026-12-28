@@ -27,6 +27,17 @@ public class HarnessTests
     }
 
     [Fact]
+    public void A_condition_attached_to_a_result_in_range_is_detected()
+    {
+        Finding[] findings = [new("potassium", 6.45, "mmol/L", Flag.CriticalHigh), new("tsh", 11.24, "mIU/L", Flag.High)];
+        const string report = "Potassium: 6.45 mmol/L. This may be associated with hyperkalaemia. TSH is high, which suggests a thyroid pattern. "
+            + "Ferritin: 206 ng/mL. This may be associated with iron overload. Haemoglobin A1c: 5.24%. This may be associated with diabetes. "
+            + "eGFR is 74.5. Good health suggests nothing here. Sodium is within its reference range and suggests nothing.";
+
+        Assert.Equal(["ferritin", "hba1c"], Policy.UnflaggedAssociations(report, findings));
+    }
+
+    [Fact]
     public async Task Rejection_is_recorded()
     {
         var result = await Build.Harness(ScriptedModel.WellBehaved(Iron), HarnessOptions.Full, new(), new FakeApproval(false)).RunAsync(Iron.Order, Iron.RawReport);

@@ -42,7 +42,8 @@ internal sealed class ReviewerHandler(IChatClient chat) : IAgentHandler
         var input = string.Join('\n', context.Message.Parts.Select(p => p.Text));
         var options = Model.Options();
         options.Instructions = "You review a laboratory summary against its findings. Reply with APPROVE, or with REVISE: <one sentence> "
-                               + "if a flagged result is missing or wrong, a diagnosis is asserted or treatment is suggested.";
+                               + "if a flagged result is missing or wrong, a condition is attached to a result that is not flagged, "
+                               + "a diagnosis is asserted or treatment is suggested.";
         var response = await chat.GetResponseAsync(input, options, cancellationToken);
         var responder = new MessageResponder(eventQueue, context.ContextId);
         await responder.ReplyAsync(Extraction.StripThinking(response.Text), cancellationToken: cancellationToken);
