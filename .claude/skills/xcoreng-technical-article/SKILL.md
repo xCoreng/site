@@ -16,7 +16,7 @@ Reusable toolkit: versioned in the site repository xCoreng/site at `.claude/skil
 - Language: everything published is in formal technical English (technology + financial markets register), with NO exceptions, even when the request or source material is in Portuguese: title, text, figures and cover, captions, page UI and metadata, PDF, code comments and strings, downloadable kit, URL slug, library card and every social post (LinkedIn, Instagram, reposts). If Portuguese is asked for, say that xCoreng articles are English only. Before publishing, search the page, PDF text, figures, kit and post texts for Portuguese (accented characters and common words such as não, para, uma); only proper names and official source titles with an English translation may remain. Talk to Alexandre in Portuguese. (Alexandre, 27 Dec 2026.)
 - Never infer pronouns for Alexandre; repeat the name instead.
 - Microsoft MVP period, if mentioned: 2019-2026 (seven consecutive years).
-- Publishing is automatic (Alexandre, 25 Dec 2026): once the final review passes, publish on the site and on LinkedIn without asking for approval (section 9.1).
+- Publishing is automatic (Alexandre, 25 Dec 2026): once the final review passes (including section 3.1), publish on the site and on LinkedIn without asking for approval (section 9.1).
 
 ## 0.1 Working method for EVERY request in this project (mandatory)
 These rules apply to every prompt Alexandre gives in this project, not only new articles.
@@ -30,9 +30,10 @@ These rules apply to every prompt Alexandre gives in this project, not only new 
 - Editorial Reviewer: senior editor; checks structure, clarity, formal register, consistency, citations, the no-dash rule and the house style; returns concrete change requests to the Writer.
 - Technology Architect Reviewer: checks technical accuracy, architecture, numbers, diagrams and code; returns recommendations and change requests to the Writer.
 - Financial Markets Reviewer: checks market microstructure, trading practice, regulation and economic reasoning; returns change requests to the Writer.
+- Domain Reviewer (mandatory when the subject reaches outside technology and finance: health and medicine, law, personal data, physical safety, science): a specialist persona in that field that checks every domain statement, threshold, rule and recommendation against current guidelines and regulation, including Brazil's. It runs the adversarial review of section 3.1. The Financial Markets Reviewer does not cover this role.
 - Research Agent: used whenever the request involves research. It asks the three reviewers what evidence they need, then brings deep, valid, up-to-date information with relevant references.
 
-Loop: Writer drafts, each reviewer returns APPROVED or a numbered list of required changes, Writer revises and resubmits. The Writer stops only when all three reviewers approve. Keep a short review log (round, reviewer, requests, resolution) in the plan doc or project files.
+Loop: Writer drafts, each reviewer returns APPROVED or a numbered list of required changes, Writer revises and resubmits. The Writer stops only when all reviewers approve (three, plus the Domain Reviewer when required). Keep a short review log (round, reviewer, requests, resolution) in the plan doc or project files.
 
 **Research standard.** Prefer primary and authoritative sources: regulators, exchanges, vendors, peer-reviewed papers, central banks and BIS, plus classic authors and books of financial markets and microstructure (for example Harris, O'Hara, Hasbrouck, Lehalle and Laruelle, Aldridge, Narang, Budish) and current market papers. Always take a global view: United States, Europe, United Kingdom, Asia, Oceania and the Americas including Brazil. Check dates and cite every claim.
 
@@ -51,6 +52,28 @@ Use the persona in `toolkit/agente-escritor.md` (senior author with 20+ years ac
 
 ## 3. Research
 Web-search to verify and enrich every technical and regulatory claim, following the research standard in 0.1. Keep notes with numbered sources [1]..[N] (title, publisher, date, URL). Target 20 to 30 sources. Flag and fix errors in the material Alexandre provides.
+
+## 3.1 Claims, evidence and safety gate (added 29 Dec 2026)
+Added after the "Harnessing a Local LLM in .NET" blood-test article was published with claims its code did not keep, and needed a correction and new code. Apply to every article with a lab, code or measurements, and in full to any high-stakes domain (health, money, law, safety). Reviewers reject the draft if any item fails.
+
+**Claims.**
+- The title and lead claim no more than the evidence shows. Do not use "proof", "guarantee", "safe" or "never" unless a test demonstrates it for all inputs; prefer "measurements", "checks for", "in this run".
+- List every sentence that states what the code does ("escalates", "rejects", "counts", "notifies") and check each against the code with a test or a probe. State the limit in the same sentence ("a critical value that the harness has read").
+- Say what each metric measures and what it does not. A check on text properties is not correctness. Ground truth from the same generator as the training or test data says nothing about real performance. State cases, seeds, models, machines and whether intervals were computed.
+- Article numbers and figures come from the commit that is published. If the code changes, rerun the evaluation and update them.
+
+**Domain rules.**
+- Every threshold, interval and rule in code or text has a cited source or is labelled a teaching value. Check instructions given to the model (skills, prompts) against the guideline too.
+- State the assumptions and missing context (in health: fasting, medicines, pregnancy, age, sample quality, earlier results).
+
+**Adversarial review (run the code, do not only read it).**
+- Unreadable or unusual input: `>`, `<`, flags, other unit spellings, decimal commas, missing and repeated lines.
+- Dangerous cases the rules may miss: extreme values, combinations, abnormal derived values with normal raw values.
+- Text filters: rewordings, hedged forms and Portuguese paraphrases.
+- Failure must be closed: what cannot be read or checked is escalated; escalation reaches a person; the approver sees the source, the flags and the open problems.
+- Every defect found is fixed with a test, or listed in a "Known gaps" section in the first publication, never only after it.
+
+**Field standards.** Compare with the field's evaluation and reporting work (for health AI, for example MedAgentBench, AgentClinic, HealthBench, TRIPOD-LLM, DECIDE-AI) and its regulation. Say plainly that AI reviewers are not licensed professionals and whether any human specialist validated the content.
 
 ## 4. Article structure (in this order)
 1. Title + subtitle ("X: Y" form).
@@ -111,7 +134,7 @@ Site navigation and article list (owned by the Site Navigation agent, spec in `.
 - After deploy, run the article URL through LinkedIn Post Inspector (https://www.linkedin.com/post-inspector/) and confirm the large card with the cover.
 
 ## 6.1 Final QA Reviewer (mandatory gate, Alexandre 18 Dec 2026)
-Before anything is published, a separate Final QA Reviewer agent checks the whole delivery against the approved plan and this skill, using the brief in `.claude/agents/final-qa-reviewer.md`: (A) plan scope and length, (B) cover and figures, including a visible title block on the cover and correct figure sources, (C) text facts, citations and the no-dash rule, (D) page, PDF and tags, (E) LinkedIn post text, (F) repo and PR. It returns VERDICT PASS or REDO with numbered findings. On REDO the Writer or builder fixes every finding and the QA runs again; publish only on PASS. If an article waits more than a few days before publishing, re-check time-sensitive facts (ownership, product names, release status) and run the QA again.
+Before anything is published, a separate Final QA Reviewer agent checks the whole delivery against the approved plan and this skill, using the brief in `.claude/agents/final-qa-reviewer.md`: (A) plan scope and length, (B) cover and figures, including a visible title block on the cover and correct figure sources, (C) text facts, citations and the no-dash rule, (D) page, PDF and tags, (E) LinkedIn post text, (F) repo and PR, (G) section 3.1: claims traced to tests, adversarial probes run, known gaps declared, Domain Reviewer approval when required. It returns VERDICT PASS or REDO with numbered findings. On REDO the Writer or builder fixes every finding and the QA runs again; publish only on PASS. If an article waits more than a few days before publishing, re-check time-sensitive facts (ownership, product names, release status) and run the QA again.
 
 ## 7. Deliver
 - Publish on the company site following `.copilot/ARTICLES.md` in xCoreng/site (path `/blog/articles/{GUID}/{slug}/`, blog listing card, og-cover, Pages deploy): work on a branch, open a PR, then merge and deploy without asking once the final review passes (section 9.1). Canonical URL: https://xcoreng.com/blog/articles/<uuid>/<slug>/.
