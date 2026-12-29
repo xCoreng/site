@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { injectSiteNav, isArticlePage } = require('./tools/site-nav');
-const { renderHome, injectContinue, normalizeTopics } = require('./tools/lab');
+const { renderHome, injectContinue, injectTags, normalizeTopics } = require('./tools/lab');
 
 const HTTP_PORT = 3000;
 const HTTPS_PORT = 3443;
@@ -70,7 +70,7 @@ const requestHandler = (req, res) => {
             res.writeHead(200, { 'Content-Type': contentType });
             // Preview local igual à produção: injeta a barra de navegação nos artigos.
             if (isArticlePage(filePath)) {
-                res.end(injectContinue(injectSiteNav(content.toString('utf8')), filePath), 'utf-8');
+                res.end(injectContinue(injectTags(injectSiteNav(content.toString('utf8')), filePath), filePath), 'utf-8');
                 return;
             }
             if (path.resolve(filePath) === path.resolve(__dirname, 'index.html')) {
