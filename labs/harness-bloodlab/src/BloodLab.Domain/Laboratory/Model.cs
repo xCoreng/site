@@ -31,7 +31,7 @@ public static class AnalyteCatalog
         A("mcv", "Mean corpuscular volume", "787-2", "fL", new(80, 100)),
         A("wbc", "White blood cells", "6690-2", "10*3/uL", new(4.0, 11.0, 2.0, 30.0)),
         A("platelets", "Platelets", "777-3", "10*3/uL", new(150, 450, 50, 1000)),
-        new("ferritin", "Ferritin", "2276-4", "ng/mL", new(15, 150), new(30, 400)),
+        new("ferritin", "Ferritin", "2276-4", "ng/mL", new(30, 150), new(30, 400)),
         A("glucose", "Fasting glucose", "1558-6", "mg/dL", new(70, 99, 50, 400)),
         A("hba1c", "Hemoglobin A1c", "4548-4", "%", new(4.0, 5.6)),
         new("creatinine", "Creatinine", "2160-0", "mg/dL", new(0.59, 1.04), new(0.74, 1.35)),

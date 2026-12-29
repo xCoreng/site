@@ -46,10 +46,13 @@ public static partial class Extraction
         }
     }
 
-    [GeneratedRegex(@"^[^:\n]+:\s*\d", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[^:\n]+:[^\n]*\d", RegexOptions.Multiline)]
     private static partial Regex ResultLine();
 
-    /// <summary>How many result lines the source has, counted without the model.</summary>
+    /// <summary>
+    /// How many result lines the source has, counted without the model. Censored (&gt;9.0) and flagged (H 6.5) values are
+    /// counted but never grounded as exact numbers, so they send the run to a person.
+    /// </summary>
     public static int ExpectedCount(string rawReport) => ResultLine().Count(rawReport);
 
     /// <summary>Grounding: a value is accepted only if a source line names that analyte and carries that number.</summary>
@@ -61,20 +64,54 @@ public static partial class Extraction
             var colon = line.IndexOf(':');
             if (colon < 0) return false;
             var name = line[..colon];
-            var first = line[(colon + 1)..].Trim().Split(' ')[0];
+            var parts = line[(colon + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            var first = parts.Length > 0 ? parts[0] : "";
+            // A unit other than the catalogue's (glucose in mmol/L) must not be read as if it were the same.
+            // Numeric reference ranges and flags may sit beside the unit: skip them. Whatever comes next must be the unit.
+            var unit = NumericRange().Replace(string.Join(' ', parts.Skip(1)), " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(Unwrap).FirstOrDefault(t => !IsFlag(t));
+            if (unit is not null && !SameUnit(unit, AnalyteCatalog.Get(r.Analyte).Unit)) return false;
             return Names(name, r.Analyte)
                    && double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                    && Math.Abs(value - r.Value) < 1e-9;
         }))];
     }
 
+    // A bracket with no letters is a reference range; one with letters may name the unit and is checked.
+    [GeneratedRegex(@"(?<=^|\s)[\(\[][\d\s.,<>=≤≥–-]*[\)\]](?=\s|$)")]
+    private static partial Regex NumericRange();
+
+    private static string Unwrap(string token) =>
+        token.Length > 2 && token[0] is '(' or '[' && token[^1] is ')' or ']' ? token[1..^1] : token;
+
+    private static bool IsFlag(string token) => token is "H" or "L" or "HH" or "LL" or "*";
+
+    /// <summary>Spellings of the same unit only. A unit that needs conversion is never accepted.</summary>
+    private static bool SameUnit(string got, string expected) => Spelling(got) == Spelling(expected);
+
+    private static string Spelling(string unit)
+    {
+        var u = unit.ToLowerInvariant().Replace('µ', 'u').Replace('μ', 'u').Replace("x10", "10").Replace("10^3", "10*3");
+        return u switch
+        {
+            "miu/l" or "uiu/ml" => "m[iu]/l",
+            "meq/l" => "mmol/l",
+            "iu/l" => "u/l",
+            "ug/l" => "ng/ml",
+            _ => u,
+        };
+    }
+
     private static bool Names(string label, string key)
     {
         var analyte = AnalyteCatalog.Get(key);
-        // "Hemoglobin A1c" must not count as "Hemoglobin".
-        if (key == "hemoglobin" && label.Contains("A1c", StringComparison.OrdinalIgnoreCase)) return false;
+        // Glycated haemoglobin and the red-cell indices (MCH, MCHC) are not haemoglobin.
+        if (key == "hemoglobin" && OtherHaemoglobin().IsMatch(label)) return false;
         return label.Contains(analyte.Name, StringComparison.OrdinalIgnoreCase) || Policy.Mentions(label + " ", key);
     }
+
+    [GeneratedRegex(@"A1c|glycat|glyco|corpuscular|\bMCHC?\b", RegexOptions.IgnoreCase)]
+    private static partial Regex OtherHaemoglobin();
 
     public static LabOrder ToOrder(IReadOnlyList<ExtractedResult> results, LabOrder source)
     {

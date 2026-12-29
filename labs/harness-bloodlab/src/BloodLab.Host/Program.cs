@@ -73,6 +73,7 @@ switch (command)
             return Results.Ok(new { r.RunId, State = r.Report.State.ToString(), Text = released ? r.Report.Text : null, r.Report.ApprovedBy });
         });
         app.MapGet("/approvals", () => approvals.List());
+        app.MapGet("/alerts", () => lab.Alerts.List());
         app.MapPost("/approvals/{orderId}", (string orderId, ApprovalDecision decision) =>
             approvals.Decide(orderId, decision) ? Results.Accepted() : Results.NotFound());
         await app.RunAsync("http://127.0.0.1:5100");

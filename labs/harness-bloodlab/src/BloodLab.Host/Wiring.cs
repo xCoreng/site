@@ -54,10 +54,29 @@ public sealed class ClickHouseSpanExporter(ClickHouseStore store) : BaseExporter
     }
 }
 
+/// <summary>Lab alert channel: the console and a list the API exposes. A real service would page a person.</summary>
+public sealed class AlertLog : IAlertSink
+{
+    private readonly ConcurrentQueue<Alert> _alerts = new();
+
+    public IEnumerable<Alert> List() => _alerts;
+
+    public Task RaiseAsync(Alert alert, CancellationToken ct)
+    {
+        _alerts.Enqueue(alert);
+        Console.Error.WriteLine($"ALERT order {alert.OrderId}: {alert.Reason}");
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class ConsoleApproval(string approver, bool auto) : IApprovalGate
 {
-    public Task<ApprovalDecision> DecideAsync(InterpretationReport report, CancellationToken ct)
+    public Task<ApprovalDecision> DecideAsync(InterpretationReport report, ApprovalEvidence evidence, CancellationToken ct)
     {
+        Console.WriteLine($"\n----- source report -----\n{evidence.Source}");
+        Console.WriteLine($"\n----- flagged by the harness -----\n{LabHarness.Describe(evidence.Findings)}");
+        foreach (var note in evidence.Notes) Console.WriteLine($"NOTE: {note}");
+        foreach (var problem in evidence.OpenProblems) Console.WriteLine($"OPEN PROBLEM: {problem}");
         Console.WriteLine($"\n----- preliminary report, order {report.OrderId} -----\n{report.Text}\n-----");
         if (auto) return Task.FromResult(new ApprovalDecision(true, "auto-approval (lab only)", ""));
         Console.Write("Release this report? [y/N] ");
@@ -69,16 +88,16 @@ public sealed class ConsoleApproval(string approver, bool auto) : IApprovalGate
 /// <summary>For the HTTP API: the run waits until a person posts a decision.</summary>
 public sealed class PendingApprovals : IApprovalGate
 {
-    private readonly ConcurrentDictionary<string, (InterpretationReport Report, TaskCompletionSource<ApprovalDecision> Decision)> _pending = new();
+    private readonly ConcurrentDictionary<string, (InterpretationReport Report, ApprovalEvidence Evidence, TaskCompletionSource<ApprovalDecision> Decision)> _pending = new();
 
-    public IEnumerable<object> List() => _pending.Values.Select(p => new { p.Report.OrderId, p.Report.Text });
+    public IEnumerable<object> List() => _pending.Values.Select(p => new { p.Report.OrderId, p.Report.Text, p.Evidence.Source, p.Evidence.Findings, p.Evidence.Notes, p.Evidence.OpenProblems });
 
     public bool Decide(string orderId, ApprovalDecision decision) => _pending.TryRemove(orderId, out var p) && p.Decision.TrySetResult(decision);
 
-    public async Task<ApprovalDecision> DecideAsync(InterpretationReport report, CancellationToken ct)
+    public async Task<ApprovalDecision> DecideAsync(InterpretationReport report, ApprovalEvidence evidence, CancellationToken ct)
     {
         var source = new TaskCompletionSource<ApprovalDecision>(TaskCreationOptions.RunContinuationsAsynchronously);
-        if (!_pending.TryAdd(report.OrderId, (report, source))) throw new InvalidOperationException("This order already waits for approval.");
+        if (!_pending.TryAdd(report.OrderId, (report, evidence, source))) throw new InvalidOperationException("This order already waits for approval.");
         try { return await source.Task.WaitAsync(ct); }
         finally { _pending.TryRemove(report.OrderId, out _); }
     }
@@ -95,6 +114,7 @@ public sealed class Lab : IAsyncDisposable
     public required PatternClassifier Classifier { get; init; }
     public required SkillLibrary Skills { get; init; }
     public McpClient? Mcp { get; init; }
+    public AlertLog Alerts { get; } = new();
     public TracerProvider? Tracing { get; init; }
     private readonly HttpClient _http = new() { Timeout = TimeSpan.FromMinutes(5) };
 
@@ -134,7 +154,7 @@ public sealed class Lab : IAsyncDisposable
     {
         IReviewerChannel? reviewer = Settings.ReviewerUrl is { } url && options.AgentReview ? new A2AReviewer(new Uri(url), _http) : null;
         var agents = new SubAgents(Chat, options.Sandbox ? Tools : [], () => Model.Options());
-        return new LabHarness(agents, new HarnessPorts(Graph, ClickHouse, Graph, approval, Classifier, reviewer), Skills, options);
+        return new LabHarness(agents, new HarnessPorts(Graph, ClickHouse, Graph, approval, Classifier, reviewer, Alerts), Skills, options);
     }
 
     public async ValueTask DisposeAsync()

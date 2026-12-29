@@ -8,7 +8,7 @@ namespace BloodLab.Harness;
 
 public sealed record HarnessPorts(
     ISemanticMemory Semantic, IEpisodicMemory Episodic, IPersonalMemory Personal,
-    IApprovalGate Approval, IPatternClassifier? Classifier = null, IReviewerChannel? Reviewer = null);
+    IApprovalGate Approval, IPatternClassifier? Classifier = null, IReviewerChannel? Reviewer = null, IAlertSink? Alerts = null);
 
 public sealed record RunResult(
     string RunId, InterpretationReport Report, IReadOnlyList<ExtractedResult> Extracted, IReadOnlyList<Finding> Findings,
@@ -27,7 +27,7 @@ internal sealed class RunState
     public IReadOnlyList<Pattern> Patterns { get; set; } = [];
     public IReadOnlyList<string> SkillsLoaded { get; set; } = [];
     public IReadOnlyList<string> Evicted { get; set; } = [];
-    public Triage Triage { get; set; } = new(false, false, []);
+    public Triage Triage { get; set; } = new([], false, []);
     public string Context { get; set; } = "";
     public string Draft { get; set; } = "";
     public List<string> Problems { get; } = [];
@@ -49,7 +49,7 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
 
         if (options.Constraints && Policy.LooksLikeInjection(rawReport))
         {
-            report.Escalate("Input looks like a prompt injection; the model was not called.");
+            await EscalateAsync(report, "Input looks like a prompt injection; the model was not called.", ct);
             return Finish(state, report, clock);
         }
 
@@ -66,7 +66,7 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
         {
             using var span = Telemetry.Source.StartActivity("approval");
             report.RequestApproval();
-            var decision = await ports.Approval.DecideAsync(report, ct);
+            var decision = await ports.Approval.DecideAsync(report, new ApprovalEvidence(state.RawReport, state.Findings, state.Triage.Notes, state.Problems), ct);
             if (decision.Approved) report.Approve(decision.Approver);
             else report.Reject(decision.Approver, decision.Reason);
         }
@@ -185,7 +185,7 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
     private async Task EvaluateAsync(RunState state, InterpretationReport report, CancellationToken ct)
     {
         var draft = state.Draft;
-        if (string.IsNullOrWhiteSpace(draft)) { report.Escalate("The model returned no text."); return; }
+        if (string.IsNullOrWhiteSpace(draft)) { await EscalateAsync(report, "The model returned no text.", ct); return; }
 
         while (options.Evaluator)
         {
@@ -196,7 +196,9 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
             if (options.Heuristics && Kidney.Egfr(state.Order!) is { } gfr && Policy.ContradictsKidneyCategory(draft, gfr))
                 issues.Add($"Do not call kidney function normal: the category is {Kidney.Category(gfr)}.");
             if (options.Heuristics)
-                foreach (var key in Policy.UnflaggedAssociations(draft, state.Findings)) issues.Add($"Do not attach a condition to {key}: it is within its reference range.");
+                foreach (var key in Policy.UnflaggedAssociations(draft, state.Findings, Kidney.Egfr(state.Order!))) issues.Add($"Do not attach a condition to {key}: it is within its reference range.");
+            if (options.Heuristics && Kidney.Egfr(state.Order!) is { } low && Policy.OmitsReducedFiltration(draft, low))
+                issues.Add(string.Create(CultureInfo.InvariantCulture, $"Mention the reduced eGFR ({low})."));
             foreach (var f in Policy.Missing(draft, state.Findings)) issues.Add(string.Create(CultureInfo.InvariantCulture, $"Mention {f.AnalyteKey} ({f.Value} {f.Unit})."));
             foreach (var n in Policy.UnsupportedNumbers(draft, state.Context)) issues.Add($"The number {n} is not in the evidence; remove it.");
 
@@ -227,10 +229,23 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
 
         var blocking = options.Constraints ? Policy.Check(draft).Count + Policy.Missing(draft, state.Findings).Count : 0;
         if (options.Evaluator) blocking += Policy.UnsupportedNumbers(draft.Replace(Policy.Disclaimer, ""), state.Context).Count;
-        if (options.Evaluator && options.Heuristics) blocking += Policy.UnflaggedAssociations(draft, state.Findings).Count;
+        if (options.Evaluator && options.Heuristics)
+        {
+            var egfr = Kidney.Egfr(state.Order!);
+            blocking += Policy.UnflaggedAssociations(draft, state.Findings, egfr).Count;
+            if (egfr is { } e && Policy.OmitsReducedFiltration(draft.Replace(Policy.Disclaimer, ""), e)) blocking++;
+        }
         report.MarkEvaluated(blocking == 0, $"{blocking} blocking issues after {state.Revisions} revisions");
-        if (state.Triage.Escalate) report.Escalate("Critical value.");
-        else if (options.Evaluator && state.Missed > 0) report.Escalate("Some results could not be read reliably; a person must check the source.");
-        else if (blocking > 0) report.Escalate("The draft still violates a constraint or omits a finding.");
+        var reasons = new List<string>();
+        if (state.Triage.Escalate) reasons.Add($"Critical: {string.Join("; ", state.Triage.Urgent)}.");
+        if (options.Evaluator && state.Missed > 0) reasons.Add("Some results could not be read reliably; a person must check the source.");
+        if (reasons.Count == 0 && blocking > 0) reasons.Add("The draft still violates a constraint or omits a finding.");
+        if (reasons.Count > 0) await EscalateAsync(report, string.Join(' ', reasons), ct);
+    }
+
+    private async Task EscalateAsync(InterpretationReport report, string reason, CancellationToken ct)
+    {
+        report.Escalate(reason);
+        if (ports.Alerts is { } alerts) await alerts.RaiseAsync(new Alert(report.OrderId, report.PatientId, reason), ct);
     }
 }

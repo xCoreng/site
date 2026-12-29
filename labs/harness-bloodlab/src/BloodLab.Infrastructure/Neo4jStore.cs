@@ -13,18 +13,20 @@ public sealed class Neo4jStore(IDriver driver) : ISemanticMemory, IPersonalMemor
         ("ferritin", "low", "depleted iron stores", "clinical history of blood loss and diet", "WHO ferritin guideline 2020"),
         ("mcv", "low", "microcytosis, common in iron deficiency and thalassaemia trait", "ferritin and haemoglobin electrophoresis", "haematology textbooks"),
         ("glucose", "high", "impaired glucose regulation", "a repeated fasting glucose or HbA1c", "ADA Standards of Care"),
-        ("hba1c", "high", "prediabetes or diabetes range", "a second test on another day", "ADA Standards of Care"),
+        ("hba1c", "high", "prediabetes or diabetes range", "a second abnormal test, which may come from the same sample, and clinical review", "ADA Standards of Care"),
         ("creatinine", "high", "reduced kidney filtration", "repeat creatinine, eGFR and urine albumin", "KDIGO 2024 CKD guideline"),
         ("tsh", "high", "an underactive thyroid pattern", "free T4", "ATA guidance"),
         ("wbc", "high", "infection or inflammation", "differential count and clinical examination", "haematology textbooks"),
         ("platelets", "high", "a reactive increase", "a repeat count after recovery", "haematology textbooks"),
-        ("potassium", "high", "hyperkalaemia, which can affect heart rhythm", "an urgent repeat sample and an ECG", "KDIGO potassium conference 2020"),
+        ("potassium", "high", "hyperkalaemia, which can affect heart rhythm", "an urgent repeat sample, without delaying clinical action; an ECG checks the heart, and a normal tracing does not exclude danger", "KDIGO potassium conference 2020"),
     ];
 
     public async Task SeedAsync(CancellationToken ct = default)
     {
         await Run("CREATE CONSTRAINT analyte_key IF NOT EXISTS FOR (a:Analyte) REQUIRE a.key IS UNIQUE", new { }, ct);
         await Run("CREATE CONSTRAINT patient_id IF NOT EXISTS FOR (p:Patient) REQUIRE p.id IS UNIQUE", new { }, ct);
+        // The wording of a fact can change between versions: replace old edges instead of adding beside them.
+        await Run("MATCH (:Condition)-[r:CONFIRMED_BY]->(:Test) DELETE r", new { }, ct);
         foreach (var k in Knowledge)
             await Run("""
                 MERGE (a:Analyte {key: $analyte}) SET a.loinc = $loinc

@@ -1,6 +1,6 @@
 ---
 name: iron-studies
-description: Procedure for a low haemoglobin with low ferritin
+description: Procedure for a low ferritin, with or without anaemia
 triggers: IronDeficiency
 ---
-Read haemoglobin, then MCV, then ferritin. Low ferritin with low MCV supports, but does not prove, an iron deficiency pattern. Recommend a clinician review possible blood loss.
+Read ferritin, then haemoglobin, then MCV. Low ferritin suggests an iron deficiency pattern even when haemoglobin is normal; inflammation can hide it. Recommend a clinician review possible blood loss.
