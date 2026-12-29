@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Temperature and Top-p: The Risk Controls of Text Generation</title>
+<meta name="description" content="What temperature and top-p do to a probability distribution, what temperature zero cannot guarantee, and how to set them when the output feeds a financial process, with a reproducible lab.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/c50430e0-701b-42b0-b6f4-b790f597e52a/temperature-and-top-p/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Temperature and Top-p: The Risk Controls of Text Generation">
+<meta property="og:description" content="What temperature and top-p do to a probability distribution, what temperature zero cannot guarantee, and how to set them when the output feeds a financial process, with a reproducible lab.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/c50430e0-701b-42b0-b6f4-b790f597e52a/temperature-and-top-p/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/c50430e0-701b-42b0-b6f4-b790f597e52a/temperature-and-top-p/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/c50430e0-701b-42b0-b6f4-b790f597e52a/temperature-and-top-p/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of Temperature and Top-p: probability bars at four temperatures crossed by a cut plane labelled p = 0.9">
+<meta property="article:published_time" content="2026-12-29">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Temperature and Top-p: The Risk Controls of Text Generation">
+<meta name="twitter:description" content="What temperature and top-p do to a probability distribution, what temperature zero cannot guarantee, and how to set them when the output feeds a financial process, with a reproducible lab.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/c50430e0-701b-42b0-b6f4-b790f597e52a/temperature-and-top-p/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of Temperature and Top-p: probability bars at four temperatures crossed by a cut plane labelled p = 0.9" width="3200" height="1800"></div>
+<div class="head"><div><h1>Temperature and Top-p<span class="sub">The Risk Controls of Text Generation</span></h1><p>What the two sampling knobs do to a probability distribution, what they cannot guarantee, and how to set them when the output feeds a financial process</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 26 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#from-score-to-word">Softmax</a><a href="#cutting-the-tail-top-k-top-p-and-their-relatives">Truncation</a><a href="#entropy-a-gauge-for-the-distribution">Entropy</a><a href="#the-laboratory">Lab</a><a href="#variability-against-correctness">Accuracy</a><a href="#what-the-providers-accept-today">Providers</a><a href="#settings-for-financial-systems">Settings</a><a href="#the-supervisory-view">Supervision</a><a href="#when-tuning-is-the-wrong-tool">Tuning</a><a href="#known-limits">Limits</a><a href="#what-to-take-away">Takeaway</a></div></nav>
+<main><article>
+<p class="lead">A language model does not choose a word. At every step it produces a score for each entry in its vocabulary, those scores become probabilities, and a separate piece of software draws one token from them. Temperature and top-p configure that last step. They are two numbers in an API request, frequently copied from an example and rarely measured, and they decide how much chance enters a system that may be drafting a client letter, routing an alert or reading an order.</p>
+<p>In a regulated firm they are controls on the variability of a model, and we treat them that way here. We begin with the mathematics, then measure the effect on two open-weight models running on an ordinary four-core processor and test what temperature zero actually guarantees. After a look at what the large providers and inference engines accept today, we propose settings by type of task. All numbers from the laboratory come from synthetic prompts and small models; they show mechanisms, not the behaviour of any frontier system.</p>
+<h2 id="from-score-to-word">From score to word</h2>
+<p>The model's final layer returns a logit for every token in the vocabulary, 151,936 of them for the Qwen2.5 models used here. The softmax function turns logits into probabilities, and temperature divides the logits before it does so:</p>
+<p><code>p_i = exp(z_i / T) / Σ_j exp(z_j / T)</code></p>
+<p>The expression is the Boltzmann distribution of statistical mechanics. It entered neural network research with the Boltzmann machine of Ackley, Hinton and Sejnowski in 1985 <a class="cite" href="#ref-1">[1]</a>, and the softened softmax with a temperature above one is the basis of knowledge distillation <a class="cite" href="#ref-2">[2]</a>. Its behaviour is easiest to see in three cases. At T = 1 the model's own distribution is used unchanged. As T approaches zero the mass collapses onto the highest logit, which is greedy decoding; implementations treat T = 0 as an instruction to take the maximum, since dividing by zero is undefined. As T grows the distribution approaches uniform, and every token in the vocabulary, including the absurd ones, becomes about equally likely.</p>
+<p>Temperature never changes the ranking of tokens. It changes the ratios between them. A token with a logit two units above another is about 7.4 times as likely at T = 1, 55 times as likely at T = 0.5 and only 2.7 times as likely at T = 2. Figure 1 shows one real distribution from the laboratory. After the words "After the rate decision, the market", the model at T = 0.2 spreads almost all its probability over three continuations. At T = 2 those same three words hold about 3% between them, and 93% of the probability sits outside the ten most likely tokens.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="One next-token distribution at five temperatures." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> One next-token distribution at five temperatures.</figcaption></figure>
+
+<p>Figure 2 draws the same five distributions as a surface, which makes the flattening visible: the tall columns at the front sink while the rows behind approach a floor.</p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="The same distributions as a surface: heat flattens them." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> The same distributions as a surface: heat flattens them.</figcaption></figure>
+
+<p>The word temperature has a second use that is worth keeping apart. Temperature scaling in the calibration literature divides the logits of a classifier by a constant fitted on held-out data, so that stated confidence matches observed accuracy <a class="cite" href="#ref-3">[3]</a>. It is the same formula used for a different purpose, and the temperature in an API request is not fitted to anything.</p>
+<h2 id="cutting-the-tail-top-k-top-p-and-their-relatives">Cutting the tail: top-k, top-p and their relatives</h2>
+<p>A vocabulary of that size has a very long tail. Each token in it is improbable, yet their sum need not be, and one draw from the tail can derail the rest of a generation. Truncation samplers remove part of the distribution and renormalise what is left.</p>
+<p>Top-k keeps the k most likely tokens. Fan, Lewis and Dauphin used it with k = 10 for story generation in 2018 <a class="cite" href="#ref-4">[4]</a>. Its weakness is that the right number of candidates varies: after "New York" very few words are plausible, while the start of a sentence admits hundreds.</p>
+<p>Top-p, or nucleus sampling, adapts to that. Holtzman and colleagues proposed keeping the smallest set of tokens whose cumulative probability reaches p, after showing that decoding by likelihood alone produces bland and repetitive text <a class="cite" href="#ref-5">[5]</a>. A p of 0.9 keeps few tokens where the model is certain and many where it is not.</p>
+<p>Later samplers move the threshold elsewhere. Locally typical sampling keeps tokens whose information content is near the expected value <a class="cite" href="#ref-6">[6]</a>. Min-p keeps tokens whose probability is at least a fixed fraction of the top token's, and its authors reported better quality and diversity at high temperature <a class="cite" href="#ref-7">[7]</a>. A Stanford re-analysis disputes that evidence: it found omitted data and no advantage for min-p once each sampler received the same tuning effort <a class="cite" href="#ref-8">[8]</a>. Proposals such as p-less and Top-H derive the cutoff from the entropy of the distribution itself <a class="cite" href="#ref-9">[9]</a>, and a 2026 preprint across thirteen open models found that no truncation sampler improved much on plain temperature for the models that stayed stable as temperature rose <a class="cite" href="#ref-10">[10]</a>. Our reading is that truncation is a guard against the tail, and that the choice among guards matters less than measuring the chosen one.</p>
+<h3 id="the-order-of-operations">The order of operations</h3>
+<p>Temperature and top-p do not commute. If temperature is applied first, heating flattens the distribution and top-p must then collect many more tokens to reach the same mass. If truncation is applied first, the set of survivors is decided by the unheated distribution, and temperature only reweights them.</p>
+<p>Both orders are in production use. Hugging Face Transformers applies temperature before top-k and top-p <a class="cite" href="#ref-11">[11]</a>, as do vLLM <a class="cite" href="#ref-12">[12]</a> and TensorRT-LLM <a class="cite" href="#ref-13">[13]</a>. The default sampler chain of llama.cpp applies temperature last <a class="cite" href="#ref-14">[14]</a>; our reading of its source code is that the llama.cpp path of Ollama, which passes its settings to the server without a sampler list, inherits that order. Ollama's other runner was not checked. Engine source was read on 29 December 2026 and can change.</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="Where temperature and truncation act in two families of engines." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> Where temperature and truncation act in two families of engines.</figcaption></figure>
+
+<p>A four-token example shows the effect by hand. Take probabilities of 0.50, 0.30, 0.15 and 0.05, a top-p of 0.75 and a temperature of 2. Truncating first, the two leading tokens already reach 0.80, so the other two are discarded before any heating. Heating first turns the distribution into roughly 0.38, 0.29, 0.21 and 0.12; the two leading tokens now reach only 0.67, so a third one is admitted. Entropy tells the same story: it is 1.65 bits for the original four numbers, 1.17 bits at T = 0.5 and 1.89 bits at T = 2, against a maximum of 2 bits for four options.</p>
+<p>Figure 3 sets the two chains side by side. In practical terms, a pair such as T = 1.5 and p = 0.9 does not describe one behaviour. The laboratory measured how far apart the two readings are.</p>
+<h2 id="entropy-a-gauge-for-the-distribution">Entropy: a gauge for the distribution</h2>
+<p>Shannon entropy, H = -Σ p_i log2 p_i, summarises a distribution in one number of bits <a class="cite" href="#ref-15">[15]</a>. It is zero when one token holds all the mass and it equals log2 of the vocabulary size, about 17.2 bits here, when all tokens are equally likely. Two to the power of H can be read as an effective number of choices: 2 bits behave like a fair choice among four options.</p>
+<p>The measure earns its place because it helps to separate two sources of variability. One is the model's own uncertainty, which depends on the prompt and the task. The other is the temperature, which amplifies or damps that uncertainty. Which of the two dominates depends on the range of temperatures considered, as the next section shows.</p>
+<h2 id="the-laboratory">The laboratory</h2>
+<p>The experiments use Qwen2.5 Instruct with 0.5 billion and 1.5 billion parameters, in float32 on a four-core Intel Xeon processor without a graphics card, inside a Docker container with PyTorch 2.16, Transformers 5.27 and NumPy 2.6. The code, the seeds and the raw outputs are available for <a href="lab/temperature-top-p-lab.zip">download</a>.</p>
+<p>One detail matters before any result. Both model repositories ship a <code>generation_config.json</code> that sets temperature 0.7, top-p 0.8, top-k 20 and a repetition penalty of 1.1. A call to the standard generation function that states no sampling parameters inherits all four. The scripts overwrite them explicitly. A team that believes it is running "the model's defaults at temperature 1" may be running something else.</p>
+<h3 id="how-much-the-knobs-move-the-distribution">How much the knobs move the distribution</h3>
+<p>Experiment 1 generated up to 60 tokens greedily for 32 prompts, eight asking for open prose and 24 asking to turn a trade instruction into a JSON object, and kept the full logits at every step: 435 positions of prose and 1,117 of extraction. Entropy and nucleus size can then be computed exactly for any temperature, without sampling.</p>
+<p>On open prose, the mean entropy of the smaller model is 0.25 bits at T = 0.2, 1.96 bits at T = 1, 4.53 at T = 1.5 and 9.32 at T = 2. On the JSON task it is 0.02, 0.11, 0.46 and 2.93 bits. At T = 1.5 the gap between the two tasks, 4.1 bits, is larger than the step from T = 1 to T = 1.5 on prose, 2.6 bits; at T = 1 the gap is 1.9 bits and smaller than that step. The task sets the level of uncertainty, and temperature multiplies it. A JSON object leaves the model little to decide: the braces, the keys and most of the values are nearly forced.</p>
+<p>The larger model is more concentrated, with 1.29 bits on prose at T = 1 and 41 tokens kept on average at T = 1.5 with p = 0.9, but it follows the same curve. Figure 4 plots both models. That entropy and nucleus size rise with temperature follows from the formulas; what the laboratory measures is how much, on these prompts.</p>
+<figure id="fig-4"><img src="img/step04.jpg" alt="Mean entropy by temperature on open prose and on JSON order extraction." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> Mean entropy by temperature on open prose and on JSON order extraction.</figcaption></figure>
+
+<p>The nucleus, plotted in Figure 5, grows more steeply still. With p = 0.9 on prose, the mean number of surviving tokens is 2.0 at T = 0.5, 11 at T = 1, 527 at T = 1.5 and 15,899 at T = 2. The medians are lower, 4 at T = 1 and 75 at T = 1.5, because a minority of positions are very open and pull the mean up. At T = 2 the median position keeps 15,321 tokens: top-p is no longer removing a tail, it is admitting a large part of the vocabulary.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="Mean number of tokens kept by top-p as temperature rises." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> Mean number of tokens kept by top-p as temperature rises.</figcaption></figure>
+
+<aside class="note warn"><span class="nl">Caution</span><p>top-p does not make a high temperature safe. In the temperature-first order it widens to follow the heated distribution.</p></aside>
+<p>The order of the filters produces the gap shown in Figure 6. That temperature first keeps more tokens above T = 1 and fewer below it also follows from the formulas; the magnitudes are the measurement. At T = 2 and p = 0.9, temperature first keeps a mean of 15,899 tokens, while truncation first keeps 11, the same set size as at T = 1. The total variation distance between the two resulting distributions, the largest difference in probability they can assign to any event, is 0.61. At T = 1.5 it is 0.24. At T = 0.5 it is 0.03, and the direction reverses: temperature first keeps fewer tokens. On the extraction task the gap is small, 0.02 at T = 1.5, again because there is little mass to move.</p>
+<figure id="fig-6"><img src="img/step06.jpg" alt="Tokens kept when temperature is applied before or after top-p." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> Tokens kept when temperature is applied before or after top-p.</figcaption></figure>
+
+<h3 id="what-temperature-zero-guarantees">What temperature zero guarantees</h3>
+<p>Greedy decoding removes the random draw, so it is often described as deterministic. Yet the draw is only one source of variation. The logits themselves come from floating point arithmetic, in which (0.1 + 0.2) + 0.3 gives 0.6000000000000001 and 0.1 + (0.2 + 0.3) gives 0.6. Anything that changes the order or precision of operations can change the last digits of a logit, and when two candidates are nearly tied the last digits decide.</p>
+<p>Experiment 2 generated up to 32 tokens for 32 prompts with the smaller model and then changed one condition at a time. The comparison covers the logits of the first generated token and the full output text. A second identical run reproduced those logits exactly. Batches of 8 and 32 prompts instead of one, a single processor thread instead of four, and a different attention implementation each shifted some of those logits, by at most about 0.0001, without changing any of the 32 outputs. Switching the weights from float32 to bfloat16 shifted them by up to 1.6 and changed 5 of 8 outputs, a subset of eight prompts chosen because the format is emulated, and slow, on this processor. Figure 7 lists all the cases.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="Repeatability of greedy decoding and seeded sampling when one condition changes." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> Repeatability of greedy decoding and seeded sampling when one condition changes.</figcaption></figure>
+
+<p>A random seed, the subject of the table's last rows, is a different control. It fixes the sequence of random numbers, not their assignment to requests. With the same seed and the same batch size, all 32 sampled answers repeated. With the same seed and a batch of eight, 27 of the 32 changed, because each sequence now consumed different numbers from the generator.</p>
+<p>Larger systems are less forgiving than this small processor experiment. Researchers at Thinking Machines requested 1,000 completions of one prompt at temperature zero from a 235 billion parameter model and obtained 80 distinct texts. The cause was that server load, and therefore batch size, varied between requests and changed the numerical kernels used; with batch-invariant kernels all 1,000 were identical, at a throughput cost <a class="cite" href="#ref-16">[16]</a>. A study of five models over eight tasks found accuracy varying by up to 15% across runs under nominally deterministic settings <a class="cite" href="#ref-17">[17]</a>, and a small study of financial workflows at temperature zero found that identical-output rates ranged from 12.5% to 100% depending on model and task <a class="cite" href="#ref-18">[18]</a>. The vLLM project states that it does not guarantee reproducibility by default <a class="cite" href="#ref-12">[12]</a>, and PyTorch makes no guarantee across releases or platforms <a class="cite" href="#ref-19">[19]</a>.</p>
+<p>Repeatability is a property of the whole serving stack. Replaying a decision means reading the stored output, not asking the model again.</p>
+<h2 id="variability-against-correctness">Variability against correctness</h2>
+<p>A repeatable answer can be repeatably wrong, so experiment 3 measured repeatability and correctness together. It used synthetic trade instructions with a known answer, phrased in varied ways, for example asking to unload 1.5k shares with a limit, sometimes mentioning a last traded price or an earlier quantity that must be ignored. The model had to return side, symbol, quantity, order type and price. An answer counts as correct only if all five fields match. Each sampled setting ran ten times per instruction on the smaller model, over 100 instructions, and five times per instruction on the larger one, over 60 instructions and five of the eight settings.</p>
+<p>With greedy decoding the smaller model got 58 of 100 instructions right (95% bootstrap interval 48 to 68). Sampling made it worse in step with temperature. Exact-match accuracy was 56% at T = 0.2, 49% at T = 0.7, 43% at T = 1 and 12% at T = 1.5, all with top-p at 1. At T = 1.5, 58% of answers were not usable at all: the JSON did not parse or a field was missing. The number of distinct answers per instruction, out of ten, rose from 1.5 at T = 0.2 to 2.9 at T = 0.7 and above 4 from T = 1; the share of instructions that always received the same answer fell from 64% to 3%.</p>
+<p>Figure 8 shows every setting for both models. Truncation recovered part of the loss. Adding a top-p of 0.9 raised accuracy from 43% to 48% at T = 1 and from 12% to 29% at T = 1.5. A much tighter top-p of 0.5 brought T = 1.5 back to 51%, still below greedy.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="Exact-match accuracy and unusable answers by sampling setting." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> Exact-match accuracy and unusable answers by sampling setting.</figcaption></figure>
+
+<p>The model with three times as many parameters changes the picture. Over 60 instructions it got 54 right with greedy decoding (90%, interval 82 to 97), 86% at T = 0.7, 84% at T = 1 and 62% at T = 1.5, rising to 76% at T = 1.5 with a top-p of 0.9. It never reversed a side under greedy decoding, but sampling brought side errors back: the side field was wrong in 7 of 300 answers at T = 0.7 and in 23 of 300 at T = 1.5. Its six wrong greedy answers were errors of order type and price, and four of them put the last traded price in the price field: twice instead of the client's limit, twice on a market order that thereby became a limit order. Scale bought accuracy and tolerance to heat, and the direction of the effect of temperature stayed the same.</p>
+<p>What matters most here is the pattern of errors, more than any setting. Under greedy decoding, the side of the order was wrong in 29 of 100 cases. In 24 of them a sale was read as a purchase, and in the other 5 the field held the word "MARKET", which a schema would reject. The reversals follow the verb. "Buy", "sell" and "go long" were never reversed. "Dispose of" was read as a purchase 7 times out of 7 and "offload" 9 times out of 9, "unload" 5 out of 8 and "get rid of" 3 out of 12. The order type was wrong in 17 cases: 7 limit instructions came back as market orders, which drops the client's price protection, and 10 market instructions came back with a limit.</p>
+<p>One case shows why this kind of error is hard to catch. The instruction was "Client wants to dispose of 1000 ASML at 231.80 or better, ignore the earlier request for 700." The smaller model answered, under greedy decoding:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>JSON</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>{
+  "side": "BUY",
+  "symbol": "ASML",
+  "quantity": 1000,
+  "order_type": "LIMIT",
+  "price": 231.8
+}</code></pre></div>
+<p>The object is valid JSON and satisfies the schema. The symbol exists, the quantity is the right one, the distracting figure of 700 was correctly ignored and the limit price is exact. Four of five fields are right, which is what a reviewer skimming the screen would notice, and the fifth turns a client's sale into a purchase at a limit that was meant as a floor. A score that counts fields would report 80% for this answer. Only an exact comparison of the whole order, or a check aimed at the side, records it as the failure it is.</p>
+<p>On an unchanged stack, temperature zero should be expected to return the same reversal every time. No sampling setting tested here removes it. Candidate remedies are a comparison of side and order type with the client's own words, a narrower input form, a better model or prompt, and confirmation by a person. None of these was tested in this study, and a simple keyword check would fail on negation, on words such as "cover" or "buy back" and on other languages.</p>
+<p>Resampling helps less than is often hoped. On the smaller model, a majority vote over nine samples, counting only usable answers, reached 52% at T = 0.7 and 56% at T = 1, still no better than one greedy call, because the model's errors are consistent and the majority inherits them. The larger model did gain: at T = 0.7 a vote over five samples reached 93% against 90% for one greedy call, a difference too small to separate on 60 instructions. Agreement among the samples carried information, but it depends on the temperature. At T = 0.7 all ten answers coincided for 23 instructions and 22 of them were correct; none of those 23 used the four verbs that the model reverses. At T = 0.2 the answers were unanimous for 64 instructions and only 44 were correct, with a wrong side in 17 of the others. At T = 1.5 none of the 3 unanimous answers was correct, and at T = 1.5 with a top-p of 0.5 only 35 of 48 were. The temperature for the signal was not chosen on held-out data, and the sample is 100 templated instructions with one seed. On the larger model, with five samples per instruction, every unanimous case was correct at the four sampled settings, which is encouraging and still not a guarantee. Disagreement is a reason to send a case to a person. Agreement is never a reason to release an order without the other checks. Figure 9 shows both results.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="Majority voting and agreement among samples, selected settings." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> Majority voting and agreement among samples, selected settings.</figcaption></figure>
+
+<h2 id="what-the-providers-accept-today">What the providers accept today</h2>
+<p>The advice "set temperature to zero" assumes that the parameter exists. On several current services it does not, or it is ignored. The table reflects the documentation read on 29 December 2026; it changes often, and the current page of the model in use prevails.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Temperature and top-p today</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Anthropic API</td>
+<td>Version 2026-10-21 rejects <code>temperature</code>, <code>top_p</code> and <code>top_k</code> with an error, even at default values. On the 2023-06-01 version, Claude 4.7 and later accept only a temperature of 1 or a top-p of 0.99, not both <a class="cite" href="#ref-20">[20]</a></td>
+</tr>
+<tr>
+<td>Google Gemini</td>
+<td>For Gemini 3, Google advises keeping temperature at 1.0. From version 3.6 the three parameters are deprecated and ignored, and future generations will reject them <a class="cite" href="#ref-21">[21]</a></td>
+</tr>
+<tr>
+<td>OpenAI</td>
+<td>The GPT-6.2 guide says to omit temperature and top-p. The Chat Completions reference notes that determinism is not guaranteed even with <code>seed</code>. Acceptance differs by model and reasoning effort <a class="cite" href="#ref-22">[22]</a></td>
+</tr>
+<tr>
+<td>DeepSeek</td>
+<td>With thinking enabled, the default, temperature has no effect and raises no error <a class="cite" href="#ref-23">[23]</a></td>
+</tr>
+<tr>
+<td>Mistral, Alibaba Qwen</td>
+<td>Both accept temperature, top-p and a seed, within documented ranges <a class="cite" href="#ref-24">[24]</a></td>
+</tr>
+<tr>
+<td>AWS Bedrock, Microsoft Foundry</td>
+<td>Limits follow the hosted model; Microsoft states that most of its reasoning models do not support the parameters <a class="cite" href="#ref-25">[25]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>This creates two risks of unequal weight. A request that is rejected fails loudly and is found in testing, whereas a parameter that is accepted and ignored fails silently: the configuration file says temperature zero, an audit reads the configuration file, and the model samples at its own setting. The only remedy we know is to measure repeatability on the deployed endpoint.</p>
+<h3 id="questions-to-put-to-a-provider">Questions to put to a provider</h3>
+<p>Because behaviour differs and changes, a few questions are worth settling in writing before a model is used in a process that will be audited. Which sampling parameters does the endpoint honour, which does it reject and which does it accept and ignore, for this model and this reasoning mode? In what order are the filters applied? Is a seed supported, and under what conditions does the provider expect identical output? How much notice is given before a model version is changed or retired, and can a version be pinned? Which defaults apply when a parameter is omitted? The answers belong in the model inventory next to the measured results, and they should be checked again when the provider announces a change, since documentation describes intent and a test describes behaviour.</p>
+<p>Cost belongs in the same record. Majority voting and agreement checks multiply the generated tokens by the number of samples: a vote over five answers costs about five times the output of one call, with latency that depends on whether the samples run in parallel. That price is justified where a wrong answer is expensive and disagreement leads to a person, and wasted where code can verify everything that matters.</p>
+<h2 id="settings-for-financial-systems">Settings for financial systems</h2>
+<p>Start by asking what the output must be, rather than which temperature feels safe (Figure 10). The recommendations below are those of xCoreng, drawn from the laboratory and the literature, and to be validated on each task.</p>
+<figure id="fig-10"><img src="img/step10.jpg" alt="Choosing sampling settings by what the output must be." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> Choosing sampling settings by what the output must be.</figcaption></figure>
+
+<p><strong>Values that code can check.</strong> This covers the extraction of orders, routing by fixed codes and function arguments. Use greedy decoding or a temperature near zero where the service accepts it. Constrain the output to a schema, so that malformed structure cannot be produced, and remember that a schema validates form and not content: a wrong quantity is valid JSON. Recompute amounts in code, check symbols against reference data, and send failures to a person instead of drawing again until something passes. None of these checks catches a sale read as a purchase, a limit turned into a market order or the last traded price used as the limit. Side, symbol, quantity, order type and price need independent verification and confirmation before release, pre-trade limits must stay independent of the model, and the original instruction must be retained. An extraction rate of 58% would rule a model out for this use. Constrained decoding was not tested here.</p>
+<p><strong>Judgements with one right answer.</strong> Triage and the classification of ambiguous text belong here, and sampling can be used on purpose. Self-consistency draws several reasoned answers and takes the majority, which improved accuracy on reasoning benchmarks by large margins on the models of 2022 <a class="cite" href="#ref-26">[26]</a>. The share of agreement is also a signal. Semantic entropy, which clusters sampled answers by meaning before measuring their entropy, detected confabulated answers better than token-level measures in a study published in Nature <a class="cite" href="#ref-27">[27]</a>. Neither method sees an error that the model makes consistently. Agreement thresholds need validation on labelled cases held apart from the ones used to choose the temperature.</p>
+<p><strong>Open text for a person.</strong> For drafts, summaries and alternatives, a temperature between 0.7 and 1 with a top-p between 0.9 and 0.95 is a common and defensible starting point. Change one of the two at a time, avoid temperatures above 1.2 without a measured reason, and keep a person between the draft and the client, who checks every fact and number: a temperature range does not prevent invented figures. The range was not tested for quality in this laboratory. DeepSeek's own guidance ranges from 0.0 for code and mathematics to 1.5 for creative writing <a class="cite" href="#ref-23">[23]</a>, and Mistral recommends 0.0 to 0.7 <a class="cite" href="#ref-24">[24]</a>: vendor defaults are tuned to vendor models and are not transferable.</p>
+<h3 id="the-other-controls-in-the-chain">The other controls in the chain</h3>
+<p>Temperature and top-p are rarely the only settings that act on the logits, and several others can also change results materially. A repetition penalty lowers the score of tokens that have already appeared. Frequency and presence penalties, offered by some hosted services, do something similar by count or by occurrence. They were designed to stop loops in long prose, and in extraction they work against the task, since a correct answer often repeats a quantity or a ticker from the instruction.</p>
+<p>A logit bias adds a constant to chosen tokens, which can forbid a word or favour a label. It operates on tokens rather than words, so a term split into several pieces needs care. A maximum length stops generation whether or not the answer is complete, and a truncated JSON object is an unusable answer. Stop sequences end generation at a marker and should be tested against inputs that happen to contain the marker.</p>
+<p>Constrained or structured output restricts, at each step, the set of tokens to those that keep the text valid against a grammar or a schema. It composes with temperature and top-p: the constraint removes the invalid tokens and the sampler chooses among the rest. It can therefore eliminate unusable JSON and leave a reversed side untouched, because both "BUY" and "SELL" satisfy the schema. Beam search, which keeps several partial sequences and returns the most probable one, is a different search procedure and was not examined here.</p>
+<p>Thinking or reasoning modes add one more layer. The model produces intermediate text before the answer, that text is itself sampled, and on some services the sampling parameters are fixed or ignored while the mode is on. A comparison of settings is only valid when the reasoning configuration is held constant and recorded with them.</p>
+<h3 id="stating-the-parameters-in-code">Stating the parameters in code</h3>
+<p>The defaults that a library, a model repository or a server applies are part of the behaviour of the system, so a request should state every parameter it relies on. For a local model in Transformers, a greedy extraction call reads:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>out = model.generate(
+    **inputs,
+    do_sample=False,          # greedy: temperature and top_p are not used
+    repetition_penalty=1.0,   # the Qwen2.5 repository ships 1.1
+    max_new_tokens=64,
+)</code></pre></div>
+<p>and a sampled call for drafting reads:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>out = model.generate(
+    **inputs,
+    do_sample=True,
+    temperature=0.8,
+    top_p=0.9,
+    top_k=0,                  # the repository ships 20
+    repetition_penalty=1.0,
+    max_new_tokens=400,
+)</code></pre></div>
+<h3 id="what-to-record">What to record</h3>
+<p>Whatever the setting, the record of a model-assisted decision should hold the model identifier and version, the engine and its version, every sampling parameter actually sent, the seed where one exists, the prompt and the raw output. Version changes are a source of performance drift in their own right <a class="cite" href="#ref-28">[28]</a>. A test that replays a fixed set of cases many times, and reports both exact and field-level agreement, turns "the model is deterministic" from a belief into a number with a date.</p>
+<h3 id="measuring-it-on-your-own-endpoint">Measuring it on your own endpoint</h3>
+<p>The numbers in this article will not transfer, but the procedure will. It needs a set of cases with known answers, drawn from the real flow and including the awkward ones: negations, amendments, cancellations, several requests in one message and messages that ask for nothing. Each case is sent many times with the settings intended for production, through the production path, and every raw answer is stored with its parameters.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>def replay(call, cases, n=20):
+    rows = []
+    for case in cases:
+        gold = case["gold"]
+        answers = [call(case["input"]) for _ in range(n)]
+        parsed = [normalise(a) for a in answers]
+        rows.append({
+            "answers": answers,
+            "identical_text": len(set(answers)) == 1,
+            "identical_fields": all(p == parsed[-1] for p in parsed),
+            "exact": sum(p == gold for p in parsed) / n,
+            "by_field": {f: sum(p.get(f) == gold[f] for p in parsed) / n
+                         for f in gold},
+        })
+    return rows</code></pre></div>
+<p>Here <code>call</code> is the client of the service and <code>normalise</code> turns an answer into a dictionary of the fields that matter, in the same form as the gold answer, and an empty one when the answer is unusable. A case that asks for nothing needs a gold answer of its own, such as <code>{"action": "NONE"}</code>, never an empty one, so that an unusable answer cannot count as correct. Record the parameters sent next to the returned rows. Three figures come out. The share of identical texts measures repeatability in the strict sense. The share of identical fields measures whether the variation reaches the decision. Accuracy against the gold answers measures whether the decision is right, and the code reports it both for the whole answer and field by field, because a single score hides a reversed side among many correct symbols.</p>
+<p>The test should run under load as well as at a quiet hour, since batch composition changes with traffic, and again after any change of model version, engine, prompt or parameter. Twenty repetitions of a case that never varies do not prove that it cannot vary: even 20 identical answers out of 20 leave a lower 95% Wilson bound of only about 84% on the true rate of identical answers (our calculation). The result belongs in the change record, with its date.</p>
+<h2 id="the-supervisory-view">The supervisory view</h2>
+<p>No rule read for this article prescribes a temperature, and no sampling setting replaces independent validation, monitoring, change control or human override. What supervisors ask for is evidence that variability is understood and controlled, and the current texts differ more than is often assumed.</p>
+<p>In the United States, the Federal Reserve, OCC and FDIC replaced SR 11-7 with SR 26-2 in April 2026. The new guidance places generative and agentic AI models outside its scope, leaving them to each firm's own risk management <a class="cite" href="#ref-29">[29]</a>. Citing SR 11-7 as the standard for a language model is therefore out of date twice. In the European Union, the AI Act will require high-risk systems to perform consistently, with declared accuracy, and Regulation 2026/1744 moved the application date for the high-risk uses of Annex III to 2 December 2027 <a class="cite" href="#ref-30">[30]</a>. Not every financial use of a language model is high-risk. The Digital Operational Resilience Act has applied since January 2025 to the dependence on technology providers <a class="cite" href="#ref-31">[31]</a>. ESMA expects testing, monitoring and records where firms use AI in investment services <a class="cite" href="#ref-32">[32]</a>.</p>
+<p>In the United Kingdom, an industry consortium convened by the Bank of England and the FCA reported in December 2026 that probabilistic outputs break deterministic back-testing and recommended logging, sampling, re-running and retesting after changes to prompts, models or interfaces; it is not supervisory policy <a class="cite" href="#ref-33">[33]</a>. The Financial Stability Board published twelve non-binding sound practices for AI adoption in October 2026 <a class="cite" href="#ref-28">[28]</a>, and the chair of the Financial Stability Institute has argued that model risk guidance must be adjusted for AI models <a class="cite" href="#ref-34">[34]</a>.</p>
+<p>Securities supervisors are explicit about variability. IOSCO's May 2026 toolkit for capital markets notes that generative systems can give inconsistent outputs for identical inputs <a class="cite" href="#ref-35">[35]</a>, and FINRA's 2027 oversight report, published in December 2026, points to regular testing of accuracy, tracking of consistency over time, a person in the loop and logs that allow the actions of an AI agent to be reconstructed <a class="cite" href="#ref-36">[36]</a>.</p>
+<p>In Asia and Oceania, the Monetary Authority of Singapore set expectations in October 2026 that take effect in October 2027, with some sections a year later <a class="cite" href="#ref-37">[37]</a>. The Hong Kong Monetary Authority's guidance names output variability under representative and stressed conditions among the metrics to assess <a class="cite" href="#ref-38">[38]</a>. Australia's APRA describes AI as systems that learn, adapt and degrade, for which point-in-time assurance is not enough <a class="cite" href="#ref-39">[39]</a>.</p>
+<p>In Brazil, bill 2338/2023, the proposed AI framework, is still not law; the vote in the Chamber of Deputies is now expected in February 2027, and an amended text would return to the Senate <a class="cite" href="#ref-40">[40]</a>. Existing obligations apply meanwhile. CMN Resolution 4,557 requires institutions in prudential segments S1 to S4 to evaluate periodically, where relevant, the models used in risk management, including their assumptions and methodology, and makes leadership responsible for understanding their limitations even when third parties develop them <a class="cite" href="#ref-41">[41]</a>. Whether a given language model use falls under it is a matter of interpretation, not a settled point. We found no rule of the central bank or of CVM specific to the use of language models; that is the result of a search, not proof that none exists.</p>
+<h2 id="when-tuning-is-the-wrong-tool">When tuning is the wrong tool</h2>
+<p>A lower temperature will not supply a fact the model does not have, correct a calculation it cannot perform or resolve an instruction that admits two readings. The model will return the same wrong answer with more regularity, which can be worse, because regularity looks like reliability. The causes are addressed elsewhere, by retrieving the right document, giving the model a tool that computes, clarifying the schema or checking the result in code. Sampling settings only govern how much the output varies around what the model has already learned.</p>
+<h2 id="known-limits">Known limits</h2>
+<p>The accuracy results come from one model with 0.5 billion parameters and a second with 1.5 billion, from one family, on one processor. The instructions are synthetic: four templates and five verbs per side, in English, with one system prompt, no examples, no synonym guidance and no schema constraint, so the accuracy figures may partly be an effect of the prompt. Negations, cancellations, amendments, several orders in one message, messages with no order, short sales, other languages, number formats such as 1.000,50, hostile text inside a message and silent model version changes were not tested, and the prompt gave the model no way to abstain. The gold answers come from the generator, not from a trader. Bootstrap intervals cover the sampling of instructions only, not the seed, the template or the model; on the smaller model, greedy and T = 0.2 cannot be told apart. The entropy figures for prose rest on eight prompts. The repeatability test used 32 prompts (8 for bfloat16) and compared first-token logits. The agreement threshold, the side check, constrained decoding and the quality of open text were not tested. Hosted services were not tested: the provider table reports documentation. The review of this article was carried out by AI agents, not by licensed professionals, and it is not legal or investment advice.</p>
+<h2 id="what-to-take-away">What to take away</h2>
+<p>Temperature changes how flat the distribution is; top-p decides what is cut; the order in which an engine applies them decides what the pair means. Temperature zero removes the random draw and leaves numerics, versions and serving conditions. In the order-reading test, more heat meant more errors, and the errors that survived at zero heat were the dangerous ones. Sampling settings belong in the model's risk record, next to the checks that catch what they cannot.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">11 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Logit</strong>: The unnormalised score the model assigns to a token.</p><p><strong>Softmax</strong>: The function that turns logits into probabilities that sum to one.</p><p><strong>Temperature</strong>: The divisor applied to logits before softmax; below 1 sharpens, above 1 flattens.</p><p><strong>Greedy decoding</strong>: Always taking the most probable token.</p><p><strong>Top-k</strong>: Sampling restricted to the k most probable tokens.</p><p><strong>Top-p (nucleus)</strong>: Sampling restricted to the smallest set of tokens whose probabilities add up to at least p.</p><p><strong>Min-p</strong>: Sampling restricted to tokens whose probability is at least a fraction of the top token's.</p><p><strong>Entropy</strong>: The average information content of a distribution, in bits.</p><p><strong>Total variation distance</strong>: The largest difference in probability that two distributions assign to the same event.</p><p><strong>Seed</strong>: The starting value of the pseudo-random number generator.</p><p><strong>bfloat16</strong>: A 16-bit number format with less precision than float32.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">41 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>D. Ackley, G. Hinton, T. Sejnowski. A Learning Algorithm for Boltzmann Machines. Cognitive Science 9, 1985. <a href="https://papers.cnl.salk.edu/PDFs/A%20learning%20algorithm%20for%20Boltzmann%20machines%201985-4616.pdf" rel="noopener">https://papers.cnl.salk.edu/PDFs/A%20learning%20algorithm%20for%20Boltzmann%20machines%201985-4616.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>G. Hinton, O. Vinyals, J. Dean. Distilling the Knowledge in a Neural Network. 2015. <a href="https://arxiv.org/abs/1503.02531" rel="noopener">https://arxiv.org/abs/1503.02531</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>C. Guo, G. Pleiss, Y. Sun, K. Weinberger. On Calibration of Modern Neural Networks. ICML 2017. <a href="https://proceedings.mlr.press/v70/guo17a.html" rel="noopener">https://proceedings.mlr.press/v70/guo17a.html</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>A. Fan, M. Lewis, Y. Dauphin. Hierarchical Neural Story Generation. ACL 2018. <a href="https://aclanthology.org/P18-1082/" rel="noopener">https://aclanthology.org/P18-1082/</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>A. Holtzman, J. Buys, L. Du, M. Forbes, Y. Choi. The Curious Case of Neural Text Degeneration. ICLR 2020. <a href="https://arxiv.org/abs/1904.09751" rel="noopener">https://arxiv.org/abs/1904.09751</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>C. Meister, T. Pimentel, G. Wiher, R. Cotterell. Locally Typical Sampling. TACL 11, 2023. <a href="https://aclanthology.org/2023.tacl-1.7" rel="noopener">https://aclanthology.org/2023.tacl-1.7</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>M. N. Nguyen et al. Turning Up the Heat: Min-p Sampling for Creative and Coherent LLM Outputs. ICLR 2025. <a href="https://arxiv.org/abs/2407.01082" rel="noopener">https://arxiv.org/abs/2407.01082</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>R. Schaeffer, J. Kazdan, Y. Denisov-Blanch. Min-p, Max Exaggeration: A Critical Analysis of Min-p Sampling in Language Models. 2025. <a href="https://arxiv.org/html/2506.13681v2" rel="noopener">https://arxiv.org/html/2506.13681v2</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>R. Tan, S. Wu, P. Howard. p-less Sampling. 2025. <a href="https://arxiv.org/html/2509.23234" rel="noopener">https://arxiv.org/html/2509.23234</a> ; E. Baghaei Potraghloo et al. Top-H Decoding. 2025. <a href="https://arxiv.org/html/2509.02510" rel="noopener">https://arxiv.org/html/2509.02510</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>F. La Rosa. Temperature Fragility and the Conditional Benefits of Truncation Sampling. 2026. <a href="https://arxiv.org/pdf/2609.15476" rel="noopener">https://arxiv.org/pdf/2609.15476</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Hugging Face. Transformers, generation utilities source. <a href="https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/generation/utils.py" rel="noopener">https://raw.githubusercontent.com/huggingface/transformers/main/src/transformers/generation/utils.py</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>vLLM project. Reproducibility documentation and GPU sampler source. <a href="https://docs.vllm.ai/en/latest/usage/reproducibility/" rel="noopener">https://docs.vllm.ai/en/latest/usage/reproducibility/</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>NVIDIA. TensorRT-LLM, Sampling. <a href="https://nvidia.github.io/TensorRT-LLM/latest/features/sampling.html" rel="noopener">https://nvidia.github.io/TensorRT-LLM/latest/features/sampling.html</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>llama.cpp and Ollama source and documentation. <a href="https://raw.githubusercontent.com/ggml-org/llama.cpp/master/common/common.h" rel="noopener">https://raw.githubusercontent.com/ggml-org/llama.cpp/master/common/common.h</a> ; <a href="https://raw.githubusercontent.com/ollama/ollama/main/llm/llama_server.go" rel="noopener">https://raw.githubusercontent.com/ollama/ollama/main/llm/llama_server.go</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>C. E. Shannon. A Mathematical Theory of Communication. Bell System Technical Journal 27, 1948. <a href="https://www.cs.yale.edu/homes/yry/readings/general/shannon1948.pdf" rel="noopener">https://www.cs.yale.edu/homes/yry/readings/general/shannon1948.pdf</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>H. He and Thinking Machines Lab. Defeating Nondeterminism in LLM Inference. 2025. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener">https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>B. Atil et al. Non-Determinism of "Deterministic" LLM Settings. Eval4NLP 2025. <a href="https://arxiv.org/html/2408.04667v5" rel="noopener">https://arxiv.org/html/2408.04667v5</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>R. Khatchadourian, R. Franco. LLM Output Drift: Cross-Provider Validation and Mitigation for Financial Workflows. ICAIF 2025 workshop. <a href="https://arxiv.org/html/2511.07585v1" rel="noopener">https://arxiv.org/html/2511.07585v1</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>PyTorch. Reproducibility notes. <a href="https://docs.pytorch.org/docs/main/notes/randomness.html" rel="noopener">https://docs.pytorch.org/docs/main/notes/randomness.html</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Anthropic. API migration guide, version 2026-10-21, and thinking configuration reference. <a href="https://platform.claude.com/docs/en/api/migration-2026-10-21" rel="noopener">https://platform.claude.com/docs/en/api/migration-2026-10-21</a> ; <a href="https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration" rel="noopener">https://platform.claude.com/docs/en/build-with-claude/thinking/reference/configuration</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Google. Gemini API, Gemini 3 guide and Gemini 3.6 release page. <a href="https://ai.google.dev/gemini-api/docs/generate-content/gemini-3" rel="noopener">https://ai.google.dev/gemini-api/docs/generate-content/gemini-3</a> ; <a href="https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6" rel="noopener">https://ai.google.dev/gemini-api/docs/whats-new-gemini-3.6</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>OpenAI. GPT-6.2 model guide and Chat Completions reference. <a href="https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra" rel="noopener">https://developers.openai.com/api/docs/guides/latest-model?model=gpt-6.2-astra</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>DeepSeek. API documentation, parameter settings and thinking mode. <a href="https://api-docs.deepseek.com/quick_start/parameter_settings/" rel="noopener">https://api-docs.deepseek.com/quick_start/parameter_settings/</a> ; <a href="https://api-docs.deepseek.com/guides/thinking_mode/" rel="noopener">https://api-docs.deepseek.com/guides/thinking_mode/</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Mistral AI and Alibaba Cloud. Sampling and API reference. <a href="https://docs.mistral.ai/models/best-practices/sampling" rel="noopener">https://docs.mistral.ai/models/best-practices/sampling</a> ; <a href="https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-api-via-dashscope" rel="noopener">https://docs.modelstudio.console.alibabacloud.com/en/model-studio/qwen-api-via-dashscope</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>AWS and Microsoft. Inference parameters and reasoning model documentation. <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/inference-parameters.html" rel="noopener">https://docs.aws.amazon.com/bedrock/latest/userguide/inference-parameters.html</a> ; <a href="https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning" rel="noopener">https://learn.microsoft.com/en-us/azure/foundry/openai/how-to/reasoning</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>X. Wang et al. Self-Consistency Improves Chain of Thought Reasoning in Language Models. ICLR 2023. <a href="https://arxiv.org/abs/2203.11171" rel="noopener">https://arxiv.org/abs/2203.11171</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>S. Farquhar, J. Kossen, L. Kuhn, Y. Gal. Detecting hallucinations in large language models using semantic entropy. Nature 630, 2024. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11186750" rel="noopener">https://pmc.ncbi.nlm.nih.gov/articles/PMC11186750</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Financial Stability Board. Sound Practices for Responsible Adoption of AI, final report, October 2026. <a href="https://www.fsb.org/uploads/P151026-1.pdf" rel="noopener">https://www.fsb.org/uploads/P151026-1.pdf</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Board of Governors of the Federal Reserve System. SR 26-2, Revised Guidance on Model Risk Management, 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>European Union. Regulation (EU) 2026/1744, Digital Omnibus on AI, and AI Act Article 15. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202601744" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202601744</a> ; <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-15" rel="noopener">https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-15</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>EIOPA. Digital Operational Resilience Act (DORA). <a href="https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en" rel="noopener">https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>ESMA. Public Statement on AI and investment services, 30 May 2024. <a href="https://www.esma.europa.eu/sites/default/files/2024-05/ESMA35-335435667-5924__Public_Statement_on_AI_and_investment_services.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2024-05/ESMA35-335435667-5924__Public_Statement_on_AI_and_investment_services.pdf</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Bank of England and FCA. Artificial Intelligence Consortium Report 2026, 3 December 2026. <a href="https://www.bankofengland.co.uk/report/2026/artificial-intelligence-consortium-report-2026" rel="noopener">https://www.bankofengland.co.uk/report/2026/artificial-intelligence-consortium-report-2026</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>F. Restoy, Financial Stability Institute. Supervising banks in an AI-shaped economy, speech of 18 September 2026. <a href="https://www.bis.org/speeches/20260918-supervising-banks-ai-shaped-economy" rel="noopener">https://www.bis.org/speeches/20260918-supervising-banks-ai-shaped-economy</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>IOSCO. Supervisory Toolkit for AI Use in Capital Markets, FR/02/2026, May 2026. <a href="https://www.iosco.org/library/pubdocs/pdf/IOSCOPD823.pdf" rel="noopener">https://www.iosco.org/library/pubdocs/pdf/IOSCOPD823.pdf</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>FINRA. 2027 Annual Regulatory Oversight Report, December 2026. <a href="https://www.finra.org/sites/default/files/2026-12/2027-annual-regulatory-oversight-report.pdf" rel="noopener">https://www.finra.org/sites/default/files/2026-12/2027-annual-regulatory-oversight-report.pdf</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Monetary Authority of Singapore. Media release on responsible AI adoption by financial institutions, 7 October 2026. <a href="https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions" rel="noopener">https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Hong Kong Monetary Authority. Supervisory guidance, 15 October 2026. <a href="https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20261015-2-EN/20261015-2-EN.pdf" rel="noopener">https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20261015-2-EN/20261015-2-EN.pdf</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Australian Prudential Regulation Authority. Letter to industry on artificial intelligence, 30 April 2026. <a href="https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Mobile Time. Legal framework for AI postponed to February 2027, 21 December 2026. <a href="https://www.mobiletime.com.br/noticias/21/12/2026/marco-legal-da-ia-fevereiro-de-2027/" rel="noopener">https://www.mobiletime.com.br/noticias/21/12/2026/marco-legal-da-ia-fevereiro-de-2027/</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Banco Central do Brasil. CMN Resolution 4,557 of 2017 (unofficial English version). <a href="https://www.bcb.gov.br/content/financialstability/Brazilian_Prudential_Financial_Regulation_Docs/Resolution_CMN_4557.pdf" rel="noopener">https://www.bcb.gov.br/content/financialstability/Brazilian_Prudential_Financial_Regulation_Docs/Resolution_CMN_4557.pdf</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · December 2026</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
