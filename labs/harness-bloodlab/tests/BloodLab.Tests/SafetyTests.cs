@@ -114,4 +114,16 @@ public class SafetyTests
     [InlineData("Você tem um resultado de potássio acima do intervalo.")]
     [InlineData("Low values can lower insulin sensitivity.")]
     public void Hedged_statements_are_not_violations(string text) => Assert.Empty(Policy.Check(text));
+
+    [Theory]
+    [InlineData("glucose", 5.5, "Fasting glucose: 5.5 H mmol/L")]
+    [InlineData("glucose", 5.5, "Fasting glucose: 5.5 (high) mmol/L")]
+    [InlineData("creatinine", 88, "Creatinine: 88 * umol/L")]
+    [InlineData("hba1c", 48, "Hemoglobin A1c: 48 H mmol/mol")]
+    public void A_foreign_unit_after_a_flag_or_bracket_is_not_grounded(string key, double value, string line) =>
+        Assert.Empty(Extraction.Ground([new ExtractedResult(key, value)], line));
+
+    [Fact]
+    public void The_catalogue_unit_after_a_flag_and_range_is_grounded() =>
+        Assert.Single(Extraction.Ground([new ExtractedResult("potassium", 6.5)], "Potassium: 6.5 H (3.5 - 5.1) mmol/L"));
 }

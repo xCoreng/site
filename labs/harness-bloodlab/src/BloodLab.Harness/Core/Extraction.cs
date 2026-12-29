@@ -67,14 +67,21 @@ public static partial class Extraction
             var parts = line[(colon + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var first = parts.Length > 0 ? parts[0] : "";
             // A unit other than the catalogue's (glucose in mmol/L) must not be read as if it were the same.
-            if (parts.Length > 1 && !IsFlagOrRange(parts[1]) && !SameUnit(parts[1], AnalyteCatalog.Get(r.Analyte).Unit)) return false;
+            // Bracketed ranges and flags may sit between the number and the unit: skip them, then check the unit.
+            var unit = Bracketed().Replace(string.Join(' ', parts.Skip(1)), " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .FirstOrDefault(t => !IsFlag(t));
+            if (unit is not null && !SameUnit(unit, AnalyteCatalog.Get(r.Analyte).Unit)) return false;
             return Names(name, r.Analyte)
                    && double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                    && Math.Abs(value - r.Value) < 1e-9;
         }))];
     }
 
-    private static bool IsFlagOrRange(string token) => token.StartsWith('(') || token.StartsWith('[') || token is "H" or "L" or "HH" or "LL" or "*";
+    // Only a bracket that stands alone: the unit m[IU]/L keeps its own.
+    [GeneratedRegex(@"(?<=^|\s)(\([^)]*\)|\[[^\]]*\])(?=\s|$)")]
+    private static partial Regex Bracketed();
+
+    private static bool IsFlag(string token) => token is "H" or "L" or "HH" or "LL" or "*";
 
     /// <summary>Spellings of the same unit only. A unit that needs conversion is never accepted.</summary>
     private static bool SameUnit(string got, string expected) => Spelling(got) == Spelling(expected);
