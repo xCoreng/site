@@ -98,7 +98,7 @@ if (fs.existsSync('./blog')) {
     // Barra de navegação fixa (Home / Articles / título) em todas as páginas de artigo.
     // Fonte única: tools/site-nav.js (também usada pelo server.js no preview local).
     const { injectSiteNav, isArticlePage } = require('./tools/site-nav');
-    const { readLibrary, injectContinue, normalizeTopics } = require('./tools/lab');
+    const { readLibrary, injectContinue, injectTags, normalizeTopics } = require('./tools/lab');
     const listPage = path.join(distDir, 'blog', 'articles', 'index.html');
     fs.writeFileSync(listPage, normalizeTopics(fs.readFileSync(listPage, 'utf8')));
     const library = readLibrary();
@@ -109,7 +109,7 @@ if (fs.existsSync('./blog')) {
     let navCount = 0;
     walk(path.join(distDir, 'blog')).filter(isArticlePage).forEach((file) => {
         const html = fs.readFileSync(file, 'utf8');
-        const out = injectContinue(injectSiteNav(html), file, library);
+        const out = injectContinue(injectTags(injectSiteNav(html), file, library), file, library);
         if (out !== html) { fs.writeFileSync(file, out); navCount++; }
     });
     console.log(`${colors.green}✓${colors.reset} Navegação do site aplicada a ${navCount} artigo(s)`);
