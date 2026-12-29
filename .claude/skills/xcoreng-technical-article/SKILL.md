@@ -37,6 +37,13 @@ Loop: Writer drafts, each reviewer returns APPROVED or a numbered list of requir
 
 **Research standard.** Prefer primary and authoritative sources: regulators, exchanges, vendors, peer-reviewed papers, central banks and BIS, plus classic authors and books of financial markets and microstructure (for example Harris, O'Hara, Hasbrouck, Lehalle and Laruelle, Aldridge, Narang, Budish) and current market papers. Always take a global view: United States, Europe, United Kingdom, Asia, Oceania and the Americas including Brazil. Check dates and cite every claim.
 
+## 0.2 Scheduled articles need write access to the site repository (mandatory, Alexandre 29 Dec 2026)
+Every scheduled article task must have write access to `xCoreng/site`, the repository that publishes the site. Check it twice.
+
+- **When scheduling.** Give the task the access: save `xCoreng/site` to the project, or attach it with push access to the session the task fires into. Confirm it is real (`gh api repos/xCoreng/site --jq .permissions.push` returns `true`). Write the next rule into the task prompt, or into the brief the prompt reads. Do not report the article as scheduled until both are done. A task that would start a session without the repository is not acceptable: recreate it inside the project.
+- **When it fires, before anything else.** In the session or thread that writes the article, call `add_repo` for `xCoreng/site` with access `push`, even if a repository seems attached, and confirm push permission. A project setting reaches only sessions started after it was saved. If the article is handed to another thread, put this instruction in its task.
+- **If access fails**, tell Alexandre at once with the error, not at publishing time, and keep preparing the article meanwhile.
+
 ## 1. Plan first
 Write a deep plan as a Claude Doc (objective, audience layers, outline, figure list, sources to check, corrections to the source material, deliverables, agent review rounds). Share the link, then proceed.
 
