@@ -126,7 +126,7 @@ public static class Evaluation
 
     private sealed class AutoApproval : IApprovalGate
     {
-        public Task<ApprovalDecision> DecideAsync(InterpretationReport report, CancellationToken ct) =>
+        public Task<ApprovalDecision> DecideAsync(InterpretationReport report, ApprovalEvidence evidence, CancellationToken ct) =>
             Task.FromResult(new ApprovalDecision(true, "evaluation run", ""));
     }
 }

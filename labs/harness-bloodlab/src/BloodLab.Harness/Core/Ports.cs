@@ -47,8 +47,19 @@ public sealed record ReviewVerdict(bool Approved, string Comment);
 /// <summary>Human in the loop.</summary>
 public interface IApprovalGate
 {
-    Task<ApprovalDecision> DecideAsync(InterpretationReport report, CancellationToken ct);
+    Task<ApprovalDecision> DecideAsync(InterpretationReport report, ApprovalEvidence evidence, CancellationToken ct);
 }
+
+/// <summary>What the approver must see next to the draft.</summary>
+public sealed record ApprovalEvidence(string Source, IReadOnlyList<Finding> Findings, IReadOnlyList<string> OpenProblems);
+
+/// <summary>Tells a person that a run needs attention. Written by code, never by the model.</summary>
+public interface IAlertSink
+{
+    Task RaiseAsync(Alert alert, CancellationToken ct);
+}
+
+public sealed record Alert(string OrderId, string PatientId, string Reason);
 
 public sealed record ApprovalDecision(bool Approved, string Approver, string Reason);
 

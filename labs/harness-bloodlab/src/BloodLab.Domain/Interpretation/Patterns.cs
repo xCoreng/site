@@ -14,10 +14,10 @@ public static class PatternRules
         bool Above(string k) => order.ValueOf(k) is { } v && v > AnalyteCatalog.Get(k).RangeFor(sex).High;
 
         var found = new List<Pattern>();
-        if (Below("hemoglobin") && Below("ferritin")) found.Add(Pattern.IronDeficiency);
+        if (Below("ferritin")) found.Add(Pattern.IronDeficiency);
         // ADA diagnostic thresholds: HbA1c >= 6.5 % or fasting glucose >= 126 mg/dL (needs confirmation).
         if (order.ValueOf("hba1c") >= 6.5 || order.ValueOf("glucose") >= 126) found.Add(Pattern.Dysglycaemia);
-        if (Above("creatinine") && Kidney.Egfr(order) < 60) found.Add(Pattern.ReducedKidneyFunction);
+        if (Kidney.Egfr(order) < 60) found.Add(Pattern.ReducedKidneyFunction);
         if (Above("tsh")) found.Add(Pattern.ThyroidUnderactivity);
         if (Above("wbc")) found.Add(Pattern.InflammatoryResponse);
         return found;

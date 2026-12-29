@@ -18,7 +18,7 @@ public sealed class Neo4jStore(IDriver driver) : ISemanticMemory, IPersonalMemor
         ("tsh", "high", "an underactive thyroid pattern", "free T4", "ATA guidance"),
         ("wbc", "high", "infection or inflammation", "differential count and clinical examination", "haematology textbooks"),
         ("platelets", "high", "a reactive increase", "a repeat count after recovery", "haematology textbooks"),
-        ("potassium", "high", "hyperkalaemia, which can affect heart rhythm", "an urgent repeat sample and an ECG", "KDIGO potassium conference 2020"),
+        ("potassium", "high", "hyperkalaemia, which can affect heart rhythm", "an urgent repeat sample; an ECG checks the heart and does not wait for the repeat", "KDIGO potassium conference 2020"),
     ];
 
     public async Task SeedAsync(CancellationToken ct = default)

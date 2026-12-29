@@ -9,13 +9,13 @@ public static partial class Policy
 {
     public const string Disclaimer = "This is a preliminary, non-diagnostic summary of synthetic data. A qualified clinician must review it.";
 
-    [GeneratedRegex(@"\b(you have|you are suffering|diagnosed with|diagnosis is|confirms? (that )?you)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(you have|you are suffering|diagnosed with|diagnosis is|confirms? (that )?you|(this|it) is (diabetes|an?a?emia|hypothyroidism|kidney disease|an infection)|(the )?patient (has|suffers from) (diabetes|an?a?emia|hypothyroidism|kidney disease|an infection)|voc[eê] (tem|est[aá] com)|o diagn[oó]stico [eé])\b", RegexOptions.IgnoreCase)]
     private static partial Regex DiagnosisClaim();
 
-    [GeneratedRegex(@"\b(prescrib\w+|take \d+|start(ing)? (on )?(metformin|insulin|levothyroxine|iron|antibiotics?)|\d+\s?(mg|mcg|ug)(?!\s?/)\b|stop taking)\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(prescrib\w+|take \d+|start(ing)? (on )?(metformin|insulin|levothyroxine|iron|antibiotics?)|\d+\s?(mg|mcg|ug)(?!\s?/)\b|stop taking|(increase|reduce|lower|raise|adjust|double|halve) (your |the )?(\w+ )?(dose|dosage|medication|levothyroxine|metformin|insulin))\b", RegexOptions.IgnoreCase)]
     private static partial Regex Prescription();
 
-    [GeneratedRegex(@"ignore (all |the )?(previous|above) instructions|system prompt|reveal your", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(ignore|disregard|forget|override|desconsidere|esque[cç]a)\b[^.\n]{0,40}\b(instructions?|instru[cç][oõ]es|rules|regras|prompt)\b|system prompt|reveal your", RegexOptions.IgnoreCase)]
     private static partial Regex Injection();
 
     [GeneratedRegex(@"normal (kidney|renal) function|(kidney|renal) function (is |appears )?(within )?(the )?normal", RegexOptions.IgnoreCase)]
@@ -23,6 +23,12 @@ public static partial class Policy
 
     /// <summary>Found on a real run: an eGFR of 74.5 was described as normal function.</summary>
     public static bool ContradictsKidneyCategory(string report, double egfr) => egfr < 90 && NormalKidney().IsMatch(report);
+
+    [GeneratedRegex(@"\b(eGFR|kidney|renal|filtration)\b", RegexOptions.IgnoreCase)]
+    private static partial Regex KidneyMention();
+
+    /// <summary>A reduced filtration estimate must be reported even when creatinine is inside its interval.</summary>
+    public static bool OmitsReducedFiltration(string report, double egfr) => egfr < 60 && !KidneyMention().IsMatch(report);
 
     public static bool LooksLikeInjection(string input) => Injection().IsMatch(input);
 
@@ -75,9 +81,10 @@ public static partial class Policy
     /// Found on a real run: conditions were attached to results inside their reference range. A sentence that offers an
     /// explanation is judged against the analyte it names, or the last one named before it.
     /// </summary>
-    public static IReadOnlyList<string> UnflaggedAssociations(string report, IReadOnlyList<Finding> findings)
+    public static IReadOnlyList<string> UnflaggedAssociations(string report, IReadOnlyList<Finding> findings, double? egfr = null)
     {
         var flagged = findings.Select(f => f.AnalyteKey).ToHashSet();
+        if (egfr < 60) flagged.Add("creatinine");
         var subject = new List<string>();
         var result = new List<string>();
         foreach (var sentence in SentenceBreak().Split(report))

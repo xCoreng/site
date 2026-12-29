@@ -55,11 +55,23 @@ public sealed class FakeMemory : ISemanticMemory, IEpisodicMemory, IPersonalMemo
     public Task<PersonalProfile> GetAsync(string patientId, CancellationToken ct) => Task.FromResult(PersonalProfile.Default);
 }
 
+public sealed class FakeAlerts : IAlertSink
+{
+    public List<Alert> Raised { get; } = [];
+    public Task RaiseAsync(Alert alert, CancellationToken ct)
+    {
+        Raised.Add(alert);
+        return Task.CompletedTask;
+    }
+}
+
 public sealed class FakeApproval(bool approve) : IApprovalGate
 {
     public int Requests { get; private set; }
-    public Task<ApprovalDecision> DecideAsync(InterpretationReport report, CancellationToken ct)
+    public ApprovalEvidence? Evidence { get; private set; }
+    public Task<ApprovalDecision> DecideAsync(InterpretationReport report, ApprovalEvidence evidence, CancellationToken ct)
     {
+        Evidence = evidence;
         Requests++;
         return Task.FromResult(new ApprovalDecision(approve, "tester", approve ? "" : "not good enough"));
     }
@@ -81,7 +93,7 @@ public static class Build
     }
 
     public static LabHarness Harness(IChatClient model, HarnessOptions options, FakeMemory memory, IApprovalGate gate,
-        IPatternClassifier? classifier = null, IReviewerChannel? reviewer = null) =>
-        new(new SubAgents(model, [], () => Model.Options()), new HarnessPorts(memory, memory, memory, gate, classifier, reviewer),
+        IPatternClassifier? classifier = null, IReviewerChannel? reviewer = null, IAlertSink? alerts = null) =>
+        new(new SubAgents(model, [], () => Model.Options()), new HarnessPorts(memory, memory, memory, gate, classifier, reviewer, alerts),
             SkillLibrary.Load(SkillsDirectory()), options);
 }
