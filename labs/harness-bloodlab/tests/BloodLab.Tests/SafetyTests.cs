@@ -126,4 +126,21 @@ public class SafetyTests
     [Fact]
     public void The_catalogue_unit_after_a_flag_and_range_is_grounded() =>
         Assert.Single(Extraction.Ground([new ExtractedResult("potassium", 6.5)], "Potassium: 6.5 H (3.5 - 5.1) mmol/L"));
+
+    [Theory]
+    [InlineData("Potassium: (H) 6.5 mmol/L")]
+    [InlineData("Potassium: HIGH 6.5 mmol/L")]
+    [InlineData("Potassium: ! 6.5 mmol/L")]
+    public void A_value_behind_any_mark_is_counted_and_not_accepted(string line)
+    {
+        Assert.Equal(1, Extraction.ExpectedCount(line));
+        Assert.Empty(Extraction.Ground([new ExtractedResult("potassium", 6.5)], line));
+    }
+
+    [Theory]
+    [InlineData("Fasting glucose: 5.5 (mmol/L)")]
+    [InlineData("Fasting glucose: 5.5 [mmol/L]")]
+    [InlineData("Fasting glucose: 5.5 (ref 3.9-5.5 mmol/L)")]
+    public void A_foreign_unit_in_brackets_is_not_grounded(string line) =>
+        Assert.Empty(Extraction.Ground([new ExtractedResult("glucose", 5.5)], line));
 }

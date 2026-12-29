@@ -46,7 +46,7 @@ public static partial class Extraction
         }
     }
 
-    [GeneratedRegex(@"^[^:\n]+:[ \t]*(?:(?:[<>≤≥]=?|\*|[HL]{1,2}\b)[ \t]*)*\d", RegexOptions.Multiline)]
+    [GeneratedRegex(@"^[^:\n]+:[^\n]*\d", RegexOptions.Multiline)]
     private static partial Regex ResultLine();
 
     /// <summary>
@@ -67,9 +67,9 @@ public static partial class Extraction
             var parts = line[(colon + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var first = parts.Length > 0 ? parts[0] : "";
             // A unit other than the catalogue's (glucose in mmol/L) must not be read as if it were the same.
-            // Bracketed ranges and flags may sit between the number and the unit: skip them, then check the unit.
-            var unit = Bracketed().Replace(string.Join(' ', parts.Skip(1)), " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
-                .FirstOrDefault(t => !IsFlag(t));
+            // Numeric reference ranges and flags may sit beside the unit: skip them. Whatever comes next must be the unit.
+            var unit = NumericRange().Replace(string.Join(' ', parts.Skip(1)), " ").Split(' ', StringSplitOptions.RemoveEmptyEntries)
+                .Select(Unwrap).FirstOrDefault(t => !IsFlag(t));
             if (unit is not null && !SameUnit(unit, AnalyteCatalog.Get(r.Analyte).Unit)) return false;
             return Names(name, r.Analyte)
                    && double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
@@ -77,9 +77,12 @@ public static partial class Extraction
         }))];
     }
 
-    // Only a bracket that stands alone: the unit m[IU]/L keeps its own.
-    [GeneratedRegex(@"(?<=^|\s)(\([^)]*\)|\[[^\]]*\])(?=\s|$)")]
-    private static partial Regex Bracketed();
+    // A bracket with no letters is a reference range; one with letters may name the unit and is checked.
+    [GeneratedRegex(@"(?<=^|\s)[\(\[][\d\s.,<>=≤≥–-]*[\)\]](?=\s|$)")]
+    private static partial Regex NumericRange();
+
+    private static string Unwrap(string token) =>
+        token.Length > 2 && token[0] is '(' or '[' && token[^1] is ')' or ']' ? token[1..^1] : token;
 
     private static bool IsFlag(string token) => token is "H" or "L" or "HH" or "LL" or "*";
 
