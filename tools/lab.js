@@ -153,4 +153,18 @@ function injectContinue(html, filePath, articles = readLibrary()) {
     return html.slice(0, at) + continueMarkup(found) + html.slice(at);
 }
 
-module.exports = { TOPICS, LEGACY_TOPICS, readLibrary, normalizeTopics, labMarkup, renderHome, pickNext, injectContinue };
+// Technology tags under the article title, the same ones the library card shows. Each one opens
+// the library filtered by it.
+function injectTags(html, filePath, articles = readLibrary()) {
+    if (html.includes('<ul class="xc-tags"')) return html;
+    const a = articles.find((x) => x.slug === path.basename(path.dirname(filePath)));
+    const hero = a && html.match(/<header\b[^>]*\bclass="hero\b[^>]*>[\s\S]*?<\/header>/);
+    if (!hero) return html;
+    const tags = a.tech.map((t) => `<li><a href="${q('tech', t)}">${t}</a></li>`);
+    if (a.code) tags.push('<li><a class="xc-tag-code" href="/blog/articles/?code=1">Code / lab</a></li>');
+    if (!tags.length) return html;
+    const at = hero.index + hero[0].lastIndexOf('</header>');
+    return html.slice(0, at) + `<ul class="xc-tags" aria-label="Article tags" lang="en">${tags.join('')}</ul>` + html.slice(at);
+}
+
+module.exports = { injectTags, TOPICS, LEGACY_TOPICS, readLibrary, normalizeTopics, labMarkup, renderHome, pickNext, injectContinue };
