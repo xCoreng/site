@@ -75,6 +75,7 @@ public sealed class ConsoleApproval(string approver, bool auto) : IApprovalGate
     {
         Console.WriteLine($"\n----- source report -----\n{evidence.Source}");
         Console.WriteLine($"\n----- flagged by the harness -----\n{LabHarness.Describe(evidence.Findings)}");
+        foreach (var note in evidence.Notes) Console.WriteLine($"NOTE: {note}");
         foreach (var problem in evidence.OpenProblems) Console.WriteLine($"OPEN PROBLEM: {problem}");
         Console.WriteLine($"\n----- preliminary report, order {report.OrderId} -----\n{report.Text}\n-----");
         if (auto) return Task.FromResult(new ApprovalDecision(true, "auto-approval (lab only)", ""));
@@ -89,7 +90,7 @@ public sealed class PendingApprovals : IApprovalGate
 {
     private readonly ConcurrentDictionary<string, (InterpretationReport Report, ApprovalEvidence Evidence, TaskCompletionSource<ApprovalDecision> Decision)> _pending = new();
 
-    public IEnumerable<object> List() => _pending.Values.Select(p => new { p.Report.OrderId, p.Report.Text, p.Evidence.Source, p.Evidence.Findings, p.Evidence.OpenProblems });
+    public IEnumerable<object> List() => _pending.Values.Select(p => new { p.Report.OrderId, p.Report.Text, p.Evidence.Source, p.Evidence.Findings, p.Evidence.Notes, p.Evidence.OpenProblems });
 
     public bool Decide(string orderId, ApprovalDecision decision) => _pending.TryRemove(orderId, out var p) && p.Decision.TrySetResult(decision);
 

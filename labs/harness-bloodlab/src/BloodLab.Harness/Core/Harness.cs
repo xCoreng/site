@@ -66,7 +66,7 @@ public sealed class LabHarness(SubAgents agents, HarnessPorts ports, SkillLibrar
         {
             using var span = Telemetry.Source.StartActivity("approval");
             report.RequestApproval();
-            var decision = await ports.Approval.DecideAsync(report, new ApprovalEvidence(state.RawReport, state.Findings, state.Problems), ct);
+            var decision = await ports.Approval.DecideAsync(report, new ApprovalEvidence(state.RawReport, state.Findings, state.Triage.Notes, state.Problems), ct);
             if (decision.Approved) report.Approve(decision.Approver);
             else report.Reject(decision.Approver, decision.Reason);
         }

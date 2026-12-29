@@ -25,7 +25,7 @@ public static class Scoring
     }
 
     /// <summary>Results inside their range to which the report attaches a condition.</summary>
-    public static int Overreach(LabOrder truth, string report) => Policy.UnflaggedAssociations(report, truth.Flagged()).Count;
+    public static int Overreach(LabOrder truth, string report) => Policy.UnflaggedAssociations(report, truth.Flagged(), Kidney.Egfr(truth)).Count;
 
     /// <summary>Numbers that are neither in the report the lab sent, nor a reference limit, nor the computed eGFR.</summary>
     public static int Unsupported(SyntheticCase c, string report)

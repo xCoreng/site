@@ -51,7 +51,7 @@ public interface IApprovalGate
 }
 
 /// <summary>What the approver must see next to the draft.</summary>
-public sealed record ApprovalEvidence(string Source, IReadOnlyList<Finding> Findings, IReadOnlyList<string> OpenProblems);
+public sealed record ApprovalEvidence(string Source, IReadOnlyList<Finding> Findings, IReadOnlyList<string> Notes, IReadOnlyList<string> OpenProblems);
 
 /// <summary>Tells a person that a run needs attention. Written by code, never by the model.</summary>
 public interface IAlertSink

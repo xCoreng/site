@@ -67,11 +67,29 @@ public static partial class Extraction
             var parts = line[(colon + 1)..].Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
             var first = parts.Length > 0 ? parts[0] : "";
             // A unit other than the catalogue's (glucose in mmol/L) must not be read as if it were the same.
-            if (parts.Length > 1 && !parts[1].Equals(AnalyteCatalog.Get(r.Analyte).Unit, StringComparison.OrdinalIgnoreCase)) return false;
+            if (parts.Length > 1 && !IsFlagOrRange(parts[1]) && !SameUnit(parts[1], AnalyteCatalog.Get(r.Analyte).Unit)) return false;
             return Names(name, r.Analyte)
                    && double.TryParse(first, NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
                    && Math.Abs(value - r.Value) < 1e-9;
         }))];
+    }
+
+    private static bool IsFlagOrRange(string token) => token.StartsWith('(') || token.StartsWith('[') || token is "H" or "L" or "HH" or "LL" or "*";
+
+    /// <summary>Spellings of the same unit only. A unit that needs conversion is never accepted.</summary>
+    private static bool SameUnit(string got, string expected) => Spelling(got) == Spelling(expected);
+
+    private static string Spelling(string unit)
+    {
+        var u = unit.ToLowerInvariant().Replace('µ', 'u').Replace('μ', 'u').Replace("x10", "10").Replace("10^3", "10*3");
+        return u switch
+        {
+            "miu/l" or "uiu/ml" => "m[iu]/l",
+            "meq/l" => "mmol/l",
+            "iu/l" => "u/l",
+            "ug/l" => "ng/ml",
+            _ => u,
+        };
     }
 
     private static bool Names(string label, string key)

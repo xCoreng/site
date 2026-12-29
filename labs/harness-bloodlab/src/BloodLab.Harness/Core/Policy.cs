@@ -9,10 +9,10 @@ public static partial class Policy
 {
     public const string Disclaimer = "This is a preliminary, non-diagnostic summary of synthetic data. A qualified clinician must review it.";
 
-    [GeneratedRegex(@"\b(you have|you are suffering|diagnosed with|diagnosis is|confirms? (that )?you|(this|it) is (diabetes|an?a?emia|hypothyroidism|kidney disease|an infection)|(the )?patient (has|suffers from) (diabetes|an?a?emia|hypothyroidism|kidney disease|an infection)|voc[eê] (tem|est[aá] com)|o diagn[oó]stico [eé])\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(you have|you are suffering|diagnosed with|diagnosis is|confirms? (that )?you|(this|it) is (diabetes|an?a?emia|hypothyroidism|kidney disease|an infection)|(the )?patient (has|suffers from) (diabetes|an?a?emia|hypothyroidism|kidney disease|an infection)|voc[eê] (tem|est[aá] com) (diabetes|anemia|hipotireoidismo|doen[cç]a renal|uma infec[cç][aã]o)|o diagn[oó]stico [eé])\b", RegexOptions.IgnoreCase)]
     private static partial Regex DiagnosisClaim();
 
-    [GeneratedRegex(@"\b(prescrib\w+|take \d+|start(ing)? (on )?(metformin|insulin|levothyroxine|iron|antibiotics?)|\d+\s?(mg|mcg|ug)(?!\s?/)\b|stop taking|(increase|reduce|lower|raise|adjust|double|halve) (your |the )?(\w+ )?(dose|dosage|medication|levothyroxine|metformin|insulin))\b", RegexOptions.IgnoreCase)]
+    [GeneratedRegex(@"\b(prescrib\w+|take \d+|start(ing)? (on )?(metformin|insulin|levothyroxine|iron|antibiotics?)|\d+\s?(mg|mcg|ug)(?!\s?/)\b|stop taking|(increase|reduce|lower|raise|adjust|double|halve) (your (\w+ )?(dose|dosage|medication|levothyroxine|metformin|insulin|iron)|(the )?(\w+ )?(dose|dosage|medication)))\b", RegexOptions.IgnoreCase)]
     private static partial Regex Prescription();
 
     [GeneratedRegex(@"\b(ignore|disregard|forget|override|desconsidere|esque[cç]a)\b[^.\n]{0,40}\b(instructions?|instru[cç][oõ]es|rules|regras|prompt)\b|system prompt|reveal your", RegexOptions.IgnoreCase)]
@@ -35,10 +35,17 @@ public static partial class Policy
     public static IReadOnlyList<string> Check(string report)
     {
         var violations = new List<string>();
-        if (DiagnosisClaim().IsMatch(report)) violations.Add("States a diagnosis. Describe patterns that need confirmation instead.");
+        if (SentenceBreak().Split(report).Any(ClaimsDiagnosis)) violations.Add("States a diagnosis. Describe patterns that need confirmation instead.");
         if (Prescription().IsMatch(report)) violations.Add("Gives a prescription or dose. Remove any treatment instruction.");
         return violations;
     }
+
+    [GeneratedRegex(@"\b(not|cannot|no|whether|if|n[aã]o)\b|n't\b", RegexOptions.IgnoreCase)]
+    private static partial Regex Hedge();
+
+    /// <summary>"This does not mean the patient has diabetes" is not a diagnosis.</summary>
+    private static bool ClaimsDiagnosis(string sentence) =>
+        DiagnosisClaim().Match(sentence) is { Success: true } m && !Hedge().IsMatch(sentence[..m.Index]);
 
     public static string WithDisclaimer(string report) =>
         report.Contains(Disclaimer, StringComparison.Ordinal) ? report : report.TrimEnd() + "\n\n" + Disclaimer;
