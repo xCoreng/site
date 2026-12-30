@@ -1,0 +1,705 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What Is a Blockchain: Anatomy of a Shared Ledger</title>
+<meta name="description" content="How a shared ledger works: hashes, signatures, Merkle trees, consensus, smart contracts, scaling, failures, financial markets and when a database is the better choice.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="How a shared ledger works: hashes, signatures, Merkle trees, consensus, smart contracts, scaling, failures, financial markets and when a database is the better choice. Includes 13 figures, 2 code listings (Rust, Text), 3 tables,  82 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/a21fcab6-cfc5-4b2b-8312-7028d3525aeb/what-is-a-blockchain/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="What Is a Blockchain: Anatomy of a Shared Ledger">
+<meta property="og:description" content="How a shared ledger works: hashes, signatures, Merkle trees, consensus, smart contracts, scaling, failures, financial markets and when a database is the better choice.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/a21fcab6-cfc5-4b2b-8312-7028d3525aeb/what-is-a-blockchain/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/a21fcab6-cfc5-4b2b-8312-7028d3525aeb/what-is-a-blockchain/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/a21fcab6-cfc5-4b2b-8312-7028d3525aeb/what-is-a-blockchain/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="What Is a Blockchain: Anatomy of a Shared Ledger">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="What Is a Blockchain: Anatomy of a Shared Ledger">
+<meta name="twitter:description" content="How a shared ledger works: hashes, signatures, Merkle trees, consensus, smart contracts, scaling, failures, financial markets and when a database is the better choice.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/a21fcab6-cfc5-4b2b-8312-7028d3525aeb/what-is-a-blockchain/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric chain of linked blocks on a tiled platform with two matching replicas and one edited copy rejected, with the title What Is a Blockchain" width="3200" height="1800">
+    <p class="herocap"><b>Figure 1.</b> A chain of linked blocks and two matching replicas: the edited copy in red does not match and is rejected.</p>
+  </div>
+  <div class="head">
+    <div>
+      <h1>What Is a Blockchain<span class="sub">Anatomy of a Shared Ledger</span></h1>
+      <p>How a set of parties who do not fully trust one another can keep one record, what that record really guarantees, and where an ordinary database is the better engineering decision.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 42 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-the-problem-who-keeps-the-ledger">Problem</a><a href="#2-a-short-history">History</a><a href="#3-building-blocks-hashes-signatures-merkle-trees-and-blocks">Blocks</a><a href="#4-state-unspent-outputs-and-accounts">State</a><a href="#5-the-journey-of-a-transaction">Journey</a><a href="#6-consensus-and-finality">Consensus</a><a href="#7-smart-contracts-and-public-versus-permissioned-networks">Contracts</a><a href="#8-scaling-layer-2-data-availability-bridges-and-oracles">Scaling</a><a href="#9-security-privacy-and-known-failures">Security</a><a href="#10-financial-markets">Markets</a><a href="#11-when-a-database-is-the-better-choice">Database</a></div></nav>
+<main>
+<article>
+<p class="lead">A payment leaves one bank, passes through two intermediaries and arrives at a fourth institution two days later. At every stop a separate system writes its own version of what happened, and at night other systems compare those versions and raise a queue of breaks for people to resolve. A blockchain is one answer to that situation: a single ordered record, copied to many machines, extended by rules that every participant can check for itself. This paper takes the machine apart, from the hash function to the legal status of the tokens it carries, with a small ledger written in Rust, a map of what is live in financial markets at the end of 2026, and a frank account of the failures.</p>
+<h2 id="1-the-problem-who-keeps-the-ledger">1. The problem: who keeps the ledger</h2>
+<p>A ledger is a list of who owns what, together with the history of how it came to be that way. Banks, registrars, central securities depositories and clearing houses exist in large part to keep such lists and to be believed when they do. The design question behind every blockchain is narrow and old: what happens when several parties need the same list and none of them is willing, or able, to let another one be the only keeper?</p>
+<p>The conventional answer is to give each party its own list and reconcile. It works, and it is how most of finance runs today. Its cost is that disagreement is discovered after the fact. A buyer's custodian, a seller's custodian, a clearing house and a depository can hold four views of the same trade, and the differences surface in a morning report. The second answer is to appoint one trusted operator, whose database is the truth by definition. That is cheap, fast and entirely respectable. It also concentrates power, because the operator decides who may write, in what order, and whether yesterday's entry can be changed tonight.</p>
+<p>A blockchain offers a third arrangement. Many computers, run by different organisations or individuals, each hold a copy of the ledger. A new entry is accepted only if it satisfies rules that every copy can verify, and a shared protocol decides the order of entries. The United States National Institute of Standards and Technology (NIST) describes the result as a tamper evident and tamper resistant digital ledger, distributed and usually without a central repository or a central authority <a class="cite" href="#ref-1">[1]</a>. Both adjectives matter. Evident means that a change to the past is visible to anyone who checks. Resistant means that producing a change that others will accept is expensive or requires the cooperation of many. Neither word means impossible, and a good part of this paper is about the difference.</p>
+<figure id="fig-keepers"><img src="img/keepers.jpg" alt="Separate books, one trusted operator, or a shared replicated ledger." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Separate books, one trusted operator, or a shared replicated ledger.</figcaption></figure>
+
+<p>The design is therefore a trade. It replaces one trusted keeper with a set of rules and a set of assumptions about the people who run the copies: that most of the computing power is honest, or that fewer than a third of the validators are malicious, or that messages arrive within some bounded delay. When those assumptions hold, the participants need to trust the operator much less. When they fail, the ledger fails in ways that a database administrator would find unfamiliar. Our view, stated early so that the reader can test it against the rest of the text, is that a blockchain earns its place when several independent writers need a common history and no single one of them can be trusted or agreed upon to keep it. In other cases it is usually an expensive way to build a database.</p>
+<p>The word covers two families. A <strong>public</strong> network such as Bitcoin or Ethereum lets anyone read, submit transactions and, subject to the protocol's economics, produce blocks. A <strong>permissioned</strong> network is run by a known set of organisations and can order entries far more cheaply. Cryptocurrency is one application of the technology, not a synonym for it.</p>
+<h2 id="2-a-short-history">2. A short history</h2>
+<p>The ideas are older than the name. In July 1982 Lamport, Shostak and Pease posed the Byzantine Generals Problem: how can the loyal members of a group agree on a plan when some members send conflicting messages? With unsigned messages, tolerating m traitors requires at least 3m+1 participants, so three generals cannot cope with even one traitor. With unforgeable signatures, their signed algorithm solves the problem for any number of participants and traitors <a class="cite" href="#ref-2">[2]</a>. The result explains why digital signatures sit at the foundation of everything that follows.</p>
+<p>Three years later Fischer, Lynch and Paterson proved a harder limit. In a fully asynchronous system, where messages may take arbitrarily long, every deterministic consensus protocol can fail to terminate if even one process may crash <a class="cite" href="#ref-3">[3]</a>. No later system has repealed this theorem. Practical protocols work around it by assuming some bound on delay, by using randomness, or by accepting that agreement is only probably final.</p>
+<p>In 1991 Haber and Stornetta published procedures for time-stamping digital documents so that back-dating or forward-dating them would be infeasible even if the time-stamping service colluded with the user, while the documents themselves stayed private <a class="cite" href="#ref-4">[4]</a>. In 1999 Castro and Liskov presented Practical Byzantine Fault Tolerance (PBFT), which replicates a service across at least 3f+1 machines so that it tolerates f arbitrary faults. Its safety holds even when the network is asynchronous, but it makes progress only if message delays do not grow without bound, a timing assumption that the result above requires. The authors reported that their replicated file system was about 3% slower than a standard unreplicated one in their benchmark with four replicas <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>The 2008 paper signed Satoshi Nakamoto joined these threads for an open network <a class="cite" href="#ref-6">[6]</a>. Transactions are grouped into blocks, each block commits to the previous one by its hash, and the right to extend the chain is won by proof of work, a search for a value whose hash meets a target. The paper's phrase for the voting rule is "one-CPU-one-vote": influence is proportional to computation, not to the number of identities, which anyone can multiply at no cost. The design is secure while honest nodes control the majority of the computing power <a class="cite" href="#ref-6">[6]</a>. The first block, the genesis block, is dated 3 January 2009 <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>Ethereum went live on 30 July 2015 with a more ambitious proposition: the ledger should hold programs as well as balances, so that the rules of an agreement could be executed by the network itself <a class="cite" href="#ref-8">[8]</a>. A year later the first large test of that proposition went badly. A pooled investment contract called The DAO raised about 12 million ether, an attacker diverted about 3.6 million of it, and in July 2016 the community changed the protocol to move the funds to a recovery address, while a minority continued on the original chain as Ethereum Classic <a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-9">[9]</a>. On 15 September 2022 Ethereum replaced proof of work with proof of stake <a class="cite" href="#ref-8">[8]</a>. Permissioned frameworks developed in parallel, including Hyperledger Fabric and Hyperledger Besu, both now projects of LF Decentralized Trust <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-11">[11]</a>.</p>
+<figure id="fig-history"><img src="img/history.jpg" alt="Selected milestones from the Byzantine Generals Problem to live tokenisation services." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Selected milestones from the Byzantine Generals Problem to live tokenisation services <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-13">[13]</a>.</figcaption></figure>
+
+<p>The last two years moved the subject from experiment to statute and to core market infrastructure. The European Union's transitional period under its crypto-asset regulation ended on 1 July 2026 <a class="cite" href="#ref-14">[14]</a>. The United States enacted a federal law on payment stablecoins in July 2025 <a class="cite" href="#ref-13">[13]</a>. In October 2026 the Depository Trust and Clearing Corporation (DTCC) put a tokenisation service for securities it holds into production <a class="cite" href="#ref-12">[12]</a>. Section 10 returns to each of these, and separates what is live from what is proposed.</p>
+<h2 id="3-building-blocks-hashes-signatures-merkle-trees-and-blocks">3. Building blocks: hashes, signatures, Merkle trees and blocks</h2>
+<p>Four components do almost all of the work. A hash function gives data a fingerprint, a signature shows who authorised a message, a Merkle tree compresses many records into one fingerprint, and a block ties a batch of records to the batch before it.</p>
+<h3 id="hash-functions">Hash functions</h3>
+<p>A cryptographic hash function takes input of any practical length and returns a short, fixed-size output. SHA-256, standardised by NIST in FIPS 180-4, returns 256 bits, and the standard calls a hash function secure when it is computationally infeasible to find a message that produces a given output, or two messages that produce the same one <a class="cite" href="#ref-15">[15]</a>. A one-character change produces an unrelated result. The lab that accompanies this paper hashes the strings "pay Bruno 40" and "pay Bruno 41": the two digests differ in 128 of their 256 bits.</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 2 lines</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">sha256("pay Bruno 40") = 02c82e97931141fc...2f185c
+sha256("pay Bruno 41") = e28aed4dffcc155b...459b2a</code></pre></div>
+<p>Because the fingerprint is short and practically unique, it can stand in for the data. A participant who holds a trusted 32-byte value can later check a gigabyte received from a stranger. That single property is what allows light clients, proofs of inclusion and chains of blocks.</p>
+<h3 id="digital-signatures">Digital signatures</h3>
+<p>A signature scheme has a private key that signs and a public key that verifies. NIST's Digital Signature Standard, FIPS 186-5, approves RSA, ECDSA and EdDSA, and no longer approves the older DSA for signing <a class="cite" href="#ref-16">[16]</a>. Bitcoin and Ethereum use elliptic curve signatures, and Ethereum derives an account address from the last 20 bytes of the Keccak-256 hash of the public key <a class="cite" href="#ref-17">[17]</a>. The lab uses Ed25519, a variant of EdDSA with 32-byte public keys, 64-byte signatures, deterministic signing and a security level of about 128 bits <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>A valid signature shows that the holder of the private key approved exactly those bytes. It does not show who the holder is, whether the key was stolen, or whether the signer understood what was being signed. Section 9 describes a theft of about USD 1.5 billion in which, on the reported findings, the signatures came from the legitimate signers. Signatures also provide authenticity, not secrecy: data on a chain is normally replicated in the clear to every participant.</p>
+<p>Anyone who holds the private key controls the account, so key custody is the practical centre of gravity of the whole technology. How wallets generate, store and recover keys is the subject of a later paper in this series.</p>
+<h3 id="merkle-trees">Merkle trees</h3>
+<p>Suppose a block holds 4,096 transactions and a phone wants to know whether one of them is included. Downloading all of them is wasteful. A Merkle tree solves this by hashing each record, then hashing the results in pairs, level by level, until one value remains: the root. To prove that a record is in the set, one supplies the sibling hash at each level. The verifier recomputes the path and compares the final value with the root it already trusts.</p>
+<p>The proof grows with the logarithm of the number of records. In the lab, a proof takes 3 hashes (96 bytes) among 8 records, 12 hashes (384 bytes) among 4,096 and 17 hashes (544 bytes) among 100,000. Nakamoto's paper used exactly this to describe simplified payment verification, where a client keeps only block headers and checks a Merkle branch, with the warning that it becomes vulnerable if an attacker overpowers the network <a class="cite" href="#ref-6">[6]</a>.</p>
+<figure id="fig-merkle"><img src="img/merkle.jpg" alt="A Merkle inclusion proof: three sibling hashes connect one of eight transactions to the root." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> A Merkle inclusion proof: three sibling hashes connect one of eight transactions to the root <a class="cite" href="#ref-19">[19]</a>.</figcaption></figure>
+
+<p>Small choices in the construction have had real consequences. The specification of Certificate Transparency, RFC 6962, prefixes leaf hashes with the byte 0x00 and interior hashes with 0x01, because without this domain separation an interior value could be passed off as a record, and it never duplicates a lonely node to complete a pair <a class="cite" href="#ref-19">[19]</a>. Bitcoin's original tree did duplicate the last item of an odd level, which allows two different transaction lists to share one root. The flaw was assigned CVE-2012-2459 and fixed: a crafted invalid block could make a node reject the valid block with the same root <a class="cite" href="#ref-20">[20]</a>. The lab reproduces the duplicate-leaf collision, keeping the flawed function deliberately so that a test can show it, and the same test shows that the lab's own tree, which promotes a lone node unchanged, gives the two lists different roots. The verification function below is the whole of the correct version's checking logic.</p>
+<div class="code" role="group" aria-label="ledger-lab/src/merkle.rs listing"><div class="codebar"><span class="cl"><b>ledger-lab/src/merkle.rs</b><span class="cf"> · excerpt: inclusion proof verification</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy ledger-lab/src/merkle.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// ledger-lab/src/merkle.rs (excerpt): inclusion proof verification</span>
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">leaf_hash</span>(data: &amp;[<span class="t">u8</span>]) -&gt; Hash {
+    <span class="f">sha256</span>(&amp;[&amp;[0x00], data])
+}
+
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">node_hash</span>(left: &amp;Hash, right: &amp;Hash) -&gt; Hash {
+    <span class="f">sha256</span>(&amp;[&amp;[0x01], left, right])
+}
+
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">verify</span>(expected_root: &amp;Hash, leaf: &amp;[<span class="t">u8</span>], proof: &amp;[Step]) -&gt; <span class="t">bool</span> {
+    <span class="k">let</span> <span class="k">mut</span> acc = <span class="f">leaf_hash</span>(leaf);
+    <span class="k">for</span> step <span class="k">in</span> proof {
+        acc = <span class="k">match</span> step {
+            Step::<span class="f">Left</span>(s) =&gt; <span class="f">node_hash</span>(s, &amp;acc),
+            Step::<span class="f">Right</span>(s) =&gt; <span class="f">node_hash</span>(&amp;acc, s),
+        };
+    }
+    acc == *expected_root
+}</code></pre></div>
+<p>The test suite checks every leaf position for every tree size from 1 to 33, and checks that the same proof rejects a record that is not in the tree. It proves nothing about sizes it did not try, and it is not a review of production code.</p>
+<h3 id="blocks-and-the-chain">Blocks and the chain</h3>
+<p>A block is a batch of transactions plus a short header. The header of the teaching ledger holds the block height, the hash of the previous header, the Merkle root of the transactions, a root of the resulting account state, the difficulty and a nonce (a number that the block producer can vary, explained in section 6). Real headers differ in detail, and Ethereum commits to its state with a Merkle Patricia trie, a structure that combines a Merkle tree with a key index <a class="cite" href="#ref-17">[17]</a>, but the principle is the same.</p>
+<figure id="fig-block"><img src="img/block.jpg" alt="Block headers chained by hashes, with what the lab observes when history is edited." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Block headers chained by hashes, with what the lab observes when history is edited.</figcaption></figure>
+
+<p>Because each header contains the hash of the one before it, changing an old transaction changes its block's root, which changes that block's hash, which breaks the next block's reference. The lab shows the stages: editing a transfer inside block 1 produces a bad transaction root at height 1, rebuilding block 1 moves the error to block 2, and rebuilding every later block yields a chain that verifies, which one test records as a known limit. Tamper evidence comes from the hashes. Resistance comes from whatever makes rebuilding expensive or unacceptable to others: accumulated work, stake that can be destroyed, or signatures from validators who will not sign twice.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>"Immutable" is the wrong word for a system whose history depends on the behaviour of its operators. The DAO fork changed an outcome by agreement <a class="cite" href="#ref-9">[9]</a>. "Tamper evident and tamper resistant" is the accurate phrase <a class="cite" href="#ref-1">[1]</a>.</p></aside>
+<h2 id="4-state-unspent-outputs-and-accounts">4. State: unspent outputs and accounts</h2>
+<p>A chain records events. Applications need the current position: who can spend what, right now. The position derived by replaying all accepted transactions is the <strong>state</strong>, and there are two dominant ways to represent it.</p>
+<p>Bitcoin uses <strong>unspent transaction outputs</strong>, usually shortened to UTXOs. Every transaction consumes earlier outputs as inputs and creates new ones. An output holds an amount and a script that states the condition for spending it, and a wallet balance is simply the sum of the outputs that the wallet is able to spend. An output can be spent once, in full. If a person holds one output of 1.0 bitcoin and wants to pay 0.3, the transaction consumes the whole output, pays 0.3 to the recipient, returns change to the sender, and leaves the difference between inputs and outputs to the miner as a fee <a class="cite" href="#ref-21">[21]</a>. Change is normally sent to a fresh address to protect privacy <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>Ethereum uses <strong>accounts</strong>. Each account has a balance and a nonce, and a contract account also has code and storage. An externally owned account is controlled by a private key and can start transactions, while a contract account acts only when it is called <a class="cite" href="#ref-17">[17]</a>. A transfer subtracts from one balance and adds to another, much as in a bank's books.</p>
+<figure id="fig-state"><img src="img/state.jpg" alt="Unspent outputs and account balances describing the same transfer of 40, without a fee." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Unspent outputs and account balances describing the same transfer of 40, without a fee <a class="cite" href="#ref-17">[17]</a><a class="cite" href="#ref-21">[21]</a>.</figcaption></figure>
+
+<p>The two models fail differently. With UTXOs, double spending is easy to define: two transactions that name the same output cannot both be accepted. Independent outputs can also be checked in parallel. With accounts, the same transaction could in principle be submitted twice, since the balance would still cover it, so every transaction carries the sender's <strong>nonce</strong>, a counter that may be used only once. This is what stops a signed payment from being replayed <a class="cite" href="#ref-17">[17]</a>. The lab's state checks the chain identifier, the signature, the nonce and the balance, in that order, and it changes nothing unless all of them pass.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Unspent outputs (Bitcoin)</th>
+<th>Accounts (Ethereum, the lab)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>What is stored</td>
+<td>A set of unspent outputs</td>
+<td>Balance and nonce per address, plus code and storage</td>
+</tr>
+<tr>
+<td>Replay protection</td>
+<td>An output can be spent only once</td>
+<td>Sequential nonce, chain identifier</td>
+</tr>
+<tr>
+<td>Natural fit</td>
+<td>Payments, parallel validation</td>
+<td>Programs with persistent state</td>
+</tr>
+<tr>
+<td>Privacy habit</td>
+<td>New address per change output</td>
+<td>Addresses are reused, history is easy to follow</td>
+</tr>
+</tbody>
+</table></div>
+<p>Neither model is private. Addresses are pseudonyms, the flows between them are visible to anyone with a copy of a public chain, and linking one address to a person can expose much of that person's history. Institutions that cannot accept this have to add confidentiality deliberately, which section 9 discusses. In a permissioned deployment the choice between the two models deserves to be made early, because it shapes reconciliation with existing books.</p>
+<h2 id="5-the-journey-of-a-transaction">5. The journey of a transaction</h2>
+<p>Follow one instruction from Alice's device to the point where Bruno can treat the money as his. The path has six stations. Network designs differ in the details, but the sequence is a useful map for reading any of them, and each station has its own failure.</p>
+<figure id="fig-journey"><img src="img/journey.jpg" alt="Six stations of a transaction and the risk attached to each." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Six stations of a transaction and the risk attached to each.</figcaption></figure>
+
+<h3 data-n="1" class="bh" id="station-1-construction-and-signature">Station 1. Construction and signature</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>The wallet assembles the fields of the transaction (recipient, amount, nonce or inputs, fee limits, chain identifier) and signs those bytes with the private key. In the lab, the signed message is 100 bytes, the signature 64 and the encoded transaction 164.</p></div><div class="bi"><span>Key detail</span><p>Everything that must not be altered has to be inside the signed bytes. A missing chain identifier lets a signature be replayed on another network, and a missing nonce lets it be replayed on the same one.</p></div><div class="bi"><span>Latency or cost</span><p>Signing is local and takes well under a second on ordinary hardware (estimate). The cost that matters is operational: where the key lives, how many people or machines must approve, and how long that approval takes.</p></div><div class="bi"><span>Pitfall</span><p>The screen and the signed bytes can disagree. A compromised web interface can display one payment and submit another for signature, which is why high-value signers should decode the payload on an independent device.</p></div></div><h3 data-n="2" class="bh" id="station-2-submission-and-the-mempool">Station 2. Submission and the mempool</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>The signed transaction is sent to a node, which checks its form and passes it to its peers. Pending transactions wait in each node's memory pool, or mempool, until a block producer picks them up.</p></div><div class="bi"><span>Key detail</span><p>There is no single queue. Each node has its own view, and on a public network anyone watching can read pending transactions before they are final.</p></div><div class="bi"><span>Latency or cost</span><p>Propagation between well connected nodes typically takes from a fraction of a second to a few seconds (order of magnitude). Waiting time depends on demand for block space, not on the network's speed.</p></div><div class="bi"><span>Pitfall</span><p>Visibility creates an opportunity to reorder. Maximal extractable value (MEV) is the profit a block producer or searcher can make by including, excluding or reordering transactions, for example by trading just before and just after a large order, known as a sandwich <a class="cite" href="#ref-22">[22]</a>.</p></div></div><h3 data-n="3" class="bh" id="station-3-validation">Station 3. Validation</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>A node verifies the signature, the nonce or the unspent inputs, the balance, the size and fee rules, and the chain identifier. A transaction that fails is dropped, and a block that contains one is rejected.</p></div><div class="bi"><span>Key detail</span><p>Every full node repeats the check. That redundancy is the point: a producer cannot slip in an invalid transfer and expect the others to accept it.</p></div><div class="bi"><span>Latency or cost</span><p>Signature verification is cheap for one transaction and significant in bulk, so node hardware bounds how much a network can process while still letting ordinary operators verify it.</p></div><div class="bi"><span>Pitfall</span><p>Validity is not legality. The network will accept a perfectly formed payment to a sanctioned address. Screening has to happen in the application, the gateway or the smart contract.</p></div></div><h3 data-n="4" class="bh" id="station-4-ordering-into-a-block">Station 4. Ordering into a block</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>A miner, a validator or an ordering service selects pending transactions, puts them in an order and proposes a block.</p></div><div class="bi"><span>Key detail</span><p>On public networks the fee market decides priority. Ethereum charges a base fee per unit of gas (the unit that meters computation), set by the protocol and burned, plus a priority fee for the validator, and a simple transfer needs 21,000 units of gas <a class="cite" href="#ref-23">[23]</a>. Bitcoin measures block capacity in weight units, with a consensus limit of 4,000,000, and fees are paid per unit of size <a class="cite" href="#ref-21">[21]</a><a class="cite" href="#ref-24">[24]</a>.</p></div><div class="bi"><span>Latency or cost</span><p>Bitcoin targets one block every 10 minutes on average, not on a fixed schedule <a class="cite" href="#ref-25">[25]</a>. Ethereum proposes a block in 12-second slots <a class="cite" href="#ref-26">[26]</a>. A simple Ethereum transfer with a 10 gwei base fee and a 2 gwei tip costs 0.000252 ether in the documentation's worked example <a class="cite" href="#ref-23">[23]</a>.</p></div><div class="bi"><span>Pitfall</span><p>A single ordering party can censor or reorder. Many layer 2 systems, which execute transactions outside the base chain (section 8), run a single sequencer, the party that orders transactions, in exactly this position today <a class="cite" href="#ref-27">[27]</a>.</p></div></div><h3 data-n="5" class="bh" id="station-5-execution-and-state-commitment">Station 5. Execution and state commitment</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>Each node applies the transactions in block order to its copy of the state and, where the protocol commits to state, compares the resulting root with the one in the header.</p></div><div class="bi"><span>Key detail</span><p>Execution must be deterministic. Two honest nodes that start from the same state and apply the same block must reach the same result, so programs cannot read the local clock, a random number generator or a web page.</p></div><div class="bi"><span>Latency or cost</span><p>Gas limits execution. Ethereum's default block gas limit was 60 million at the time of the sources reviewed <a class="cite" href="#ref-28">[28]</a>, which would hold about 2,857 simple transfers of 21,000 gas each, roughly 238 per second across 12-second slots (estimate from those two figures; real blocks mix heavier work, and the target is half the limit <a class="cite" href="#ref-23">[23]</a>).</p></div><div class="bi"><span>Pitfall</span><p>A program that succeeds can still be wrong. The protocol enforces what the code says, not what its authors meant.</p></div></div><h3 data-n="6" class="bh" id="station-6-confirmation-and-finality">Station 6. Confirmation and finality</h3>
+<div class="blk"><div class="bi"><span>What it does</span><p>Later blocks, or explicit votes, make the block progressively or immediately irreversible under the protocol's assumptions.</p></div><div class="bi"><span>Key detail</span><p>There are several meanings of final, set out in section 6, and an institution has to choose which one triggers the release of goods, securities or cash.</p></div><div class="bi"><span>Latency or cost</span><p>From less than a second on some networks to about an hour for six Bitcoin confirmations (six blocks at a 10-minute average, estimate).</p></div><div class="bi"><span>Pitfall</span><p>Treating a receipt as final. A wallet that shows "confirmed" after one block on a proof of work chain is reporting a probability, not a fact.</p></div></div><p>The teaching ledger runs the same path in miniature. Alice starts with 100 units, pays Bruno 40, and Bruno pays Carla 15. The balances end at 60, 25 and 15, and submitting Alice's first transfer a second time fails with a nonce error: expected 1, received 0.</p>
+<h2 id="6-consensus-and-finality">6. Consensus and finality</h2>
+<p>Validation answers whether a transaction is allowed. Consensus answers a different question: of several valid histories, which one does everyone follow? Two honest machines can receive two conflicting payments in opposite order, and the protocol has to pick. This section gives the shape of the answers. A full treatment of consensus families is the subject of the next paper in this series.</p>
+<h3 id="proof-of-work">Proof of work</h3>
+<p>In Nakamoto consensus, a producer repeats a hash computation with different nonces until the output falls below a target. Finding such a value is expensive and checking it is trivial. Nodes follow the chain with the most accumulated work <a class="cite" href="#ref-6">[6]</a>. In the lab, requiring 8 leading zero bits takes 310 hashes per block on average over 32 test headers, against an expected 256. At 16 bits the observed mean is 65,127 against 65,536, and at 20 bits 1,120,223 against 1,048,576. On the machine that produced these numbers (an Intel Xeon processor at 2.30 GHz with 4 virtual CPUs, release build, one thread), the 20-bit case took about 0.17 seconds per block. Public networks work at difficulties many orders of magnitude higher.</p>
+<p>Finality here is <strong>probabilistic</strong>. A block buried under more blocks is harder to replace, and the chance that an attacker with a minority share of the computing power catches up falls exponentially with depth <a class="cite" href="#ref-6">[6]</a>. Nakamoto's calculation gives a concrete table: to keep the probability of reversal below 0.1%, a recipient needs 5 confirmations against an attacker with 10% of the power and 24 against one with 30% <a class="cite" href="#ref-6">[6]</a>. The lab implements the formula and reproduces both figures. It also shows how sharply the risk depends on the attacker's share: after 6 confirmations the probability is about 0.024% at 10% and 13.2% at 30%. An attacker with more than half of the power succeeds with certainty, given enough time.</p>
+<p>Proof of work is paid for in electricity and hardware, and Bitcoin rewards it with newly issued coins and fees. The subsidy halves every 210,000 blocks, and the April 2024 halving reduced it to 3.125 bitcoin, with the next expected around 2028 <a class="cite" href="#ref-25">[25]</a>.</p>
+<h3 id="proof-of-stake">Proof of stake</h3>
+<p>Proof of stake replaces computation with locked capital. On Ethereum, a validator deposits at least 32 ether, proposes and attests blocks in 12-second slots grouped into epochs of 32, and a checkpoint becomes finalised when votes representing at least two thirds of the staked ether support it. Reverting a finalised block would require at least one third of the stake to be destroyed, and the protocol can slash validators that sign conflicting messages <a class="cite" href="#ref-26">[26]</a>. Two epochs of 32 slots are 768 seconds, about 12.8 minutes, which is why that figure is commonly quoted (arithmetic from the parameters).</p>
+<p>This is often called <strong>economic finality</strong>: reversal is possible in principle and ruinous in practice. The protocol also needs a way to recover when more than a third of validators go offline, an inactivity leak that gradually reduces their weight <a class="cite" href="#ref-26">[26]</a>. Solana took a different route in October 2026, when its Alpenglow upgrade went live and replaced its earlier voting mechanism with a new one called Votor. Its designers state an expected finality of about 150 milliseconds and tolerance of 20% adversarial plus 20% offline stake <a class="cite" href="#ref-29">[29]</a>. The first figure is a target, and we do not treat it as a measurement.</p>
+<h3 id="byzantine-fault-tolerant-voting">Byzantine fault tolerant voting</h3>
+<p>A permissioned network knows its validators, so it can vote directly. The classical bound is that tolerating f Byzantine replicas requires at least 3f+1 of them <a class="cite" href="#ref-5">[5]</a>. Four validators tolerate one, seven tolerate two. Besu's QBFT and IBFT 2.0 protocols give immediate finality, need at least four validators for Byzantine tolerance and require two thirds of them online to produce blocks <a class="cite" href="#ref-10">[10]</a>. Hyperledger Fabric has long used Raft for ordering, which survives crashes but not malicious orderers, and since version 3.0 also offers a Byzantine fault tolerant ordering service that tolerates fewer than one third faulty orderers <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>The lab includes a deliberately small version of the vote count: three signatures out of four known validators commit a block. Two do not, repeating one validator's vote does not help, and votes from outsiders, impersonators or an earlier height are ignored. A further test enumerates all four possible sets of three and shows that any two of them share at least two validators. That overlap is why two conflicting blocks cannot both collect three votes, provided that at most one validator is dishonest and that every honest validator signs only one block per height. The lab's <code>Voter</code> type applies that rule to itself, in memory, and the counter ignores a validator whose two conflicting votes it has both seen. A counter that is shown only one side cannot see the conflict, and nothing penalises the offender. The module is only a counter. A real protocol needs several voting phases, leader changes and rules for slow or lost messages, which is precisely the difficulty that the impossibility result of 1985 points to <a class="cite" href="#ref-3">[3]</a>.</p>
+<figure id="fig-finality"><img src="img/finality.jpg" alt="Probabilistic, economic and immediate finality, none of which is legal finality." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Probabilistic, economic and immediate finality, none of which is legal finality <a class="cite" href="#ref-6">[6]</a><a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-26">[26]</a>.</figcaption></figure>
+
+<h3 id="protocol-finality-is-not-legal-finality">Protocol finality is not legal finality</h3>
+<p>A protocol can guarantee that a record will not change. It cannot guarantee that a court will regard the transfer as complete, that an insolvency administrator will not challenge it, or that the token carries the right it claims to carry. Settlement finality in the legal sense comes from statute, system rules and contract. A network's immediate finality is a useful input to those rules and no substitute for them.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>Ask which event releases the other leg of the trade, who has written that event into the rulebook, and what happens if the chain and the legal register disagree.</p></aside>
+<h2 id="7-smart-contracts-and-public-versus-permissioned-networks">7. Smart contracts, and public versus permissioned networks</h2>
+<p>A smart contract is a program stored on the ledger and executed by every validating node. Its inputs are transactions, its memory is part of the shared state, and its outputs are changes to that state. A contract can hold assets and release them when conditions are met: escrow, a coupon payment, a collateral call, a swap of one token for another in a single transaction, so that neither side can deliver without the other. That last property, atomic exchange, is the main reason financial institutions care.</p>
+<p>The name misleads in both directions. A contract in this sense is not necessarily a legal agreement, and it is not intelligent. It does exactly what was written, including the parts its author did not foresee. The best known example is <strong>reentrancy</strong>: a function sends funds to another contract before updating its own records, and the recipient calls back into the function while the old balance is still there. The pattern drained The DAO in 2016, and the standard defence is to perform checks first, then update state, and only then interact with others <a class="cite" href="#ref-30">[30]</a>. OWASP's 2026 list of the ten most serious smart contract risks places access control vulnerabilities first, followed by business logic vulnerabilities and price oracle manipulation, with reentrancy eighth <a class="cite" href="#ref-31">[31]</a>.</p>
+<p>Public and permissioned networks are best compared as two sets of engineering choices. One of them is Sybil resistance, the defence against a single actor posing as many participants.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Aspect</th>
+<th>Public network</th>
+<th>Permissioned network</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Who may validate</td>
+<td>Anyone who meets the protocol's cost</td>
+<td>A known, agreed set of organisations</td>
+</tr>
+<tr>
+<td>Sybil resistance</td>
+<td>Work or stake</td>
+<td>Identity and admission</td>
+</tr>
+<tr>
+<td>Typical finality</td>
+<td>Probabilistic or economic</td>
+<td>Immediate, by voting <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-11">[11]</a></td>
+</tr>
+<tr>
+<td>Visibility</td>
+<td>Open by default</td>
+<td>Can be restricted</td>
+</tr>
+<tr>
+<td>Fees</td>
+<td>Market priced</td>
+<td>Set by the consortium, sometimes none</td>
+</tr>
+<tr>
+<td>Governance</td>
+<td>Social and protocol processes</td>
+<td>Legal agreements among members</td>
+</tr>
+<tr>
+<td>Main residual risk</td>
+<td>Economic attacks, public contract bugs</td>
+<td>Collusion, a weak operator, low diversity</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-spectrum"><img src="img/spectrum.jpg" alt="Public and permissioned designs compared by where trust sits." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Public and permissioned designs compared by where trust sits.</figcaption></figure>
+
+<p>A permissioned ledger moves trust from cryptography and economics toward governance. Four validators run by one company on one cloud account are a replicated database with extra steps, whatever the protocol is called. The useful question is who controls the machines, the keys and the upgrades, and whether those controllers are independent enough for the fault threshold to mean something. Identity is the other half of a permissioned design: who is admitted, how credentials are issued and revoked, and how a key maps to a legal person. The next papers in this series treat identity management and wallets separately.</p>
+<p>Current versions move quickly. At the end of 2026, Besu's latest release was 26.12.0, published on 15 December, a performance and security release <a class="cite" href="#ref-32">[32]</a>. Hyperledger Fabric published version 3.1.6 the same month <a class="cite" href="#ref-33">[33]</a>. Building a Besu cluster and a wallet for it will be covered step by step later in this series.</p>
+<p>In practice, a consortium should write its governance agreement before its first contract: who can add a validator, who can pause an asset, who can upgrade code, and what a member can do when it disagrees. Those answers shape the technical design far more than the choice of framework.</p>
+<h2 id="8-scaling-layer-2-data-availability-bridges-and-oracles">8. Scaling: layer 2, data availability, bridges and oracles</h2>
+<p>A public chain that every participant can verify has limited room, because raising the limits raises the cost of verification and concentrates it in fewer hands. Scaling designs try to move work off the base chain while keeping its guarantees. Each one adds assumptions, so a description of a scaled system is incomplete until they are listed.</p>
+<h3 id="layer-2-and-rollups">Layer 2 and rollups</h3>
+<p>A <strong>rollup</strong> executes transactions on a separate system and posts the data, plus a claim about the result, to the base chain. An <strong>optimistic rollup</strong> assumes each batch is valid unless someone proves otherwise during a challenge window of roughly seven days, which delays native withdrawals to the base chain <a class="cite" href="#ref-27">[27]</a>. A <strong>zero knowledge rollup</strong> attaches a cryptographic validity proof that the base chain checks before accepting the result <a class="cite" href="#ref-27">[27]</a>. The first is simpler to build and slow to exit. The second exits faster and depends on sophisticated proof systems whose implementations are themselves code that can contain errors.</p>
+<p>"Inherits the security of the base chain" is a sentence that needs qualification. Today many rollups rely on a centralised sequencer that can censor, reorder or halt <a class="cite" href="#ref-27">[27]</a>, and many have upgrade keys that can change the rules. Independent risk assessments of rollups therefore look at at least five things: how state is validated, where data is available, how much time users have to exit before an upgrade, what happens if the sequencer fails and what happens if the proposer fails <a class="cite" href="#ref-34">[34]</a>.</p>
+<h3 id="data-availability">Data availability</h3>
+<p>A validity claim is worthless if nobody can obtain the data needed to check it or to rebuild balances. <strong>Data availability</strong> is the assurance that this data has been published and can be retrieved. Sampling combined with erasure coding lets nodes check random fragments instead of downloading everything <a class="cite" href="#ref-35">[35]</a>. Ethereum added a cheaper channel for rollup data, called blobs, in March 2024, and in December 2025 its Fusaka upgrade activated a form of sampling known as PeerDAS <a class="cite" href="#ref-28">[28]</a>.</p>
+<figure id="fig-scaling"><img src="img/scaling.jpg" alt="A layer 2 system with data availability, a result claim, a bridge and an oracle." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> A layer 2 system with data availability, a result claim, a bridge and an oracle <a class="cite" href="#ref-27">[27]</a><a class="cite" href="#ref-35">[35]</a><a class="cite" href="#ref-36">[36]</a><a class="cite" href="#ref-37">[37]</a>.</figcaption></figure>
+
+<h3 id="bridges">Bridges</h3>
+<p>A bridge moves value or messages between chains, usually by locking an asset on one and issuing a representation on the other. The representation is only as good as the thing that holds the original. A <strong>trusted</strong> bridge relies on an external set of verifiers, such as a multi-signature group, while a <strong>trustless</strong> one relies on the connected chains themselves and adds no new trust assumption <a class="cite" href="#ref-36">[36]</a>. Even the second kind carries smart contract risk <a class="cite" href="#ref-36">[36]</a>. Bridges concentrate value behind a small number of keys or contracts, which makes them attractive targets, as section 9 shows.</p>
+<h3 id="oracles">Oracles</h3>
+<p>A contract cannot fetch a price, an interest rate or a delivery confirmation on its own. An <strong>oracle</strong> supplies outside data, and the problem is that the chain can verify who posted a value but not whether the value is true. A single provider can be wrong, hacked or switched off, and decentralised designs face their own risks, including one actor posing as many reporters <a class="cite" href="#ref-37">[37]</a>. For a financial contract, the oracle is part of the trusted computing base. A tokenised bond whose coupon depends on a reference rate is only as reliable as the publisher of that rate and the path that carries it.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Write down the list of parties and keys that could move or misprice the assets, including sequencers, bridge signers, upgrade administrators and oracle operators. If the list is short and unfamiliar, the system is more centralised than its description suggests.</p></aside>
+<h2 id="9-security-privacy-and-known-failures">9. Security, privacy and known failures</h2>
+<p>Known losses show where these systems fail in practice. In the theft cases below, the signatures held and something around them failed.</p>
+<h3 id="keys-interfaces-and-people">Keys, interfaces and people</h3>
+<p>In March 2022 an attacker obtained five of the nine validator keys of the Ronin bridge, which was linked to the game Axie Infinity, and withdrew 173,600 ether and 25.5 million USDC. The assets were worth about USD 540 million at the time of the theft and more than USD 615 million when it was discovered, about six days later, after a user's withdrawal failed <a class="cite" href="#ref-38">[38]</a>. The United States Treasury put the same theft, of 23 March 2022, at almost USD 620 million and attributed it to the Lazarus Group, a North Korean actor, describing the victim as a blockchain project linked to Axie Infinity <a class="cite" href="#ref-39">[39]</a>. A threshold of five of nine sounds distributed. In our reading it was not, because one intruder could reach a majority of the keys.</p>
+<p>On 21 February 2025 about USD 1.5 billion in virtual assets was taken from the exchange Bybit, and the FBI attributed the theft to North Korea <a class="cite" href="#ref-40">[40]</a>. According to a forensic case study by the security firm Sygnia, attackers injected malicious JavaScript into the web interface of Safe{Wallet}, the multi-signature service that Bybit used. The code altered the transaction between the signers' review and their signature, while the screen kept showing the legitimate transfer <a class="cite" href="#ref-41">[41]</a>. On those findings the signatures were genuine and the chain did exactly what it was told.</p>
+<figure id="fig-failures"><img src="img/failures.jpg" alt="Known failures arranged by the level that gave way." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Known failures arranged by the level that gave way <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-20">[20]</a><a class="cite" href="#ref-38">[38]</a><a class="cite" href="#ref-40">[40]</a>.</figcaption></figure>
+
+<h3 id="code-and-governance">Code and governance</h3>
+<p>The DAO, described in section 2, is the classic case of a program that behaved as written and not as intended. The United States Securities and Exchange Commission later concluded that the tokens sold to investors were securities, and took no enforcement action <a class="cite" href="#ref-9">[9]</a>.</p>
+<h3 id="consensus-attacks">Consensus attacks</h3>
+<p>A majority of the hash power can rewrite recent history and double spend on a proof of work chain, though it cannot forge another person's signature or create coins outside the rules that full nodes enforce <a class="cite" href="#ref-6">[6]</a>. For Byzantine protocols the thresholds are different, one third and two thirds, and for some newer designs they are different again <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-26">[26]</a><a class="cite" href="#ref-29">[29]</a>. "A 51% attack" is therefore a proof of work phrase that should not be applied to every network.</p>
+<h3 id="privacy-and-data-protection">Privacy and data protection</h3>
+<p>Transparency is a design property of public chains and a problem for regulated institutions. In July 2026 the European Data Protection Board adopted version 2.0 of its guidelines on blockchain and personal data. They advise against storing personal data in transaction content, treat a hash of personal data as still being personal data, note that unsalted or unkeyed hashes are generally insufficient on a public chain, and state that the rights of erasure and objection must be met by design <a class="cite" href="#ref-42">[42]</a>. The practical pattern is to keep personal data off the chain, put only a commitment or a keyed hash on it, and be able to destroy the key.</p>
+<p>Zero knowledge proofs, confidential transactions and private transaction groups can narrow what is visible, each at a cost in complexity, performance or auditability. Privacy was one stated obstacle in Brazil's pilot platform, discussed in section 10.</p>
+<h3 id="post-quantum-cryptography">Post-quantum cryptography</h3>
+<p>A sufficiently large quantum computer running Shor's algorithm would break RSA and elliptic curve signatures, including ECDSA and EdDSA <a class="cite" href="#ref-43">[43]</a>. Hash functions and symmetric ciphers are significantly less exposed to known quantum attacks <a class="cite" href="#ref-43">[43]</a>. The difference matters: a quantum computer would threaten ownership keys far more than the chain of hashes.</p>
+<p>NIST published its first three finished post-quantum standards in August 2024: ML-KEM for key establishment, and ML-DSA and SLH-DSA for signatures <a class="cite" href="#ref-44">[44]</a>. Its transition report of October 2026 states that the affected quantum-vulnerable signatures are to be deprecated after 2030 and disallowed after 2035 <a class="cite" href="#ref-43">[43]</a>. That timetable is guidance for United States federal use and not a ban imposed on any public network. For a chain, the change reaches far: addresses, keys, custody hardware, transaction size and the signatures that validators use for consensus. Ethereum's foundation has published a target of December 2029 for quantum resistance and, as of the sources reviewed, had set no mainnet date for the fork that would bring post-quantum signatures <a class="cite" href="#ref-45">[45]</a>. On 29 December 2026 the foundation also announced a consensus-layer upgrade for 7 January 2027 (EIP-8560) that temporarily pauses automatic attester slashing, the automatic penalty for conflicting attestations. It is a precaution against the risk that future AI models could forge an aggregate BLS signature, the scheme validators use today, and so trigger mass slashing of honest validators. Proposer slashing stays active, and automatic attester slashing is to return once validator signatures have been upgraded to post-quantum schemes <a class="cite" href="#ref-46">[46]</a>.</p>
+<p>We advise institutions to keep an inventory of every signature algorithm in the stack, to make keys and formats replaceable, and to avoid building a system whose assets cannot be moved to a new signature scheme.</p>
+<h2 id="10-financial-markets">10. Financial markets</h2>
+<p>Finance is where the technology now meets real obligations, and by the end of 2026 a pattern had become clear: tokenised cash and securities are moving into regulated perimeters, central banks prefer to keep their own money at the centre, and the law is arriving unevenly. Throughout this section we label live services, pilots, proposals and consultations distinctly, because the difference decides what an institution can rely on.</p>
+<h3 id="stablecoins">Stablecoins</h3>
+<p>A <strong>stablecoin</strong> is a token that aims to hold a fixed value against a currency, usually by holding reserve assets. The Bank for International Settlements (BIS) put their market capitalisation at about USD 320 billion at the end of May 2026 <a class="cite" href="#ref-47">[47]</a>. Its 2025 and 2026 annual reports acknowledge that tokens can make payments faster and programmable, but conclude that current designs fall short of the core properties of money and endanger financial integrity, and they propose bringing tokenisation into the two-tier system of central and commercial bank money instead <a class="cite" href="#ref-47">[47]</a><a class="cite" href="#ref-48">[48]</a>.</p>
+<p>Visa is taking part: in December 2025 it began settlement in the USDC stablecoin for United States participants, with Cross River Bank and Lead Bank settling over the Solana network, and reported that its monthly stablecoin settlement volume had passed a USD 3.5 billion annualised run rate at the end of November 2025 <a class="cite" href="#ref-49">[49]</a>. That is a company figure for one new settlement option, not for card payments as a whole.</p>
+<h3 id="tokenisation-and-securities-settlement">Tokenisation and securities settlement</h3>
+<p><strong>Tokenisation</strong> means representing an asset as a token on a ledger. The word hides large differences. A token may be the record of ownership, a claim on an asset held by a custodian, or a contract that merely tracks a price. The International Organization of Securities Commissions (IOSCO) reported that tokenised real world assets on public chains grew from USD 16 billion on 1 July 2025 to USD 37 billion on 30 June 2026, and tokenised equities from USD 330 million to USD 1.7 billion, while the market remained transitional and fragmented, with open concerns about legal certainty, alignment between on-chain and off-chain records, custody, resilience, contracts, bridges and oracles <a class="cite" href="#ref-50">[50]</a>. Those figures cover public chains only.</p>
+<p>The most consequential step for market infrastructure is DTCC's. Its tokenisation service went live in late October 2026, offering tokenised representations of assets held at its depository, with the same ownership rights, on the Canton Network and on a private Besu network run by DTCC, with twenty participants signed and more chains planned for 2027 <a class="cite" href="#ref-12">[12]</a>. It operates under a no-action letter from the SEC, issued in December 2025 for three years from launch and covering the Russell 1000, United States Treasuries and major index funds, and the tokenised positions receive no collateral value in the depository's risk controls <a class="cite" href="#ref-51">[51]</a>.</p>
+<p>Banks are running their own ledgers as well. J.P. Morgan's Kinexys platform reported more than USD 3 trillion processed since 2015 and an average of more than USD 5 billion a day, and offers a deposit token, JPMD, to institutional clients on the Base network (company figures) <a class="cite" href="#ref-52">[52]</a>. BlackRock's tokenised money market fund BUIDL passed USD 1 billion in assets in March 2025 <a class="cite" href="#ref-53">[53]</a>; we have not verified its current size.</p>
+<h3 id="settlement-central-bank-money-and-cbdc">Settlement, central bank money and CBDC</h3>
+<p>Settlement is the moment an obligation is discharged. The hard part in securities is making delivery and payment happen together, and atomic exchange on a shared ledger does that naturally when both legs are tokens. The question is what the cash leg is made of. Instant atomic settlement, trade by trade, also has an economic price: it gives up netting, so the full cash and the full asset must be in place before each trade can complete. The BIS proposes a <strong>unified ledger</strong> holding tokenised central bank reserves, commercial bank money and assets on one programmable platform, which need not use distributed ledger technology at all <a class="cite" href="#ref-48">[48]</a>.</p>
+<p>A <strong>central bank digital currency</strong> (CBDC) is central bank money in digital form, either wholesale (for financial institutions) or retail (for the public). Hong Kong's EnsembleTX pilot, launched in November 2025, now supports round-the-clock interbank settlement of tokenised deposits in tokenised central bank money among banks in the programme <a class="cite" href="#ref-54">[54]</a>. The Swiss National Bank's wholesale CBDC project on the SIX platform was extended to June 2027, and SIX folded its digital exchange into its securities services business <a class="cite" href="#ref-55">[55]</a>. Project Agorá, coordinated by the BIS Innovation Hub with a group of central banks and private institutions, reported real value testing in July 2026: about CHF 800,000 across 30 transactions, an average of about 80 seconds from initiation to settlement, and no integration yet with real time gross settlement or core banking systems <a class="cite" href="#ref-56">[56]</a>. In the euro area, the Council and Parliament have adopted their positions on the digital euro and began negotiating in July 2026; the European Central Bank plans a pilot in the second half of 2027 and will consider issuance only after the regulation is adopted, on a central service platform <a class="cite" href="#ref-57">[57]</a>.</p>
+<h3 id="regulation">Regulation</h3>
+<figure id="fig-regulation"><img src="img/regulation.jpg" alt="Status of selected rules on 30 December 2026." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> Status of selected rules on 30 December 2026.</figcaption></figure>
+
+<p>The United States has its statute for payment stablecoins: the GENIUS Act, Public Law 119-27, approved on 18 July 2025 <a class="cite" href="#ref-13">[13]</a>. Implementation is partly final. The Office of the Comptroller of the Currency issued its final rule in October 2026, effective 18 January 2027, with anti money laundering and sanctions matters handled separately <a class="cite" href="#ref-58">[58]</a>. The Federal Deposit Insurance Corporation adopted a final rule on 10 December 2026 with the same effective date <a class="cite" href="#ref-59">[59]</a>, and the Treasury issued a final rule on 23 December on when state regimes count as substantially similar for issuers up to USD 10 billion <a class="cite" href="#ref-60">[60]</a>. Other agency rules were still pending in the sources reviewed.</p>
+<p>In the European Union, the Markets in Crypto-Assets regulation (MiCA) is now fully in force in practice: the transitional period for existing service providers ended on 1 July 2026, and unauthorised providers must stop serving clients in the Union <a class="cite" href="#ref-14">[14]</a>. A separate DLT Pilot Regime allows trading and settlement of tokenised securities within limits: shares of issuers below EUR 500 million market capitalisation, debt issues below EUR 1 billion and funds below EUR 500 million under management. In December 2025 the Commission proposed widening it to all financial instruments covered by the markets directive, removing instrument limits and setting an aggregate cap of EUR 100 billion with no time limit <a class="cite" href="#ref-61">[61]</a>. On 9 October 2026 the Council of the European Union agreed the main elements of its negotiating position, which would set the cap at EUR 300 billion per market infrastructure, against a current limit of EUR 6 billion, with a possible later increase to EUR 500 billion by delegated act <a class="cite" href="#ref-62">[62]</a>. The negotiation is still open.</p>
+<p>The United Kingdom is one step behind on the calendar. Its Financial Conduct Authority opened its authorisation gateway for cryptoasset firms on 30 September 2026, closing it on 28 February 2027, with the regime in force from 25 October 2027 <a class="cite" href="#ref-63">[63]</a>. On 15 December 2026 the Bank of England set out rules for systemic sterling stablecoins: holding limits gave way to a temporary issuance guardrail of GBP 40 billion per coin, with backing of up to 70% in short term government debt and at least 30% in unremunerated deposits at the Bank <a class="cite" href="#ref-64">[64]</a>.</p>
+<p>Across Asia the stages differ. Singapore's Monetary Authority consulted until October 2026 on legislation to put its stablecoin framework into law, and as far as the sources reviewed show, it was not yet enacted <a class="cite" href="#ref-65">[65]</a>. Hong Kong granted its first stablecoin issuer licences in April 2026, to Anchorpoint Financial and HSBC <a class="cite" href="#ref-66">[66]</a>. In Japan, the Diet enacted on 15 July 2026 an amendment that moves the regulation of crypto-assets from the Payment Services Act to the Financial Instruments and Exchange Act and adds insider trading rules <a class="cite" href="#ref-67">[67]</a><a class="cite" href="#ref-68">[68]</a>. It was promulgated as Act No. 64 on 23 July, and the main provisions take effect on a date to be set by cabinet order within one year <a class="cite" href="#ref-68">[68]</a>.</p>
+<p>Australia has also enacted its regime, which has not yet commenced: its Corporations Amendment (Digital Assets Framework) Act 2026 received Royal Assent on 8 April 2026 and commences on 9 April 2027, followed by an implementation period <a class="cite" href="#ref-69">[69]</a>.</p>
+<p>Bank capital is a separate track. The Basel Committee's standard for banks' cryptoasset exposures carried an implementation date of 1 January 2026 <a class="cite" href="#ref-70">[70]</a>. In November 2025 the Committee agreed to expedite a review of targeted elements <a class="cite" href="#ref-71">[71]</a>, and on 3 December 2026 it said the review was continuing, with an update expected in the first quarter of 2027 <a class="cite" href="#ref-72">[72]</a>. National adoption varies. The Financial Stability Board found in October 2025 that implementation of its crypto and stablecoin recommendations was incomplete, uneven and inconsistent <a class="cite" href="#ref-73">[73]</a>.</p>
+<h3 id="brazil">Brazil</h3>
+<p>Brazil has moved early and in detail on the service providers, and more cautiously on its own infrastructure. Law 14.478 of December 2022 defines virtual assets and their service providers, requires prior authorisation, excludes national and foreign currency, electronic money, loyalty points and regulated securities, and creates a specific offence of fraud involving virtual assets <a class="cite" href="#ref-74">[74]</a>.</p>
+<p>The Central Bank of Brazil (BCB) published Resolutions 519, 520 and 521 in November 2025, covering authorisation, operation and foreign exchange treatment, effective on 2 February 2026, with capital requirements between R$ 10.8 million and R$ 37.2 million and a 270-day window, ending on 30 October 2026, for providers already operating to apply <a class="cite" href="#ref-75">[75]</a>. Resolution 589 of September 2026 then set 6 November 2026 as the date from which institutions authorised by the BCB may no longer carry out virtual asset operations with providers that lack its authorisation, apart from the exceptions in Resolution 520 <a class="cite" href="#ref-76">[76]</a>. In November 2026 the BCB listed 134 companies that had applied <a class="cite" href="#ref-77">[77]</a>. From 1 October 2026, transfers of USD 10,000 or more to or from self-custody wallets must be reported to the financial intelligence unit, Coaf, with further data duties from January 2027 <a class="cite" href="#ref-78">[78]</a>.</p>
+<p><strong>Drex</strong> is the central bank's digital real project. The pilot's first two phases ran on a Hyperledger Besu platform. According to sources cited by the press, the BCB told participants in November 2025 that the platform would be switched off, with privacy problems given as a reason <a class="cite" href="#ref-79">[79]</a>. The bank stated that the project was not abandoned and that its 2026 phase would rely less on blockchain and concentrate on reconciling collateral records <a class="cite" href="#ref-80">[80]</a>. A federal audit reported in February 2026 that the distributed ledger had not shown the required performance, scalability and data protection, and that there was no timetable for a new technology model <a class="cite" href="#ref-81">[81]</a>. No launch or replacement architecture had been announced in the sources reviewed. Drex should be described neither as live nor as formally cancelled. For an institution in Brazil, the practical reading is to plan around the service provider rules, which are in force, and not around a central bank token platform.</p>
+<h2 id="11-when-a-database-is-the-better-choice">11. When a database is the better choice</h2>
+<p>A relational database with good access control, an append only audit table, signed records and an external timestamp covers many of the requirements that are offered as reasons for a blockchain. It is faster, cheaper to run, easier to correct and better understood by auditors.</p>
+<p>Wüst and Gervais proposed a decision procedure in 2017 that asks in turn: is there state to store, is there more than one writer, can an always online trusted third party do the writing, are all writers known, are all writers trusted, and is public verifiability required <a class="cite" href="#ref-82">[82]</a>. In their chart, no state, a single writer, a usable third party or writers who are all trusted end at "no blockchain". Unknown writers lead to a permissionless chain, and the last question separates public from private permissioned chains. We condense their procedure. We keep the questions on writers, operator and trust, treat open participation and public verification as the test for a public network, and add two questions of our own, on confidential data and legal effect.</p>
+<figure id="fig-decide"><img src="img/decide.jpg" alt="A decision path for choosing between a database, a permissioned ledger and a public network." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 13.</b> A decision path for choosing between a database, a permissioned ledger and a public network <a class="cite" href="#ref-82">[82]</a>.</figcaption></figure>
+
+<p>If only one organisation writes, use a database. If several write and a mutually accepted operator can be appointed (a depository, a central bank, a market operator), use that operator's database with signed messages and an audit trail. If no such operator exists, the writers are known and they all trust one another, a shared database is still enough. If the writers are known but do not all trust one another, a permissioned ledger is a candidate. If the writers cannot be listed in advance and anyone must be able to take part and verify, a public network is a candidate. In either candidate case, two tests come before any code. Can the confidential data be kept off the ledger or protected adequately? Will a court or regulator treat the on-chain record as effective, or at least will a clear rule state how it relates to the legal register? A "yes" to both means the design can proceed. A "no" to either is a reason to stop or to redesign.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Need</th>
+<th>Signed database</th>
+<th>Permissioned ledger</th>
+<th>Public chain</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>One accountable operator exists</td>
+<td>Best fit</td>
+<td>Unnecessary overhead</td>
+<td>Unnecessary overhead</td>
+</tr>
+<tr>
+<td>Several writers, no acceptable operator</td>
+<td>Weak</td>
+<td>Candidate</td>
+<td>Candidate</td>
+</tr>
+<tr>
+<td>Open participation and public verification</td>
+<td>No</td>
+<td>No</td>
+<td>Designed for it</td>
+</tr>
+<tr>
+<td>Correcting a mistake</td>
+<td>Administrative change, logged</td>
+<td>Compensating entry or agreed change</td>
+<td>Compensating entry</td>
+</tr>
+<tr>
+<td>Confidentiality</td>
+<td>Mature controls</td>
+<td>Needs design</td>
+<td>Hard</td>
+</tr>
+</tbody>
+</table></div>
+<aside class="note math"><span class="nl">Quick math</span><p>With four validators, a Byzantine network survives one fault; with seven, two. If the validators share one operator, the effective tolerance is zero, whatever the protocol states.</p></aside>
+<h2 id="12-conclusion">12. Conclusion</h2>
+<p>Stripped to its parts, the machine is modest. Many parties keep one ordered record under rules each of them can check: hashes expose changes, signatures show who authorised them, Merkle trees let a small value vouch for a large set, and consensus picks the history that counts, under stated assumptions about timing, honesty and cost. Everything built on top has a price. Smart contracts bring programmable behaviour and, with it, a new class of errors, while scaling layers, bridges and oracles extend reach by lengthening the list of things that must be trusted.</p>
+<p>The failures are rarely failures of mathematics. The successes now arriving in regulated finance look modest and serious: tokenised claims with the same legal rights as before, central bank money kept at the centre, narrow services with a clear operator. We think that is the right direction. A shared ledger is worth its cost when it removes a real reconciliation between parties who cannot simply appoint one keeper, and when the law knows what an entry means. The next paper in this series examines the families of consensus that decide which entry comes first.</p>
+<h3 id="the-lab">The lab</h3>
+<p>The companion kit, <code>ledger-lab</code>, contains the Rust source and 21 tests, all of which passed in the run used for this paper. <a href="ledger-lab.zip">Download the lab kit</a>, then run <code>cargo test</code> and <code>cargo run --release</code>. It is a teaching model, not a network.</p>
+<h3 id="known-gaps">Known gaps</h3>
+<ul>
+<li>There are no peers, mempool, persistence, fees or fork choice, the difficulty is fixed, and there is no real consensus protocol.</li>
+<li><code>verify()</code> alone accepts a chain whose last blocks have been removed, or rewritten and mined again. <code>verify_against</code> catches both, but only with a tip hash obtained from a source the caller already trusts.</li>
+<li>Vote locking is held in memory and lost on restart. Equivocation is seen only when both conflicting votes reach the same counter, and it is not penalised.</li>
+<li>The quorum module is not connected to the chain, and it does not check that the validator set holds distinct keys.</li>
+<li>Keys come from fixed seeds, the state is replayed from the start on every append, and the code has had no independent security review.</li>
+</ul>
+<p class="disclaimer"><strong>Disclaimer.</strong> This paper is educational. It is not investment, legal or regulatory advice. Statements about laws, rules and services describe the sources reviewed on 30 December 2026 and may change.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is the Founder and CEO/CTO of xCoreng Technologies and works on software engineering for financial markets, including low latency trading infrastructure, payments and data platforms.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content. No independent human specialist has validated the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">28 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Atomic exchange</strong>: A transaction in which both legs happen or neither does.</p><p><strong>Block</strong>: A batch of transactions and a header that commits to the previous block.</p><p><strong>Bridge</strong>: A system that moves assets or messages between chains.</p><p><strong>Byzantine fault</strong>: A participant that behaves arbitrarily, including by lying to different peers.</p><p><strong>CBDC</strong>: Central bank digital currency, central bank money in digital form.</p><p><strong>Consensus</strong>: The protocol by which nodes agree on the order of entries.</p><p><strong>Data availability</strong>: The assurance that the data needed to verify a block has been published.</p><p><strong>Finality</strong>: The point after which an entry is treated as irreversible, under stated assumptions.</p><p><strong>Gas</strong>: The unit that meters the computation a transaction uses on Ethereum and compatible networks.</p><p><strong>Hash function</strong>: A function that maps data to a short fixed-size fingerprint.</p><p><strong>Layer 2</strong>: A system that executes transactions outside a base chain and relies on it for part of its guarantees.</p><p><strong>Mempool</strong>: A node's pool of transactions that are waiting to be included.</p><p><strong>Merkle tree</strong>: A tree of hashes whose root commits to every record beneath it.</p><p><strong>MEV</strong>: Maximal extractable value, profit from choosing and ordering transactions.</p><p><strong>Node</strong>: A computer that holds a copy of the ledger and takes part in the protocol.</p><p><strong>Nonce</strong>: A number used once, either to prevent replay or as the value searched in proof of work.</p><p><strong>Oracle</strong>: A service that brings outside data to a smart contract.</p><p><strong>Permissioned network</strong>: A network whose participants are admitted by agreement.</p><p><strong>Proof of stake</strong>: Consensus weighted by capital locked by validators, which can be penalised.</p><p><strong>Proof of work</strong>: Consensus weighted by computation spent searching for a valid hash.</p><p><strong>Rollup</strong>: A layer 2 that posts its data and a claim about its results to a base chain.</p><p><strong>Sequencer</strong>: The party that orders transactions in many layer 2 systems.</p><p><strong>Smart contract</strong>: A program stored and executed on the ledger.</p><p><strong>State</strong>: The current balances and stored values derived from the history.</p><p><strong>Sybil attack</strong>: One actor posing as many participants.</p><p><strong>Tokenisation</strong>: Representing an asset as a token on a ledger.</p><p><strong>UTXO</strong>: Unspent transaction output, the unit of value in Bitcoin's model.</p><p><strong>Validator</strong>: A participant that proposes or votes on blocks.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">82 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>NIST, NISTIR 8202, Blockchain Technology Overview, October 2018. <a href="https://csrc.nist.gov/pubs/ir/8202/final" rel="noopener">https://csrc.nist.gov/pubs/ir/8202/final</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>L. Lamport, R. Shostak, M. Pease, "The Byzantine Generals Problem", ACM TOPLAS 4(3), July 1982. <a href="https://www.cs.mcgill.ca/~carl/byz.pdf" rel="noopener">https://www.cs.mcgill.ca/~carl/byz.pdf</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>M. Fischer, N. Lynch, M. Paterson, "Impossibility of Distributed Consensus with One Faulty Process", JACM 32(2), April 1985. <a href="https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf" rel="noopener">https://groups.csail.mit.edu/tds/papers/Lynch/jacm85.pdf</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>S. Haber, W. S. Stornetta, "How to time-stamp a digital document", Journal of Cryptology 3, 1991 (abstract consulted). <a href="https://www.doi.org/10.1007/BF00196791" rel="noopener">https://www.doi.org/10.1007/BF00196791</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>M. Castro, B. Liskov, "Practical Byzantine Fault Tolerance", OSDI 1999. <a href="https://pmg.csail.mit.edu/papers/osdi99.pdf" rel="noopener">https://pmg.csail.mit.edu/papers/osdi99.pdf</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>S. Nakamoto, "Bitcoin: A Peer-to-Peer Electronic Cash System", 2008. <a href="https://bitcoin.org/bitcoin.pdf" rel="noopener">https://bitcoin.org/bitcoin.pdf</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Blockstream Help, glossary, "Genesis block". <a href="https://help.blockstream.com/education/glossary/genesis-block.md" rel="noopener">https://help.blockstream.com/education/glossary/genesis-block.md</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>ethereum.org, "History of Ethereum". <a href="https://ethereum.org/ga/history" rel="noopener">https://ethereum.org/ga/history</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>US SEC, Report of Investigation on The DAO, Release 34-81207, 25 July 2017. <a href="https://www.sec.gov/files/litigation/investreport/34-81207.pdf" rel="noopener">https://www.sec.gov/files/litigation/investreport/34-81207.pdf</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Hyperledger Besu documentation, "Proof of authority". <a href="https://docs.besu-eth.org/private-networks/concepts/poa/" rel="noopener">https://docs.besu-eth.org/private-networks/concepts/poa/</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Hyperledger Fabric documentation, "What's new in v3.0". <a href="https://hyperledger-fabric.readthedocs.io/en/latest/whatsnew.html" rel="noopener">https://hyperledger-fabric.readthedocs.io/en/latest/whatsnew.html</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>DTCC, "DTCC Tokenization Service goes live", 28 October 2026. <a href="https://www.dtcc.com/press-releases/2026/dtcc-tokenization-service-goes-live" rel="noopener">https://www.dtcc.com/press-releases/2026/dtcc-tokenization-service-goes-live</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>US Public Law 119-27, GENIUS Act, 18 July 2025. <a href="https://www.govinfo.gov/app/details/PLAW-119publ27" rel="noopener">https://www.govinfo.gov/app/details/PLAW-119publ27</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>ESMA, statement on the end of MiCA transitional periods, April 2026. <a href="https://www.esma.europa.eu/sites/default/files/2026-04/ESMA75-113276571-1679_Statement_on_the_end_of_transitional_periods_under_MiCA.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2026-04/ESMA75-113276571-1679_Statement_on_the_end_of_transitional_periods_under_MiCA.pdf</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>NIST, FIPS 180-4, Secure Hash Standard, August 2015. <a href="https://nvlpubs.nist.gov/nistpubs/fips/nist.fips.180-4.pdf" rel="noopener">https://nvlpubs.nist.gov/nistpubs/fips/nist.fips.180-4.pdf</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>NIST, FIPS 186-5, Digital Signature Standard, February 2023. <a href="https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf" rel="noopener">https://nvlpubs.nist.gov/nistpubs/FIPS/NIST.FIPS.186-5.pdf</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>ethereum.org, "Ethereum accounts". <a href="https://ethereum.org/developers/docs/accounts/" rel="noopener">https://ethereum.org/developers/docs/accounts/</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>IRTF, RFC 8032, Edwards-Curve Digital Signature Algorithm (EdDSA), January 2017. <a href="https://rfc-editor.org/rfc/rfc8032.html" rel="noopener">https://rfc-editor.org/rfc/rfc8032.html</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>IETF, RFC 6962, Certificate Transparency, section 2.1. <a href="https://www.rfc-editor.org/rfc/rfc6962.txt" rel="noopener">https://www.rfc-editor.org/rfc/rfc6962.txt</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Bitcoin Optech, "Merkle tree vulnerabilities". <a href="https://bitcoinops.org/en/topics/merkle-tree-vulnerabilities/" rel="noopener">https://bitcoinops.org/en/topics/merkle-tree-vulnerabilities/</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Bitcoin Developer Guide, "Transactions". <a href="https://developer.bitcoin.org/devguide/transactions.html" rel="noopener">https://developer.bitcoin.org/devguide/transactions.html</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>ethereum.org, "Maximal extractable value (MEV)". <a href="https://ethereum.org/developers/docs/mev/" rel="noopener">https://ethereum.org/developers/docs/mev/</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>ethereum.org, "Gas and fees". <a href="https://ethereum.org/developers/docs/gas/" rel="noopener">https://ethereum.org/developers/docs/gas/</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>BIP 141, "Segregated Witness". <a href="https://bitcoin.org/bip/141/" rel="noopener">https://bitcoin.org/bip/141/</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Blockstream Help, "What is the Bitcoin halving?". <a href="https://help.blockstream.com/education/economics/bitcoin-economics/what-is-the-bitcoin-halving" rel="noopener">https://help.blockstream.com/education/economics/bitcoin-economics/what-is-the-bitcoin-halving</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>ethereum.org, "Proof-of-stake". <a href="https://ethereum.org/developers/docs/consensus-mechanisms/pos/" rel="noopener">https://ethereum.org/developers/docs/consensus-mechanisms/pos/</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>ethereum.org, "Optimistic rollups". <a href="https://ethereum.org/developers/docs/scaling/optimistic-rollups/" rel="noopener">https://ethereum.org/developers/docs/scaling/optimistic-rollups/</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>ethereum.org, "Building on Ethereum in 2026". <a href="https://ethereum.org/latest/building-on-ethereum-in-2026/" rel="noopener">https://ethereum.org/latest/building-on-ethereum-in-2026/</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Solana Foundation, "Alpenglow". <a href="https://solana.com/upgrades/alpenglow" rel="noopener">https://solana.com/upgrades/alpenglow</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>ethereum.org, "Smart contract security". <a href="https://ethereum.org/developers/docs/smart-contracts/security/" rel="noopener">https://ethereum.org/developers/docs/smart-contracts/security/</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>OWASP, Smart Contract Top 10, 2026 edition. <a href="https://scs.owasp.org/sctop10/" rel="noopener">https://scs.owasp.org/sctop10/</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Hyperledger Besu, release 26.12.0, 15 December 2026. <a href="https://github.com/besu-eth/besu/releases/tag/26.12.0" rel="noopener">https://github.com/besu-eth/besu/releases/tag/26.12.0</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Hyperledger Fabric, releases. <a href="https://github.com/hyperledger/fabric/releases" rel="noopener">https://github.com/hyperledger/fabric/releases</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>ETHBeat, layer 2 risk framework. <a href="https://ethbeat.org/layer2s/risk" rel="noopener">https://ethbeat.org/layer2s/risk</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>ethereum.org, "Data availability". <a href="https://ethereum.org/developers/docs/data-availability/" rel="noopener">https://ethereum.org/developers/docs/data-availability/</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>ethereum.org, "Bridges". <a href="https://ethereum.org/developers/docs/bridges/" rel="noopener">https://ethereum.org/developers/docs/bridges/</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>ethereum.org, "Oracles". <a href="https://ethereum.org/developers/docs/oracles/" rel="noopener">https://ethereum.org/developers/docs/oracles/</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Elliptic, analysis of the Ronin bridge theft, 2022. <a href="https://www.elliptic.co/insights/540-million-stolen-from-the-ronin-defi-bridge/" rel="noopener">https://www.elliptic.co/insights/540-million-stolen-from-the-ronin-defi-bridge/</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>US Department of the Treasury, press release jy0768. <a href="https://home.treasury.gov/news/press-releases/jy0768" rel="noopener">https://home.treasury.gov/news/press-releases/jy0768</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>FBI IC3, PSA I-022625-PSA, "North Korea Responsible for $1.5 Billion Bybit Hack", 26 February 2025. <a href="https://www.ic3.gov/PSA/2025/psa250226" rel="noopener">https://www.ic3.gov/PSA/2025/psa250226</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Sygnia, "Bybit heist" case study. <a href="https://www.sygnia.co/case-study/bybit-heist-case-study/" rel="noopener">https://www.sygnia.co/case-study/bybit-heist-case-study/</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>European Data Protection Board, Guidelines 02/2025 on processing of personal data through blockchain technologies, version 2.0, 7 July 2026. <a href="https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf" rel="noopener">https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>NIST IR 8547, Transition to Post-Quantum Cryptography Standards, October 2026. <a href="https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf" rel="noopener">https://nvlpubs.nist.gov/nistpubs/ir/2026/NIST.IR.8547.pdf</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>NIST, "NIST Releases First 3 Finalized Post-Quantum Encryption Standards", 13 August 2024. <a href="https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards" rel="noopener">https://www.nist.gov/news-events/news/2024/08/nist-releases-first-3-finalized-post-quantum-encryption-standards</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Ethereum Foundation, post-quantum updates. <a href="https://pq.ethereum.org/updates/" rel="noopener">https://pq.ethereum.org/updates/</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Ethereum Foundation Blog, consensus-layer upgrade announcement, 29 December 2026. <a href="https://blog.ethereum.org/en/2026/12/29/cl-upgrade-jan727" rel="noopener">https://blog.ethereum.org/en/2026/12/29/cl-upgrade-jan727</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>BIS, Annual Economic Report 2026, chapter III, "Anchoring trust in money", 23 June 2026. <a href="https://www.bis.org/publ/arpdf/ar2026e3.htm" rel="noopener">https://www.bis.org/publ/arpdf/ar2026e3.htm</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>BIS, Annual Economic Report 2025, chapter III, June 2025. <a href="https://www.bis.org/publications/aer-2025/next-generation-monetary-financial-system" rel="noopener">https://www.bis.org/publications/aer-2025/next-generation-monetary-financial-system</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>Visa, "Visa Launches Stablecoin Settlement in the United States", 16 December 2025. <a href="https://investor.visa.com/news/news-details/2025/Visa-Launches-Stablecoin-Settlement-in-the-United-States-Marking-a-Breakthrough-for-Stablecoin-Integration/default.aspx" rel="noopener">https://investor.visa.com/news/news-details/2025/Visa-Launches-Stablecoin-Settlement-in-the-United-States-Marking-a-Breakthrough-for-Stablecoin-Integration/default.aspx</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>IOSCO, FR/06/26, 2026 Monitoring Report on Tokenization, 26 November 2026. <a href="https://www.iosco.org/library/pubdocs/pdf/IOSCOPD832.pdf" rel="noopener">https://www.iosco.org/library/pubdocs/pdf/IOSCOPD832.pdf</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>The Industry Spread, on the DTCC launch and SEC no-action letter (secondary). <a href="https://theindustryspread.com/dtcc-tokenisation-october-launch-three-year-no-action-clock/" rel="noopener">https://theindustryspread.com/dtcc-tokenisation-october-launch-three-year-no-action-clock/</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>J.P. Morgan, "Kinexys 2026 Milestones", 28 April 2026. <a href="https://www.jpmorgan.com/payments/newsroom/kinexys-milestones-2026" rel="noopener">https://www.jpmorgan.com/payments/newsroom/kinexys-milestones-2026</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Securitize, release on BlackRock BUIDL passing USD 1 billion, 13 March 2025. <a href="https://www.prnewswire.com/news-releases/blackrock-usd-institutional-digital-liquidity-fund-buidl-tokenized-by-securitize-surpasses-1b-in-aum-302401480.html" rel="noopener">https://www.prnewswire.com/news-releases/blackrock-usd-institutional-digital-liquidity-fund-buidl-tokenized-by-securitize-surpasses-1b-in-aum-302401480.html</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>HKMA, press release on EnsembleTX, 2 November 2026. <a href="https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/11/20261102-5/" rel="noopener">https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/11/20261102-5/</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>SIX, interview on digital asset strategy, 27 November 2025. <a href="https://www.six-group.com/en/products-services/securities-services/knowledge-hub/digital-assets/digital-asset-strategy-interview.html" rel="noopener">https://www.six-group.com/en/products-services/securities-services/knowledge-hub/digital-assets/digital-asset-strategy-interview.html</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>BIS Innovation Hub, Project Agorá, real value testing. <a href="https://www.bis.org/about/bisih/topics/fmis/agora/rvt.htm" rel="noopener">https://www.bis.org/about/bisih/topics/fmis/agora/rvt.htm</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>European Central Bank, digital euro progress report, December 2026. <a href="https://www.ecb.europa.eu/euro/digital_euro/progress/html/ecb.depro261202.en.html" rel="noopener">https://www.ecb.europa.eu/euro/digital_euro/progress/html/ecb.depro261202.en.html</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>OCC, News Release 2026-92, GENIUS Act final rule, 21 October 2026. <a href="https://www.occ.gov/news-issuances/news-releases/2026/nr-occ-2026-92.html" rel="noopener">https://www.occ.gov/news-issuances/news-releases/2026/nr-occ-2026-92.html</a></span></li><li id="ref-59"><span class="rn">[59]</span><span>Arnold &amp; Porter, advisory on the FDIC final rule, 18 December 2026. <a href="https://www.arnoldporter.com/en/perspectives/advisories/2026/12/implementing-the-genius-act-fdic-issues-final-rule-and-occ-begins-accepting-ppsi-applications" rel="noopener">https://www.arnoldporter.com/en/perspectives/advisories/2026/12/implementing-the-genius-act-fdic-issues-final-rule-and-occ-begins-accepting-ppsi-applications</a></span></li><li id="ref-60"><span class="rn">[60]</span><span>US Treasury, press release sb0721, 23 December 2026. <a href="https://home.treasury.gov/news/press-releases/sb0721" rel="noopener">https://home.treasury.gov/news/press-releases/sb0721</a></span></li><li id="ref-61"><span class="rn">[61]</span><span>Taylor Wessing, "DLT Pilot Regime reform", June 2026. <a href="https://www.taylorwessing.com/en/insights-and-events/insights/2026/06/dlt-pilot-regime-reform" rel="noopener">https://www.taylorwessing.com/en/insights-and-events/insights/2026/06/dlt-pilot-regime-reform</a></span></li><li id="ref-62"><span class="rn">[62]</span><span>Ledger Insights, on the Council position on the DLT Pilot Regime cap, 12 October 2026 (secondary). <a href="https://www.ledgerinsights.com/eu-finance-ministers-wants-dlt-pilot-regime-cap-raised-to-e300bn-lagarde-objects/" rel="noopener">https://www.ledgerinsights.com/eu-finance-ministers-wants-dlt-pilot-regime-cap-raised-to-e300bn-lagarde-objects/</a></span></li><li id="ref-63"><span class="rn">[63]</span><span>FCA, press release on the cryptoasset regime, 30 June 2026. <a href="https://www.fca.org.uk/news/press-releases/fca-sets-landmark-crypto-rules-cement-uks-place-global-hub" rel="noopener">https://www.fca.org.uk/news/press-releases/fca-sets-landmark-crypto-rules-cement-uks-place-global-hub</a></span></li><li id="ref-64"><span class="rn">[64]</span><span>Bank of England, policy statement on systemic sterling stablecoins, 15 December 2026. <a href="https://www.bankofengland.co.uk/paper/2026/ps/final-sterling-denominated-systemic-stablecoins-ps-and-code-of-practice" rel="noopener">https://www.bankofengland.co.uk/paper/2026/ps/final-sterling-denominated-systemic-stablecoins-ps-and-code-of-practice</a></span></li><li id="ref-65"><span class="rn">[65]</span><span>MAS, consultation on the stablecoin regulatory framework, 1 September 2026. <a href="https://www.mas.gov.sg/news/media-releases/2026/mas-consults-on-legislative-amendments-to-implement-stablecoin-regulatory-framework" rel="noopener">https://www.mas.gov.sg/news/media-releases/2026/mas-consults-on-legislative-amendments-to-implement-stablecoin-regulatory-framework</a></span></li><li id="ref-66"><span class="rn">[66]</span><span>HKMA, first stablecoin issuer licences, 10 April 2026. <a href="https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/04/20260410-4/" rel="noopener">https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/04/20260410-4/</a></span></li><li id="ref-67"><span class="rn">[67]</span><span>Financial Services Agency of Japan, bills submitted to the 221st Diet (in Japanese), submitted 10 April and enacted 15 July 2026. <a href="https://www.fsa.go.jp/common/diet/221/index.html" rel="noopener">https://www.fsa.go.jp/common/diet/221/index.html</a></span></li><li id="ref-68"><span class="rn">[68]</span><span>Houkaisei, summary of Act No. 64 of 2026 amending the Financial Instruments and Exchange Act and the Payment Services Act (in Japanese, secondary). <a href="https://houkaisei.jp/laws/ango-shisan-kinshoho-2026/" rel="noopener">https://houkaisei.jp/laws/ango-shisan-kinshoho-2026/</a></span></li><li id="ref-69"><span class="rn">[69]</span><span>ASIC, roadmap for digital assets law reform implementation. <a href="https://www.asic.gov.au/about-asic/news-centre/news-items/asics-roadmap-for-digital-assets-law-reform-implementation" rel="noopener">https://www.asic.gov.au/about-asic/news-centre/news-items/asics-roadmap-for-digital-assets-law-reform-implementation</a></span></li><li id="ref-70"><span class="rn">[70]</span><span>Basel Committee, finalisation of technical amendments (d583), 27 November 2024. <a href="https://www.bis.org/bcbs/publ/d583.htm" rel="noopener">https://www.bis.org/bcbs/publ/d583.htm</a></span></li><li id="ref-71"><span class="rn">[71]</span><span>Basel Committee on Banking Supervision, November 2025 meeting outcome, 19 November 2025. <a href="https://www.bis.org/press/p251119.htm" rel="noopener">https://www.bis.org/press/p251119.htm</a></span></li><li id="ref-72"><span class="rn">[72]</span><span>Basel Committee, media release on the review of the cryptoasset standard, 3 December 2026. <a href="https://www.bis.org/media-releases/20261203-basel-committee-review-prudential-standard-banks-cryptoasset-exposures" rel="noopener">https://www.bis.org/media-releases/20261203-basel-committee-review-prudential-standard-banks-cryptoasset-exposures</a></span></li><li id="ref-73"><span class="rn">[73]</span><span>Financial Stability Board, on implementation of crypto and stablecoin recommendations, 16 October 2025. <a href="https://www.fsb.org/2025/10/fsb-finds-significant-gaps-and-inconsistencies-in-implementation-of-crypto-and-stablecoin-recommendations/" rel="noopener">https://www.fsb.org/2025/10/fsb-finds-significant-gaps-and-inconsistencies-in-implementation-of-crypto-and-stablecoin-recommendations/</a></span></li><li id="ref-74"><span class="rn">[74]</span><span>Senado Notícias (Brazilian Federal Senate), on the sanction of Law 14.478, 22 December 2022. <a href="https://www12.senado.leg.br/noticias/materias/2022/12/22/regulamentacao-do-mercado-de-criptomoedas-e-sancionada" rel="noopener">https://www12.senado.leg.br/noticias/materias/2022/12/22/regulamentacao-do-mercado-de-criptomoedas-e-sancionada</a></span></li><li id="ref-75"><span class="rn">[75]</span><span>Mattos Filho, on BCB Resolutions 519 to 521, 14 November 2025. <a href="https://www.mattosfilho.com.br/unico/normas-regulamentacao-ativos-virtuais/" rel="noopener">https://www.mattosfilho.com.br/unico/normas-regulamentacao-ativos-virtuais/</a></span></li><li id="ref-76"><span class="rn">[76]</span><span>Banco Central do Brasil, Resolution BCB 589, 23 September 2026, as reproduced by Okai (in Portuguese). <a href="https://okai.com.br/documento/2026-09-23/resolucao-bcb-n-589" rel="noopener">https://okai.com.br/documento/2026-09-23/resolucao-bcb-n-589</a></span></li><li id="ref-77"><span class="rn">[77]</span><span>Exame, on the companies that applied to the BCB, 6 November 2026. <a href="https://exame.com/future-of-money/bc-divulga-lista-completa-das-134-empresas-que-pediram-licenca-para-operar-cripto-confira/" rel="noopener">https://exame.com/future-of-money/bc-divulga-lista-completa-das-134-empresas-que-pediram-licenca-para-operar-cripto-confira/</a></span></li><li id="ref-78"><span class="rn">[78]</span><span>Agência Brasil, on new BCB rules for self-custody transfers, 23 September 2026. <a href="https://agenciabrasil.ebc.com.br/economia/noticia/2026-09/bc-amplia-controle-sobre-criptomoedas-e-mira-carteiras-proprias" rel="noopener">https://agenciabrasil.ebc.com.br/economia/noticia/2026-09/bc-amplia-controle-sobre-criptomoedas-e-mira-carteiras-proprias</a></span></li><li id="ref-79"><span class="rn">[79]</span><span>InfoMoney, on the shutdown of the Drex platform, November 2025. <a href="https://www.infomoney.com.br/minhas-financas/bc-suspendera-plataforma-drex-permanentemente-por-falta-de-seguranca-dizem-fontes/" rel="noopener">https://www.infomoney.com.br/minhas-financas/bc-suspendera-plataforma-drex-permanentemente-por-falta-de-seguranca-dizem-fontes/</a></span></li><li id="ref-80"><span class="rn">[80]</span><span>Exame, on the Drex 2026 phase, 30 December 2025. <a href="https://exame.com/future-of-money/o-que-vai-acontecer-com-o-drex-em-2026-mudancas-nova-fase-projeto/" rel="noopener">https://exame.com/future-of-money/o-que-vai-acontecer-com-o-drex-em-2026-mudancas-nova-fase-projeto/</a></span></li><li id="ref-81"><span class="rn">[81]</span><span>Convergência Digital, on the federal audit of Drex, 19 February 2026. <a href="https://convergenciadigital.com.br/governo/drex-real-digital-tcu-diz-que-blockchain-escolhido-falhou-e-atrapalhou-projeto/" rel="noopener">https://convergenciadigital.com.br/governo/drex-real-digital-tcu-diz-que-blockchain-escolhido-falhou-e-atrapalhou-projeto/</a></span></li><li id="ref-82"><span class="rn">[82]</span><span>K. Wüst, A. Gervais, "Do you need a Blockchain?", IACR ePrint 2017/375. <a href="https://eprint.iacr.org/2017/375" rel="noopener">https://eprint.iacr.org/2017/375</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>What Is a Blockchain · figures by xCoreng Technologies.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
