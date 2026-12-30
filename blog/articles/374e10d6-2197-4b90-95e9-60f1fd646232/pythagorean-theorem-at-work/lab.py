@@ -41,8 +41,18 @@ for _ in range(2000):
     c2 = a*a + b*b
     assert (a + b)**2 - 4 * (a*b/2) == c2                      # rearrangement
     assert Fraction(1, 2)*(a + b)*(a + b) == a*b + c2/2        # Garfield trapezium
-    assert a*a/c2 * c2 + b*b/c2 * c2 == c2                     # similar triangles: projections add to c
-checks.append('rearrangement, Garfield and projection identities on 2000 rational pairs')
+    # altitude foot from coordinates: C=(0,0), P=(a,0), Q=(0,b); CF is perpendicular to PQ, so F = s*(b,a)
+    s = a*b / (a*a + b*b)
+    fx, fy = s*b, s*a
+    assert fx/a + fy/b == 1 and fx*(-a) + fy*b == 0            # F lies on PQ and CF is normal to PQ
+    assert ((fx - a)**2 + fy**2) * c2 == (a*a)**2              # (p*c)^2 = (a^2)^2
+    assert (fx**2 + (fy - b)**2) * c2 == (b*b)**2              # (q*c)^2 = (b^2)^2
+checks.append('algebra of the rearrangement, Garfield and altitude-foot proofs on 2000 rational pairs')
+
+# 3b. Orthogonality test: the norm-sum comparison accepts parallel vectors, the normalised inner product does not
+u1, u2 = np.array([1., 0]), np.array([1e-9, 0])
+check('comparing squared norms accepts two parallel vectors', math.isclose(np.sum((u1 + u2)**2), np.sum(u1**2) + np.sum(u2**2), rel_tol=1e-7))
+check('normalised inner product rejects them', not abs(u1 @ u2) <= 1e-7*np.linalg.norm(u1)*np.linalg.norm(u2))
 
 # 4. Distance, box diagonal, law of cosines, Parseval
 R['box'] = sqrt(3**2 + 4**2 + 12**2); check('box 3,4,12 has diagonal 13', R['box'] == 13)
@@ -61,6 +71,12 @@ R['portfolio'] = dict(leg1=a, leg2=b, vol={str(k): v for k, v in port.items()})
 check('uncorrelated case is the 9-12-15 triangle', abs(port[0] - .15) < 1e-12)
 cov = np.array([[s1*s1, 0], [0, s2*s2]]); w = np.array([w1, w2]); check('matrix form agrees', abs(sqrt(w @ cov @ w) - .15) < 1e-12)
 R['ten_names'] = {str(n): {str(r): .20 * sqrt(1/n + (1 - 1/n)*r) for r in (0, .3)} for n in (1, 10, 100)}
+
+check('equal-correlation variance is negative below -1/(n-1)', 1/10 + (1 - 1/10)*-.5 < 0 and abs(1/10 + (1 - 1/10)*(-1/9)) < 1e-12)
+gap = lambda x: x*x/(x*x + (1 - x)**2) - x          # variance share minus standalone share, two uncorrelated legs
+xs_ = [i/10000 for i in range(5000, 10001)]; peak = max(xs_, key=gap)
+R['share_gap'] = dict(at_example=gap(12/21), peak_share=peak, peak=gap(peak), at_099=gap(.99))
+check('share gap rises then falls', gap(.5) == 0 and .7 < peak < .8 and .14 < gap(peak) < .16 and gap(.99) < .02 and gap(1.0) == 0)
 
 # 6. Square root of time
 daily = .01

@@ -1,4 +1,4 @@
-// norm.rs: four ways to compute a Euclidean length. Build: rustc -O norm.rs ; tests: rustc --test norm.rs
+// norm.rs: two ways to compute a two-leg length, three ways to sum squares. Build: rustc -O norm.rs ; tests: rustc --test norm.rs
 
 /// Textbook form: the squares can overflow or underflow although the result is representable.
 pub fn naive(a: f64, b: f64) -> f64 {
@@ -12,6 +12,9 @@ pub fn scaled(a: f64, b: f64) -> f64 {
     if a.is_infinite() || b.is_infinite() {
         return f64::INFINITY;
     }
+    if a.is_nan() || b.is_nan() {
+        return f64::NAN; // `a >= b` is false for NaN, so it must not reach the comparison
+    }
     let (big, small) = if a >= b { (a, b) } else { (b, a) };
     if big == 0.0 {
         return 0.0;
@@ -19,6 +22,9 @@ pub fn scaled(a: f64, b: f64) -> f64 {
     let r = small / big;
     big * (1.0 + r * r).sqrt()
 }
+
+// The three functions below return a sum of squares, not a length, and do not scale:
+// the two f32 accumulators overflow or underflow when the squares leave the f32 range.
 
 /// Sum of squares with a plain single-precision accumulator.
 pub fn sum_sq_plain(xs: impl Iterator<Item = f32>) -> f32 {
@@ -39,12 +45,18 @@ pub fn sum_sq_compensated(xs: impl Iterator<Item = f32>) -> f32 {
         };
         s = t;
     }
-    s + c
+    // Once the sum is infinite, `c` is NaN (inf - inf): return the sum alone.
+    if s.is_finite() {
+        s + c
+    } else {
+        s
+    }
 }
 
-/// Accumulate in double precision and round once at the end.
-pub fn sum_sq_wide(xs: impl Iterator<Item = f32>) -> f32 {
-    xs.map(|x| f64::from(x) * f64::from(x)).sum::<f64>() as f32
+/// Accumulate in double precision and stay in double precision, so the caller takes the
+/// square root before any rounding to f32. The square of any finite f32 fits in an f64.
+pub fn sum_sq_wide(xs: impl Iterator<Item = f32>) -> f64 {
+    xs.map(|x| f64::from(x) * f64::from(x)).sum()
 }
 
 fn main() {
@@ -91,6 +103,21 @@ mod tests {
         assert!(scaled(f64::INFINITY, f64::NAN).is_infinite());
         assert!(scaled(f64::NAN, 1.0).is_nan());
         assert!(scaled(1.0, f64::NAN).is_nan());
+        assert!(scaled(f64::NAN, 0.0).is_nan());
+        assert!(scaled(0.0, f64::NAN).is_nan());
+    }
+
+    #[test]
+    fn long_vector_extremes() {
+        for xs in [vec![f32::INFINITY], vec![1e20], vec![3e19, 4e19]] {
+            assert!(sum_sq_plain(xs.iter().copied()).is_infinite());
+            assert!(sum_sq_compensated(xs.into_iter()).is_infinite());
+        }
+        assert_eq!(sum_sq_plain(std::iter::once(1e-30f32)), 0.0);
+        for x in [1e20f32, 1e-30] {
+            let length = sum_sq_wide(std::iter::once(x)).sqrt();
+            assert!((length / f64::from(x) - 1.0).abs() < 1e-15);
+        }
     }
 
     #[test]
