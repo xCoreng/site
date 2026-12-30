@@ -1,0 +1,766 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chunking: Where You Cut Decides What the Model Can See</title>
+<meta name="description" content="Fixed, recursive and semantic chunking measured at equal size and equal token budget on commercial contracts and research papers, with a reproducible lab.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/ee91b05e-2bec-42b8-9ace-c07a7c5511f5/chunking/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Chunking: Where You Cut Decides What the Model Can See">
+<meta property="og:description" content="Fixed, recursive and semantic chunking measured at equal size and equal token budget on commercial contracts and research papers, with a reproducible lab.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/ee91b05e-2bec-42b8-9ace-c07a7c5511f5/chunking/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/ee91b05e-2bec-42b8-9ace-c07a7c5511f5/chunking/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/ee91b05e-2bec-42b8-9ace-c07a7c5511f5/chunking/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of Chunking: three document strips cut by planes of light at fixed, recursive and semantic boundaries">
+<meta property="article:published_time" content="2026-12-30">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Chunking: Where You Cut Decides What the Model Can See">
+<meta name="twitter:description" content="Fixed, recursive and semantic chunking measured at equal size and equal token budget on commercial contracts and research papers, with a reproducible lab.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/ee91b05e-2bec-42b8-9ace-c07a7c5511f5/chunking/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of Chunking: three document strips cut by planes of light at fixed, recursive and semantic boundaries" width="3200" height="1800"></div>
+<div class="head"><div><h1>Chunking<span class="sub">Where You Cut Decides What the Model Can See</span></h1><p>A measured comparison of fixed, recursive and semantic splitting on commercial contracts and research papers, with a control that separates meaning from mere sentence boundaries</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 27 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#the-economics-of-a-cut">Economics</a><a href="#three-families-and-two-honest-baselines">Methods</a><a href="#what-the-literature-says">Literature</a><a href="#the-laboratory">Lab</a><a href="#results-what-was-retrieved">Results</a><a href="#results-the-trap-of-counting-chunks">Counting</a><a href="#results-what-it-cost">Cost</a><a href="#a-decision-guide">Guide</a><a href="#running-it-in-production">Production</a><a href="#known-limits">Limits</a><a href="#takeaway">Takeaway</a></div></nav>
+<main><article>
+<p class="lead">A retrieval system never reads a document. It reads the pieces that somebody decided to cut the document into, ranks them against a question, and hands the best few to a language model. That decision is called chunking. It is usually taken once, in an ingestion script, with a number copied from a tutorial, and from then on it governs every answer the system gives. A clause split across two pieces may be retrieved as half an obligation. A piece that holds three unrelated clauses may rank poorly for all of them.</p>
+<p>For a bank, an asset manager or an insurer, the documents in question are loan agreements, prospectuses, annual reports, supplier contracts and policy manuals. Errors there are expensive, and they are hard to see because the answer still reads well. This paper asks a narrow question and answers it with our own measurements: when does semantic chunking, which uses a model to find where the subject changes, earn its extra cost over fixed and recursive splitting? Readers who want the whole retrieval pipeline will find it in our earlier papers, <a href="https://xcoreng.com/blog/articles/0da435bb-7e48-4947-86be-94bc6689537b/rag-explained/">RAG Explained</a> and <a href="https://xcoreng.com/blog/articles/d26798f8-2383-48ed-90f6-48ce449fa115/twelve-kinds-of-rag/">Twelve Kinds of RAG</a>. Here we isolate the cut.</p>
+<h2 id="the-economics-of-a-cut">The economics of a cut</h2>
+<p>Chunking is older than language models. The information retrieval literature treats it as the choice of the document unit: small units improve precision but can miss passages whose terms are spread apart, while large units produce spurious matches and bury the relevant content, and the right granularity depends on the collection, the users and their needs <a class="cite" href="#ref-1">[1]</a>. Passage retrieval research compared paragraph units with fixed windows in the early 1990s <a class="cite" href="#ref-2">[2]</a>, and Hearst's TextTiling algorithm was already segmenting documents by topic in 1997 <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>What has changed since then is the price of each piece. In a generative system the retrieved text is bought twice, once as tokens sent to the model and again as attention the model must divide among them. Studies of long contexts have found that position and volume affect whether a model uses what it was given <a class="cite" href="#ref-4">[4]</a> <a class="cite" href="#ref-5">[5]</a>. The unit that matters to a budget holder is therefore not the number of chunks retrieved but the number of tokens. Five chunks of 800 tokens and five of 128 tokens are different purchases. Yet much published advice compares strategies at a fixed number of chunks, which quietly rewards whichever strategy produces the largest ones. The size of that effect is shown below.</p>
+<p>The cut therefore carries three costs, each on its own clock. Ingestion is paid once per document version, and again whenever the embedding model changes. The index is paid for as long as the vectors are stored, while reading is paid on every question. A splitter that saves reading tokens can justify a slower ingestion, and one that does not cannot.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="Where chunking sits: one decision at ingestion, read by every question." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> Where chunking sits: one decision at ingestion, read by every question.</figcaption></figure>
+
+<h2 id="what-a-bad-cut-looks-like">What a bad cut looks like</h2>
+<p>The damage is easier to see on a real page than in a definition. Among the contracts in our sample is a manufacturing agreement with a clause allowing the customer to repurchase forecasted products. Cut every 64 tokens, that clause breaks inside the abbreviation "(i.e.": one piece ends with "Customer's obligations in this Section 8.3 (i" and the next begins ".e. 100% of the Contract Price has been paid to Contractor), then the price for such repurchase shall be 0% of the Contract Price." The customer's decision to repurchase is in the first piece and the price is in the second, although both belong to one sentence. The other three methods in Figure 2 also separate "(i.e." from the price, because the sentence rule used here reads the period after "e" as the end of a sentence. Each piece will be embedded and ranked on its own and, perhaps, handed to a model as if it were a complete statement.</p>
+<p>A reader of the whole page repairs such breaks without noticing. A retrieval system cannot, because it never sees the two halves together unless both happen to rank high enough. When only one of them does, the model receives a price without its condition or a condition without its price, and it may answer with the confidence of someone who has read the clause. In a credit agreement the equivalent failure separates a financial covenant from its cure period. In a prospectus it can detach a risk factor from the sentence that says it has already occurred.</p>
+<p>Overlap is the usual repair: repeat the last few dozen tokens of each piece at the start of the next, so that a clause cut at one boundary survives whole on the other side. It helps only when the clause is shorter than the repeated span, and it has a price that is paid in every index. We measure both sides below.</p>
+<h2 id="three-families-and-two-honest-baselines">Three families, and two honest baselines</h2>
+<p>The simplest family, fixed-size splitting, counts tokens and cuts every N of them, sometimes repeating a tail of each piece at the head of the next (overlap). It needs a tokenizer and nothing else, and its weakness is visible to anyone who reads the output: pieces begin in the middle of sentences and end in the middle of numbers.</p>
+<p>Recursive splitting, the second family, tries to respect the document's own layout. It cuts at blank lines first; a piece still too large is cut at line breaks, then at sentence punctuation, then at spaces. Small neighbouring pieces are then merged back up to the size limit. This is the familiar default of several libraries, though their defaults differ widely: LangChain's text splitter starts at 4,000 characters with 200 of overlap <a class="cite" href="#ref-6">[6]</a>, while LlamaIndex's sentence splitter starts at 1,024 tokens with 200 <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>The third, semantic splitting, reads the text before cutting it. Each sentence, usually with its neighbours, is turned into a vector by an embedding model. Where the vectors of adjacent sentences drift apart, the splitter infers a change of subject and cuts there. The price of that reading is that the whole document is embedded twice, once to find boundaries and once to index the pieces, and the boundary pass embeds each sentence together with its neighbours.</p>
+<p>A fair comparison also needs two baselines, which most comparisons omit. The first, sentence packing, fills each piece with whole sentences up to the limit and so has the readability of semantic splitting at almost no cost. The second, random boundaries, cuts at sentence ends chosen by chance, the same number of times as the semantic splitter. If semantic splitting beats sentence packing but not random boundaries, the gain did not come from meaning. It came from producing pieces of different sizes.</p>
+<p>Figure 2 shows the four kinds of boundary on one passage of a contract in the sample.</p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="One contract passage cut four ways." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> One contract passage cut four ways.</figcaption></figure>
+
+<p>Some newer methods go further and change what is embedded, not only where the text is cut. Late chunking embeds the whole document first and pools token vectors per piece afterwards <a class="cite" href="#ref-8">[8]</a>. Contextual retrieval writes a short description of each piece's place in the document before embedding it <a class="cite" href="#ref-9">[9]</a>. RAPTOR builds a tree of summaries over small leaf chunks <a class="cite" href="#ref-10">[10]</a>, and Dense X Retrieval indexes atomic propositions <a class="cite" href="#ref-11">[11]</a>. All are promising, and each has its own price. We do not benchmark them here, so our conclusions do not extend to them.</p>
+<p>A recursive splitter is short enough to read in full. It tries the coarsest separator first and descends only into pieces that are still too large, then packs small neighbours together again. Listing 1 is the version used in our laboratory.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>def recursive(doc, a, b, size, seps=(r"\n\s*\n", r"\n", r"(?&lt;=[.;:])\s", r"\s")):
+    if doc.ntok(a, b) &lt;= size:
+        return [(a, b)]
+    if not seps:
+        return doc.token_windows(a, b, size)
+    cuts = [a] + [a + m.end() for m in re.finditer(seps[0], doc.text[a:b])] + [b]
+    pieces = [(x, y) for x, y in zip(cuts, cuts[1:]) if y &gt; x]
+    if len(pieces) == 1:
+        return recursive(doc, a, b, size, seps[1:])
+    out, small = [], []
+    for x, y in pieces:
+        if doc.ntok(x, y) &lt;= size:
+            small.append((x, y))
+        else:
+            out += pack(doc, small, size)
+            small = []
+            out += recursive(doc, x, y, size, seps[1:])
+    return out + pack(doc, small, size)</code></pre></div>
+<p><em>Listing 1. Recursive splitting over character offsets, with sizes counted in model tokens. The caller drops pieces that hold only blank space.</em></p>
+<p>Two details of this listing matter more than they look. The splitter works on character offsets into the original text, not on copies of strings, so every piece can be traced back to its place in the source. Contracts repeat boilerplate, and locating a piece afterwards by searching for its text can point at the wrong occurrence. And the size is counted with the same tokenizer as the embedding model, so that the limit the splitter enforces is the limit the model sees. Splitting on characters and hoping that a token is about four of them is how truncation enters a pipeline unnoticed.</p>
+<h2 id="what-vendors-set-by-default">What vendors set by default</h2>
+<p>Customers who do not make this decision have it made for them by the service they use. Table 1 lists the documented defaults or recommendations we read on 30 December 2026. They differ by more than a factor of three in size even where the unit is the same, which is itself evidence that no single number has been established.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Default or recommendation</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>OpenAI file search</td>
+<td>800 tokens, 400 overlap</td>
+<td><a class="cite" href="#ref-12">[12]</a></td>
+</tr>
+<tr>
+<td>Google RAG Engine</td>
+<td>1,024 tokens, 256 overlap</td>
+<td><a class="cite" href="#ref-13">[13]</a></td>
+</tr>
+<tr>
+<td>Azure AI Search (recommended start)</td>
+<td>512 tokens, 128 overlap</td>
+<td><a class="cite" href="#ref-14">[14]</a></td>
+</tr>
+<tr>
+<td>Amazon Bedrock Knowledge Bases</td>
+<td>about 300 tokens, sentence aware</td>
+<td><a class="cite" href="#ref-15">[15]</a></td>
+</tr>
+<tr>
+<td>LlamaIndex SentenceSplitter</td>
+<td>1,024 tokens, 200 overlap</td>
+<td><a class="cite" href="#ref-7">[7]</a></td>
+</tr>
+<tr>
+<td>LangChain TextSplitter</td>
+<td>4,000 characters, 200 overlap</td>
+<td><a class="cite" href="#ref-6">[6]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Table 1. Documented chunking defaults, read on 30 December 2026.</em></p>
+<aside class="note warn"><span class="nl">Caution</span><p>a chunk longer than the embedding model can read is silently shortened. The two open models used here stop at 512 tokens <a class="cite" href="#ref-16">[16]</a> <a class="cite" href="#ref-17">[17]</a>, so a 1,024-token setting with either of them would index only the first half of every piece and report no error.</p></aside>
+<h2 id="what-the-literature-says">What the literature says</h2>
+<p>Published work does not support a universal winner. Chroma's 2024 study, which introduced token-level precision and intersection over union for chunking, found, with five retrieved chunks, recursive pieces of 200 tokens far more precise than pieces of 800 with 400 of overlap, which also means they sent much less text <a class="cite" href="#ref-18">[18]</a>. A NAACL 2025 study concluded that the cost of semantic chunking was not justified by consistent gains, and that its advantages appeared mainly on artificially stitched documents <a class="cite" href="#ref-19">[19]</a>. A 2026 comparison reached similar conclusions across eight methods and three small embedders: the winner depended on embedder, dataset, corpus size and metric <a class="cite" href="#ref-20">[20]</a>.</p>
+<p>Other work points the other way. A 36-method comparison across domains found paragraph grouping well ahead of fixed character windows overall, and the best method on legal text, although its relevance labels were generated by a language model <a class="cite" href="#ref-21">[21]</a>. A benchmark on contracts, LegalBench-RAG, reported higher recall on CUAD for naive 500-character windows than for recursive splitting at every depth tested, in tension with its own summary that recursive splitting was best <a class="cite" href="#ref-22">[22]</a>. On financial filings, meanwhile, a study of FinanceBench found that systems often locate the right document but not the right page or piece <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>Our reading of this disagreement is methodological. A chunking result is a property of the documents, the questions, the embedder, the size and the metric together. It therefore has to be measured on the material at hand, with sizes held comparable.</p>
+<h2 id="the-laboratory">The laboratory</h2>
+<p>We wanted a test that a reader can repeat on an ordinary machine, and one that does not reward a method for producing larger pieces. Everything ran in a Docker container on four CPU threads, without network access once data and models were downloaded.</p>
+<p>There are two sets of documents and questions. The first corpus is a random sample of 60 contracts from those in CUAD that are longer than 2,048 tokens (shorter ones would nearly fit in the largest retrieval budget), commercial agreements filed with the United States Securities and Exchange Commission and annotated under the supervision of lawyers, released under CC BY 4.0 <a class="cite" href="#ref-24">[24]</a> <a class="cite" href="#ref-25">[25]</a>. CUAD asks, for each contract, for the passages that concern one of 41 clause categories, such as termination for convenience or the cap on liability. We used the 805 category questions that have an annotated answer in the sampled contracts. The second corpus is 80 research papers from the development split of QASPER, also CC BY 4.0, filtered by the same length rule, with 262 questions whose evidence paragraphs were marked by annotators <a class="cite" href="#ref-26">[26]</a>. It is not financial material. We include it as a check on whether a result on contracts survives a different kind of prose. We had planned to use FinanceBench for annual reports and dropped it because its CC BY-NC 4.0 licence does not permit commercial use <a class="cite" href="#ref-27">[27]</a>.</p>
+<p>Retrieval happens inside one document: given a contract and a clause category, find the passage. This is the situation of an analyst reviewing an agreement, not of a search across a whole archive.</p>
+<p>Table 2 lists the six splitters under test. Sizes are counted with the tokenizer of the embedding model, and no piece exceeds 480 tokens, so no indexed piece is truncated (32 of 25,280 boundary-pass windows on contracts were).</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Boundary rule</th>
+<th>Target sizes (tokens)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed</td>
+<td>every N tokens</td>
+<td>64, 128, 256, 480</td>
+</tr>
+<tr>
+<td>Fixed with overlap</td>
+<td>every N tokens, repeating 15%</td>
+<td>64, 128, 256, 480</td>
+</tr>
+<tr>
+<td>Recursive</td>
+<td>blank line, line, punctuation, space</td>
+<td>64, 128, 256, 480</td>
+</tr>
+<tr>
+<td>Sentence packing</td>
+<td>whole sentences up to N</td>
+<td>64, 128, 256, 480</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>largest distances between neighbouring sentence windows, one cut per N tokens of the document</td>
+<td>mean 64, 128, 256</td>
+</tr>
+<tr>
+<td>Random boundaries</td>
+<td>sentence ends chosen at random, same number of cuts</td>
+<td>mean 64, 128, 256</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Table 2. The six splitting methods.</em></p>
+<p>A sentence here ends at a period, exclamation mark, question mark, semicolon, colon or blank line, a rule that also splits after abbreviations, and a sentence longer than the limit is cut into token windows. Random boundaries were drawn twice with BGE-small and once with E5-small, and the two draws are averaged question by question. Our semantic splitter follows the common design: each sentence is embedded together with one neighbour on each side, the cosine distance to the next window is computed, and the document is cut at the largest distances. A target size sets the number of cuts, and any segment longer than 480 tokens is divided again at sentence ends. Listing 2 shows its core.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>def boundary_chunks(doc, mean_size, scores):
+    """Cut before the sentences with the highest scores, one cut per `mean_size` tokens."""
+    sents = doc.sentences()
+    total = len(doc.starts)
+    k = min(len(sents) - 1, max(0, math.ceil(total / mean_size) - 1))
+    cut = set((np.argsort(-scores, kind="stable")[:k] + 1).tolist())
+    groups, cur = [], []
+    for i, s in enumerate(sents):
+        if i in cut and cur:
+            groups.append(cur)
+            cur = []
+        cur.append(s)
+    groups.append(cur)
+    return [c for g in groups for c in pack(doc, g, CAP)]</code></pre></div>
+<p><em>Listing 2. The semantic and random splitters share this function; only the scores differ.</em></p>
+<p>For retrieval, chunks and questions are embedded with BGE-small <a class="cite" href="#ref-16">[16]</a>, and the study is repeated with E5-small <a class="cite" href="#ref-17">[17]</a>. Chunks are ranked by cosine similarity. The primary measure fixes the amount of text, not the number of pieces: chunks are taken in rank order until exactly 512 tokens have been collected, the last one cut to fit, and we also report 256 and 1,024. For each question we measure <strong>recall</strong>, the share of annotated evidence characters that were retrieved; <strong>precision</strong>, the share of retrieved characters that are evidence; and <strong>IoU</strong>, their overlap divided by their union. Overlapping text counts once in the numerator and every time in the denominator, as in Chroma's definition <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>One trap remains, which is comparing unlike sizes. A target of 256 tokens yields a mean of 253 for fixed splitting, 225 for sentence packing, 204 for semantic and 181 for recursive. Comparing methods by target would therefore amount to comparing sizes. Instead, we read every baseline at the semantic splitter's actual mean size, interpolating each question, linearly in the logarithm of size, between that baseline's measured configurations, and we estimate 95% intervals by resampling whole documents 5,000 times. An interval that includes zero means that this experiment cannot tell the two methods apart. We report many comparisons and make no correction for multiplicity, so an isolated interval that barely excludes zero deserves little weight.</p>
+<p>A small example fixes the definitions. Suppose the annotated evidence for a question is a passage of 200 characters, and the retrieved text totals 1,000 characters, of which 150 are part of that passage. Recall is 150 out of 200, or 75%. Precision is 150 out of 1,000, or 15%. The union of the two texts is 200 plus 1,000 less the 150 they share, so IoU is 150 out of 1,050, about 14%. If overlapping pieces send the same 100 characters twice, the second copy adds nothing to the numerator and everything to the denominator.</p>
+<p>Two choices in this design are open to argument. Retrieval within one document is easier than retrieval across thousands, where many contracts may contain similar clauses and the system must first find the right document. Finding it is not enough: on financial filings, the right page is often missed even when the right document is found <a class="cite" href="#ref-23">[23]</a>. And a token budget is a simplification of a real prompt, which also carries instructions and history. Both choices hold the comparison still while the splitter varies, which is the point of the exercise.</p>
+<h2 id="results-what-was-retrieved">Results: what was retrieved</h2>
+<p>Figure 3 shows contracts at the targets that all six methods share, 64 to 256 tokens, and Figure 4 plots recall against the mean size each configuration actually produced.</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="Recall on contracts by method and target size (64 to 256 tokens), 512-token budget." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> Recall on contracts by method and target size (64 to 256 tokens), 512-token budget.</figcaption></figure>
+
+<figure id="fig-4"><img src="img/step04.jpg" alt="Recall at a fixed token budget against mean chunk size." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> Recall at a fixed token budget against mean chunk size.</figcaption></figure>
+
+<p>Three results stand out, and the first is the largest.</p>
+<p>Size mattered more than method. On contracts, at a 512-token budget, fixed splitting recalled 48.7% of the evidence at 64 tokens, 42.8% at 128, 33.7% at 256 and 23.2% at 480. Every method declined in the same way. For fixed splitting, going from 64 to 480 tokens cost about 25 points. Over the range that every method covered, targets of 64 to 256, size moved recall by 9 to 15 points, while methods at one target differed by at most 8. On papers, where the annotated evidence is a whole paragraph, the best sizes were nearer 64 to 128 tokens and very large pieces again lost.</p>
+<p>The second result is that semantic splitting did not reliably beat sentence packing. At equal mean size on contracts, the difference in recall was +1.3 points at 63 tokens, +0.4 at 120 and -0.2 at 204, and every interval includes zero. On papers it was +3.8 at 64 tokens (interval 0.5 to 7.1), +2.7 at 123 and 0.0 at 211, with only the first excluding zero.</p>
+<p>Even so, meaning did carry some signal, which is the third result. Against random boundaries, with the same number of cuts at sentence ends, semantic splitting gained 4.1 points at 120 tokens (1.5 to 6.9) and 2.2 at 204 (-0.5 to 5.0) on contracts, and 2.6 and 3.5 on papers, the last two with intervals that include zero. So the model does find topic changes better than chance does. The catch is that sentence packing, which needs no model at ingestion, did about as well. Sentence ends alone do not explain this: random cuts at sentence ends did no better than fixed windows.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="Semantic splitting minus each baseline at the same mean size." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> Semantic splitting minus each baseline at the same mean size.</figcaption></figure>
+
+<p>Recursive splitting deserves a note of its own. On contracts it was level with semantic splitting at equal size. On papers it was the most precise method, reaching 17.1% with a mean of 183 tokens, and with a 1,024-token budget and pieces of about 211 tokens it recalled 8.8 points more than semantic splitting (interval 4.6 to 12.9). Papers have paragraphs that mean something, and a splitter that reads them benefits. One caveat applies: because QASPER evidence is marked as whole paragraphs, this corpus also favours any method that keeps paragraphs intact.</p>
+<p>Overlap, for its part, did little. Adding 15% to fixed splitting changed contract recall by between -0.6 and +2.0 points across sizes and lowered it on papers at three of the four sizes, while adding about 18% more tokens to embed and vectors to store.</p>
+<p>The budget matters too, though it does not change the order of the sizes on contracts. Table 3 shows the 128-token target at three budgets.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method (target 128)</th>
+<th>CUAD 256</th>
+<th>CUAD 512</th>
+<th>CUAD 1,024</th>
+<th>QASPER 256</th>
+<th>QASPER 512</th>
+<th>QASPER 1,024</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed</td>
+<td>32.1</td>
+<td>42.8</td>
+<td>54.6</td>
+<td>24.9</td>
+<td>35.9</td>
+<td>49.9</td>
+</tr>
+<tr>
+<td>Recursive</td>
+<td>35.5</td>
+<td>46.5</td>
+<td>59.1</td>
+<td>28.2</td>
+<td>39.3</td>
+<td>55.2</td>
+</tr>
+<tr>
+<td>Sentence packing</td>
+<td>35.5</td>
+<td>46.7</td>
+<td>57.7</td>
+<td>24.2</td>
+<td>35.6</td>
+<td>52.0</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>35.2</td>
+<td>45.0</td>
+<td>54.9</td>
+<td>27.1</td>
+<td>38.1</td>
+<td>53.0</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Table 3. Recall in percent at three token budgets, BGE-small. Targets are equal but mean sizes differ (Figure 4), so compare rows with the matched-size figures, not only here.</em></p>
+<p>Doubling the budget buys about 9 to 16 points of recall. It also doubles the text that the model must read on every question, for as long as the system runs. That trade belongs to whoever pays the inference bill, and it is better made with a table in hand than by raising a default until complaints stop.</p>
+<h3 id="did-nearly-all-of-the-evidence-arrive">Did nearly all of the evidence arrive?</h3>
+<p>Average recall hides a distinction that matters to a lawyer. Retrieving three quarters of a termination clause is worth something in a mean and very little in an answer. We therefore also counted the share of contract questions for which at least 95% of the annotated evidence characters arrived within 512 tokens. The threshold tolerates small gaps between adjacent pieces, but the missing 5% can also be real words, so this is not proof that a clause arrived intact. At a near-complete threshold of 99.9%, fixed splitting with BGE-small falls from 31.7% to 24.1%, while the sentence-aware methods barely move. Table 4 gives the 95% figures for both embedding models.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method (target 128)</th>
+<th>BGE-small</th>
+<th>E5-small</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed</td>
+<td>31.7</td>
+<td>29.3</td>
+</tr>
+<tr>
+<td>Fixed with overlap</td>
+<td>30.1</td>
+<td>29.2</td>
+</tr>
+<tr>
+<td>Recursive</td>
+<td>38.1</td>
+<td>42.9</td>
+</tr>
+<tr>
+<td>Sentence packing</td>
+<td>38.0</td>
+<td>40.6</td>
+</tr>
+<tr>
+<td>Semantic</td>
+<td>38.4</td>
+<td>39.5</td>
+</tr>
+<tr>
+<td>Random boundaries</td>
+<td>33.6</td>
+<td>35.0</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Table 4. Share of CUAD questions, in percent, with at least 95% of the evidence retrieved at a 512-token budget.</em></p>
+<p>This is where the sentence-aware methods look strongest. At this target, random cuts at sentence ends gain far less (34 to 35%). At a 64 target, however, they did slightly better than recursive splitting and sentence packing (39% against 37 to 38% with BGE-small, 42% against 39 to 40% with E5-small), so part of the gain on this measure may come from sentence ends themselves. At the 128 target, recursive, sentence-packing and semantic splitting delivered at least 95% of the annotated evidence on 38 to 43% of questions, against 29 to 32% for fixed splitting. At that target, sentence-packing and recursive pieces are also smaller than fixed ones, so the table is descriptive and carries no interval.</p>
+<p>The other end of the distribution matters more for anyone reviewing a contract. In the same setting, between 39% and 51% of questions retrieved none of the annotated evidence, depending on method and embedding model. We also tested only questions that have an annotated answer, so nothing here shows how a system behaves when a clause is absent. A passage that was not retrieved is not evidence that the contract lacks it. A retrieval pipeline of this kind must not be used to conclude that a clause does not exist without a full reading of the document.</p>
+<h3 id="some-questions-are-harder-than-any-splitter">Some questions are harder than any splitter</h3>
+<p>The averages combine very different questions. With sentence packing at 128 tokens and BGE-small, recall on contracts ranged from 100% for renewal terms and about 80% for anti-assignment, termination for convenience and expiration dates, down to roughly 20% for exclusivity, revenue sharing and agreement dates, and under 4% for the names of the parties. Categories with fewer than ten questions are left out of these figures.</p>
+<p>The pattern is instructive. A clause with its own vocabulary, such as an assignment restriction, is easy to rank. The names of the parties sit in a preamble that has little in common with the query "Parties: The two or more parties who signed the contract", and an agreement date may be a blank to be filled in. No boundary rule repairs a question that the embedding model cannot connect to its passage. That failure calls for another remedy: extracting such fields once at ingestion and storing them as structured data, or adding lexical search beside the vectors.</p>
+<h2 id="results-the-trap-of-counting-chunks">Results: the trap of counting chunks</h2>
+<p>Score the same retrieval runs the usual way, on the top five chunks, and the conclusion reverses.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Configuration (CUAD, BGE-small)</th>
+<th>Recall, top 5</th>
+<th>Tokens sent</th>
+<th>Recall, 512 tokens</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fixed, 64</td>
+<td>42.5%</td>
+<td>320</td>
+<td>48.7%</td>
+</tr>
+<tr>
+<td>Fixed, 128</td>
+<td>46.0%</td>
+<td>638</td>
+<td>42.8%</td>
+</tr>
+<tr>
+<td>Fixed, 256</td>
+<td>50.2%</td>
+<td>1,268</td>
+<td>33.7%</td>
+</tr>
+<tr>
+<td>Fixed, 480</td>
+<td>56.7%</td>
+<td>2,345</td>
+<td>23.2%</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Table 5. Fixed splitting scored by a fixed number of chunks and by a fixed number of tokens.</em></p>
+<p>With five chunks, 480-token pieces look 14 points better than 64-token pieces. They are, but they deliver seven times as much text to the model, at seven times the reading cost. Hold the text at 512 tokens, however, and the small pieces are 25 points better. Neither score in Table 5 is wrong; they answer different questions. An evaluation that fixes k and varies chunk size measures, in large part, how much text was retrieved.</p>
+<figure id="fig-6"><img src="img/step06.jpg" alt="The same runs scored by five chunks and by 512 tokens." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> The same runs scored by five chunks and by 512 tokens.</figcaption></figure>
+
+<p>Precision makes the same point from the other side. At 512 tokens only about 5 to 8% of the characters sent from a contract were annotated evidence, whatever the method. Everything else is context that the reader model must sift.</p>
+<p>IoU, which penalises both misses and padding, lay between 4.1 and 7.2% on contracts with BGE-small at this budget and followed precision closely; Figure 7 plots the latter, and both are in the result files.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="Precision of the retrieved text against mean chunk size." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> Precision of the retrieved text against mean chunk size.</figcaption></figure>
+
+<h2 id="results-what-it-cost">Results: what it cost</h2>
+<p>The first cost to look at is embedding work (Figure 8). Semantic splitting sent 4.0 tokens to the embedding model for every token in the document, against 1.01 for fixed, recursive and sentence splitting and 1.18 with overlap. The boundary pass embeds each sentence with two neighbours, which alone is about three times the document. Time followed. In a separate run with nothing else on the machine, we ingested 20 of the contracts at a 256-token target three times with each method. The median was 57 seconds for fixed splitting, 67 for recursive, 60 for sentence packing and 272 for semantic splitting, 4.8 times the cheapest. Times varied between sessions on this machine, so the ratios are more reliable than the seconds. Random boundaries, which need no boundary model, took 107 seconds, more than sentence packing; their pieces vary much more in length, so batches carry more padding: 1.53 processed tokens per real token, against 1.09 for sentence packing.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="Embedding work, ingestion time and vectors stored." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> Embedding work, ingestion time and vectors stored.</figcaption></figure>
+
+<p>Storage is a different matter, because index size depends on the mean size of the pieces, not on the cleverness of the cut. At a 256-token target, recursive splitting produced 3,668 pieces from the 60 contracts, sentence packing 2,945 and semantic splitting 3,244.</p>
+<p>Figure 9 shows the signal the semantic splitter uses on one contract of median length. A few peaks are tall and obvious, but most of the profile is a low, noisy floor. When the target size demands many cuts, the splitter is choosing among values that differ very little. That is a plausible reason for its small advantage over plain sentence packing, though we did not test it.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="Distance between neighbouring sentences along one contract." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> Distance between neighbouring sentences along one contract.</figcaption></figure>
+
+<h2 id="the-second-embedding-model">The second embedding model</h2>
+<p>To check that these results are not a property of one model, we repeated the study with E5-small, with random boundaries drawn once instead of twice and without the 480-token configurations. The main pattern held. On contracts at a 512-token budget, fixed splitting fell from 46.5% recall at 64 tokens to 31.3% at 256, and scoring by five chunks again reversed the order, rising from 38.8% to 52.3%.</p>
+<p>Against sentence packing, semantic splitting was no better on contracts: the differences were -0.9, -1.1 and -0.9 points at the three sizes, all within the noise. On papers it was ahead by 4.7 points at 64 tokens (interval 1.6 to 7.8) and behind by 3.8 points at 212 (-9.2 to 1.6). Against random boundaries it gained 3.7 points on contracts at 121 tokens (0.2 to 7.2).</p>
+<p>One result differed. With E5, semantic splitting beat fixed splitting on contracts by 4.6 to 4.7 points at 121 and 206 tokens, with intervals that exclude zero, where BGE had shown gains of 1.4 to 1.7 that did not. Sentence packing gained at least as much over fixed splitting (5.6 to 5.7 points), while random cuts at sentence ends did not clearly gain, so the advantage is not specific to semantic splitting. The lesson is that the value of a boundary rule depends partly on the model that reads the pieces.</p>
+<h2 id="a-decision-guide">A decision guide</h2>
+<p>Taken together, our results and the literature above support a plain sequence of steps.</p>
+<ol>
+<li>Start with recursive splitting or sentence packing. Both cost about one embedding pass and both mostly avoid cutting inside a sentence once pieces reach a few hundred tokens.</li>
+<li>Choose the size against a token budget, not a chunk count. On contracts, pieces of 64 to 128 tokens retrieved the most evidence per token. A reader that needs surrounding text can be given the neighbours of a hit, which keeps the search unit small and the reading unit large.</li>
+<li>Build a test set from your own documents. A few hundred questions with the passages that answer them are enough to separate methods that differ by about five points or more, and no published benchmark replaces them.</li>
+<li>Pay for semantic splitting only if it wins that test against sentence packing, at equal mean size.</li>
+<li>If recall is still short, look beyond a generic splitter: clause-aware structure combined with lexical search <a class="cite" href="#ref-28">[28]</a>, contextual or late embedding <a class="cite" href="#ref-8">[8]</a> <a class="cite" href="#ref-9">[9]</a>, and reranking. We did not test any of them.</li>
+</ol>
+<figure id="fig-10"><img src="img/step10.jpg" alt="A decision path that starts with the cheapest method." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> A decision path that starts with the cheapest method.</figcaption></figure>
+
+<aside class="note prac"><span class="nl">In practice</span><p>record the splitter, its parameters, the tokenizer and the embedding model version with every indexed piece. When an answer is challenged months later, the question will be which text the system could have seen.</p></aside>
+<h2 id="running-it-in-production">Running it in production</h2>
+<p>A laboratory splits clean text once. A production system splits documents that change, arrive as scans and are subject to access rules, and several habits separate the two.</p>
+<p>Keep offsets and lineage. Every indexed piece should carry the document identifier and version, its start and end positions, the splitter and its parameters, and the embedding model. With those fields a reviewer can reconstruct what the system could have seen, and an amendment to an agreement can replace exactly the pieces it affects.</p>
+<p>Separate the unit of search from the unit of reading. Small pieces retrieved well in our tests, but a model often needs the sentence before and after. Returning the neighbours of a hit, or its parent section, keeps both properties. It spends budget, so it belongs in the same token accounting as everything else.</p>
+<p>Treat extraction as part of chunking. A PDF with two columns, footnotes and tables can produce text in an order no reader would recognise, and every method above will then cut nonsense with precision. Tables need their own handling: a row without its header is a list of numbers. Our test used clean text and says nothing about this stage, which in many projects is the larger source of error.</p>
+<p>Carry permissions to the pieces. A chunk inherits the confidentiality of its document, and a retrieval filter must enforce it before ranking, not after the model has read the text. Deletion obligations under data protection law also reach the index: when a document or personal data must be erased, its pieces and vectors must be erased too. Before sending contracts to a hosted embedding or model service, check that confidentiality clauses, data protection law and outsourcing rules allow it.</p>
+<p>Test in the language of the documents. Firms in Brazil file and contract mostly in Portuguese, and the two models here were evaluated only on English. A multilingual model and a Portuguese test set are a precondition for carrying any of these results across.</p>
+<p>Plan the re-index. Changing the splitter or the embedding model means processing every document again. At the ingestion rates above, a large archive takes hours of processor time with a semantic splitter where a recursive one takes a fraction of that. Keep the old index until the new one has passed the test set, and switch in one step.</p>
+<h2 id="supervision-the-cut-is-part-of-the-model-system">Supervision: the cut is part of the model system</h2>
+<p>None of the rules we read says how to chunk. Several expect or recommend that a firm be able to show how a system that uses AI was tested and what it relied on; their legal force differs, and several are not binding. The Bank of England's AI Consortium, reporting members' views and not formal guidance, suggests treating a generative application, including its retrieval sources, as one model system whose parts and whole are tested <a class="cite" href="#ref-29">[29]</a>. FINRA's 2027 oversight report lists pre-deployment testing, accuracy checks against known answers and logging among effective practices <a class="cite" href="#ref-30">[30]</a>. The United Kingdom's FCA cites auditable records of prompts, outputs and model versions as good practice, not as a new requirement <a class="cite" href="#ref-31">[31]</a>, and Singapore's guidelines take effect on 7 October 2027, although their provisions on evaluation, data fitness and reproducibility may be met by 7 October 2028 <a class="cite" href="#ref-32">[32]</a>. </p>
+<p>In the United States, the April 2026 model risk guidance that replaced SR 11-7 expressly leaves generative AI outside its scope <a class="cite" href="#ref-33">[33]</a> <a class="cite" href="#ref-34">[34]</a>, which removes a template rather than an obligation. The Securities and Exchange Commission's examination priorities for fiscal 2027, which call the technology "super intelligence", say examiners will look at how registrants use it in core functions and whether representations about automated tools are fair and accurate <a class="cite" href="#ref-35">[35]</a>. In the European Union, the high-risk duties of Annex III were deferred to 2 December 2027 <a class="cite" href="#ref-36">[36]</a> <a class="cite" href="#ref-37">[37]</a>; retrieval over contracts is not in itself a listed use, but some purposes are, such as assessing the creditworthiness of natural persons <a class="cite" href="#ref-38">[38]</a>. Financial entities also remain subject to data protection law and, since 17 January 2025, to the Digital Operational Resilience Act, including its rules on technology suppliers, which matter when embedding or model services are bought from a third party <a class="cite" href="#ref-39">[39]</a>. </p>
+<p>Brazil had no AI statute on 30 December 2026, the Chamber vote on the bill having been moved to 2027 <a class="cite" href="#ref-40">[40]</a>, while the data protection law already grants data subjects a right to request review of decisions taken solely by automated processing of personal data that affect their interests <a class="cite" href="#ref-41">[41]</a>. Our searches found no rule from the Banco Central do Brasil or the CVM, the securities commission, that is specific to the use of AI by supervised firms, which does not prove that none exists; CVM Resolution 246 of July 2026 creates a financial technology division inside the commission and provides for policies on the commission's own use of AI <a class="cite" href="#ref-42">[42]</a>. All of the above is an engineer's reading, not legal advice.</p>
+<p>For an engineering team, the practical consequence is modest and concrete: a change of splitter is a change to the system. So re-run the test set, keep the old index until the new one passes, and write down what changed.</p>
+<h2 id="known-limits">Known limits</h2>
+<p>These results have boundaries, beginning with the sample. It is small (60 contracts and 80 papers, with one annotation source each, and shorter documents excluded), and differences under about 3 points on contracts and 5 on papers are not resolved. The questions are also particular. CUAD questions are category descriptions, the same across contracts, not the free wording of a user, while QASPER evidence is marked by paragraph, which favours paragraph-preserving splitters; evidence located in tables and figures was excluded.</p>
+<p>The retrieval setup was deliberately narrow. Both embedding models are small and English only. Larger or long-context models may rank differently, and nothing here applies to Portuguese documents without a new test. Retrieval was dense only, inside a single document, with no lexical search, reranker or generation step, so we measured what reached the reader, not the quality of answers.</p>
+<p>Finally, one semantic design was tested, with one window and one threshold rule. Other designs, late chunking, contextual retrieval and model-written chunks were not. Documents arrived as clean text, which means that extraction from scanned or laid-out PDF files, often the larger source of error, was not part of the test. The reviews of this article were carried out by AI agents, not by licensed lawyers or compliance professionals.</p>
+<h2 id="takeaway">Takeaway</h2>
+<p>Chunking is a small piece of code with a large influence on what a language model is allowed to read. In our measurements the size of the pieces, judged at a fixed token budget, mattered far more than the sophistication of the boundary. Semantic splitting usually did better than random cuts, though not always beyond the noise, and it did not reliably beat packing whole sentences, at about four times the embedding work. What a team should take from these results is the test, more than the numbers: fix the tokens, match the sizes, include a random baseline, and look at the intervals.</p>
+<p>The code of the laboratory, the per-question results and the timing files can be downloaded here: <a href="lab/chunking-lab.zip">chunking-lab.zip</a>.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">10 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Chunk</strong>: A piece of a document that is embedded, indexed and retrieved as a unit.</p><p><strong>Overlap</strong>: Text repeated at the end of one chunk and the start of the next.</p><p><strong>Embedding</strong>: A vector that represents a text so that similar texts lie close together.</p><p><strong>Token</strong>: The unit of text a model reads; English prose averages a little under one word per token.</p><p><strong>Token budget</strong>: The number of retrieved tokens a system is willing to send to the model.</p><p><strong>Recall</strong>: The share of the relevant text that was retrieved.</p><p><strong>Precision</strong>: The share of the retrieved text that is relevant.</p><p><strong>IoU</strong>: Intersection over union: relevant text retrieved, divided by everything that was either relevant or retrieved.</p><p><strong>Semantic splitting</strong>: Cutting a document where the meaning of neighbouring sentences changes most.</p><p><strong>Bootstrap interval</strong>: A range for a result obtained by resampling the data many times.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">42 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>C. Manning, P. Raghavan, H. Schütze, Introduction to Information Retrieval, Cambridge University Press, 2008, section "Choosing a document unit". <a href="https://nlp.stanford.edu/IR-book/html/htmledition/choosing-a-document-unit-1.html" rel="noopener">https://nlp.stanford.edu/IR-book/html/htmledition/choosing-a-document-unit-1.html</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>J. Callan, "Passage-Level Evidence in Document Retrieval", SIGIR 1994. <a href="https://link.springer.com/chapter/10.1007/978-1-4471-2099-5_31" rel="noopener">https://link.springer.com/chapter/10.1007/978-1-4471-2099-5_31</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>M. Hearst, "TextTiling: Segmenting Text into Multi-paragraph Subtopic Passages", Computational Linguistics 23(1), pp. 33-64, 1997. <a href="https://aclanthology.org/J97-1003/" rel="noopener">https://aclanthology.org/J97-1003/</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>N. Liu et al., "Lost in the Middle: How Language Models Use Long Contexts", Transactions of the ACL 12, pp. 157-173, 2024. <a href="https://aclanthology.org/2024.tacl-1.9/" rel="noopener">https://aclanthology.org/2024.tacl-1.9/</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>S. Bennani, C. Moslonka, "A Systematic Analysis of Chunking Strategies for Reliable Question Answering", arXiv:2601.14123, 2026. <a href="https://arxiv.org/abs/2601.14123" rel="noopener">https://arxiv.org/abs/2601.14123</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>LangChain, TextSplitter reference. <a href="https://reference.langchain.com/python/langchain-text-splitters/base/TextSplitter" rel="noopener">https://reference.langchain.com/python/langchain-text-splitters/base/TextSplitter</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>LlamaIndex, SentenceSplitter source code and constants. <a href="https://github.com/run-llama/llama_index" rel="noopener">https://github.com/run-llama/llama_index</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>M. Günther, I. Mohr, D. Williams, B. Wang, H. Xiao, "Late Chunking: Contextual Chunk Embeddings Using Long-Context Embedding Models", arXiv:2409.04701, revised 2025. <a href="https://arxiv.org/html/2409.04701v3" rel="noopener">https://arxiv.org/html/2409.04701v3</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Anthropic, "Introducing Contextual Retrieval", 19 September 2024. <a href="https://www.anthropic.com/engineering/contextual-retrieval" rel="noopener">https://www.anthropic.com/engineering/contextual-retrieval</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>P. Sarthi, S. Abdullah, A. Tuli, S. Khanna, A. Goldie, C. Manning, "RAPTOR: Recursive Abstractive Processing for Tree-Organized Retrieval", arXiv:2401.18059, 2024. <a href="https://arxiv.org/abs/2401.18059" rel="noopener">https://arxiv.org/abs/2401.18059</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>T. Chen et al., "Dense X Retrieval: What Retrieval Granularity Should We Use?", arXiv:2312.06648, 2024. <a href="https://arxiv.org/abs/2312.06648" rel="noopener">https://arxiv.org/abs/2312.06648</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>OpenAI, "Retrieval" guide. <a href="https://developers.openai.com/api/docs/guides/retrieval" rel="noopener">https://developers.openai.com/api/docs/guides/retrieval</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Google Cloud, "Fine-tune RAG transformations", updated November 2026. <a href="https://docs.cloud.google.com/vertex-ai/generative-ai/docs/rag-engine/fine-tune-rag-transformations" rel="noopener">https://docs.cloud.google.com/vertex-ai/generative-ai/docs/rag-engine/fine-tune-rag-transformations</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Microsoft, "Chunk large documents for vector search", Azure AI Search, updated November 2026. <a href="https://learn.microsoft.com/azure/search/vector-search-how-to-chunk-documents" rel="noopener">https://learn.microsoft.com/azure/search/vector-search-how-to-chunk-documents</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Amazon Web Services, "How content chunking works for knowledge bases". <a href="https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html" rel="noopener">https://docs.aws.amazon.com/bedrock/latest/userguide/kb-chunking.html</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>BAAI, bge-small-en-v1.5 model card and configuration, MIT licence. <a href="https://huggingface.co/BAAI/bge-small-en-v1.5" rel="noopener">https://huggingface.co/BAAI/bge-small-en-v1.5</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>intfloat, E5 model card (E5-small-v2 is the variant used here), MIT licence. <a href="https://huggingface.co/intfloat/e5-small-v2" rel="noopener">https://huggingface.co/intfloat/e5-small-v2</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>B. Smith, A. Troynikov, "Evaluating Chunking Strategies for Retrieval", Chroma Technical Report, 3 July 2024. <a href="https://www.trychroma.com/research/evaluating-chunking" rel="noopener">https://www.trychroma.com/research/evaluating-chunking</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>R. Qu, R. Tu, F. Bao, "Is Semantic Chunking Worth the Computational Cost?", Findings of NAACL 2025, pp. 2155-2177. <a href="https://aclanthology.org/2025.findings-naacl.114" rel="noopener">https://aclanthology.org/2025.findings-naacl.114</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>L. Caspari, K. Ghosh Dastidar, M. Dinzinger, J. Mitrović, M. Granitzer, "When Is Complex Chunking Worth It? A Multi-Objective Evaluation of Chunking Methods at Scale", arXiv:2608.16586, 2026. <a href="https://arxiv.org/html/2608.16586" rel="noopener">https://arxiv.org/html/2608.16586</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>M. A. Shaukat, M. Adnan, C. C. N. Kuhn, "A Systematic Investigation of Document Chunking Strategies and Embedding Sensitivity", arXiv:2603.06976, 2026. <a href="https://arxiv.org/abs/2603.06976" rel="noopener">https://arxiv.org/abs/2603.06976</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>N. Pipitone, G. Houir Alami, "LegalBench-RAG", arXiv:2408.10343, 2024. <a href="https://arxiv.org/html/2408.10343v1" rel="noopener">https://arxiv.org/html/2408.10343v1</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>A. Kobeissi, P. Langlais, "Decomposing Retrieval Failures in RAG for Long-Document Financial Question Answering", arXiv:2602.17981, 2026. <a href="https://arxiv.org/html/2602.17981" rel="noopener">https://arxiv.org/html/2602.17981</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>D. Hendrycks, C. Burns, A. Chen, S. Ball, "CUAD: An Expert-Annotated NLP Dataset for Legal Contract Review", NeurIPS 2021 Datasets and Benchmarks. <a href="https://arxiv.org/pdf/2103.06268" rel="noopener">https://arxiv.org/pdf/2103.06268</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>The Atticus Project, CUAD v1, Zenodo, 2021, CC BY 4.0. <a href="https://zenodo.org/records/4595826" rel="noopener">https://zenodo.org/records/4595826</a> Excerpts quoted in this article come from CUAD v1, licensed under CC BY 4.0 (<a href="https://creativecommons.org/licenses/by/4.0/" rel="noopener">https://creativecommons.org/licenses/by/4.0/</a>); they are shortened and their whitespace is normalised.</span></li><li id="ref-26"><span class="rn">[26]</span><span>P. Dasigi, K. Lo, I. Beltagy, A. Cohan, N. Smith, M. Gardner, "A Dataset of Information-Seeking Questions and Answers Anchored in Research Papers", NAACL 2021. <a href="https://aclanthology.org/2021.naacl-main.365/" rel="noopener">https://aclanthology.org/2021.naacl-main.365/</a> Dataset card (CC BY 4.0): <a href="https://huggingface.co/datasets/allenai/qasper" rel="noopener">https://huggingface.co/datasets/allenai/qasper</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Patronus AI, FinanceBench dataset card, licence CC BY-NC 4.0. <a href="https://huggingface.co/api/datasets/PatronusAI/financebench" rel="noopener">https://huggingface.co/api/datasets/PatronusAI/financebench</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>S. D. Singh, A. Tripathi, G. D. Singh, "StrucChunk: Structure-Aware Retrieval for Legal Document RAG", preprint, arXiv:2610.26313, October 2026. <a href="https://arxiv.org/abs/2610.26313" rel="noopener">https://arxiv.org/abs/2610.26313</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Bank of England, Artificial Intelligence Consortium report, 3 December 2026. <a href="https://www.bankofengland.co.uk/report/2026/artificial-intelligence-consortium-report-2026" rel="noopener">https://www.bankofengland.co.uk/report/2026/artificial-intelligence-consortium-report-2026</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>FINRA, 2027 Annual Regulatory Oversight Report, December 2026. <a href="https://www.finra.org/sites/default/files/2026-12/2027-annual-regulatory-oversight-report.pdf" rel="noopener">https://www.finra.org/sites/default/files/2026-12/2027-annual-regulatory-oversight-report.pdf</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Financial Conduct Authority, "AI in financial services: good practice and areas for improvement", October 2026, updated December 2026. <a href="https://www.fca.org.uk/publications/good-poor-practice/ai-financial-services" rel="noopener">https://www.fca.org.uk/publications/good-poor-practice/ai-financial-services</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Monetary Authority of Singapore, Guidelines on Artificial Intelligence Risk Management, October 2026. <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Board of Governors of the Federal Reserve System, SR 26-2, Revised Guidance on Model Risk Management, 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/sr2602.htm</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Office of the Comptroller of the Currency, Bulletin 2026-13, 17 April 2026. <a href="https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html" rel="noopener">https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Mayer Brown, "SEC Division of Examinations announces fiscal year 2027 exam priorities", 11 November 2026. <a href="https://www.mayerbrown.com/en/insights/publications/2026/11/sec-division-of-examinations-announces-fiscal-year-2027-exam-priorities" rel="noopener">https://www.mayerbrown.com/en/insights/publications/2026/11/sec-division-of-examinations-announces-fiscal-year-2027-exam-priorities</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>European Union, Regulation (EU) 2026/1744 (Digital Omnibus on AI), 2026. <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>ActuIA, "AI Act: obligations in force and delays under Omnibus 2026/1744", 2026. <a href="https://www.actuia.com/en/news/ai-act-obligations-in-force-and-delays-under-omnibus-2026-1744/" rel="noopener">https://www.actuia.com/en/news/ai-act-obligations-in-force-and-delays-under-omnibus-2026-1744/</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>EU AI Act, Annex III (unofficial consolidated text). <a href="https://artificialintelligenceact.eu/annex/3/" rel="noopener">https://artificialintelligenceact.eu/annex/3/</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>European Securities and Markets Authority, Digital Operational Resilience Act (DORA). <a href="https://www.esma.europa.eu/digital-operational-resilience-act-dora" rel="noopener">https://www.esma.europa.eu/digital-operational-resilience-act-dora</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>VTV News, "Câmara adia votação do Marco Legal da IA para fevereiro de 2027", 22 December 2026. <a href="https://vtvnews.com.br/noticias/politica/camara-adia-votacao-projeto-regula-inteligencia-artificial-2027-bb/" rel="noopener">https://vtvnews.com.br/noticias/politica/camara-adia-votacao-projeto-regula-inteligencia-artificial-2027-bb/</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Brazil, Lei 13.709/2018 (LGPD), article 20. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Comissão de Valores Mobiliários, "Resolução cria Divisão de Tecnologia Financeira na CVM" (CVM Resolution 246), 2026. <a href="https://www.gov.br/cvm/pt-br/assuntos/noticias/2026/resolucao-cria-divisao-de-tecnologia-financeira-ditec-na-superintendencia-de-desenvolvimento-de-inteligencia-sdi-na-cvm" rel="noopener">https://www.gov.br/cvm/pt-br/assuntos/noticias/2026/resolucao-cria-divisao-de-tecnologia-financeira-ditec-na-superintendencia-de-desenvolvimento-de-inteligencia-sdi-na-cvm</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · December 2026</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>
