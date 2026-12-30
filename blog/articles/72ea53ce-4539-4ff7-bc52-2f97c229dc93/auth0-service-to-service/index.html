@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Machine to Machine with Auth0: Service Authentication, Token Lifetimes and Least Privilege</title>
+<meta name="description" content="Service to service authentication with Auth0: Client Credentials, client proof, token validation, lifetimes, quotas, claims, replay protection and a Node.js laboratory.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/72ea53ce-4539-4ff7-bc52-2f97c229dc93/auth0-service-to-service/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Machine to Machine with Auth0: Service Authentication, Token Lifetimes and Least Privilege">
+<meta property="og:description" content="Service to service authentication with Auth0: Client Credentials, client proof, token validation, lifetimes, quotas, claims, replay protection and a Node.js laboratory.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/72ea53ce-4539-4ff7-bc52-2f97c229dc93/auth0-service-to-service/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/72ea53ce-4539-4ff7-bc52-2f97c229dc93/auth0-service-to-service/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/72ea53ce-4539-4ff7-bc52-2f97c229dc93/auth0-service-to-service/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of Machine to Machine: two services and an authorization server linked around a token with a draining time ring">
+<meta property="article:published_time" content="2026-12-30">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Machine to Machine with Auth0: Service Authentication, Token Lifetimes and Least Privilege">
+<meta name="twitter:description" content="Service to service authentication with Auth0: Client Credentials, client proof, token validation, lifetimes, quotas, claims, replay protection and a Node.js laboratory.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/72ea53ce-4539-4ff7-bc52-2f97c229dc93/auth0-service-to-service/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of Machine to Machine: two services and an authorization server linked around a token with a draining time ring" width="3200" height="1800"></div>
+<div class="head"><div><h1>Machine to Machine with Auth0<span class="sub">Service Authentication, Token Lifetimes and Least Privilege</span></h1><p>How one service proves who it is to another, what the resulting token may do, how long it should live, and what a stolen one is worth</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 24 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#machines-have-no-consent-screen">Identity</a><a href="#the-client-credentials-flow-in-auth0">Flow</a><a href="#proving-the-client-is-who-it-says">Client proof</a><a href="#what-the-token-says-and-what-the-api-must-check">Validation</a><a href="#lifetime-cache-and-quota">Lifetime</a><a href="#where-the-refresh-token-went">Refresh</a><a href="#additional-attributes-metadata-claims-and-organizations">Claims</a><a href="#chains-of-services-and-agents">Chains</a><a href="#stopping-the-replay-of-a-stolen-token">Replay</a><a href="#a-checklist-for-apis-systems-portals-and-services">Checklist</a><a href="#regulation-and-market-practice">Regulation</a></div></nav>
+<main><article>
+<p class="lead">A payment service that posts entries to a ledger has no password prompt, no browser and no person to ask for consent. It still has to prove who it is, and the ledger still has to decide what that caller may do. In OAuth 2.0 the usual answer is the Client Credentials grant, in which the calling software authenticates to an authorization server and receives an access token for one API <a class="cite" href="#ref-1">[1]</a>. Auth0, an identity platform from Okta, implements that grant for what it calls machine to machine applications <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>The mechanism takes one HTTP request. The harder part is deciding which credential the service holds, what the token says, what the receiving API checks, how long the token lives, who may change its claims, and what happens when one of these is stolen. This paper works through those choices for architects and engineers, with a small Node.js laboratory that tests the client and the API side. User login, claims and authorization in a web portal are a separate subject and are outside its scope.</p>
+<p>The laboratory has an important limit. It runs against a local stand-in for the authorization server, not against an Auth0 tenant. It shows how the client and the API behave; it proves nothing about Auth0. Statements about Auth0 come from its documentation and pricing pages as read on 30 December 2026, and the configuration examples were not executed against a tenant. Plans, limits and early access features change, so check them again before a design depends on one.</p>
+<h2 id="machines-have-no-consent-screen">Machines have no consent screen</h2>
+<p>When a person signs in, several protections come with the person: a second factor, a visible consent screen, a session that ends, and someone who notices an odd message. A service has none of these. Its identity is whatever secret or private key it can present, and it will present it at any hour, whatever the circumstances. The controls therefore have to be built into the credential, the grant, the token and the API.</p>
+<p>Four questions are often merged and are better kept apart.</p>
+<ol>
+<li><strong>Authentication of the client.</strong> Is this really the settlement service? The authorization server answers it from a secret, a signed assertion or a client certificate.</li>
+<li><strong>Authorization of the client.</strong> Which APIs may it call, and with which permissions? Auth0 records the answer in a client grant <a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>Validation at the API.</strong> Is this token genuine, current and meant for me? The API answers it alone, on every request.</li>
+<li><strong>Authorization of the action.</strong> May this caller do this to that object? Only the API has the data to decide. A scope such as <code>payments:create</code> does not say which account may be debited. The OWASP API Security Top 10 ranks broken object level authorization first for this reason <a class="cite" href="#ref-4">[4]</a>.</li>
+</ol>
+<p>The guidance on digital identity that many teams reach for first does not cover this ground: NIST SP 800-63-4 says explicitly that it does not address machine to machine authentication <a class="cite" href="#ref-5">[5]</a>. The relevant references are the OAuth specifications, the Best Current Practice for OAuth 2.0 security <a class="cite" href="#ref-6">[6]</a> and, for financial APIs, the FAPI security profiles of the OpenID Foundation <a class="cite" href="#ref-7">[7]</a>.</p>
+<h2 id="the-client-credentials-flow-in-auth0">The Client Credentials flow in Auth0</h2>
+<p>Three objects take part. An <strong>application</strong> of the machine to machine type represents the calling service and holds its credential. An <strong>API</strong> (the resource server) represents the service being called; its identifier becomes the <code>audience</code> of the token, and it declares scopes such as <code>ledger:read</code> and <code>ledger:write</code>. A <strong>client grant</strong> joins the two and lists the scopes this application may receive for this API <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-8">[8]</a>. The grant is a ceiling: a request for a scope outside it does not widen it.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="The application, the tenant and the API in a Client Credentials exchange." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> The application, the tenant and the API in a Client Credentials exchange.</figcaption></figure>
+
+<p>Each API also carries an application access policy. For machine access the policy can require a client grant or deny everything; for user-delegated access a third option allows any application. According to the documentation, new APIs default to requiring a grant for machine clients and to allowing all applications for user-delegated access <a class="cite" href="#ref-8">[8]</a>. That second default is worth reviewing on any API that was meant for services only.</p>
+<p>The listing below creates a grant through the Management API. It follows the documented parameters and was not run against a tenant.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>HTTP</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>POST https://YOUR_TENANT/api/v2/client-grants
+Authorization: Bearer MANAGEMENT_API_TOKEN
+Content-Type: application/json
+
+{
+  "client_id": "ORDERS_CLIENT_ID",
+  "audience": "https://ledger.api.example.com",
+  "scope": ["ledger:read", "ledger:write"],
+  "subject_type": "client"
+}</code></pre></div>
+<p>The service then asks for a token <a class="cite" href="#ref-2">[2]</a>:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>HTTP</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>POST https://YOUR_TENANT/oauth/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+&amp;client_id=ORDERS_CLIENT_ID
+&amp;client_secret=FROM_A_SECRET_STORE
+&amp;audience=https%3A%2F%2Fledger.api.example.com</code></pre></div>
+<p>The answer contains <code>access_token</code>, <code>token_type</code> and <code>expires_in</code>; the documented example shows 86400 seconds, that is, 24 hours <a class="cite" href="#ref-2">[2]</a>. The documentation on API access policies states that scopes should be named in the request when per-application authorization is in force <a class="cite" href="#ref-8">[8]</a>, while a community answer describes tokens that carry all granted scopes when none is named <a class="cite" href="#ref-9">[9]</a>. Name the scopes you need and test the behavior of your own tenant; the request is then explicit in either case.</p>
+<p>Two further mechanisms matter in larger estates. A <strong>default grant</strong> applies to a class of third-party applications instead of a named one, and a grant on the individual application overrides it <a class="cite" href="#ref-3">[3]</a>. Machine to machine access for third-party applications under Auth0's stricter controls became generally available in June 2026 <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-11">[11]</a>. Third-party applications always need a grant, explicit or default, which is the behavior to want when a partner integrates with a bank's API.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>create one application per service and per environment. A credential shared by five services cannot be attributed in a log, cannot be revoked without stopping all five, and accumulates the union of their permissions.</p></aside>
+<h2 id="proving-the-client-is-who-it-says">Proving the client is who it says</h2>
+<p>The strength of the whole scheme rests on how the service authenticates to the token endpoint. Auth0 documents four methods: a client secret, a JWT signed with a private key, mutual TLS, and workload federation, which is in early access <a class="cite" href="#ref-12">[12]</a>.</p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="Client authentication methods documented by Auth0, with plan availability at the time of writing." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> Client authentication methods documented by Auth0, with plan availability at the time of writing.</figcaption></figure>
+
+<p><strong>Client secret.</strong> The default, and the weakest. The same string is stored by the service and known to the authorization server, and it travels in each token request. In Auth0 an application has a single client secret, and the documentation says it cannot be rotated without downtime <a class="cite" href="#ref-12">[12]</a>. A rotation can take up to 30 seconds to propagate <a class="cite" href="#ref-13">[13]</a>. An incident response plan that says "rotate the secret" is therefore also a plan for an interruption, unless the service can retry with both values.</p>
+<p><strong>Private Key JWT.</strong> The service keeps a private key and registers the public key with Auth0. For each token request it signs a short assertion whose <code>iss</code> and <code>sub</code> are the client identifier, whose <code>aud</code> is the tenant URL with a trailing slash, and which carries a unique <code>jti</code> and an expiry. Auth0 accepts at most five minutes and recommends one minute or less <a class="cite" href="#ref-14">[14]</a>. The accepted algorithms are RS256, RS384 and PS256; an application can hold two credentials, which allows rotation without a gap: add the new one, switch the signer, remove the old one <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-16">[16]</a>. No shared secret crosses the network, and the private key can live in a hardware security module or a cloud key service that only signs.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>HTTP</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>POST https://YOUR_TENANT/oauth/token
+Content-Type: application/x-www-form-urlencoded
+
+grant_type=client_credentials
+&amp;client_assertion_type=urn:ietf:params:oauth:client-assertion-type:jwt-bearer
+&amp;client_assertion=SIGNED_JWT
+&amp;audience=https%3A%2F%2Fledger.api.example.com</code></pre></div>
+<p><strong>Mutual TLS.</strong> The client presents a certificate in the TLS handshake, on a separate set of endpoints built on a custom domain <a class="cite" href="#ref-17">[17]</a>. An application can hold two certificates, which allows rotation <a class="cite" href="#ref-12">[12]</a>. The same certificate can then bind the token, as discussed below. It suits organizations that already run certificate issuance and renewal well, and it adds an operational dependency for those that do not.</p>
+<p><strong>Workload federation.</strong> The service presents a token issued by its own platform, such as a cloud provider or a CI system, and no long-lived secret exists at all. Auth0 offered it in early access in December 2026, with platform tokens and resulting access tokens limited to one hour <a class="cite" href="#ref-18">[18]</a><a class="cite" href="#ref-10">[10]</a>. It addresses the problem behind many incidents, but early access is not a foundation for a regulated production system.</p>
+<p>The plan matrix shapes the decision. At the time of writing, Private Key JWT is an Enterprise feature, and mutual TLS requires Enterprise together with the Highly Regulated Identity add-on <a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-19">[19]</a><a class="cite" href="#ref-20">[20]</a>. A team on a lower tier is choosing how to protect a secret, not whether to use one.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>a secret or private key does not belong in source code, container images, client-side applications or application metadata. A browser or mobile application cannot keep a secret and must not use this grant.</p></aside>
+<h2 id="what-the-token-says-and-what-the-api-must-check">What the token says and what the API must check</h2>
+<p>Auth0 issues access tokens for custom APIs as signed JSON Web Tokens in one of two profiles, its own default profile or the profile of RFC 9068, and code is sensitive to the difference. The default profile carries <code>azp</code> and, for machine tokens, a <code>gty</code> claim with the value <code>client-credentials</code>. The RFC 9068 profile uses the header type <code>at+jwt</code>, carries <code>client_id</code> and <code>jti</code>, and has no <code>gty</code> <a class="cite" href="#ref-21">[21]</a>. An API that recognizes machine callers by <code>gty</code> stops doing so if someone changes the profile.</p>
+<p>A machine token in the default profile looks like this in part <a class="cite" href="#ref-22">[22]</a>:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>JSON</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>{
+  "sub": "CS2MNgcX1VZFCJaEzfKw2VPAAS0gzhqP@clients",
+  "org_id": "org_vIK75NKFvaozQsFy",
+  "gty": "client-credentials",
+  "azp": "CS2MNgcX1VZFCJaEzfKw2VPAAS0gzhqP"
+}</code></pre></div>
+<p>It also carries issuer, audience, issue and expiry times, and the granted scopes; a <code>permissions</code> array appears when role based access control is enabled for the API and configured to add permissions to the token <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>Cache the key set, fetch it again when an unknown <code>kid</code> appears, and limit how often that can happen, so that key rotation needs no restart <a class="cite" href="#ref-23">[23]</a>. When the keys cannot be fetched, answer 503 and not 401: the token has not been judged, and a 401 would send every client to request a new one.</p>
+<p>A signed JWT is readable by anyone who holds it. Put nothing in it that the holder must not see. Where the content must be hidden from the client, Auth0 can encrypt the token for an API as a nested JSON Web Encryption object <a class="cite" href="#ref-24">[24]</a>.</p>
+<p>Validation is the API's job, and it is where most of the security is decided. The checks are:</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="The checks an API applies to a machine token before it acts." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> The checks an API applies to a machine token before it acts.</figcaption></figure>
+
+<ol>
+<li><strong>Signature, with the algorithm fixed by the API.</strong> Fetch the public keys from the tenant's JSON Web Key Set, select by <code>kid</code>, and accept only the algorithm you configured. A verifier that takes the algorithm from the token header can be tricked into treating a public key as an HMAC secret.</li>
+<li><strong>Issuer</strong> equal to the tenant or custom domain, <strong>audience</strong> equal to this API, and an <strong>expiry</strong> that exists and has not passed, with a few seconds of clock tolerance <a class="cite" href="#ref-6">[6]</a>.</li>
+<li><strong>Kind of caller.</strong> A route meant for services should refuse user tokens, and the reverse.</li>
+<li><strong>Organization</strong>, when the API is multi-tenant: compare <code>org_id</code> with the organizations it knows <a class="cite" href="#ref-22">[22]</a>.</li>
+<li><strong>Scope</strong> for the route, compared as whole words.</li>
+<li><strong>Object level authorization</strong> from the API's own data.</li>
+</ol>
+<p>The verifier of the laboratory does the first five of these in a few dozen lines, using the <code>jose</code> library:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Node.js</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>({ payload: claims } = await jwtVerify(token, jwks, {
+  issuer: `${issuer}/`, audience,
+  algorithms: ['PS256'],                 // never taken from the token
+  requiredClaims: ['exp', 'iat', 'sub', 'azp'],
+  clockTolerance: cfg.clockToleranceSec
+}));
+if (claims.gty !== 'client-credentials' || claims.sub !== `${claims.azp}@clients`)
+  throw new Rejected(403, 'insufficient_scope', 'not a machine token');
+if (denied.has(claims.azp)) throw new Rejected(401, 'invalid_token', 'client disabled');
+if (!orgs.includes(claims.org_id)) throw new Rejected(403, 'insufficient_scope', 'unknown organization');
+if (!String(claims.scope ?? '').split(' ').includes(requiredScope))
+  throw new Rejected(403, 'insufficient_scope', `needs ${requiredScope}`);</code></pre></div>
+<p>Its tests sign tokens with the correct key and change one thing at a time: wrong audience, wrong issuer, expired, no expiry, a user subject, another organization, no organization, and a scope that merely contains the wanted word. Each is refused. A second group covers <code>alg: none</code>, an HS256 signature made with the public key, a foreign key under a valid <code>kid</code> and an edited payload. Each returns 401. A token carrying a confirmation method the verifier cannot check, such as a certificate hash, is also refused. These results describe this code and these cases, not every possible token.</p>
+<p>On the choice of algorithm, Auth0 recommends RS256 and also offers PS256 and HS256 <a class="cite" href="#ref-25">[25]</a>. HS256 requires the API to hold the secret that can also forge tokens, so it should be avoided for service to service traffic. FAPI 2.0 permits PS256, ES256 and EdDSA and not RS256 <a class="cite" href="#ref-7">[7]</a>, so a financial API that intends to follow that profile should select PS256.</p>
+<h2 id="lifetime-cache-and-quota">Lifetime, cache and quota</h2>
+<p>The time to live (TTL) of an access token is the period during which a stolen one remains useful. Auth0 sets it per API, with a default of 24 hours and a maximum of 30 days; no override per client grant is documented <a class="cite" href="#ref-26">[26]</a>. The default is convenient and, for anything that moves money or personal data, long. The Open Finance Brasil security profile, to take a published financial requirement, asks for access tokens of 300 to 900 seconds <a class="cite" href="#ref-27">[27]</a>.</p>
+<p>The access token is not the only thing with a TTL in this design. Private Key JWT assertions should live for one minute or less <a class="cite" href="#ref-14">[14]</a>; a Demonstrating Proof of Possession (DPoP) proof is accepted only within a short window, 60 seconds in the laboratory; cached signing keys need a refresh rule; and client certificates have an expiry date that somebody must own.</p>
+<p>Shorter lifetimes also carry a cost that is easy to miss. In Auth0 each access token issued by Client Credentials counts against a monthly quota <a class="cite" href="#ref-28">[28]</a>. The public pricing page listed 1,000 included tokens a month on the Free and Essentials plans and 5,000 on Professional and Enterprise, with add-ons on the higher tiers <a class="cite" href="#ref-19">[19]</a>; contracts can differ.</p>
+<p>The laboratory counted issuances over 30 simulated days for one client instance that calls an API once a minute. The provider renews early, at a random point between 75 and 80 percent of the lifetime, and the table compares that with renewing only at expiry.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Token lifetime</th>
+<th>Renewal at 75 to 80%</th>
+<th>Renewal at expiry</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>300 s</td>
+<td>10,800</td>
+<td>8,640</td>
+</tr>
+<tr>
+<td>900 s</td>
+<td>3,600</td>
+<td>2,880</td>
+</tr>
+<tr>
+<td>3,600 s</td>
+<td>about 920</td>
+<td>720</td>
+</tr>
+<tr>
+<td>86,400 s</td>
+<td>39</td>
+<td>30</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-4"><img src="img/step04.jpg" alt="Token issuances in 30 days for one cache, counted in the laboratory on a simulated clock." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> Token issuances in 30 days for one cache, counted in the laboratory on a simulated clock.</figcaption></figure>
+
+<p>The familiar estimate of "seconds in a month divided by lifetime" gives the right-hand column. Early renewal, which every robust client should do, raises consumption by roughly a quarter. The figures are per cache: ten independent instances of a service, each with its own cache, multiply them by ten. A single service with three instances and a 15 minute lifetime already exceeds 10,000 tokens a month.</p>
+<p>Caching is therefore part of the security design, because it is what makes short lifetimes affordable. Auth0's own guidance is to reuse a token until it expires <a class="cite" href="#ref-23">[23]</a>. The provider used in the laboratory adds four behaviors:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Node.js</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>// Pass `stale` when an API has rejected that token.
+async get({ stale } = {}) {
+  const c = this.cached;
+  const usable = c &amp;&amp; c.token !== stale &amp;&amp; this.now() &lt; c.expiresAt;
+  if (usable &amp;&amp; (stale || this.now() &lt; c.renewAt)) return c.token;
+  if (stale &amp;&amp; !this.inflight) {
+    // do not hammer the issuer
+    if (c &amp;&amp; this.now() &lt; c.expiresAt &amp;&amp; this.now() - this.forcedAt &lt; this.minForcedMs) return c.token;
+    this.forcedAt = this.now();
+  }
+  let token;
+  try { token = await this.#refresh(); }          // single flight
+  catch (e) {
+    if (usable) return c.token;                   // still valid: keep serving
+    throw e;
+  }
+  return token === stale ? this.#refresh() : token;
+}</code></pre></div>
+<p>Each provider instance keeps one token, for one client and audience, in memory. It lets concurrent callers share one request: in the test, 200 simultaneous calls caused one issuance. It renews early with jitter, so that instances started together do not renew together. And if a token request fails for any reason, it backs off, waiting longer each time or as long as <code>Retry-After</code> asks, while it keeps serving a token that is still valid. A client that retries in a tight loop against a quota makes its own outage longer.</p>
+<p>When the API call itself returns 401, the client asks for a replacement of that specific token and retries once; many callers rejected at the same moment share one renewal, and forced renewals are at least ten seconds apart. After a 403 it does not retry, because a new token does not cure a missing permission.</p>
+<p>Auth0 also offers, in early access, quotas per client and per organization with hourly and daily limits and a 429 response when they are exhausted <a class="cite" href="#ref-29">[29]</a>. They are a useful guard against a runaway service consuming the month's allowance. Separately, the token endpoint shares the tenant's authentication API rate limits, which depend on the plan <a class="cite" href="#ref-30">[30]</a><a class="cite" href="#ref-31">[31]</a>.</p>
+<p>A shared cache across instances reduces issuance but creates a store full of bearer tokens. If one is used, encrypt it, restrict it to the service that owns the tokens and set its entry expiry below the token's.</p>
+<h2 id="where-the-refresh-token-went">Where the refresh token went</h2>
+<p>Readers who come from user login expect a refresh token. In the Client Credentials grant there is none, by design: RFC 6749 says that a refresh token should not be included <a class="cite" href="#ref-1">[1]</a>, and Auth0's documented response has none <a class="cite" href="#ref-2">[2]</a>. A refresh token exists to obtain new access tokens without asking the user again. A service needs no such device, because it can authenticate again at any moment. The test suite checks that the stand-in's response has exactly four members, none of them a refresh token.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="Renewal without a refresh token, contrasted with user sessions." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> Renewal without a refresh token, contrasted with user sessions.</figcaption></figure>
+
+<p>The consequence is that renewal means a new call to the token endpoint with the client credential. There is no second long-lived secret to store or to leak, and the protection of the client credential is the whole protection of the service's identity.</p>
+<p>Refresh tokens matter for the user-facing side of a system, and the contrast is useful when a team designs both. With rotation, each use returns a new refresh token and invalidates the previous one, and reuse of an old one revokes the whole family <a class="cite" href="#ref-32">[32]</a>. Idle and absolute lifetimes bound how long a session can be extended <a class="cite" href="#ref-33">[33]</a>. Public clients must have refresh tokens that are rotated or bound to a key <a class="cite" href="#ref-6">[6]</a>. Financial profiles differ here: FAPI 2.0 forbids authorization servers to rotate refresh tokens except in extraordinary circumstances <a class="cite" href="#ref-7">[7]</a>, and Open Finance Brasil does not allow rotation <a class="cite" href="#ref-27">[27]</a>.</p>
+<p><strong>Revocation</strong> is the point most often misunderstood. Auth0's revocation endpoint is for refresh tokens <a class="cite" href="#ref-34">[34]</a><a class="cite" href="#ref-35">[35]</a>. A self-contained JWT access token is validated by the API without asking the authorization server, and the pages consulted describe no way to revoke one. Removing a client grant or deleting an application stops new tokens; it does not reach tokens already issued. One test in the laboratory states this limit openly: after the grant is removed, a new request fails with 403 while the old token is still accepted by the API. Containment therefore consists of a short lifetime, removal of the grant, rotation of the credential, and a deny list at the API, keyed on <code>azp</code>, or on <code>jti</code> with the RFC 9068 profile, for the urgent case. Rotating and revoking the tenant signing key invalidates every token and is a last resort <a class="cite" href="#ref-36">[36]</a>.</p>
+<h2 id="additional-attributes-metadata-claims-and-organizations">Additional attributes: metadata, claims and organizations</h2>
+<p>Services often need the token to say more than a scope: the cost center of the caller, the legal entity it acts for, the environment it belongs to. Auth0 offers three places to keep such facts and one place to copy them into the token.</p>
+<p><strong>Application metadata</strong> is a small set of key and value pairs on the application, limited to ten keys with keys and values of up to 255 characters, set through the Management API <a class="cite" href="#ref-37">[37]</a>. It is configuration, readable by anyone with that management permission. Secrets do not go there.</p>
+<p><strong>The credentials-exchange Action</strong> is custom code that runs when a machine token is issued. It can read the application, its metadata, the organization, the requested audience and request data such as the address, add custom claims, or refuse the issuance <a class="cite" href="#ref-38">[38]</a><a class="cite" href="#ref-39">[39]</a>. The example below was written from the documented interface and was not run against a tenant:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Node.js</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>exports.onExecuteCredentialsExchange = async (event, api) =&gt; {
+  const ns = 'https://xcoreng.example.com/';
+  const meta = event.client.metadata ?? {};
+  if (meta.env !== 'prod') {
+    return api.access.deny('invalid_request', 'client not approved for production');
+  }
+  api.accessToken.setCustomClaim(`${ns}cost_center`, meta.cost_center);
+};</code></pre></div>
+<figure id="fig-6"><img src="img/step06.jpg" alt="How application metadata becomes a namespaced claim." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> How application metadata becomes a namespaced claim.</figcaption></figure>
+
+<p>Custom claims for your own APIs must be namespaced with a URL, the namespaces of Auth0 itself are not allowed, and standard claims such as <code>sub</code>, <code>aud</code>, <code>org_id</code> or <code>permissions</code> cannot be overwritten; a colliding claim is dropped without an error <a class="cite" href="#ref-40">[40]</a>. Because the drop is silent, tests should inspect the token that comes out as well as the code that was meant to shape it.</p>
+<p>Three rules keep this mechanism safe. Treat the Action as security code, with review and version control, because whoever can edit it can grant claims that APIs trust. Keep it fast and free of fragile external calls, since it sits on the path of every token. And never copy a value from the request body into a claim without checking it against something the client cannot control: that would let the caller write its own authorization.</p>
+<p><strong>Organizations</strong> represent the business customers of a multi-tenant product. A machine client can request a token for one organization with the <code>organization</code> parameter, and the token then carries <code>org_id</code>, which the API must check <a class="cite" href="#ref-22">[22]</a><a class="cite" href="#ref-41">[41]</a>. The documentation and the pricing page disagreed about which plans include this for machine clients <a class="cite" href="#ref-41">[41]</a><a class="cite" href="#ref-19">[19]</a>, so confirm it with Auth0 before designing around it.</p>
+<h2 id="chains-of-services-and-agents">Chains of services and agents</h2>
+<p>Real systems are chains: a gateway calls an order service, which calls a ledger, which calls a notification service. Two questions arise at each hop: which service is calling, and on whose behalf.</p>
+<p>For purely internal calls with no user, the sound pattern is that each service obtains its own token for the next audience with its own permissions. Forwarding the incoming token is tempting and wrong: its audience is not the next API, and an API that accepts it anyway can no longer tell its callers apart.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="One token per hop, compared with forwarding the incoming token." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> One token per hop, compared with forwarding the incoming token.</figcaption></figure>
+
+<p>When a user's request travels down the chain and the downstream API must know the user, token exchange (RFC 8693) applies. It defines delegation, in which an <code>act</code> claim records the acting party, as distinct from impersonation <a class="cite" href="#ref-42">[42]</a>. Auth0's on-behalf-of exchange takes an incoming user access token and returns a token for the downstream API, and requires a user-delegated grant <a class="cite" href="#ref-43">[43]</a>. It is not a tool for chains that have no user.</p>
+<p>The middle service needs care on two points. The documentation also states that Auth0 does not verify the proof-of-possession binding of the incoming token during the exchange, so the middle service has to <a class="cite" href="#ref-43">[43]</a>. The same page gave two different limits for delegation depth when consulted, which is one more reason to test.</p>
+<p>Custom Token Exchange, generally available since August 2026, covers cases in which the incoming credential is of another kind, with validation logic written by the customer <a class="cite" href="#ref-44">[44]</a><a class="cite" href="#ref-10">[10]</a>. That logic is as sensitive as a login page. For software agents that act for users and call third-party APIs, Auth0's Token Vault keeps the third-party tokens so that the agent does not have to <a class="cite" href="#ref-45">[45]</a>. In every variant, keep the rule of RFC 8693: authorization decisions rest on the current actor and the subject, and earlier actors in the chain are information <a class="cite" href="#ref-42">[42]</a>.</p>
+<h2 id="stopping-the-replay-of-a-stolen-token">Stopping the replay of a stolen token</h2>
+<p>Whoever holds a bearer token can use it. Sender constraining ties the token to a key, so that the holder must also prove possession of it. RFC 9700 recommends it <a class="cite" href="#ref-6">[6]</a>, and FAPI 2.0 requires it <a class="cite" href="#ref-7">[7]</a>.</p>
+<p>Two standards exist. With <strong>mutual TLS</strong> (RFC 8705), the token carries <code>cnf.x5t#S256</code>, a hash of the client certificate, and the API compares it with the certificate of the TLS connection <a class="cite" href="#ref-46">[46]</a><a class="cite" href="#ref-47">[47]</a>. With <strong>DPoP</strong> (RFC 9449), the token carries <code>cnf.jkt</code>, a thumbprint of the client's public key, and each request includes a fresh signed proof naming the method, the URL and a hash of the token <a class="cite" href="#ref-48">[48]</a><a class="cite" href="#ref-49">[49]</a>. In Auth0, DPoP is an Enterprise feature, and mutual TLS binding needs Enterprise with Highly Regulated Identity <a class="cite" href="#ref-50">[50]</a><a class="cite" href="#ref-47">[47]</a>.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="A DPoP-bound token presented five ways in the laboratory." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> A DPoP-bound token presented five ways in the laboratory.</figcaption></figure>
+
+<p>The laboratory implements the DPoP side of the API to show what it buys. The same token was presented five ways. With a correct proof it was accepted. With the same proof a second time, as a plain bearer token, and with a proof signed by another key, it was refused with 401. A write attempt with a read token was refused with 403, because possession does not add permission.</p>
+<p>The defense has conditions. Proof identifiers must be remembered for their acceptance window in a store shared by all instances of the API; the laboratory keeps them in memory, which is not enough for production. The identifier must be a string of bounded length; an early version of this verifier accepted other types, which allowed a proof to be replayed, and a test now covers it. Servers may require a nonce, which clients have to handle <a class="cite" href="#ref-49">[49]</a>. And none of this helps if the attacker controls the calling service itself and can ask it to sign. Sender constraining protects against copied tokens: from logs, proxies, crash dumps and misdirected requests.</p>
+<h2 id="a-checklist-for-apis-systems-portals-and-services">A checklist for APIs, systems, portals and services</h2>
+<p>The same principles apply at every entry point; what differs is who holds which credential.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="A checklist for portals, APIs, services and operations." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> A checklist for portals, APIs, services and operations.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Area</th>
+<th>Practice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Identity</td>
+<td>One application per service and environment, with a named owner</td>
+</tr>
+<tr>
+<td>Client proof</td>
+<td>Private Key JWT, mutual TLS or federation where the plan allows; otherwise a secret from a secret store with a rotation runbook</td>
+</tr>
+<tr>
+<td>Grants</td>
+<td>Grant required by policy; only the scopes used; each service obtains its own token for each next hop; review user-delegated access defaults</td>
+</tr>
+<tr>
+<td>Audience</td>
+<td>One API per audience; no wildcard audience shared by many services</td>
+</tr>
+<tr>
+<td>Token</td>
+<td>PS256 or another asymmetric algorithm; no secrets or unnecessary personal data in claims</td>
+</tr>
+<tr>
+<td>Validation</td>
+<td>Fixed algorithm, issuer, audience, expiry, caller kind, organization, scope, object checks</td>
+</tr>
+<tr>
+<td>Lifetime</td>
+<td>5 to 15 minutes for high risk APIs, longer where the risk and the quota justify it, with a written reason</td>
+</tr>
+<tr>
+<td>Caching</td>
+<td>In memory, single flight, early renewal with jitter, respect for <code>Retry-After</code></td>
+</tr>
+<tr>
+<td>Replay</td>
+<td>Sender constrained tokens for high value operations</td>
+</tr>
+<tr>
+<td>Portals</td>
+<td>Authorization Code with Proof Key for Code Exchange (PKCE); tokens kept server-side where possible; short sessions and multi-factor authentication; never the Client Credentials grant in a browser</td>
+</tr>
+<tr>
+<td>Network</td>
+<td>TLS everywhere; a gateway or mesh adds a layer and does not replace API validation <a class="cite" href="#ref-51">[51]</a></td>
+</tr>
+<tr>
+<td>Operations</td>
+<td>Alert on failed exchanges and unusual volume; inventory applications and grants; review access periodically; remove the unused</td>
+</tr>
+<tr>
+<td>API hygiene</td>
+<td>Rate limits; no tokens in logs</td>
+</tr>
+<tr>
+<td>Failures</td>
+<td>Back off on token endpoint errors; answer 503, not 401, when signing keys are unavailable</td>
+</tr>
+<tr>
+<td>Response</td>
+<td>Rehearsed steps to remove a grant, rotate a credential and deny a client at the API</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Transport security.</strong> Every hop, internal ones included, needs TLS 1.3, or at least TLS 1.2 <a class="cite" href="#ref-52">[52]</a>. Certificate verification must never be switched off; in Node.js that means never setting <code>NODE_TLS_REJECT_UNAUTHORIZED=0</code>. Tokens belong in headers, not in URLs. Where a gateway terminates TLS, the next hop needs TLS of its own, and a header that forwards the client certificate must be accepted only from that gateway. The laboratory runs over plain HTTP on the loopback address and tests none of this.</p>
+<p>The lifetime figures in the table are a recommendation of this paper, informed by the financial profile cited above <a class="cite" href="#ref-27">[27]</a>; they are not an Auth0 or an IETF requirement. Auth0 logs successful and failed machine exchanges with the codes <code>seccft</code> and <code>feccft</code> <a class="cite" href="#ref-28">[28]</a>, which are a natural source for the alerts.</p>
+<p>Recent incidents illustrate the operational rows of the table. In the 2023 CircleCI incident, malware on an engineer's computer led to the exposure of customer secrets and tokens held by the service, and a mass rotation followed <a class="cite" href="#ref-53">[53]</a>. In 2025, stolen OAuth tokens of the Salesloft Drift integration were used to export data from many Salesforce customers, and the attackers searched that data for further credentials <a class="cite" href="#ref-54">[54]</a>. In the intrusion Microsoft disclosed in January 2024, a legacy test OAuth application with elevated access was part of the path <a class="cite" href="#ref-55">[55]</a>. None of these was an Auth0 failure; each concerns a machine credential or grant that was worth more, or lived longer, than its owners had in mind.</p>
+<p>Self-managed alternatives exist. SPIFFE gives workloads cryptographic identities that rotate automatically <a class="cite" href="#ref-56">[56]</a>, and a service mesh can enforce mutual TLS between them <a class="cite" href="#ref-51">[51]</a>. They answer "which workload is this" inside a platform well. An authorization server answers "what may it do at this API", including for partners outside the platform. Many estates need both.</p>
+<h2 id="regulation-and-market-practice">Regulation and market practice</h2>
+<p>No major rulebook prescribes Auth0 or the Client Credentials grant. They prescribe outcomes, and an identity design is one of the ways to show them.</p>
+<figure id="fig-10"><img src="img/step10.jpg" alt="Requirements on machine callers in four regions." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> Requirements on machine callers in four regions.</figcaption></figure>
+
+<p>In the <strong>European Union</strong>, the technical standard on ICT risk management under the Digital Operational Resilience Act (DORA) requires unique identification and authentication of persons and of systems, least privilege and restrictions on generic accounts. It also requires periodic review of access, at least every six months for systems supporting critical or important functions, and management of the life cycle of certificates and cryptographic keys <a class="cite" href="#ref-57">[57]</a>.</p>
+<p>For payment services, the regulatory technical standard under PSD2 on strong customer authentication requires third-party providers to identify themselves with qualified certificates that carry their role <a class="cite" href="#ref-58">[58]</a>. The successor package, PSD3 and the Payment Services Regulation, was approved by the European Parliament in December 2026 and awaited publication, according to a law firm's account of 18 December <a class="cite" href="#ref-59">[59]</a>.</p>
+<p>In the <strong>United Kingdom</strong>, the Financial Conduct Authority amended article 34 of the onshored standard in 2020, so that providers can be identified with certificates other than eIDAS certificates <a class="cite" href="#ref-60">[60]</a>.</p>
+<p>In the <strong>United States</strong>, the guidance of the Federal Financial Institutions Examination Council (FFIEC) on authentication counts service accounts, applications and devices among the users to be identified and controlled, and calls out system to system connections and API credentials <a class="cite" href="#ref-61">[61]</a>. The New York Department of Financial Services rule requires limits on access privileges and periodic review of them <a class="cite" href="#ref-62">[62]</a>.</p>
+<p>In <strong>Brazil</strong>, Resolution CMN 5,274 of December 2025 amended Resolution 4,893 with requirements on authentication and access control, certificate monitoring, protection of private keys and the security of integration through electronic interfaces, with compliance due by March 2026 <a class="cite" href="#ref-63">[63]</a>. This account relies on an unofficial copy of the text. For payment institutions, securities brokers and distributors, foreign exchange brokers and virtual asset service providers authorized by the central bank, the parallel rule is Resolution BCB 85, which Resolution BCB 538 amended <a class="cite" href="#ref-64">[64]</a><a class="cite" href="#ref-65">[65]</a>.</p>
+<p>Open Finance Brasil goes further for its participants. Its profile builds on FAPI 1.0 Advanced, which requires sender-constrained access tokens through mutual TLS <a class="cite" href="#ref-66">[66]</a>, and adds Private Key JWT, PS256, ICP-Brasil certificates, access tokens of 300 to 900 seconds and no refresh token rotation <a class="cite" href="#ref-27">[27]</a>. The general data protection law (LGPD) requires security measures and notification of relevant incidents <a class="cite" href="#ref-67">[67]</a>.</p>
+<p>In <strong>Asia and Oceania</strong>, the technology risk guidelines of the Monetary Authority of Singapore ask institutions to protect API keys and access tokens, set a reasonable token expiry, revoke tokens promptly after a breach and monitor service accounts <a class="cite" href="#ref-68">[68]</a>. Australia's prudential standard CPS 234 requires controls proportionate to the importance of the information and notification of the regulator within 72 hours of material incidents <a class="cite" href="#ref-69">[69]</a>, and the Consumer Data Right standards build on FAPI 1.0 Advanced, with Private Key JWT for data recipients and certificate-bound tokens <a class="cite" href="#ref-70">[70]</a>.</p>
+<p>A token authenticates the caller, not the instruction. Payment and order APIs still need idempotency keys, message signatures where a scheme requires them and a reconciliation trail. A hosted authorization server is also an ICT third-party dependency: under DORA it belongs in the register of information, and where it supports a critical or important function DORA also requires an exit strategy <a class="cite" href="#ref-71">[71]</a>. Outage planning should cover payment and market hours. And a tenant configured as described here does not by itself meet an open banking security profile.</p>
+<p>For market infrastructure, the practical reading is consistent: every machine caller should be identifiable, limited, reviewable and removable, and the evidence should exist before an examiner asks for it.</p>
+<h2 id="when-auth0-is-not-the-answer">When Auth0 is not the answer</h2>
+<p>A central authorization server adds a dependency. Services that already hold a valid token keep working through a short outage if APIs cache the signing keys, but renewal stops, and a short lifetime shortens the time a team has before callers fail. Very chatty internal traffic may be better served by workload identity in a mesh, with Auth0 at the boundaries where partners, products and policies meet. A small system with two services and one team may find a mutual TLS connection enough. And a team that cannot yet rotate a secret without a meeting gains little from exotic token binding.</p>
+<p>Where Auth0 is used, the work pays off in a clear order: separate applications and narrow grants first; strict validation in every API; a cache that makes short lifetimes affordable; stronger client authentication and sender constraining where the value at risk justifies the plan that carries them. Issuing the token is the straightforward part, and most of the design effort goes into deciding what it permits and for how long.</p>
+<p><strong>Known gaps.</strong> The laboratory has no object level check, no TLS, no DPoP server nonce and no shared store for proof identifiers. In one narrow case, when a token request already in progress returns the token that an API has just rejected, the client asks once more without waiting for the ten second interval. The reviews before publication were carried out by AI agents, which are not licensed professionals, and no independent human specialist has validated the content.</p>
+<p>The laboratory, with its stand-in issuer, API, client and 18 tests, is available for download: <a href="lab/auth0-m2m-lab.zip">auth0-m2m-lab.zip</a>.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behavior can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">18 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Access token</strong>: A credential presented to an API to obtain access; here a signed JSON Web Token.</p><p><strong>Audience</strong>: The claim naming the API for which a token was issued.</p><p><strong>Claim</strong>: A statement carried in a token, such as its audience or expiry.</p><p><strong>Client Credentials grant</strong>: The OAuth 2.0 flow in which software authenticates as itself, with no user.</p><p><strong>Client grant</strong>: The Auth0 record of which scopes an application may obtain for an API.</p><p><strong>DPoP</strong>: Demonstrating Proof of Possession, a method of binding a token to a key held by the client.</p><p><strong>FAPI</strong>: The security profiles of the OpenID Foundation for high-value APIs.</p><p><strong>Jitter</strong>: Random variation in timing that stops clients from acting all at once.</p><p><strong>JWKS</strong>: JSON Web Key Set, the published public keys used to verify signatures.</p><p><strong>Mutual TLS</strong>: TLS in which the client also presents a certificate.</p><p><strong>PKCE</strong>: Proof Key for Code Exchange, which protects the authorization code flow.</p><p><strong>Private Key JWT</strong>: Client authentication by a short assertion signed with a private key.</p><p><strong>Refresh token</strong>: A credential used to obtain new access tokens without repeating user authentication.</p><p><strong>Scope</strong>: A named permission requested by a client and carried in the token.</p><p><strong>Sender constraining</strong>: Binding a token to a key that its holder must prove it has.</p><p><strong>Service mesh</strong>: Infrastructure that manages and secures traffic between services.</p><p><strong>Single flight</strong>: Letting concurrent callers share one in-progress request.</p><p><strong>TTL</strong>: Time to live, the period during which a token is valid.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">71 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>RFC 6749, OAuth 2.0. IETF, October 2012. <a href="https://www.rfc-editor.org/rfc/rfc6749.txt" rel="noopener">https://www.rfc-editor.org/rfc/rfc6749.txt</a> Accessed 30 December 2026.</span></li><li id="ref-2"><span class="rn">[2]</span><span>Get Token, Client Credentials Flow. Auth0 (API reference). <a href="https://auth0.com/docs/api/authentication/client-credential-flow/get-token" rel="noopener">https://auth0.com/docs/api/authentication/client-credential-flow/get-token</a> Accessed 30 December 2026.</span></li><li id="ref-3"><span class="rn">[3]</span><span>Application Access to APIs: Client Grants. Auth0. <a href="https://auth0.com/docs/get-started/applications/application-access-to-apis-client-grants" rel="noopener">https://auth0.com/docs/get-started/applications/application-access-to-apis-client-grants</a> Accessed 30 December 2026.</span></li><li id="ref-4"><span class="rn">[4]</span><span>OWASP API Security Top 10 2023. OWASP. <a href="https://api-security.owasp.org/editions/2023/en/0x11-t10/" rel="noopener">https://api-security.owasp.org/editions/2023/en/0x11-t10/</a> Accessed 30 December 2026.</span></li><li id="ref-5"><span class="rn">[5]</span><span>NIST SP 800-63-4, Digital Identity Guidelines. NIST. <a href="https://pages.nist.gov/800-63-4/sp800-63.html" rel="noopener">https://pages.nist.gov/800-63-4/sp800-63.html</a> Accessed 30 December 2026.</span></li><li id="ref-6"><span class="rn">[6]</span><span>RFC 9700, Best Current Practice for OAuth 2.0 Security. IETF, January 2025. <a href="https://www.rfc-editor.org/rfc/rfc9700.html" rel="noopener">https://www.rfc-editor.org/rfc/rfc9700.html</a> Accessed 30 December 2026.</span></li><li id="ref-7"><span class="rn">[7]</span><span>FAPI 2.0 Security Profile (Final). OpenID Foundation, 22 February 2025. <a href="https://openid.net/specs/fapi-security-profile-2_0-final.html" rel="noopener">https://openid.net/specs/fapi-security-profile-2_0-final.html</a> Accessed 30 December 2026.</span></li><li id="ref-8"><span class="rn">[8]</span><span>API Access Policies for Applications. Auth0. <a href="https://auth0.com/docs/get-started/apis/api-access-policies-for-applications" rel="noopener">https://auth0.com/docs/get-started/apis/api-access-policies-for-applications</a> Accessed 30 December 2026.</span></li><li id="ref-9"><span class="rn">[9]</span><span>M2M API empty permissions (community discussion). Auth0 Community. <a href="https://community.auth0.com/t/m2m-api-empty-permissions/72700" rel="noopener">https://community.auth0.com/t/m2m-api-empty-permissions/72700</a> Accessed 30 December 2026.</span></li><li id="ref-10"><span class="rn">[10]</span><span>Auth0 changelog. <a href="https://auth0.com/changelog" rel="noopener">https://auth0.com/changelog</a> Accessed 30 December 2026.</span></li><li id="ref-11"><span class="rn">[11]</span><span>Configure Third-Party Applications. Auth0. <a href="https://auth0.com/docs/get-started/applications/third-party-applications/configure-third-party-applications" rel="noopener">https://auth0.com/docs/get-started/applications/third-party-applications/configure-third-party-applications</a> Accessed 30 December 2026.</span></li><li id="ref-12"><span class="rn">[12]</span><span>Application Credentials. Auth0. <a href="https://auth0.com/docs/secure/application-credentials" rel="noopener">https://auth0.com/docs/secure/application-credentials</a> Accessed 30 December 2026.</span></li><li id="ref-13"><span class="rn">[13]</span><span>Rotate Client Secret. Auth0. <a href="https://auth0.com/docs/get-started/applications/rotate-client-secret" rel="noopener">https://auth0.com/docs/get-started/applications/rotate-client-secret</a> Accessed 30 December 2026.</span></li><li id="ref-14"><span class="rn">[14]</span><span>Authenticate with Private Key JWT. Auth0. <a href="https://auth0.com/docs/get-started/authentication-and-authorization-flow/authenticate-with-private-key-jwt" rel="noopener">https://auth0.com/docs/get-started/authentication-and-authorization-flow/authenticate-with-private-key-jwt</a> Accessed 30 December 2026.</span></li><li id="ref-15"><span class="rn">[15]</span><span>Configure Private Key JWT. Auth0. <a href="https://auth0.com/docs/get-started/applications/configure-private-key-jwt" rel="noopener">https://auth0.com/docs/get-started/applications/configure-private-key-jwt</a> Accessed 30 December 2026.</span></li><li id="ref-16"><span class="rn">[16]</span><span>Rotate Application Credentials. Auth0. <a href="https://auth0.com/docs/get-started/applications/rotate-credentials" rel="noopener">https://auth0.com/docs/get-started/applications/rotate-credentials</a> Accessed 30 December 2026.</span></li><li id="ref-17"><span class="rn">[17]</span><span>Authenticate with mTLS. Auth0. <a href="https://auth0.com/docs/get-started/authentication-and-authorization-flow/authenticate-with-mtls" rel="noopener">https://auth0.com/docs/get-started/authentication-and-authorization-flow/authenticate-with-mtls</a> Accessed 30 December 2026.</span></li><li id="ref-18"><span class="rn">[18]</span><span>Workload Federation (Early Access). Auth0. <a href="https://auth0.com/docs/authenticate/workload-federation" rel="noopener">https://auth0.com/docs/authenticate/workload-federation</a> Accessed 30 December 2026.</span></li><li id="ref-19"><span class="rn">[19]</span><span>Pricing. Auth0. <a href="https://auth0.com/pricing" rel="noopener">https://auth0.com/pricing</a> Accessed 30 December 2026.</span></li><li id="ref-20"><span class="rn">[20]</span><span>Configure mTLS. Auth0. <a href="https://auth0.com/docs/get-started/applications/configure-mtls" rel="noopener">https://auth0.com/docs/get-started/applications/configure-mtls</a> Accessed 30 December 2026.</span></li><li id="ref-21"><span class="rn">[21]</span><span>Access Token Profiles. Auth0. <a href="https://auth0.com/docs/secure/tokens/access-tokens/access-token-profiles" rel="noopener">https://auth0.com/docs/secure/tokens/access-tokens/access-token-profiles</a> Accessed 30 December 2026.</span></li><li id="ref-22"><span class="rn">[22]</span><span>Work with Tokens and Organizations. Auth0. <a href="https://auth0.com/docs/manage-users/organizations/using-tokens" rel="noopener">https://auth0.com/docs/manage-users/organizations/using-tokens</a> Accessed 30 December 2026.</span></li><li id="ref-23"><span class="rn">[23]</span><span>Token Best Practices. Auth0. <a href="https://auth0.com/docs/secure/tokens/token-best-practices" rel="noopener">https://auth0.com/docs/secure/tokens/token-best-practices</a> Accessed 30 December 2026.</span></li><li id="ref-24"><span class="rn">[24]</span><span>JSON Web Encryption access tokens. Auth0. <a href="https://auth0.com/docs/secure/tokens/access-tokens/json-web-encryption" rel="noopener">https://auth0.com/docs/secure/tokens/access-tokens/json-web-encryption</a> Accessed 30 December 2026.</span></li><li id="ref-25"><span class="rn">[25]</span><span>Signing Algorithms. Auth0. <a href="https://auth0.com/docs/get-started/applications/signing-algorithms" rel="noopener">https://auth0.com/docs/get-started/applications/signing-algorithms</a> Accessed 30 December 2026.</span></li><li id="ref-26"><span class="rn">[26]</span><span>Update Access Token Lifetime. Auth0. <a href="https://auth0.com/docs/secure/tokens/access-tokens/update-access-token-lifetime" rel="noopener">https://auth0.com/docs/secure/tokens/access-tokens/update-access-token-lifetime</a> Accessed 30 December 2026.</span></li><li id="ref-27"><span class="rn">[27]</span><span>Open Finance Brasil Financial-grade API Security Profile v2.2.1. Open Finance Brasil. <a href="https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1957626009/EN+Open+Finance+Brasil+Financial-grade+API+Security+Profile+-+v2.2.1" rel="noopener">https://openfinancebrasil.atlassian.net/wiki/spaces/OF/pages/1957626009/EN+Open+Finance+Brasil+Financial-grade+API+Security+Profile+-+v2.2.1</a> Accessed 30 December 2026.</span></li><li id="ref-28"><span class="rn">[28]</span><span>Monitor M2M Token Usage. Auth0 Support. <a href="https://support.auth0.com/center/s/article/Monitor-M2M-Token-Usage" rel="noopener">https://support.auth0.com/center/s/article/Monitor-M2M-Token-Usage</a> Accessed 30 December 2026.</span></li><li id="ref-29"><span class="rn">[29]</span><span>Fine-Grained M2M Token Quotas (Early Access). Auth0. <a href="https://auth0.com/docs/fine-grained-m2m-token-quotas" rel="noopener">https://auth0.com/docs/fine-grained-m2m-token-quotas</a> Accessed 30 December 2026.</span></li><li id="ref-30"><span class="rn">[30]</span><span>Rate limit configurations, Enterprise (public cloud). Auth0. <a href="https://auth0.com/docs/troubleshoot/customer-support/operational-policies/rate-limit-policy/rate-limit-configurations/enterprise-public" rel="noopener">https://auth0.com/docs/troubleshoot/customer-support/operational-policies/rate-limit-policy/rate-limit-configurations/enterprise-public</a> Accessed 30 December 2026.</span></li><li id="ref-31"><span class="rn">[31]</span><span>Rate limit configurations, Essentials, Professional and B2B. Auth0. <a href="https://auth0.com/docs/troubleshoot/customer-support/operational-policies/rate-limit-policy/rate-limit-configurations/essentials-professional-b2b" rel="noopener">https://auth0.com/docs/troubleshoot/customer-support/operational-policies/rate-limit-policy/rate-limit-configurations/essentials-professional-b2b</a> Accessed 30 December 2026.</span></li><li id="ref-32"><span class="rn">[32]</span><span>Refresh Token Rotation. Auth0. <a href="https://auth0.com/docs/secure/tokens/refresh-tokens/refresh-token-rotation" rel="noopener">https://auth0.com/docs/secure/tokens/refresh-tokens/refresh-token-rotation</a> Accessed 30 December 2026.</span></li><li id="ref-33"><span class="rn">[33]</span><span>Configure Refresh Token Expiration. Auth0. <a href="https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-expiration" rel="noopener">https://auth0.com/docs/secure/tokens/refresh-tokens/configure-refresh-token-expiration</a> Accessed 30 December 2026.</span></li><li id="ref-34"><span class="rn">[34]</span><span>Revoke Refresh Token (API reference). Auth0. <a href="https://auth0.com/docs/api/authentication/revoke-refresh-token/revoke-refresh-token" rel="noopener">https://auth0.com/docs/api/authentication/revoke-refresh-token/revoke-refresh-token</a> Accessed 30 December 2026.</span></li><li id="ref-35"><span class="rn">[35]</span><span>Revoke Refresh Tokens. Auth0. <a href="https://auth0.com/docs/secure/tokens/refresh-tokens/revoke-refresh-tokens" rel="noopener">https://auth0.com/docs/secure/tokens/refresh-tokens/revoke-refresh-tokens</a> Accessed 30 December 2026.</span></li><li id="ref-36"><span class="rn">[36]</span><span>Signing Keys. Auth0. <a href="https://auth0.com/docs/get-started/tenant-settings/signing-keys" rel="noopener">https://auth0.com/docs/get-started/tenant-settings/signing-keys</a> Accessed 30 December 2026.</span></li><li id="ref-37"><span class="rn">[37]</span><span>Configure Application Metadata. Auth0. <a href="https://auth0.com/docs/get-started/applications/configure-application-metadata" rel="noopener">https://auth0.com/docs/get-started/applications/configure-application-metadata</a> Accessed 30 December 2026.</span></li><li id="ref-38"><span class="rn">[38]</span><span>Credentials-exchange Action: event object. Auth0. <a href="https://auth0.com/docs/actions/reference/credentials-exchange/credentials-exchange-event-object" rel="noopener">https://auth0.com/docs/actions/reference/credentials-exchange/credentials-exchange-event-object</a> Accessed 30 December 2026.</span></li><li id="ref-39"><span class="rn">[39]</span><span>Credentials-exchange Action: API object. Auth0. <a href="https://auth0.com/docs/actions/reference/credentials-exchange/credentials-exchange-api-object" rel="noopener">https://auth0.com/docs/actions/reference/credentials-exchange/credentials-exchange-api-object</a> Accessed 30 December 2026.</span></li><li id="ref-40"><span class="rn">[40]</span><span>Create Custom Claims. Auth0. <a href="https://auth0.com/docs/secure/tokens/json-web-tokens/create-custom-claims" rel="noopener">https://auth0.com/docs/secure/tokens/json-web-tokens/create-custom-claims</a> Accessed 30 December 2026.</span></li><li id="ref-41"><span class="rn">[41]</span><span>Organizations for M2M Applications. Auth0. <a href="https://auth0.com/docs/manage-users/organizations/organizations-for-m2m-applications" rel="noopener">https://auth0.com/docs/manage-users/organizations/organizations-for-m2m-applications</a> Accessed 30 December 2026.</span></li><li id="ref-42"><span class="rn">[42]</span><span>RFC 8693, OAuth 2.0 Token Exchange. IETF, 2020. <a href="https://www.rfc-editor.org/rfc/rfc8693.html" rel="noopener">https://www.rfc-editor.org/rfc/rfc8693.html</a> Accessed 30 December 2026.</span></li><li id="ref-43"><span class="rn">[43]</span><span>On-Behalf-Of Token Exchange. Auth0. <a href="https://auth0.com/docs/secure/call-apis-on-users-behalf/on-behalf-of-token-exchange" rel="noopener">https://auth0.com/docs/secure/call-apis-on-users-behalf/on-behalf-of-token-exchange</a> Accessed 30 December 2026.</span></li><li id="ref-44"><span class="rn">[44]</span><span>Call your API using the Custom Token Exchange flow. Auth0. <a href="https://auth0.com/docs/get-started/authentication-and-authorization-flow/token-exchange-flow/call-your-api-using-the-custom-token-exchange-flow" rel="noopener">https://auth0.com/docs/get-started/authentication-and-authorization-flow/token-exchange-flow/call-your-api-using-the-custom-token-exchange-flow</a> Accessed 30 December 2026.</span></li><li id="ref-45"><span class="rn">[45]</span><span>Token Vault. Auth0. <a href="https://auth0.com/docs/secure/call-apis-on-users-behalf/token-vault" rel="noopener">https://auth0.com/docs/secure/call-apis-on-users-behalf/token-vault</a> Accessed 30 December 2026.</span></li><li id="ref-46"><span class="rn">[46]</span><span>RFC 8705, OAuth 2.0 Mutual-TLS Client Authentication and Certificate-Bound Access Tokens. IETF, 2020. <a href="https://www.rfc-editor.org/rfc/rfc8705.html" rel="noopener">https://www.rfc-editor.org/rfc/rfc8705.html</a> Accessed 30 December 2026.</span></li><li id="ref-47"><span class="rn">[47]</span><span>mTLS Sender Constraining. Auth0. <a href="https://auth0.com/docs/secure/sender-constraining/mtls-sender-constraining" rel="noopener">https://auth0.com/docs/secure/sender-constraining/mtls-sender-constraining</a> Accessed 30 December 2026.</span></li><li id="ref-48"><span class="rn">[48]</span><span>RFC 9449, DPoP. IETF, 2023. <a href="https://www.rfc-editor.org/rfc/rfc9449.html" rel="noopener">https://www.rfc-editor.org/rfc/rfc9449.html</a> Accessed 30 December 2026.</span></li><li id="ref-49"><span class="rn">[49]</span><span>Demonstrating Proof-of-Possession (DPoP). Auth0. <a href="https://auth0.com/docs/secure/sender-constraining/demonstrating-proof-of-possession-dpop" rel="noopener">https://auth0.com/docs/secure/sender-constraining/demonstrating-proof-of-possession-dpop</a> Accessed 30 December 2026.</span></li><li id="ref-50"><span class="rn">[50]</span><span>Availability of DPoP in Auth0. Auth0 Support. <a href="https://support.auth0.com/center/s/article/availability-of-demonstrating-proof-of-possession-dpop-in-auth0" rel="noopener">https://support.auth0.com/center/s/article/availability-of-demonstrating-proof-of-possession-dpop-in-auth0</a> Accessed 30 December 2026.</span></li><li id="ref-51"><span class="rn">[51]</span><span>NIST SP 800-204B, Attribute-based access control for microservices using a service mesh. NIST. <a href="https://csrc.nist.gov/pubs/sp/800/204/b/final" rel="noopener">https://csrc.nist.gov/pubs/sp/800/204/b/final</a> Accessed 30 December 2026.</span></li><li id="ref-52"><span class="rn">[52]</span><span>RFC 9325, Recommendations for Secure Use of TLS and DTLS. IETF, November 2022. <a href="https://www.rfc-editor.org/rfc/rfc9325.html" rel="noopener">https://www.rfc-editor.org/rfc/rfc9325.html</a> Accessed 30 December 2026.</span></li><li id="ref-53"><span class="rn">[53]</span><span>Incident report for January 4, 2023 security incident. CircleCI. <a href="https://circleci.com/blog/jan-4-2023-incident-report" rel="noopener">https://circleci.com/blog/jan-4-2023-incident-report</a> Accessed 30 December 2026.</span></li><li id="ref-54"><span class="rn">[54]</span><span>Widespread data theft targets Salesforce instances via Salesloft Drift. Google Threat Intelligence, 26 August 2025 (updated 28 August). <a href="https://cloud.google.com/blog/topics/threat-intelligence/data-theft-salesforce-instances-via-salesloft-drift?hl=en" rel="noopener">https://cloud.google.com/blog/topics/threat-intelligence/data-theft-salesforce-instances-via-salesloft-drift?hl=en</a> Accessed 30 December 2026.</span></li><li id="ref-55"><span class="rn">[55]</span><span>Midnight Blizzard: guidance for responders on nation-state attack. Microsoft Security, January 2024. <a href="https://www.microsoft.com/en-us/security/blog/2024/01/25/midnight-blizzard-guidance-for-responders-on-nation-state-attack/" rel="noopener">https://www.microsoft.com/en-us/security/blog/2024/01/25/midnight-blizzard-guidance-for-responders-on-nation-state-attack/</a> Accessed 30 December 2026.</span></li><li id="ref-56"><span class="rn">[56]</span><span>SPIFFE concepts. SPIFFE project. <a href="https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/" rel="noopener">https://spiffe.io/docs/latest/spiffe-about/spiffe-concepts/</a> Accessed 30 December 2026.</span></li><li id="ref-57"><span class="rn">[57]</span><span>Commission Delegated Regulation (EU) 2024/1774 (DORA ICT risk RTS). EUR-Lex, 25 June 2024. <a href="https://eur-lex.europa.eu/eli/reg_del/2024/1774/2024-06-25/eng/pdf" rel="noopener">https://eur-lex.europa.eu/eli/reg_del/2024/1774/2024-06-25/eng/pdf</a> Accessed 30 December 2026.</span></li><li id="ref-58"><span class="rn">[58]</span><span>Commission Delegated Regulation (EU) 2018/389 (PSD2 RTS), art. 34. EUR-Lex. <a href="https://eur-lex.europa.eu/eli/reg_del/2018/389/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg_del/2018/389/oj</a> Accessed 30 December 2026.</span></li><li id="ref-59"><span class="rn">[59]</span><span>"PSD3 and PSR adopted: what changes for the payments market". Houthoff (law firm), 18 December 2026. <a href="https://www.houthoff.com/insights/news/psd3-and-psr-adopted-what-changes-for-the-payments-market/" rel="noopener">https://www.houthoff.com/insights/news/psd3-and-psr-adopted-what-changes-for-the-payments-market/</a> Accessed 30 December 2026.</span></li><li id="ref-60"><span class="rn">[60]</span><span>PS20/13: Amendments to open banking identification requirements (eIDAS certificates). Financial Conduct Authority, 2020. <a href="https://www.fca.org.uk/publications/policy-statements/ps20-13-amendments-open-banking-identification-requirements-eidas-certificate" rel="noopener">https://www.fca.org.uk/publications/policy-statements/ps20-13-amendments-open-banking-identification-requirements-eidas-certificate</a> Accessed 30 December 2026.</span></li><li id="ref-61"><span class="rn">[61]</span><span>Authentication and Access to Financial Institution Services and Systems. FFIEC (FDIC FIL-55-2021 attachment), August 2021. <a href="https://www.fdic.gov/sites/default/files/2024-03/fil21055a.pdf" rel="noopener">https://www.fdic.gov/sites/default/files/2024-03/fil21055a.pdf</a> Accessed 30 December 2026.</span></li><li id="ref-62"><span class="rn">[62]</span><span>23 NYCRR Part 500, Cybersecurity Requirements for Financial Services Companies. New York DFS. <a href="https://www.dfs.ny.gov/cybersecurity/23-NYCRR-Part-500" rel="noopener">https://www.dfs.ny.gov/cybersecurity/23-NYCRR-Part-500</a> Accessed 30 December 2026.</span></li><li id="ref-63"><span class="rn">[63]</span><span>Resolução CMN 5.274, 18 December 2025 (amends 4.893). Text at NormasBrasil (unofficial mirror). <a href="https://www.normasbrasil.com.br/norma/resolucao-5274-2025_488277.html" rel="noopener">https://www.normasbrasil.com.br/norma/resolucao-5274-2025_488277.html</a> Accessed 30 December 2026.</span></li><li id="ref-64"><span class="rn">[64]</span><span>Brazil: BCB and CMN establish additional cyber security requirements (law firm summary). Baker McKenzie. <a href="https://www.bakermckenzie.com/en/insights/brazil-bcb-and-cmn-establish-additional-cyber-security-requirements" rel="noopener">https://www.bakermckenzie.com/en/insights/brazil-bcb-and-cmn-establish-additional-cyber-security-requirements</a> Accessed 30 December 2026.</span></li><li id="ref-65"><span class="rn">[65]</span><span>Resolução BCB 85 (unofficial consolidated text). Atlas Público. <a href="https://atlaspublico.com.br/regulacao/bcb/resolucao-bcb-85-2021" rel="noopener">https://atlaspublico.com.br/regulacao/bcb/resolucao-bcb-85-2021</a> Accessed 30 December 2026.</span></li><li id="ref-66"><span class="rn">[66]</span><span>Financial-grade API Security Profile 1.0, Part 2: Advanced. OpenID Foundation. <a href="https://openid.net/specs/openid-financial-api-part-2-1_0.html" rel="noopener">https://openid.net/specs/openid-financial-api-part-2-1_0.html</a> Accessed 30 December 2026.</span></li><li id="ref-67"><span class="rn">[67]</span><span>Lei 13.709/2018, Lei Geral de Proteção de Dados (LGPD). Presidência da República, Brazil. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a> Accessed 30 December 2026.</span></li><li id="ref-68"><span class="rn">[68]</span><span>Technology Risk Management Guidelines. Monetary Authority of Singapore, 18 January 2021. <a href="https://www.mas.gov.sg/-/media/MAS/Regulations-and-Financial-Stability/Regulatory-and-Supervisory-Framework/Risk-Management/TRM-Guidelines-18-January-2021.pdf" rel="noopener">https://www.mas.gov.sg/-/media/MAS/Regulations-and-Financial-Stability/Regulatory-and-Supervisory-Framework/Risk-Management/TRM-Guidelines-18-January-2021.pdf</a> Accessed 30 December 2026.</span></li><li id="ref-69"><span class="rn">[69]</span><span>Prudential Standard CPS 234, Information Security. APRA. <a href="https://www.apra.gov.au/standards/cps-234" rel="noopener">https://www.apra.gov.au/standards/cps-234</a> Accessed 30 December 2026.</span></li><li id="ref-70"><span class="rn">[70]</span><span>Consumer Data Standards, security profile. Data Standards Body, Australia. <a href="https://consumerdatastandardsaustralia.github.io/standards/#security-profile" rel="noopener">https://consumerdatastandardsaustralia.github.io/standards/#security-profile</a> Accessed 30 December 2026.</span></li><li id="ref-71"><span class="rn">[71]</span><span>Regulation (EU) 2022/2554 on digital operational resilience (DORA), art. 28. EUR-Lex. <a href="https://eur-lex.europa.eu/eli/reg/2022/2554/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg/2022/2554/oj</a> Accessed 30 December 2026.</span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · December 2026</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>
