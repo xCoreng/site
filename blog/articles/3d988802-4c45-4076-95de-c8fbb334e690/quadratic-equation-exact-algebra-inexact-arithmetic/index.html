@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Quadratic Equation: Exact Algebra, Inexact Arithmetic</title>
+<meta name="description" content="Solving ax2 + bx + c = 0: the algebra, the floating-point failures of the school formula, a stable solver in Rust with measurements, and market uses.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="Solving ax2 + bx + c = 0: the algebra, the floating-point failures of the school formula, a stable solver in Rust with measurements, and market uses. Includes 13 figures, 1 code listings (Rust), 5 tables,  32 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/3d988802-4c45-4076-95de-c8fbb334e690/quadratic-equation-exact-algebra-inexact-arithmetic/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="The Quadratic Equation: Exact Algebra, Inexact Arithmetic">
+<meta property="og:description" content="Solving ax2 + bx + c = 0: the algebra, the floating-point failures of the school formula, a stable solver in Rust with measurements, and market uses.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/3d988802-4c45-4076-95de-c8fbb334e690/quadratic-equation-exact-algebra-inexact-arithmetic/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/3d988802-4c45-4076-95de-c8fbb334e690/quadratic-equation-exact-algebra-inexact-arithmetic/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/3d988802-4c45-4076-95de-c8fbb334e690/quadratic-equation-exact-algebra-inexact-arithmetic/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="The Quadratic Equation: Exact Algebra, Inexact Arithmetic">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="The Quadratic Equation: Exact Algebra, Inexact Arithmetic">
+<meta name="twitter:description" content="Solving ax2 + bx + c = 0: the algebra, the floating-point failures of the school formula, a stable solver in Rust with measurements, and market uses.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/3d988802-4c45-4076-95de-c8fbb334e690/quadratic-equation-exact-algebra-inexact-arithmetic/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+
+.formula{font:500 18px/1.6 'JetBrains Mono',monospace;text-align:center;overflow-x:auto;padding:14px 12px;border-left:3px solid #4FD8FF;background:light-dark(#EEF4FF,#0E1A4C);border-radius:8px}
+@media (max-width:600px){.formula{font-size:14px}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric blocks forming a parabola with two highlighted roots, with the title The Quadratic Equation" width="3200" height="1800">
+    <p class="herocap">The quadratic equation between exact algebra and floating-point arithmetic.</p>
+  </div>
+  <div class="head">
+    <div>
+      <h1>The Quadratic Equation<span class="sub">Exact Algebra, Inexact Arithmetic</span></h1>
+      <p>Four thousand years of mathematics give an exact answer, and a few lines of floating-point code can still get it wrong.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 30 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-the-standard-form-and-a-short-history">Form</a><a href="#2-completing-the-square">Square</a><a href="#3-the-discriminant-and-the-nature-of-the-roots">Discriminant</a><a href="#4-sum-product-and-the-equation-built-from-its-roots">Vieta</a><a href="#5-the-vertex-and-the-extreme-value">Vertex</a><a href="#6-cancellation-and-the-stable-algorithm">Cancellation</a><a href="#7-the-discriminant-the-range-and-the-degenerate-cases">Robustness</a><a href="#8-what-the-lab-measured">Lab</a><a href="#9-where-the-equation-shows-up-in-markets">Markets</a><a href="#10-beyond-degree-two">Degrees</a><a href="#11-known-limits">Limits</a></div></nav>
+<main>
+<article>
+<p>Almost everyone who finished school has met the formula for the roots of ax² + bx + c = 0, and almost everyone who has written numerical software has typed it in as it stands. The formula is correct, but the program very often is not. Give the school formula a = 1, b = −100,000,000 and c = 1 in standard double precision, and the smaller root it returns is wrong by about 25%. Give it another, carefully chosen set of coefficients and it reports one repeated root where there are two different ones. We start from the algebra and prove what it guarantees. Then we follow the same equation into the machine to see where digits are lost and how to keep them, report what we measured with four solvers written in Rust, and show where the same equation decides an implicit interest rate, a portfolio weight or a break-even volume.</p>
+<h2 id="1-the-standard-form-and-a-short-history">1. The standard form and a short history</h2>
+<p>A quadratic equation in one unknown x is any equation that can be written as</p>
+<p class="formula">a x² + b x + c = 0, with a ≠ 0</p>
+
+<p>The numbers a, b and c are the coefficients. What makes the equation quadratic is the condition a ≠ 0, since with a equal to zero the square disappears, and the remaining bx + c = 0 is a linear equation with a different answer and a different algorithm. Coefficients here are real numbers unless the text says otherwise, and a root, or solution, is a value of x that makes the left side equal to zero.</p>
+<figure id="fig-anatomy"><img src="img/anatomy.jpg" alt="Anatomy of the standard form: the three coefficients, the condition a ≠ 0 and the monic version." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Anatomy of the standard form: the three coefficients, the condition a ≠ 0 and the monic version.</figcaption></figure>
+
+<p>Three things are worth fixing before going further. Multiplying all three coefficients by the same non-zero number leaves the roots where they were, so for every purpose that concerns the solutions 2x² − 6x + 4 = 0 and x² − 3x + 2 = 0 are the same equation. The form with a = 1 is called monic, and much of the theory is cleaner in it. Many problems that do not look quadratic also become quadratic after a substitution. Thus x⁴ − 5x² + 4 = 0 is quadratic in u = x², and the equation that fixes a two-payment interest rate in Section 9 is quadratic in a discount factor.</p>
+<h3 id="procedures-before-symbols">Procedures before symbols</h3>
+<p>Problems that we now write as quadratics are very old. Babylonian scribes of roughly 1800 to 1600 BCE solved them by cutting and rearranging areas; one tablet problem asks, in modern paraphrase, for the side of a square when its area and its side add up to three quarters <a class="cite" href="#ref-1">[1]</a>. It is tempting to say that they had the formula. What they had was a procedure, stated for specific numbers, and they did not manipulate equations <a class="cite" href="#ref-1">[1]</a>. Euclid treated related problems geometrically. Brahmagupta, writing in the seventh century, gave an almost modern method that admits negative quantities <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>In the ninth century al-Khwarizmi, whose book on al-jabr and al-muqabala gave algebra its name, classified equations of the first and second degree into six standard forms and justified the solutions by completing squares in the geometric sense. His worked example, a square and ten roots equal to thirty-nine units, has the solution x = 3, and he argued it entirely in words <a class="cite" href="#ref-3">[3]</a>. Because negative coefficients were not admitted, what is one equation for us was several different cases for him. India offers a rule attributed to Sridhara and known through a quotation by Bhaskara II: multiply both sides by four times the coefficient of the square, add the square of the original coefficient of the unknown, and take the square root <a class="cite" href="#ref-4">[4]</a>. This is completing the square with fractions avoided, and it is still the cleanest way to derive the formula by hand.</p>
+<p>The notation arrived much later. By using letters for known quantities as well as unknowns, Viète made it possible to speak of a general equation, and he knew the link between positive roots and coefficients <a class="cite" href="#ref-5">[5]</a>. Descartes, in La Géométrie of 1637, wrote equations in a notation close to ours and solved quadratic cases by ruler and compass constructions <a class="cite" href="#ref-6">[6]</a>. The formula that students memorise today is therefore a late compression of a long line of procedures.</p>
+<h2 id="2-completing-the-square">2. Completing the square</h2>
+<p>Nobody needs to remember the formula as a separate fact, because it is what results when one idea, completing the square, is applied to the general equation. The expression x² + px is almost a perfect square: it is (x + p/2)² with a small square of side p/2 missing.</p>
+<figure id="fig-square"><img src="img/square.jpg" alt="Completing the square for x² + 10x = 39: adding the missing corner of area 25 gives a square of side x + 5." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Completing the square for x² + 10x = 39: adding the missing corner of area 25 gives a square of side x + 5 <a class="cite" href="#ref-3">[3]</a>.</figcaption></figure>
+
+<p>Start from ax² + bx + c = 0 with a ≠ 0. Multiply by 4a, which is allowed because 4a is not zero:</p>
+<p class="formula">4a² x² + 4ab x + 4ac = 0</p>
+
+<p>The first two terms are part of the square of (2ax + b), which expands to 4a²x² + 4abx + b². Add b² to both sides and move 4ac across:</p>
+<p class="formula">(2a x + b)² = b² − 4ac</p>
+
+<p>Everything interesting about the equation is now visible, with a square on the left and, on the right, a single number built from the coefficients. Take square roots, remembering both signs, and solve for x:</p>
+<p class="formula">x = (−b ± √(b² − 4ac)) / 2a</p>
+
+<p>Every step of the derivation can be reversed, so these two values are roots and there are no others. Nothing in the argument used the sign of a. It works for complex coefficients too, with √ understood as either of the two complex square roots.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>The middle line, (2ax + b)² = b² − 4ac, is often more useful than the final formula. The quantity 2ax + b is the slope of the parabola at x, so the line says that this slope has the same magnitude at each root and, when there are two different real roots, opposite signs.</p></aside>
+<p>A geometric reading shows why the method deserves its name. Take x² + 10x = 39, draw a square of side x, and attach to two of its sides two rectangles of width 5 and length x. The shape has area x² + 10x = 39 and is missing a corner of side 5. Adding that corner adds 25 to both sides and gives a full square of side x + 5 and area 64, hence x + 5 = 8 and x = 3. The other algebraic solution, x = −13, has no meaning as a length, which is why it was left out for centuries <a class="cite" href="#ref-3">[3]</a>.</p>
+<h2 id="3-the-discriminant-and-the-nature-of-the-roots">3. The discriminant and the nature of the roots</h2>
+<p>The number under the square root has its own name because it decides, before any root is computed, what kind of answer exists:</p>
+<p class="formula">D = b² − 4ac</p>
+
+<p>For real coefficients there are exactly three cases.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Sign of D</th>
+<th>Roots</th>
+<th>Parabola y = ax² + bx + c</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>D &gt; 0</td>
+<td>two different real roots</td>
+<td>crosses the horizontal axis twice</td>
+</tr>
+<tr>
+<td>D = 0</td>
+<td>one real root, counted twice, x = −b / 2a</td>
+<td>touches the axis at its vertex</td>
+</tr>
+<tr>
+<td>D &lt; 0</td>
+<td>two complex conjugate roots, neither real</td>
+<td>does not meet the axis</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-cases"><img src="img/cases.jpg" alt="The sign of the discriminant and the three positions of the parabola, for real coefficients." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> The sign of the discriminant and the three positions of the parabola, for real coefficients.</figcaption></figure>
+
+<p>The classification depends on the coefficients being real, since only real numbers are ordered into positive, zero and negative. With complex coefficients D is a complex number and the question of its sign does not arise. For instance, x² − (2 + i)x + 2i = 0, which factors as (x − 2)(x − i) = 0, has D = 3 − 4i, one real root and one root that is not real.</p>
+<h3 id="complex-roots">Complex roots</h3>
+<p>When D &lt; 0 the square root of D is i√(−D), where i² = −1, and the two roots are</p>
+<p class="formula">x = −b / 2a ± i √(−D) / 2|a|</p>
+
+<p>They share the real part −b/2a and have opposite imaginary parts. People often say that such an equation has no solutions, when the accurate statement is that it has no real solutions. Whether that matters depends on the problem. In a geometry question a negative discriminant usually means that the requested figure does not exist, while in the study of an oscillator it means that the system oscillates.</p>
+<figure id="fig-complexplane"><img src="img/complexplane.jpg" alt="Paths of the roots of x² − 2x + c = 0 in the complex plane as c grows: they meet at 1 and leave the real axis." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Paths of the roots of x² − 2x + c = 0 in the complex plane as c grows: they meet at 1 and leave the real axis.</figcaption></figure>
+
+<figure id="fig-roots3d"><img src="img/roots3d.jpg" alt="The two roots of x² − 2x + c = 0 as c varies, shown in three dimensions (c, real part, imaginary part)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The two roots of x² − 2x + c = 0 as c varies, shown in three dimensions (c, real part, imaginary part).</figcaption></figure>
+
+<p>Watching the roots move turns the three cases into one story. Fix a = 1 and b = −2 and let c grow. For c &lt; 1 the roots are 1 ± √(1 − c), two real points placed symmetrically around 1, which run towards each other as c approaches 1 and collide at c = 1. Beyond that point, for c &gt; 1, they leave the real axis at a right angle and become 1 ± i√(c − 1). Nothing jumps, because the roots are continuous functions of the coefficients. Their speed, however, is far from uniform: near the collision a very small change in c produces a much larger change in the roots. That fact returns in Section 7 as the reason why nearly equal roots are hard to compute.</p>
+<figure id="fig-surface3d"><img src="img/surface3d.jpg" alt="The discriminant D = b² − 4c as a surface over the (b, c) plane; the parabola c = b²/4, where D = 0, separates real roots from complex pairs." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> The discriminant D = b² − 4c as a surface over the (b, c) plane; the parabola c = b²/4, where D = 0, separates real roots from complex pairs.</figcaption></figure>
+
+<p>For monic equations x² + bx + c = 0 the whole classification is a picture in the (b, c) plane. The discriminant is D = b² − 4c, so the equations with a double root lie on the parabola c = b²/4, with real roots below that curve and complex roots above it. The figure draws D as a surface over the plane, and the line where the surface crosses height zero is the frontier between the two worlds.</p>
+<h2 id="4-sum-product-and-the-equation-built-from-its-roots">4. Sum, product and the equation built from its roots</h2>
+<p>Much can be read about the roots from the coefficients without solving anything. If α and β are the two roots, then the polynomial factors as</p>
+<p class="formula">a x² + b x + c = a (x − α)(x − β) = a x² − a(α + β) x + a αβ</p>
+
+<p>Matching coefficients gives the relations usually named after Viète:</p>
+<p class="formula">α + β = −b / a and αβ = c / a</p>
+
+<p>These hold in all three cases, including complex roots, where the conjugate pair has a real sum and a real product. Viète stated the connection for positive roots; the general theory relating roots and coefficients of any degree is associated with Girard <a class="cite" href="#ref-5">[5]</a>.</p>
+<figure id="fig-vieta"><img src="img/vieta.jpg" alt="Sum and product of the roots read from the coefficients, and the equation rebuilt from them." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Sum and product of the roots read from the coefficients, and the equation rebuilt from them.</figcaption></figure>
+
+<h3 id="forming-an-equation">Forming an equation</h3>
+<p>The same identities, read from right to left, build an equation from its solutions. If the required roots have sum S and product P, one equation with those roots is</p>
+<p class="formula">x² − S x + P = 0</p>
+
+<p>and all others are its non-zero multiples. Roots 3 and −5 give S = −2 and P = −15, hence the equation x² + 2x − 15 = 0. The pair 2 + 3i and 2 − 3i gives S = 4 and P = 13, and so x² − 4x + 13 = 0, whose coefficients are real, as they must be for a conjugate pair.</p>
+<h3 id="quantities-that-do-not-need-the-roots">Quantities that do not need the roots</h3>
+<p>Any expression that stays the same when α and β are exchanged can be written with S and P, and therefore with the coefficients. Three of them are in constant use:</p>
+<p class="formula">α² + β² = S² − 2P</p>
+<p class="formula">1/α + 1/β = S / P = −b / c, when c ≠ 0</p>
+<p class="formula">(α − β)² = S² − 4P = D / a²</p>
+
+<p>The last line explains where the discriminant gets its name, since it measures, up to the factor a², the squared distance between the roots. D is zero exactly when the roots coincide.</p>
+<p>A useful symmetry completes the picture. If c ≠ 0 and α is a root of ax² + bx + c = 0, then 1/α is a root of cx² + bx + a = 0, which has the same coefficients in reverse order. Apply the usual formula to the reversed equation, invert the result, and a second expression for the original roots appears, x = 2c / (−b ∓ √(b² − 4ac)), sometimes jokingly called the citardauq formula, the word quadratic spelled backwards <a class="cite" href="#ref-7">[7]</a>. It looks like a curiosity, yet Section 6 shows that it is half of the standard numerical remedy.</p>
+<h2 id="5-the-vertex-and-the-extreme-value">5. The vertex and the extreme value</h2>
+<p>The square can also be completed on the function y = ax² + bx + c instead of the equation, which gives</p>
+<p class="formula">y = a (x + b / 2a)² + (4ac − b²) / 4a</p>
+
+<p>Because the square is never negative, the sign of a settles everything: the function has a minimum and no maximum if a &gt; 0, and a maximum and no minimum if a &lt; 0. In both cases the extreme occurs at</p>
+<p class="formula">x* = −b / 2a, with value y* = (4ac − b²) / 4a = −D / 4a</p>
+
+<figure id="fig-vertex"><img src="img/vertex.jpg" alt="The vertex form: axis of symmetry at −b/2a and extreme value (4ac − b²)/4a, a minimum for a &gt; 0 and a maximum for a &lt; 0." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> The vertex form: axis of symmetry at −b/2a and extreme value (4ac − b²)/4a, a minimum for a &gt; 0 and a maximum for a &lt; 0.</figcaption></figure>
+
+<p>Note that x* is the average of the two roots, real or complex, namely S/2 from Section 4. It also explains the three cases of Section 3 in one line, because for a &gt; 0 the lowest point of the curve has height −D/4a, which is below the axis when D &gt; 0, on it when D = 0 and above it when D &lt; 0.</p>
+<p>An earlier xCoreng article, <a href="https://xcoreng.com/blog/articles/8bf80cad-db98-4613-9472-888373fb89bd/parabola-in-the-ocean/">Parabola in the Ocean</a>, covers the shape of the parabola, the meaning of its coefficients as a rate and an acceleration, and a fit to NASA satellite sea level data, so we do not repeat them. Our concern is the equation itself, how to solve it and how to trust the answer.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>Maximising a quadratic with a &lt; 0 requires neither differentiation nor a search. Compute −b/2a and check that it lies inside the range that is allowed; if it does not, compare the two ends of the range.</p></aside>
+<h2 id="6-cancellation-and-the-stable-algorithm">6. Cancellation and the stable algorithm</h2>
+<p>Computers do not work with real numbers. The common binary64 format, the double of most languages, keeps 53 significant bits, about 16 decimal digits, while binary32, the float, keeps 24 bits, about 7 digits. As the IEEE 754 standard requires, each basic operation returns the exact result rounded to the nearest representable number <a class="cite" href="#ref-8">[8]</a>. The largest relative error of one such rounding, called the unit roundoff u, is 2⁻⁵³ in binary64 and 2⁻²⁴ in binary32.</p>
+<p>One rounding is harmless. The trouble starts when a subtraction removes the leading digits that two numbers have in common and promotes their earlier rounding errors to the front. Goldberg's classic survey calls the cancellation catastrophic when the operands carry rounding errors and benign when they are exact <a class="cite" href="#ref-9">[9]</a>. The distinction matters because the subtraction itself is usually exact: it only exposes errors committed before it.</p>
+<h3 id="the-first-failure-b2-much-larger-than-4ac">The first failure: b² much larger than 4ac</h3>
+<p>Take x² − 10⁸x + 1 = 0, whose roots are close to 10⁸ and to 10⁻⁸. The formula computes the small one as (−b − √D)/2, that is, (10⁸ − √(10¹⁶ − 4))/2, where the exact square root is about 10⁸ − 0.00000002. Binary64 numbers near 10⁸ are spaced about 0.000000015 apart, so the square root is rounded to a neighbour that differs from 10⁸ by one step. The subtraction then returns that step, 1.49 × 10⁻⁸, and halving it gives 7.45 × 10⁻⁹ where the correct value is 1.00 × 10⁻⁸. Every operation was correctly rounded, and still the answer has not one correct digit beyond its order of magnitude.</p>
+<p>Binary32 reaches the same trouble much sooner: for x² − 10⁵x + 1 = 0 the same expression returns exactly zero for the small root. Forsythe used this equation in 1966, with eight-digit decimal arithmetic, to make the same point <a class="cite" href="#ref-10">[10]</a>.</p>
+<h3 id="the-remedy-only-add-numbers-of-equal-sign">The remedy: only add numbers of equal sign</h3>
+<p>Of the two expressions −b + √D and −b − √D, one adds quantities of the same sign and is safe, while the other subtracts and may cancel. The sign of b decides which is which, so compute the safe one first:</p>
+<p class="formula">q = −(b + sign(b) √D) / 2, with sign(0) taken as +1</p>
+
+<p>The first root is q/a. For the second, leave the other branch of the formula alone and use the product relation αβ = c/a of Section 4: since α = q/a, the other root is β = c/q, and nothing is subtracted from anything of similar size. Higham gives this algorithm <a class="cite" href="#ref-11">[11]</a>, Numerical Recipes includes it <a class="cite" href="#ref-12">[12]</a>, and Forsythe described the same idea, crediting Kahan, sixty years ago <a class="cite" href="#ref-10">[10]</a>. Note that c/q is exactly the citardauq expression evaluated on its safe side. Neither form of the formula is more accurate than the other in general, since each cancels on one root and the sign of b says which one to use for which.</p>
+<figure id="fig-cancel"><img src="img/cancel.jpg" alt="Measured relative error of the small root of x² − 10ᵏx + 1 = 0, school formula against the sign-aware algorithm, in binary64 and binary32 (xCoreng lab)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Measured relative error of the small root of x² − 10ᵏx + 1 = 0, school formula against the sign-aware algorithm, in binary64 and binary32 (xCoreng lab).</figcaption></figure>
+
+<p>Taken from our lab, the figure shows the relative error of the small root of x² − 10ᵏx + 1 = 0 as k grows. The school formula in binary64 is already wrong in the third significant figure at k = 7 and wrong by about 25% at k = 8, and from k = 9 on it returns a result with a relative error of 100%. The sign-aware algorithm stays at the level of one rounding for every k from 0 to 16.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>The algorithm cures one source of error, the cancellation between −b and √D. A discriminant that is itself wrong, and overflow, are separate problems with separate cures, and it does nothing for either.</p></aside>
+<h2 id="7-the-discriminant-the-range-and-the-degenerate-cases">7. The discriminant, the range and the degenerate cases</h2>
+<h3 id="the-second-failure-b2-close-to-4ac">The second failure: b² close to 4ac</h3>
+<p>When the two roots are close to each other, b² and 4ac are close too. Both products are rounded before they are subtracted, so the difference may consist almost entirely of rounding error. Higham is direct about it: in this case no algebraic rearrangement avoids the cancellation, and extra precision, or something equivalent to it, is needed <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>The clearest example we ran has a = 94906265.625, b = −189812534 and c = 94906268.375, all exactly representable in binary64. Its exact discriminant is 7.5625 and its two roots are 1 and 1.000000028975958, yet the computed b² − 4ac is 0. The school formula and the sign-aware version of Section 6 therefore both return 1.000000014487979 twice, the midpoint of two roots that they can no longer see.</p>
+<p>Before blaming the solver it is worth separating two things. Some equations are ill-conditioned, meaning that the answer itself is very sensitive to the data. Take x² − 2x + 1 = 0, with its double root 1. Change c by 2⁻⁵², about two parts in ten thousand million million, and the roots become 1 ± 2⁻²⁶, which differ from 1 by about 1.5 × 10⁻⁸. No algorithm can protect against uncertainty of this kind in the coefficients. It can, however, return the correct roots of the coefficients it was actually given, and that is what the true root means from here on: the exact root, computed in very high precision, of the equation whose coefficients are the numbers stored in memory.</p>
+<h3 id="kahans-discriminant">Kahan's discriminant</h3>
+<p>A fused multiply-add, part of IEEE 754 since 2008, computes x·y + z with a single rounding at the end <a class="cite" href="#ref-8">[8]</a>. It has a property that looks like magic and is only arithmetic. If p is the rounded value of b·b, then the fused operation b·b − p returns the rounding error of that multiplication exactly, barring overflow and underflow. Kahan's method computes the discriminant in the ordinary way when the subtraction is safe; when it is not, it recovers the rounding errors of both products and adds their difference back <a class="cite" href="#ref-13">[13]</a>.</p>
+<div class="code" role="group" aria-label="src/lib.rs listing"><div class="codebar"><span class="cl"><b>src/lib.rs</b><span class="cf"> · excerpt, shown for f64</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/lib.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/lib.rs (excerpt, shown for f64)</span>
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">kahan_disc</span>(a: <span class="t">f64</span>, b: <span class="t">f64</span>, c: <span class="t">f64</span>) -&gt; <span class="t">f64</span> {
+    <span class="k">let</span> a4 = <span class="n">4.0</span> * a;
+    <span class="k">let</span> p = b * b;
+    <span class="k">let</span> q = a4 * c;
+    <span class="k">let</span> d = p - q;
+    <span class="k">if</span> <span class="n">3.0</span> * d.<span class="f">abs</span>() &gt;= p + q.<span class="f">abs</span>() {
+        <span class="k">return</span> d; <span class="c">// no harmful cancellation</span>
+    }
+    <span class="k">let</span> dp = b.<span class="f">mul_add</span>(b, -p); <span class="c">// rounding error of p</span>
+    <span class="k">let</span> dq = a4.<span class="f">mul_add</span>(c, -q); <span class="c">// rounding error of q</span>
+    d + (dp - dq)
+}
+
+<span class="k">fn</span> <span class="f">from_disc</span>(a: <span class="t">f64</span>, b: <span class="t">f64</span>, c: <span class="t">f64</span>, d: <span class="t">f64</span>) -&gt; Roots&lt;<span class="t">f64</span>&gt; {
+    <span class="k">if</span> d &lt; <span class="n">0.0</span> {
+        <span class="k">return</span> Roots::<span class="f">Complex</span>(-b / (<span class="n">2.0</span> * a), ((-d).<span class="f">sqrt</span>() / (<span class="n">2.0</span> * a)).<span class="f">abs</span>());
+    }
+    <span class="k">let</span> q = -<span class="n">0.5</span> * (b + d.<span class="f">sqrt</span>().<span class="f">copysign</span>(b));
+    <span class="k">if</span> q == <span class="n">0.0</span> {
+        <span class="k">return</span> Roots::<span class="f">Real</span>(<span class="n">0.0</span>, <span class="n">0.0</span>);
+    }
+    <span class="f">ordered</span>(q / a, c / q)
+}</code></pre></div>
+<p>It is tempting to shorten this to a single fused operation, b.mul_add(b, -4.0 * a * c). That falls short, because the product 4ac is still rounded before the subtraction and only one of the two errors is recovered. The published analyses are precise about what can be promised. Jeannerod, Louvet and Muller proved a relative error of at most 2u for the closely related fused multiply-add algorithm for a 2 by 2 determinant <a class="cite" href="#ref-14">[14]</a>. Boldo formally verified, to within 2 units in the last place, a version of Kahan's discriminant that obtains the rounding errors by Dekker's splitting instead of a fused operation <a class="cite" href="#ref-15">[15]</a>. Both results assume that no intermediate quantity overflows or underflows.</p>
+<h3 id="the-third-failure-range">The third failure: range</h3>
+<p>Binary64 cannot hold anything larger than about 1.8 × 10³⁰⁸. The equation 10²⁰⁰x² − 3 × 10²⁰⁰x + 2 × 10²⁰⁰ = 0 is nothing but x² − 3x + 2 = 0 multiplied by a constant, yet its b² is 9 × 10⁴⁰⁰, which overflows. In our lab the school formula, the sign-aware version and the Kahan version without scaling all returned NaN for it. Multiply all coefficients by 10⁻²⁰⁰ instead and the products underflow towards zero, which is worse in a way, because the answers were finite, plausible and wrong: 1.33 and 1.5 instead of 1 and 2 from the sign-aware and Kahan versions.</p>
+<p>The cure is to rescale before computing, by substituting x = 2ᵏy and dividing the equation by a suitable power of two so that the first and last coefficients come close to 1. Powers of two are chosen because multiplying by them changes only the exponent and introduces no rounding, as long as the result stays in the normal range. Our scaled solver reads the binary exponents of a and c and picks k as half their difference. It treats separately the case in which b is so large that b² would still overflow, and then applies Kahan's discriminant and the sign-aware formulas. Goualard's survey of the subject concludes that most published and library implementations are flawed in one way or another, and builds a robust solver on exponent manipulations of this kind, following ideas set out by Sterbenz in 1974 <a class="cite" href="#ref-16">[16]</a>. The Herbie tool, which rewrites floating-point expressions automatically to improve accuracy, opens its paper with exactly this formula, its cancellation on one side and its overflow on the other <a class="cite" href="#ref-17">[17]</a>.</p>
+<h3 id="degenerate-and-special-inputs">Degenerate and special inputs</h3>
+<p>Other code will call a solver with whatever it has, so every input needs a sensible answer, including those that no textbook would print.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Input</th>
+<th>Meaning</th>
+<th>Answer of the scaled solver</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>a = 0, b ≠ 0</td>
+<td>linear equation</td>
+<td>one root, −c/b</td>
+</tr>
+<tr>
+<td>a = 0, b = 0</td>
+<td>c = 0 is an identity, c ≠ 0 a contradiction</td>
+<td>reported as degenerate</td>
+</tr>
+<tr>
+<td>NaN or infinity in a coefficient</td>
+<td>no defined equation</td>
+<td>reported as invalid</td>
+</tr>
+<tr>
+<td>c = 0</td>
+<td>x is a factor</td>
+<td>roots 0 and −b/a</td>
+</tr>
+<tr>
+<td>b = 0</td>
+<td>pure square</td>
+<td>±√(−c/a), real or imaginary</td>
+</tr>
+</tbody>
+</table></div>
+<p>The other three solvers give the same answers only while b² and 4ac neither overflow nor underflow.</p>
+<p>The test a = 0 is deliberately exact. A small but non-zero a is a legitimate quadratic with one very large root; for 10⁻³⁰⁰x² + 2x − 4 = 0 the scaled solver returns roots near 2 and −2 × 10³⁰⁰. Whether an a of that size is a real coefficient or the residue of an earlier rounding is a question about the application, which no general threshold inside the solver can answer.</p>
+<figure id="fig-flow"><img src="img/flow.jpg" alt="A decision path for a numerical solver: special inputs, scaling, discriminant and sign-aware roots." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> A decision path for a numerical solver: special inputs, scaling, discriminant and sign-aware roots.</figcaption></figure>
+
+<h2 id="8-what-the-lab-measured">8. What the lab measured</h2>
+<p>We wrote four solvers in Rust, each in binary64 and binary32:</p>
+<ol>
+<li>naive, which is the school formula, evaluated as written.</li>
+<li>stable, the sign-aware algorithm of Section 6 with the ordinary rounded discriminant.</li>
+<li>fma, which is stable with Kahan's discriminant in place of the rounded one.</li>
+<li>scaled, meaning the fma solver after rescaling by powers of two.</li>
+</ol>
+<p>An independent script checked every result by recomputing each equation with 1,500 bits of precision, taking the stored coefficients as exact, and the relative error of an equation is the larger of the errors of its two roots. All inputs were synthetic. They comprised a sweep of x² − 10ᵏx + 1; two named cases; three equations with extreme exponents, run in binary64 only; 20,000 random equations with magnitudes log-uniform between 10⁻⁶ and 10⁶ and random signs; and 20,000 equations with nearly double roots, built as a(x − x₀)(x − x₀(1 + δ)) with δ between 10⁻⁹ and 10⁻³ and then rounded. A fixed seed for the random generator makes the runs repeat bit for bit, and compiling for the host processor did not change any root. The complete source is in the <a href="quadratic-lab-kit.zip">lab kit</a>.</p>
+<h3 id="accuracy-on-random-equations">Accuracy on random equations</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Solver, binary64</th>
+<th>Relative error above 10⁻⁸</th>
+<th>Above 10⁻³</th>
+<th>Worst relative error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>naive</td>
+<td>3,233 of 20,000</td>
+<td>984</td>
+<td>4.1</td>
+</tr>
+<tr>
+<td>stable</td>
+<td>0</td>
+<td>0</td>
+<td>2.2 × 10⁻¹⁵</td>
+</tr>
+<tr>
+<td>fma</td>
+<td>0</td>
+<td>0</td>
+<td>3.5 × 10⁻¹⁶</td>
+</tr>
+<tr>
+<td>scaled</td>
+<td>0</td>
+<td>0</td>
+<td>3.5 × 10⁻¹⁶</td>
+</tr>
+</tbody>
+</table></div>
+<p>A worst relative error of 4.1 means an answer that is off by more than four times its own size. Under the naive formula about one random equation in six lost at least half of the digits. The sign-aware rewrite removes almost all of the problem at no measurable cost, and Kahan's discriminant lowers the worst case further, to about three units of roundoff.</p>
+<p>In binary32, whose precision is coarser than the 10⁻⁸ threshold, only errors above 10⁻³ are meaningful. The naive formula exceeded it for 5,840 of the 20,000 equations, and the other three solvers for none.</p>
+<h3 id="nearly-double-roots">Nearly double roots</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Solver</th>
+<th>Wrong kind of answer, binary64</th>
+<th>Wrong kind of answer, binary32</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>naive</td>
+<td>786 of 20,000</td>
+<td>4,268 of 20,000</td>
+</tr>
+<tr>
+<td>stable</td>
+<td>786 of 20,000</td>
+<td>4,268 of 20,000</td>
+</tr>
+<tr>
+<td>fma</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td>scaled</td>
+<td>0</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>This is the most important result of the lab. Many sources present the sign-aware algorithm as the robust way to solve a quadratic, yet it made exactly as many classification errors as the school formula. In every one of those cases the rounded coefficients describe an equation whose roots are a complex conjugate pair, and both solvers reported real roots. In binary64, rounding the coefficients had already turned 2,144 of the 20,000 nominally real pairs into complex ones, and the two simple solvers recognised only 1,358 of them. A program that branches on the sign of the discriminant, to decide whether two curves intersect or whether a system oscillates, would take the wrong branch.</p>
+<p>With Kahan's discriminant the classification was correct in all 20,000 cases, and the worst relative error in binary64 was 2.1 × 10⁻¹⁶.</p>
+<h3 id="extreme-exponents-and-cost">Extreme exponents and cost</h3>
+<p>Only the scaled solver answered the three extreme cases correctly, while the other three produced NaN, infinities, zeros or plausible wrong numbers.</p>
+<p>That protection has a price. The test machine was a cloud virtual machine with an Intel Xeon processor at 2.30 GHz, running rustc 1.100.1 in release mode, and on one of its cores the median of 15 timing samples over 4,096 random equations was:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Solver, binary64</th>
+<th>Default build, ns per equation</th>
+<th>Built for the host processor</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>naive</td>
+<td>7.3</td>
+<td>7.4</td>
+</tr>
+<tr>
+<td>stable</td>
+<td>7.4</td>
+<td>7.7</td>
+</tr>
+<tr>
+<td>fma</td>
+<td>9.7</td>
+<td>8.2</td>
+</tr>
+<tr>
+<td>scaled</td>
+<td>50.2</td>
+<td>50.6</td>
+</tr>
+</tbody>
+</table></div>
+<p>Read these as orders of magnitude from a shared virtual machine, not as a benchmark of the hardware. The sign-aware rewrite costs nothing that this measurement can see, and Kahan's discriminant costs a few nanoseconds at most. Scaling, as implemented here with general-purpose exponent handling, costs several times more than the rest of the computation. An implementation that checks cheaply whether scaling is needed and skips it in the ordinary case would recover most of that, although we did not measure such a variant.</p>
+<p>For anyone who answers for such code, the lesson is not that quadratics are dangerous. Code that passes every test with friendly numbers can be silently wrong on a small fraction of inputs, and testing against a higher-precision reference is cheap insurance for any formula that money or safety depends on.</p>
+<h2 id="9-where-the-equation-shows-up-in-markets">9. Where the equation shows up in markets</h2>
+<p>The examples in this section use invented, illustrative numbers. They are not data, not quotations of any product and not investment advice.</p>
+<figure id="fig-market"><img src="img/market.jpg" alt="Four market readings of a quadratic: implicit instalment rate, two internal rates of return, minimum variance weight and break-even volumes (illustrative numbers)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Four market readings of a quadratic: implicit instalment rate, two internal rates of return, minimum variance weight and break-even volumes (illustrative numbers).</figcaption></figure>
+
+<h3 id="cash-price-or-two-instalments">Cash price or two instalments</h3>
+<p>A shop offers an item for 1,000 in cash, or for two instalments of 520, due 30 and 60 days from now. The instalments add up to 1,040, and it is tempting to call the difference 4% interest, a reading that ignores time. If i is the rate per 30-day period and v = 1/(1 + i) is the discount factor, the two offers have equal value when</p>
+<p class="formula">1000 = 520 v + 520 v², that is, 520 v² + 520 v − 1000 = 0</p>
+
+<p>The positive root is v = 0.97413599, which gives i = 2.655% per 30 days. Multiplied by twelve that is 31.9% a year, and by 365/30 it is 32.3%; compounded over twelve periods it is 36.95%, and over 365/30 periods 37.55%. The other root, v = −1.974, solves the equation perfectly well and has no economic meaning, since a discount factor must be positive. Choosing the admissible root is part of the model, not of the algebra.</p>
+<p>Which annual figure a lender must show is a legal question, and the answer is not the same everywhere. In Brazil, for credit and leasing granted by financial institutions and leasing companies to individuals and to micro and small businesses, CMN Resolution 4.881 of 2020 defines the total effective cost, the CET, as a single annual percentage rate that brings together interest, fees, taxes, insurance and other charges in a discounted cash flow counted in days <a class="cite" href="#ref-18">[18]</a>. The Consumer Defence Code, as amended by Law 14.181 of 2021, requires the CET and the monthly effective rate to be disclosed before a credit or instalment sale <a class="cite" href="#ref-19">[19]</a>. For pre-approved and revolving credit, such as credit cards, Law 15.252 of 2025 also requires the CET and interest rates to be shown prominently in contracts and digital channels <a class="cite" href="#ref-20">[20]</a>. Law 13.455 of 2017 allows, but does not oblige, a different price according to the term or means of payment <a class="cite" href="#ref-21">[21]</a>. In the United States, Regulation Z defines the annual percentage rate for closed-end credit, and under its actuarial method the rate per period is multiplied by the number of periods in a year rather than compounded <a class="cite" href="#ref-22">[22]</a>; which number of periods applies is fixed by the rules of its Appendix J. The European Union's new consumer credit directive, 2023/2225, applies from 20 November 2026 <a class="cite" href="#ref-23">[23]</a>. In the United Kingdom the Financial Conduct Authority opened a discussion in 2026 on whether annual percentage rates, as presented today, help consumers <a class="cite" href="#ref-24">[24]</a>. The figures computed above are not a CET or an APR: a real calculation follows the legal definition of the place where the credit is offered and includes every charge.</p>
+<h3 id="when-there-are-two-internal-rates-of-return">When there are two internal rates of return</h3>
+<p>The internal rate of return is the rate that makes the present value of a series of cash flows equal to zero, and it need not be unique <a class="cite" href="#ref-25">[25]</a>, <a class="cite" href="#ref-26">[26]</a>. Suppose you pay 100 now, receive 230 after one period and pay 132 after two, for example because a decommissioning cost falls at the end. With g = 1 + i the condition is −100 g² + 230 g − 132 = 0, whose roots are g = 1.1 and g = 1.2. Both 10% and 20% are correct internal rates of return, and neither tells whether the project is worth doing, whereas the net present value at the actual cost of capital does. Here it is positive only when the cost of capital lies between 10% and 20%; at 5% the project destroys value, although both rates exceed 5%. With one payment followed by two receipts, in contrast, the product of the two roots in g is negative, so exactly one root is positive and the rate is unambiguous.</p>
+<h3 id="the-minimum-variance-weight-is-a-vertex">The minimum variance weight is a vertex</h3>
+<p>Markowitz's portfolio theory starts from the observation that the variance of a portfolio is a quadratic function of its weights <a class="cite" href="#ref-27">[27]</a>. Take two assets, a fraction w in the first and 1 − w in the second, with volatilities σ₁ and σ₂ and correlation ρ <a class="cite" href="#ref-28">[28]</a>:</p>
+<p class="formula">Var(w) = w² σ₁² + (1 − w)² σ₂² + 2 w (1 − w) ρ σ₁ σ₂</p>
+
+<p>With σ₁ = 20%, σ₂ = 30% and ρ = 0.2, collecting terms gives Var(w) = 0.106 w² − 0.156 w + 0.090. The minimum is at the vertex, w* = 0.156/(2 × 0.106) = 0.736, where the volatility is 18.06%, lower than that of either asset. The quadratic formula plays no part here. The discriminant of this polynomial is negative, which is Section 3 saying that the variance never reaches zero. The vertex may also fall outside the interval from 0 to 1, and then the unconstrained answer requires a short position. This is the least volatile mix for these assumed inputs, not the best portfolio: it ignores expected returns, and estimates of volatility and correlation change over time.</p>
+<h3 id="break-even-with-a-quadratic-cost">Break-even with a quadratic cost</h3>
+<p>Now suppose a trade has an expected edge of 0.05 per share, a fixed cost of 400, and a market impact that moves the average price against the trader in proportion to the quantity q. A linear impact per share produces a total impact cost proportional to q², the structure used in the execution model of Almgren and Chriss <a class="cite" href="#ref-29">[29]</a>. With a coefficient of 0.000001 the expected result is</p>
+<p class="formula">P(q) = 0.05 q − 0.000001 q² − 400</p>
+
+<p>The roots of P(q) = 0 are q = 10,000 and q = 40,000 shares, so below the first the fixed cost is not covered and above the second the impact consumes the edge. The largest expected result, 225, sits at the vertex, q = 25,000. The linear impact is a modelling assumption, not a law of markets, and every number here inherits its uncertainty.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Money amounts belong in decimal or integer types with an explicit rounding rule. Rates and roots are approximations by nature and can live in floating point, provided that the solver is chosen with the care of Sections 6 and 7 and the result is rounded only at the end.</p></aside>
+<h2 id="10-beyond-degree-two">10. Beyond degree two</h2>
+<p>The natural next request is the same thing at higher degrees, a formula that takes the coefficients and returns the roots using arithmetic and radicals. Such formulas exist for cubic and quartic equations; they were found in sixteenth century Italy and published by Cardano in 1545 <a class="cite" href="#ref-2">[2]</a>. They are far more intricate than the quadratic formula, and their floating-point behaviour is correspondingly more delicate.</p>
+<figure id="fig-degrees"><img src="img/degrees.jpg" alt="Solution formulas by degree: radicals suffice up to degree four, and no general formula in radicals exists from degree five on." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> Solution formulas by degree: radicals suffice up to degree four, and no general formula in radicals exists from degree five on <a class="cite" href="#ref-30">[30]</a>.</figcaption></figure>
+
+<p>At degree five the search ends. Ruffini gave an incomplete proof in 1799, and Abel a complete one in 1824, that the general equation of the fifth degree has no solution by radicals <a class="cite" href="#ref-30">[30]</a>. Galois's theory, published by Liouville in 1846, then told exactly which equations can be solved that way <a class="cite" href="#ref-31">[31]</a>. The statement is often misquoted. Equations of degree five do have roots, and some particular quintics can be solved with radicals, x⁵ = 2 being an obvious one. What the theorem rules out is a single formula in radicals that covers them all. In engineering practice polynomials of high degree are solved by iterative numerical methods, and the concerns we have been discussing, cancellation, conditioning, range and verification, apply to them with more force.</p>
+<h2 id="11-known-limits">11. Known limits</h2>
+<p>The code in the lab kit is teaching and measurement code, and anyone who reuses it should know where it stops.</p>
+<p>It accepts real coefficients only. Complex coefficients are not supported, and the classification into real and complex roots would not apply to them. Only an exact zero in a is treated as linear, with no tolerance. Nor do the stable and fma solvers have any range protection: for 10⁻²⁰⁰x² − 10⁻²⁰⁰ = 0, whose roots are −1 and 1, the fma solver returns 0 twice, with no warning, because 4ac underflows, while the scaled solver returns −1 and 1. Underflow can also turn a complex pair into two real roots: for 10⁻¹⁶²x² + 2 × 10⁻¹⁶²x + 1.5 × 10⁻¹⁶² = 0, whose roots are −1 ± 0.707i, the stable and fma solvers report −1.5 and −1. A finite result is therefore no evidence of a correct one.</p>
+<p>Even scaling cannot create range. A root larger than the largest representable number is returned as infinity, so that for 10⁻³⁰⁰x² − 10³⁰⁰x + 1 = 0 the large root comes back as infinity, and a root smaller than the smallest representable number comes back as zero. A linear case with an overflowing quotient also returns infinity, so callers must check for non-finite results. Roots that fall in the subnormal range, just above zero, are returned with fewer significant digits.</p>
+<p>The solver also returns no error estimate and does not say that an equation is ill-conditioned, although for nearly double roots uncertainty in the data can matter far more than the accuracy of the solver. Our accuracy figures are measurements, not proofs. They come from the input sets described in Section 8, on one machine, one compiler and the default rounding mode, and the published bounds cited in Section 7 apply to particular discriminant algorithms under stated assumptions, not to the whole solver here.</p>
+<p>Performance depends on the target: on processors without a hardware fused multiply-add the operation is emulated and the cost picture changes. Finally, the market examples are deliberately simple. They omit taxes, fees, day counts, liquidity, estimation error in volatility and correlation, and the legal definitions that govern published rates.</p>
+<h2 id="12-regulation-and-how-this-article-was-reviewed">12. Regulation and how this article was reviewed</h2>
+<p>A quadratic equation is not a regulated object, but the places where its result reaches a customer are. A rate shown on a credit offer must follow the local legal definition: in Brazil the CET, in the United States the annual percentage rate of Regulation Z, in the European Union the annual percentage rate of charge of Directive 2023/2225, and in the United Kingdom the annual percentage rate of the FCA's CONC sourcebook <a class="cite" href="#ref-32">[32]</a>. These rules have scopes and exemptions of their own, and they change. The European directive began to apply weeks before this article. Anyone implementing a disclosed rate should read the current text of the applicable rule rather than rely on this summary.</p>
+<p>This article was researched, drafted and reviewed with AI agents, including reviewers that played editorial, technology architecture, financial markets and numerical analysis roles. They are not licensed professionals, and their review does not replace legal, accounting or investment advice. The source pages for the references were read in part through summarising tools, so quotations have been kept to a minimum and readers should consult the originals before relying on fine points.</p>
+<p>Our advice fits in a few lines. Keep the algebra, because completing the square, the discriminant and the sum and product relations explain everything about the equation. Do not transcribe the textbook formula into production code. Use the sign-aware form to avoid cancellation, Kahan's discriminant, after scaling or within a safe range, when the difference between one root and two matters, scaling when the magnitudes are not under your control, and a high-precision reference to check the code that you ship.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is educational material about mathematics and numerical software. The market examples use invented numbers and are not investment, credit, legal or accounting advice. The code is provided to illustrate and reproduce the measurements and carries no warranty.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is the Founder and CEO/CTO of xCoreng Technologies, working on software architecture, high performance systems and technology for financial markets.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">13 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Coefficient</strong>: One of the numbers a, b and c that define the equation.</p><p><strong>Root</strong>: A value of x that satisfies the equation.</p><p><strong>Discriminant</strong>: The number b² − 4ac, whose sign, for real coefficients, gives the nature of the roots.</p><p><strong>Monic</strong>: A polynomial whose leading coefficient is 1.</p><p><strong>Complex conjugates</strong>: Two numbers with the same real part and opposite imaginary parts.</p><p><strong>Vertex</strong>: The point of a parabola where the function takes its minimum or maximum.</p><p><strong>Floating point</strong>: The representation of numbers by a sign, a fixed number of significant bits and an exponent.</p><p><strong>Unit roundoff (u)</strong>: The largest relative error of a single correctly rounded operation: 2⁻⁵³ in binary64, 2⁻²⁴ in binary32.</p><p><strong>Cancellation</strong>: The loss of leading digits in a subtraction of nearly equal numbers, which exposes earlier rounding errors.</p><p><strong>Fused multiply-add (FMA)</strong>: The operation x·y + z computed with a single rounding.</p><p><strong>Overflow and underflow</strong>: Results too large, or too close to zero, for the format to represent normally.</p><p><strong>Ill-conditioned</strong>: Said of a problem whose answer changes much when the data change little.</p><p><strong>CET</strong>: Custo Efetivo Total, the Brazilian total effective cost of a credit operation, as an annual rate.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">32 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Høyrup, J. <i>Old Babylonian "Algebra", and What It Teaches Us about Possible Kinds of Mathematics</i>. Preprint, Roskilde University, 2010. <a href="https://rucforsk.ruc.dk/ws/files/31560565/Hoyrup_2010_a_Old_Babylonian_Algebra_and_What_It_Teaches_Us.pdf" rel="noopener">https://rucforsk.ruc.dk/ws/files/31560565/Hoyrup_2010_a_Old_Babylonian_Algebra_and_What_It_Teaches_Us.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>O'Connor, J. J.; Robertson, E. F. <i>Quadratic, cubic and quartic equations</i>. MacTutor History of Mathematics, University of St Andrews. <a href="https://mathshistory.st-andrews.ac.uk/HistTopics/Quadratic_etc_equations/" rel="noopener">https://mathshistory.st-andrews.ac.uk/HistTopics/Quadratic_etc_equations/</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>O'Connor, J. J.; Robertson, E. F. <i>Al-Khwarizmi</i>. MacTutor. <a href="https://mathshistory.st-andrews.ac.uk/Biographies/Al-Khwarizmi/" rel="noopener">https://mathshistory.st-andrews.ac.uk/Biographies/Al-Khwarizmi/</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>O'Connor, J. J.; Robertson, E. F. <i>Sridhara</i>. MacTutor. <a href="https://mathshistory.st-andrews.ac.uk/Biographies/Sridhara/" rel="noopener">https://mathshistory.st-andrews.ac.uk/Biographies/Sridhara/</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>O'Connor, J. J.; Robertson, E. F. <i>Viète</i>. MacTutor. <a href="https://mathshistory.st-andrews.ac.uk/Biographies/Viete/" rel="noopener">https://mathshistory.st-andrews.ac.uk/Biographies/Viete/</a></span></li><li id="ref-6"><span class="rn">[6]</span><span><i>Descartes' Mathematics</i>. Stanford Encyclopedia of Philosophy, Spring 2024 archive. <a href="https://plato.stanford.edu/archives/spr2024/entries/descartes-mathematics/" rel="noopener">https://plato.stanford.edu/archives/spr2024/entries/descartes-mathematics/</a></span></li><li id="ref-7"><span class="rn">[7]</span><span><i>Quadratic formula</i>. Wikipedia. <a href="https://en.wikipedia.org/wiki/Quadratic_formula" rel="noopener">https://en.wikipedia.org/wiki/Quadratic_formula</a></span></li><li id="ref-8"><span class="rn">[8]</span><span><i>IEEE 754-2019, IEEE Standard for Floating-Point Arithmetic</i>. <a href="https://standards.ieee.org/standard/754-2019/" rel="noopener">https://standards.ieee.org/standard/754-2019/</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Goldberg, D. <i>What Every Computer Scientist Should Know About Floating-Point Arithmetic</i>. ACM Computing Surveys, 1991. <a href="https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html" rel="noopener">https://docs.oracle.com/cd/E19957-01/806-3568/ncg_goldberg.html</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Forsythe, G. E. <i>How Do You Solve a Quadratic Equation?</i> Technical Report CS40, Stanford University, 1966. <a href="https://apps.dtic.mil/sti/pdfs/AD0639052.pdf" rel="noopener">https://apps.dtic.mil/sti/pdfs/AD0639052.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Higham, N. J. <i>Accuracy and Stability of Numerical Algorithms</i>, 2nd edition. SIAM, 2002, section 1.8.</span></li><li id="ref-12"><span class="rn">[12]</span><span>Press, W. H.; Teukolsky, S. A.; Vetterling, W. T.; Flannery, B. P. <i>Numerical Recipes</i>, 3rd edition. Cambridge University Press, 2007, section 5.6.</span></li><li id="ref-13"><span class="rn">[13]</span><span>Kahan, W. <i>On the Cost of Floating-Point Computation Without Extra-Precise Arithmetic</i>. University of California, Berkeley, 2004. <a href="https://people.eecs.berkeley.edu/~wkahan/Qdrtcs.pdf" rel="noopener">https://people.eecs.berkeley.edu/~wkahan/Qdrtcs.pdf</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Jeannerod, C.-P.; Louvet, N.; Muller, J.-M. <i>Further analysis of Kahan's algorithm for the accurate computation of 2×2 determinants</i>. Mathematics of Computation 82, 2013. <a href="https://www.ams.org/mcom/2013-82-284/S0025-5718-2013-02679-8/" rel="noopener">https://www.ams.org/mcom/2013-82-284/S0025-5718-2013-02679-8/</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Boldo, S. <i>Accurate discriminant</i>. Toccata gallery of verified programs. <a href="https://toccata.lri.fr/gallery/discri.en.html" rel="noopener">https://toccata.lri.fr/gallery/discri.en.html</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Goualard, F. <i>The Ins and Outs of Solving Quadratic Equations with Floating-Point Arithmetic</i>. Preprint, 2023. <a href="https://authorea.com/doi/full/10.22541/au.168635343.38524892/v1" rel="noopener">https://authorea.com/doi/full/10.22541/au.168635343.38524892/v1</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Panchekha, P.; Sanchez-Stern, A.; Wilcox, J.; Tatlock, Z. <i>Automatically Improving Accuracy for Floating Point Expressions</i>. PLDI, 2015. <a href="https://homes.cs.washington.edu/~ztatlock/599z-17sp/papers/herbie-panchekha-pldi15.pdf" rel="noopener">https://homes.cs.washington.edu/~ztatlock/599z-17sp/papers/herbie-panchekha-pldi15.pdf</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Brazil, National Monetary Council. <i>CMN Resolution 4.881</i>, 23 December 2020. <a href="https://www.bcb.gov.br/content/estabilidadefinanceira/especialnor/Resolu%C3%A7%C3%A3o4881.pdf" rel="noopener">https://www.bcb.gov.br/content/estabilidadefinanceira/especialnor/Resolu%C3%A7%C3%A3o4881.pdf</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Brazil. <i>Law 14.181</i>, 1 July 2021. <a href="https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/Lei/L14181.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/Lei/L14181.htm</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Brazil. <i>Law 15.252</i>, 4 November 2025. <a href="https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15252.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2025/lei/l15252.htm</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Brazil. <i>Law 13.455</i>, 26 June 2017. <a href="https://planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13455.htm" rel="noopener">https://planalto.gov.br/ccivil_03/_ato2015-2018/2017/lei/l13455.htm</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>United States. <i>Regulation Z, 12 CFR 1026.22, Determination of annual percentage rate</i>. <a href="https://www.law.cornell.edu/cfr/text/12/1026.22" rel="noopener">https://www.law.cornell.edu/cfr/text/12/1026.22</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>European Union. <i>Directive (EU) 2023/2225 on credit agreements for consumers</i>. Summary: <a href="https://eur-lex.europa.eu/EN/legal-content/summary/consumer-credit-agreements-2023.html" rel="noopener">https://eur-lex.europa.eu/EN/legal-content/summary/consumer-credit-agreements-2023.html</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Financial Conduct Authority. <i>FCA reviewing whether APRs support consumers' choices</i>, 29 April 2026. <a href="https://www.fca.org.uk/news/press-releases/fca-reviewing-whether-aprs-support-consumers-choices" rel="noopener">https://www.fca.org.uk/news/press-releases/fca-reviewing-whether-aprs-support-consumers-choices</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>OpenStax. <i>Principles of Finance</i>, section 16.3, Internal Rate of Return Method, 2022. <a href="https://openstax.org/books/principles-finance/pages/16-3-internal-rate-of-return-irr-method" rel="noopener">https://openstax.org/books/principles-finance/pages/16-3-internal-rate-of-return-irr-method</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Bigel, K. S. <i>Corporate Finance</i>, "Multiple IRRs", 2023. <a href="https://touro.pressbooks.pub/corporatefinance/chapter/1-31-multiple-irrs-2/" rel="noopener">https://touro.pressbooks.pub/corporatefinance/chapter/1-31-multiple-irrs-2/</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Markowitz, H. <i>Portfolio Selection</i>. Journal of Finance 7(1), 1952, pages 77 to 91. Bibliographic record: <a href="https://www.econlib.org/library/Enc/bios/Markowitz.html" rel="noopener">https://www.econlib.org/library/Enc/bios/Markowitz.html</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Zivot, E. <i>Portfolio theory with two risky assets</i>. Course slides, University of Washington. <a href="https://faculty.washington.edu/ezivot/econ424/portfoliotheory1slides.pdf" rel="noopener">https://faculty.washington.edu/ezivot/econ424/portfoliotheory1slides.pdf</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Almgren, R.; Chriss, N. <i>Optimal Execution of Portfolio Transactions</i>. Journal of Risk 3(2), 2000. <a href="https://www.risk.net/journal-risk/2161150/optimal-execution-portfolio-transactions" rel="noopener">https://www.risk.net/journal-risk/2161150/optimal-execution-portfolio-transactions</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>O'Connor, J. J.; Robertson, E. F. <i>Abel</i>. MacTutor. <a href="https://mathshistory.st-andrews.ac.uk/Biographies/Abel/" rel="noopener">https://mathshistory.st-andrews.ac.uk/Biographies/Abel/</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>O'Connor, J. J.; Robertson, E. F. <i>Galois</i>. MacTutor. <a href="https://mathshistory.st-andrews.ac.uk/Biographies/Galois/" rel="noopener">https://mathshistory.st-andrews.ac.uk/Biographies/Galois/</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Financial Conduct Authority. <i>Consumer Credit sourcebook (CONC), App 1</i>. <a href="https://api-handbook.fca.org.uk/files/sourcebook/CONC.pdf" rel="noopener">https://api-handbook.fca.org.uk/files/sourcebook/CONC.pdf</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>The Quadratic Equation · figures and laboratory by xCoreng Technologies. Market examples use invented numbers. Not investment advice.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
