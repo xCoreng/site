@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inside the AI GPU: How NVIDIA Hardware Turns Models into Tokens</title>
+<meta name="description" content="How NVIDIA GPUs run AI: Tensor Cores, memory, numeric formats, software, training and inference at scale, cost per token, finance and Brazil.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="How NVIDIA GPUs run AI: Tensor Cores, memory, numeric formats, software, training and inference at scale, cost per token, finance and Brazil. Includes 11 figures, 45 references, TypeScript code.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/2ad1a555-8b62-42ec-9b17-ecd533382c63/inside-the-ai-gpu/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Inside the AI GPU: How NVIDIA Hardware Turns Models into Tokens">
+<meta property="og:description" content="How NVIDIA GPUs run AI: Tensor Cores, memory, numeric formats, software, training and inference at scale, cost per token, finance and Brazil.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/2ad1a555-8b62-42ec-9b17-ecd533382c63/inside-the-ai-gpu/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/2ad1a555-8b62-42ec-9b17-ecd533382c63/inside-the-ai-gpu/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/2ad1a555-8b62-42ec-9b17-ecd533382c63/inside-the-ai-gpu/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Inside the AI GPU: How NVIDIA Hardware Turns Models into Tokens">
+<meta property="article:published_time" content="2026-12-29">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Inside the AI GPU: How NVIDIA Hardware Turns Models into Tokens">
+<meta name="twitter:description" content="How NVIDIA GPUs run AI: Tensor Cores, memory, numeric formats, software, training and inference at scale, cost per token, finance and Brazil.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/2ad1a555-8b62-42ec-9b17-ecd533382c63/inside-the-ai-gpu/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+@media (max-width:700px){.eq .katex-html>.katex-tag{position:static!important;display:block!important;text-align:right;margin-top:6px}}
+</style>
+<style>ul.cards{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:0;list-style:none}ul.cards li{border:1px solid light-dark(#cfd9f5,#2A3B7A);border-radius:12px;padding:14px 16px;margin:0}@media(max-width:640px){ul.cards{grid-template-columns:1fr}}</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric glowing GPU die with memory stacks beside the title Inside the AI GPU" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>Inside the AI GPU<span class="sub">How NVIDIA Hardware Turns Models into Tokens</span></h1>
+      <p>One request followed from the prompt to the rack: what limits speed, what it costs and when a GPU is the wrong tool.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 30 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-why-ai-became-a-matrix-problem">Matrices</a><a href="#2-from-prompt-to-token-the-journey-of-a-request">Request</a><a href="#3-inside-the-gpu-processors-warps-and-tensor-cores">GPU</a><a href="#4-numbers-from-fp32-to-nvfp4">Formats</a><a href="#5-memory-is-the-real-constraint">Memory</a><a href="#6-the-software-that-turns-silicon-into-tokens">Software</a><a href="#7-training-one-model-thousands-of-gpus">Training</a><a href="#8-inference-where-the-unit-cost-is-set">Inference</a><a href="#9-the-data-center-power-cooling-and-cost">Data center</a><a href="#10-financial-markets-and-brazil">Finance</a><a href="#13-key-takeaways">Takeaways</a></div></nav>
+<main>
+<article>
+<p>An answer from a large language model looks like text arriving on a screen. Underneath, it is a very long sequence of matrix multiplications and an even more demanding sequence of memory reads. This paper follows one request through an NVIDIA GPU, from the tokens of a prompt to the rack that serves thousands of users, and explains what limits speed, what drives cost and when a GPU is the wrong tool. Figures for NVIDIA hardware come from NVIDIA documents and are vendor specifications unless stated otherwise. xCoreng ran no benchmark of its own for this paper, and calculations made from published figures are labeled as estimates.</p>
+<h2 id="1-why-ai-became-a-matrix-problem">1. Why AI became a matrix problem</h2>
+<p>The transformer, introduced in 2017, is the architecture behind most large language models in use today. Its central operation, attention, compares every token with other tokens by multiplying matrices: <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mtext>Attention</mtext><mo stretchy="false">(</mo><mi>Q</mi><mo separator="true">,</mo><mi>K</mi><mo separator="true">,</mo><mi>V</mi><mo stretchy="false">)</mo><mo>=</mo><mtext>softmax</mtext><mo stretchy="false">(</mo><mi>Q</mi><msup><mi>K</mi><mi mathvariant="normal">⊤</mi></msup><mi mathvariant="normal">/</mi><msqrt><msub><mi>d</mi><mi>k</mi></msub></msqrt><mo stretchy="false">)</mo><mtext> </mtext><mi>V</mi></mrow><annotation encoding="application/x-tex">\text{Attention}(Q,K,V)=\text{softmax}(QK^{\top}/\sqrt{d_k})\,V</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">Attention</span></span><span class="mopen">(</span><span class="mord mathnormal">Q</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0715em;">K</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.1072em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">softmax</span></span><span class="mopen">(</span><span class="mord mathnormal">Q</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0715em;">K</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8491em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">⊤</span></span></span></span></span></span></span></span></span><span class="mord">/</span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8572em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3361em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0315em;">k</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-2.8172em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
+c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
+c0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54
+c44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10
+s173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429
+c69,-144,104.5,-217.7,106.5,-221
+l0 -0
+c5.3,-9.3,12,-14,20,-14
+H400000v40H845.2724
+s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
+c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
+M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1828em;"><span></span></span></span></span></span><span class="mclose">)</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.2222em;">V</span></span></span></span> <a class="cite" href="#ref-1">[1]</a>. The rest of each layer is mostly two more matrix products with a simple nonlinear function between them, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>max</mi><mo>⁡</mo><mo stretchy="false">(</mo><mn>0</mn><mo separator="true">,</mo><mi>x</mi><msub><mi>W</mi><mn>1</mn></msub><mo>+</mo><msub><mi>b</mi><mn>1</mn></msub><mo stretchy="false">)</mo><msub><mi>W</mi><mn>2</mn></msub><mo>+</mo><msub><mi>b</mi><mn>2</mn></msub></mrow><annotation encoding="application/x-tex">\max(0,xW_1+b_1)W_2+b_2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mop">max</span><span class="mopen">(</span><span class="mord">0</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">x</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.1389em;">W</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:-0.1389em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">b</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> <a class="cite" href="#ref-1">[1]</a>. Almost every learned parameter of the model takes part in a matrix product.</p>
+<p>That property matters economically. A matrix product is made of a huge number of identical, independent multiply and add operations. Hardware that runs thousands of them at once, and that can feed them with data fast enough, converts electricity into model output far more efficiently than hardware designed to run a single complicated thread quickly. The second condition is the one usually forgotten. Arithmetic units without data are idle silicon, and most of the engineering in a modern AI GPU exists to keep them fed.</p>
+<p>Consider the scale of one multiplication. A dense layer that maps vectors of 4,096 numbers to vectors of 4,096 numbers has about 16.8 million weights. Processing one vector through it takes about 33.6 million floating point operations (one multiplication and one addition per weight). A model stacks many such layers, and it repeats the whole pass for every token it produces. These are simple estimates from the matrix shapes, not measurements.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>A GPU is bought for two numbers, not one: how many operations per second it can perform and how many bytes per second its memory can deliver. Which of the two limits a given workload decides what a token costs.</p></aside>
+<h3 id="what-quot-a-token-quot-costs-in-shapes">What &quot;a token&quot; costs, in shapes</h3>
+<p>It helps to follow the shapes once. A prompt of 1,000 tokens in a model with a hidden size of 4,096 enters each layer as a table of 1,000 rows and 4,096 columns. The attention step projects that table into queries, keys and values, compares queries with keys and mixes the values according to the result. The feed forward step then multiplies the table by a much larger matrix and back again <a class="cite" href="#ref-1">[1]</a>. Each of these steps reads weights from memory, computes and writes a new table.</p>
+<p>Attention has one property that shapes everything that follows. Every token is compared with every earlier token, so the work of the comparison grows with the square of the sequence length. Doubling the context roughly quadruples that part of the cost rather than doubling it. The stored keys and values described in section 5 reduce repeated work during generation, but they do so by spending memory, which is the scarcer resource.</p>
+<p>Training and inference use the same forward pass. Training adds a backward pass and an optimizer update, keeps intermediate results to compute gradients and therefore needs several times more memory per parameter than inference. This difference is why a model that can be served on one GPU may need many GPUs to be trained.</p>
+<h2 id="2-from-prompt-to-token-the-journey-of-a-request">2. From prompt to token: the journey of a request</h2>
+<p>A request does not run &quot;on the GPU&quot; as a single program. A server process on a CPU receives it, turns text into tokens, schedules it together with other requests and launches kernels, the functions that execute on the GPU. The model then runs in two phases with very different behavior. The first processes the whole prompt. The second produces the answer one token at a time <a class="cite" href="#ref-2">[2]</a>.</p>
+<figure id="fig-path"><img src="img/path.jpg" alt="The four steps of a request. Prefill and decode have different limits and set different delays." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The four steps of a request. Prefill and decode have different limits and set different delays.</figcaption></figure>
+<h3 id="block-1-tokenize-and-schedule">Block 1: tokenize and schedule</h3>
+<ul class="cards">
+<li><strong>What it does:</strong> converts text into integer tokens and decides which requests share the next step of the GPU.</li>
+<li><strong>Key detail:</strong> modern servers schedule at every model iteration, so a finished request leaves the batch and a new one joins without waiting for the others <a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>Latency or cost:</strong> small on its own, but a poor scheduler leaves the accelerator partly empty.</li>
+<li><strong>Pitfall:</strong> measuring only the model kernel and ignoring queueing, which users experience as part of the response time.</li>
+</ul>
+<h3 id="block-2-prefill">Block 2: prefill</h3>
+<ul class="cards">
+<li><strong>What it does:</strong> processes all prompt tokens in parallel and builds the key and value tensors that later steps reuse.</li>
+<li><strong>Key detail:</strong> because many tokens are processed together, the work looks like matrix by matrix multiplication and can occupy the arithmetic units well <a class="cite" href="#ref-2">[2]</a>.</li>
+<li><strong>Latency or cost:</strong> dominates the time to the first token for long prompts.</li>
+<li><strong>Pitfall:</strong> letting one very long prompt stall the decoding of every other request.</li>
+</ul>
+<h3 id="block-3-decode">Block 3: decode</h3>
+<ul class="cards">
+<li><strong>What it does:</strong> generates one token per step, appends it to the sequence and repeats.</li>
+<li><strong>Key detail:</strong> for one sequence the work is close to a matrix by vector product, and it is limited by memory bandwidth rather than by arithmetic <a class="cite" href="#ref-2">[2]</a>.</li>
+<li><strong>Latency or cost:</strong> sets the time between tokens, the speed at which the answer appears.</li>
+<li><strong>Pitfall:</strong> sizing hardware from peak arithmetic throughput alone.</li>
+</ul>
+<h3 id="block-4-return-and-release">Block 4: return and release</h3>
+<ul class="cards">
+<li><strong>What it does:</strong> converts tokens back into text, streams it and frees the memory held by the finished request.</li>
+<li><strong>Key detail:</strong> the cache of each request occupies GPU memory until the request ends, unless the server moves it elsewhere <a class="cite" href="#ref-4">[4]</a> <a class="cite" href="#ref-5">[5]</a>.</li>
+<li><strong>Latency or cost:</strong> memory held by finished or idle sessions limits how many new users fit.</li>
+<li><strong>Pitfall:</strong> treating GPU memory as free because utilization of the arithmetic units is low.</li>
+</ul>
+<h3 id="where-the-time-goes">Where the time goes</h3>
+<p>Users experience two delays. The time to first token is the wait before anything appears, and it includes queueing and prefill. The time between tokens is the rhythm of the answer, and it is set by decode. A service level objective usually states both, because improving one can harm the other. A large batch raises total throughput and can lengthen each step. A scheduler that always admits new prompts shortens the first wait and can interrupt the answers already in progress.</p>
+<p>The unit that matters to a business is goodput: tokens delivered within the promised latency. A system with a high peak throughput and frequent violations of the latency target delivers less useful work than the number suggests. The studies of serving systems cited in section 8 report their gains at a fixed latency or a fixed target for this reason <a class="cite" href="#ref-3">[3]</a> <a class="cite" href="#ref-6">[6]</a>.</p>
+<h2 id="3-inside-the-gpu-processors-warps-and-tensor-cores">3. Inside the GPU: processors, warps and Tensor Cores</h2>
+<p>A GPU is not thousands of small CPUs. It is a few hundred multithreaded processors, each able to apply one instruction to many data elements at once, plus a memory system built to supply them. In CUDA, NVIDIA&#39;s programming model, the CPU is the host and launches a kernel on the device as a grid of thread blocks. All threads of one block run on the same streaming multiprocessor (SM) and can share fast memory on the chip, while the order in which blocks run is not guaranteed <a class="cite" href="#ref-7">[7]</a>. Inside a block, threads execute in groups of 32 called warps, following a model called single instruction, multiple threads (SIMT). When threads of a warp take different branches, some lanes are masked and do nothing <a class="cite" href="#ref-7">[7]</a>.</p>
+<figure id="fig-anatomy"><img src="img/anatomy.jpg" alt="Schematic of an AI GPU: clusters of streaming multiprocessors, a shared cache and stacked memory. It is not a floorplan." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Schematic of an AI GPU: clusters of streaming multiprocessors, a shared cache and stacked memory. It is not a floorplan.</figcaption></figure>
+<p>SMs are grouped into graphics processing clusters (GPCs) and share a level 2 cache and memory controllers. The H100 of the Hopper generation, in its SXM5 form, has 8 GPCs, 132 SMs, 16,896 FP32 CUDA cores, 528 Tensor Cores (four per SM) and 50 MB of L2 cache <a class="cite" href="#ref-8">[8]</a>. Blackwell Ultra has 160 SMs in its largest configuration and 640 Tensor Cores of the fifth generation <a class="cite" href="#ref-9">[9]</a>. The Rubin GPU, detailed by NVIDIA in January 2026, has two compute dies, 336 billion transistors and 224 SMs <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>Two kinds of arithmetic unit matter. The CUDA cores execute general instructions, one operation per lane. The Tensor Cores execute small matrix multiply and accumulate operations as a unit, and this is where almost all the floating point work of a neural network happens. The difference is large. For the H100 SXM5, NVIDIA lists 60 TFLOPS of general FP32 arithmetic and 1,000 TFLOPS of dense BF16 tensor arithmetic (2,000 with sparsity) <a class="cite" href="#ref-8">[8]</a>.</p>
+<figure id="fig-warp"><img src="img/warp.jpg" alt="A large matrix product is cut into tiles that move to on-chip memory and are reused by many warps." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> A large matrix product is cut into tiles that move to on-chip memory and are reused by many warps.</figcaption></figure>
+<p>A large matrix product is not sent to the hardware as one operation. Libraries cut it into tiles that fit the registers and the on-chip memory of an SM, assign tiles to thread blocks and let each warp issue Tensor Core instructions on small pieces <a class="cite" href="#ref-11">[11]</a> <a class="cite" href="#ref-12">[12]</a>. The GPU hides waiting time by keeping many warps resident: while one warp waits for data from memory, another is ready to execute. A CPU fights latency mainly with large caches and prediction. A GPU tolerates it by having other work to do.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>&quot;thousands of cores&quot; is a misleading description. CUDA cores are execution lanes, not independent processors, and the throughput of a language model comes from Tensor Cores and from memory bandwidth.</p></aside>
+<h3 id="how-a-warp-multiplies">How a warp multiplies</h3>
+<p>Consider the multiplication of two large matrices, A and B, into C. A naive program would let each thread compute one element of C by reading a whole row of A and a whole column of B from HBM. The same data would be read thousands of times. A tiled kernel does the opposite. A thread block loads one tile of A and one tile of B into the shared memory of its SM, the warps multiply those small tiles with Tensor Core instructions, the partial results accumulate in registers and only the finished tile of C is written back <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>The gain comes from reuse. Each value read from HBM takes part in many operations before it is discarded, which raises the operational intensity defined in section 5. The size of the tile is a compromise: larger tiles reuse data more and need more registers and shared memory, which leaves room for fewer resident warps to hide latency <a class="cite" href="#ref-12">[12]</a>. Library authors tune this balance for each architecture, which is one reason why the same code can run much faster after a software update without any change of hardware.</p>
+<p>Divergence is the other cost of the model. When the threads of a warp follow different branches, the hardware executes the branches one after the other and masks the lanes that do not apply <a class="cite" href="#ref-7">[7]</a>. Matrix kernels have almost no divergence. Code full of data dependent decisions can lose most of the parallel width, which explains why a GPU is excellent for tensor arithmetic and poor for much of ordinary business logic.</p>
+<h2 id="4-numbers-from-fp32-to-nvfp4">4. Numbers: from FP32 to NVFP4</h2>
+<p>Every weight and activation is stored as a number in some format, and the format decides memory use, bandwidth use and arithmetic speed at the same time. FP32 uses 32 bits. BF16 and FP16 use 16. FP8 uses 8. NVFP4, introduced with Blackwell, stores each value in 4 bits plus shared scale factors: one FP8 scale for every block of 16 values and one FP32 scale per tensor, for an effective size of about 4.5 bits per value <a class="cite" href="#ref-13">[13]</a>. NVIDIA states that this needs about 3.5 times less memory than FP16 and about 1.8 times less than FP8 <a class="cite" href="#ref-13">[13]</a>.</p>
+<figure id="fig-formats"><img src="img/formats.jpg" alt="Storage width of common numeric formats. Peak figures for Rubin are vendor values and are not interchangeable." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Storage width of common numeric formats. Peak figures for Rubin are vendor values and are not interchangeable.</figcaption></figure>
+<p>Lower precision is not free. In NVIDIA&#39;s own test, converting DeepSeek-R1-0528 from FP8 to NVFP4 after training lowered accuracy by 1 percentage point or less on most of the reported tasks (MMLU-Pro 85 to 84, for example), left some unchanged and raised AIME 2024 from 89 to 91 <a class="cite" href="#ref-13">[13]</a>. This is one model, tested by the vendor. Each model and task needs its own validation before precision is reduced in production.</p>
+<p>The format also explains why headline figures grow so fast between generations. The table shows what NVIDIA publishes per GPU. The figures are not directly comparable across columns or rows: format, dense or sparse operation and use (training or inference) all change their meaning.</p>
+<div class="scroll tbl"><table>
+<thead>
+<tr>
+<th>GPU</th>
+<th>Dense BF16</th>
+<th>Dense FP8</th>
+<th>Low precision headline</th>
+<th>HBM capacity</th>
+<th>HBM bandwidth</th>
+</tr>
+</thead>
+<tbody><tr>
+<td>H100 SXM5 (Hopper) <a class="cite" href="#ref-8">[8]</a> <a class="cite" href="#ref-9">[9]</a></td>
+<td>1 PFLOPS</td>
+<td>2 PFLOPS</td>
+<td>4 PFLOPS FP8, sparse</td>
+<td>80 GB</td>
+<td>3.35 TB/s</td>
+</tr>
+<tr>
+<td>Blackwell <a class="cite" href="#ref-9">[9]</a></td>
+<td>not listed here</td>
+<td>5 PFLOPS</td>
+<td>10 PFLOPS NVFP4, dense</td>
+<td>192 GB</td>
+<td>8 TB/s</td>
+</tr>
+<tr>
+<td>Blackwell Ultra <a class="cite" href="#ref-9">[9]</a></td>
+<td>not listed here</td>
+<td>5 PFLOPS</td>
+<td>15 PFLOPS NVFP4, dense</td>
+<td>288 GB</td>
+<td>8 TB/s</td>
+</tr>
+<tr>
+<td>Rubin <a class="cite" href="#ref-14">[14]</a></td>
+<td>4 PFLOPS</td>
+<td>17.5 PFLOPS</td>
+<td>50 PFLOPS NVFP4 inference (footnoted as sparse); 35 PFLOPS NVFP4 training (dense)</td>
+<td>288 GB</td>
+<td>19.2 TB/s (see the note below)</td>
+</tr>
+</tbody></table></div>
+<p>A note on the last figure. On 29 December 2026 the HTML product page for Vera Rubin NVL72 listed 19.2 TB/s of HBM4 bandwidth and 3 TB/s of NVLink bandwidth per GPU <a class="cite" href="#ref-14">[14]</a>, while the launch article of January 2026 gives up to 22 TB/s and 3.6 TB/s <a class="cite" href="#ref-10">[10]</a>. We found no published explanation. This paper uses the product page values and recommends confirming them in any contract.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Comparing 50 PFLOPS of NVFP4 with 1 PFLOPS of dense BF16 and calling it a 50 times speedup is wrong. A fair comparison fixes the format, the sparsity, the phase and the unit (one GPU or one rack), and then measures delivered throughput.</p></aside>
+<h3 id="why-fewer-bits-change-three-things-at-once">Why fewer bits change three things at once</h3>
+<p>Moving from 16 bit to 8 bit values halves the bytes of every weight. The model occupies half the memory, each decode step reads half the data and the Tensor Cores can process more values per cycle. For a workload limited by bandwidth, the second effect alone can nearly double the rate of generation. For a workload limited by capacity, the first decides how many concurrent users fit.</p>
+<p>The difficulty is range and resolution. FP8 and 4 bit formats represent far fewer distinct values, so a single large outlier can force the scale to a point where small values are rounded away. Block scaling answers this problem: by giving each group of 16 values its own scale, NVFP4 limits the damage of an outlier to its own block <a class="cite" href="#ref-13">[13]</a>. Mixed precision is the usual practice, with sensitive operations and accumulations kept at higher precision. The format of the weights, of the activations and of the KV cache can each be chosen separately, and a report that states only one of them is incomplete.</p>
+<h2 id="5-memory-is-the-real-constraint">5. Memory is the real constraint</h2>
+<p>A model is only as fast as its data arrives. The weights and the cache of a large model do not fit in the on-chip memory, so they live in high bandwidth memory (HBM), stacks of DRAM mounted next to the GPU die. HBM is very fast by the standards of computers and still slow by the standards of the arithmetic units it serves. Between HBM and the Tensor Cores sit the L2 cache, the shared memory of each SM and the registers, each smaller and faster than the one before.</p>
+<figure id="fig-memory"><img src="img/memory.jpg" alt="The memory hierarchy. Each level closer to the arithmetic is faster and much smaller." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The memory hierarchy. Each level closer to the arithmetic is faster and much smaller.</figcaption></figure>
+<p>The roofline model, proposed at Berkeley in 2008, expresses the limit in one line <a class="cite" href="#ref-15">[15]</a>:</p>
+<div class="eq"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>attainable FLOP/s</mtext><mo>=</mo><mi>min</mi><mo>⁡</mo><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mtext>peak FLOP/s</mtext><mo separator="true">,</mo><mtext> bandwidth</mtext><mo>×</mo><mtext>operational intensity</mtext><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\text{attainable FLOP/s}=\min\big(\text{peak FLOP/s},\ \text{bandwidth}\times\text{operational intensity}\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord text"><span class="mord">attainable FLOP/s</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mop">min</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord text"><span class="mord">peak FLOP/s</span></span><span class="mpunct">,</span><span class="mspace"> </span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord text"><span class="mord">bandwidth</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.2em;vertical-align:-0.35em;"></span><span class="mord text"><span class="mord">operational intensity</span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span></span></div>
+<p>Operational intensity is the number of operations performed for each byte read from memory. Below a certain intensity, called the ridge point, memory limits speed. Above it, arithmetic does. Using the dense BF16 figures above, the ridge point is about 300 operations per byte for the H100 and about 208 for Rubin. These are estimates derived from peak values <a class="cite" href="#ref-8">[8]</a> <a class="cite" href="#ref-9">[9]</a> <a class="cite" href="#ref-14">[14]</a>.</p>
+<figure id="fig-roofline"><img src="img/roofline.jpg" alt="Roofline for dense BF16 work. At one operation per byte, a single decoding sequence uses a very small share of the peak. Estimates from peak values." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Roofline for dense BF16 work. At one operation per byte, a single decoding sequence uses a very small share of the peak. Estimates from peak values.</figcaption></figure>
+<p>Now apply it to decoding. A BF16 weight occupies 2 bytes and takes part in 2 operations when one vector passes through, so the intensity is about 1 operation per byte. On Rubin, 19.2 TB/s times 1 is about 19 TFLOPS, or roughly 0.5 percent of its 4 PFLOPS dense BF16 peak. Grouping B requests so that they share one read of the weights raises the intensity about B times. This is an idealized estimate that ignores activations, the cache of each request and software overhead, but it explains the central fact of serving economics: batching is what turns an idle arithmetic engine into a productive one.</p>
+<p>The same arithmetic gives a ceiling. A model with about 14 GB of weights in FP16, such as the 7 billion parameter example in NVIDIA&#39;s guide to inference <a class="cite" href="#ref-2">[2]</a>, read once per step through 3.35 TB/s, cannot exceed about 240 steps per second for a single sequence on an H100. Real systems are slower.</p>
+<p>The imbalance is growing. A 2024 study estimated that peak server arithmetic grew about 3.0 times every two years, DRAM bandwidth 1.6 times and interconnect bandwidth 1.4 times. Over roughly 20 years this compounds to about 60,000, 100 and 30 times <a class="cite" href="#ref-16">[16]</a>.</p>
+<h3 id="the-kv-cache">The KV cache</h3>
+<p>To avoid recomputing attention over all previous tokens, the model stores a key and a value vector for every token, layer and attention head. This is the KV cache, and its size follows directly from the model shape:</p>
+<div class="eq"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>bytes</mtext><mo>=</mo><mn>2</mn><mo>×</mo><mtext>layers</mtext><mo>×</mo><mtext>KV heads</mtext><mo>×</mo><mtext>head dim</mtext><mo>×</mo><mtext>bytes per value</mtext><mo>×</mo><mtext>tokens</mtext><mo>×</mo><mtext>sequences</mtext></mrow><annotation encoding="application/x-tex">\text{bytes}=2\times\text{layers}\times\text{KV heads}\times\text{head dim}\times\text{bytes per value}\times\text{tokens}\times\text{sequences}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord text"><span class="mord">bytes</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord text"><span class="mord">layers</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">KV heads</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">head dim</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord text"><span class="mord">bytes per value</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7778em;vertical-align:-0.0833em;"></span><span class="mord text"><span class="mord">tokens</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord text"><span class="mord">sequences</span></span></span></span></span></span></div>
+<p>For a model with 32 layers, 32 heads of dimension 128 and FP16 values, each token costs 512 KiB, and a sequence of 4,096 tokens costs about 2.1 GB. The function below makes the estimate for any shape.</p>
+<div class="code long"><div class="codebar"><span>TypeScript</span><button type="button" class="copy">Copy</button></div><pre><code>interface ModelShape { layers: number; kvHeads: number; headDim: number; bytesPerValue: number }
+
+export function kvCacheBytes(m: ModelShape, tokens: number, sequences = 1): number {
+  return 2 * m.layers * m.kvHeads * m.headDim * m.bytesPerValue * tokens * sequences;
+}
+
+const example = { layers: 32, kvHeads: 32, headDim: 128, bytesPerValue: 2 };
+console.log(kvCacheBytes(example, 4096) / 1e9); // about 2.15 GB for one sequence
+</code></pre></div>
+<p>At 64 concurrent sequences of that length the cache alone would need about 137 GB, more than an H100 holds. This is why serving systems manage it carefully. The authors of vLLM found that earlier servers used only 20.4 to 38.2 percent of the memory reserved for the cache to hold real token states. Their technique, PagedAttention, allocates the cache in small blocks of tokens, as an operating system pages memory, and improved throughput by 2 to 4 times at similar latency in their tests <a class="cite" href="#ref-4">[4]</a>. Models also reduce the number of key and value heads (grouped query attention) to shrink the cache.</p>
+<p>FlashAttention attacks the same problem from the algorithm side. It computes exact attention in tiles that stay in fast on-chip memory and avoids writing the large intermediate score matrix to HBM, which in the 2022 paper made training from about 15 percent to 3 times faster <a class="cite" href="#ref-17">[17]</a>.</p>
+<aside class="note undefined"><span class="nl">Quick math</span><p>Memory needed for serving is weights plus cache for all concurrent sequences plus working space. A GPU that fits the weights but not the cache serves one user well and a hundred users badly.</p></aside>
+<h3 id="capacity-planning-worked-through">Capacity planning, worked through</h3>
+<p>The following example uses round inputs to show the method. It is an estimate, not a sizing for any product. Suppose a model has 70 billion parameters stored in 8 bits, about 70 GB of weights, with 80 layers, 8 key and value heads of dimension 128 and a cache in 16 bit values. By the formula above, each token of context costs 320 KiB. A session with 8,000 tokens then holds about 2.6 GB, and 100 simultaneous sessions about 262 GB. Weights and cache together reach about 332 GB, before working memory, which exceeds the 288 GB of one Rubin GPU.</p>
+<p>Three remedies follow from the same formula. Storing the cache in 8 bits halves it to about 131 GB, at a possible cost in accuracy. Limiting or summarizing the context reduces the number of tokens. Spreading the model over two GPUs adds capacity and bandwidth at the price of communication. The method matters more than the numbers: memory is planned from concurrency and context length, not from model size alone.</p>
+<h2 id="6-the-software-that-turns-silicon-into-tokens">6. The software that turns silicon into tokens</h2>
+<p>Hardware sets the ceiling, and software decides how close a workload gets to it. CUDA is the base: a C++ based model and runtime for writing kernels <a class="cite" href="#ref-7">[7]</a>. Above it, cuBLAS implements standard linear algebra, including batched and reduced precision matrix operations <a class="cite" href="#ref-11">[11]</a>, and CUTLASS offers open source templates for writing custom matrix multiplication kernels <a class="cite" href="#ref-12">[12]</a>. NCCL implements the collective operations that move data between GPUs, such as AllReduce, AllGather and AlltoAll, over NVLink, InfiniBand, Ethernet or shared memory <a class="cite" href="#ref-18">[18]</a>.</p>
+<figure id="fig-stack"><img src="img/stack.jpg" alt="The software layers between an application and the silicon, with a measurement for each." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> The software layers between an application and the silicon, with a measurement for each.</figcaption></figure>
+<p>Frameworks such as PyTorch describe the model, and specialized engines serve it. TensorRT LLM provides paged attention, in-flight batching (the continuous batching of section 8), quantization, speculative decoding and parallel execution <a class="cite" href="#ref-19">[19]</a>. vLLM popularized paged cache management <a class="cite" href="#ref-4">[4]</a>. NVIDIA Dynamo, which reached version 1.0 in March 2026, coordinates several engines across a cluster: it can separate the two inference phases onto different GPUs, route a request to the machine that already holds its cache and move cache entries to cheaper memory tiers <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>The software layer is also the main source of NVIDIA&#39;s position. Years of libraries, compilers and tools built on CUDA mean that new models usually run on NVIDIA hardware first. That is a practical advantage and a dependency, and a buyer should price both.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Before buying more hardware, measure the software. Batching policy, precision, attention kernel and cache management often change the throughput of the same GPU by large factors.</p></aside>
+<h3 id="reading-a-serving-stack-from-top-to-bottom">Reading a serving stack from top to bottom</h3>
+<p>A request crosses several layers, and a performance problem can hide in any of them. The gateway authenticates and limits the request. The router chooses a replica, preferably one that already holds the beginning of the conversation in its cache. The engine builds the batch and manages memory. The kernels execute the matrix products, and the collective library moves data when the model spans several GPUs <a class="cite" href="#ref-18">[18]</a> <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>Each layer has its own measurement. Queue time and time to first token belong to the gateway and the router. Batch size and cache occupancy belong to the engine. Kernel time and memory traffic belong to the GPU, where NVIDIA&#39;s profiling tools apply. A utilization counter that reports the GPU as busy does not say whether the Tensor Cores are doing useful work or waiting for data, so it should not be the only measure of efficiency.</p>
+<h2 id="7-training-one-model-thousands-of-gpus">7. Training: one model, thousands of GPUs</h2>
+<p>Training adjusts the parameters. Each step runs the model forward, computes the error, propagates gradients backward and updates the weights. A large model and its optimizer state do not fit on one GPU, and one GPU would take far too long, so the work is split. The split creates communication, and communication is where efficiency is lost.</p>
+<figure id="fig-parallel"><img src="img/parallel.jpg" alt="Data, tensor, pipeline and expert parallelism create different traffic between GPUs." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Data, tensor, pipeline and expert parallelism create different traffic between GPUs.</figcaption></figure>
+<p><strong>Data parallelism</strong> copies the model on several GPUs, gives each a different part of the batch and averages the gradients with AllReduce <a class="cite" href="#ref-18">[18]</a>. <strong>ZeRO</strong> removes the waste of full copies by partitioning optimizer states, gradients and parameters across those GPUs. Its authors reported training of models with more than 100 billion parameters on 400 GPUs <a class="cite" href="#ref-20">[20]</a>. <strong>Tensor parallelism</strong> splits individual matrices across GPUs. Megatron-LM used it in 2019 to train an 8.3 billion parameter model on 512 GPUs at 15.1 PFLOPS sustained and 76 percent scaling efficiency <a class="cite" href="#ref-21">[21]</a>. <strong>Pipeline parallelism</strong> assigns different layers to different devices and feeds them micro-batches so that they work concurrently <a class="cite" href="#ref-22">[22]</a>. <strong>Expert parallelism</strong> applies to mixture of experts models, in which a router sends each token to a few specialized subnetworks. Mixtral, for example, has 8 experts per layer and uses 2 per token, so 13 billion of its 47 billion parameters are active for each token <a class="cite" href="#ref-23">[23]</a>. Placing experts on different GPUs creates traffic from every GPU to every other.</p>
+<p>Large training runs combine these methods. The choice follows the network: the most talkative split is placed on the fastest links. Inside a rack, NVLink connects GPUs directly, and in Vera Rubin NVL72 the 72 GPUs form a single NVLink domain through switches <a class="cite" href="#ref-10">[10]</a>. Between racks, clusters use InfiniBand or Ethernet. NVIDIA positions its Spectrum-X Ethernet for AI traffic and claims 95 percent effective bandwidth at scale, a vendor figure <a class="cite" href="#ref-24">[24]</a>.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Doubling the GPUs rarely halves the time. Gradients must be synchronized, pipelines have idle bubbles and the slowest participant sets the pace of a step.</p></aside>
+<h3 id="communication-is-part-of-the-computation">Communication is part of the computation</h3>
+<p>With tensor parallelism, every layer ends with an exchange between GPUs, many times per step. It tolerates only very fast links and is normally kept inside one server or rack. Data parallelism exchanges gradients once per step and can cross racks. Expert parallelism exchanges tokens between all participants and is sensitive to the slowest path. A cluster design is therefore a statement about which of these patterns it expects <a class="cite" href="#ref-21">[21]</a> <a class="cite" href="#ref-20">[20]</a> <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>Failures belong to the same design. A training run spread over thousands of GPUs will meet hardware faults during its lifetime, so the job saves checkpoints and restarts from the last one. Checkpoint frequency trades lost work against storage traffic. None of this appears in a peak performance figure, and all of it appears in the time and cost to finish a model.</p>
+<h2 id="8-inference-where-the-unit-cost-is-set">8. Inference: where the unit cost is set</h2>
+<p>Training happens once per model version. Inference happens for every request, so its efficiency sets the unit cost of an AI product. Four techniques are especially important.</p>
+<p><strong>Continuous batching.</strong> With static batching, the whole group waits for the longest answer. Scheduling at every iteration replaces finished sequences immediately. The Orca system, which introduced this approach, reported 36.9 times the throughput of the FasterTransformer server at the same latency on a 175 billion parameter model <a class="cite" href="#ref-3">[3]</a> <a class="cite" href="#ref-2">[2]</a>.</p>
+<p><strong>Separating prefill and decode.</strong> The two phases want different things, and running them together lets one disturb the other. DistServe places them on different GPUs and reported serving 7.4 times more requests, or meeting latency targets 12.6 times tighter, than the systems it compared with <a class="cite" href="#ref-6">[6]</a>.</p>
+<figure id="fig-phases"><img src="img/phases.jpg" alt="Disaggregated serving: prefill and decode on separate GPU pools, with the KV cache moving between them." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Disaggregated serving: prefill and decode on separate GPU pools, with the KV cache moving between them.</figcaption></figure>
+<p><strong>Speculative decoding.</strong> A small, cheap model proposes several tokens, and the large model checks them in one parallel step. With the correct acceptance rule, the output follows the same probability distribution as the large model alone. The original work reported speedups of 2 to 3 times on a translation and summarization model, and the gain depends on how often the proposals are accepted <a class="cite" href="#ref-25">[25]</a>.</p>
+<p><strong>Quantization and mixture of experts.</strong> Lower precision reduces bytes per weight, which raises the decode ceiling directly. Mixture of experts models activate only part of their parameters for each token, at the price of more communication <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>Public benchmarks help to separate claims from results. MLPerf Inference v6.1, published by MLCommons on 16 September 2026, had a record 30 participating organizations, added tests of retrieval augmented generation and of agents at the edge, and included Vera Rubin NVL72 in the preview category <a class="cite" href="#ref-26">[26]</a>. MLPerf Training v6.1, published on 16 November 2026, had 24 organizations, 250 results and a largest system of 10,240 accelerators <a class="cite" href="#ref-27">[27]</a>. MLPerf results are comparable within one benchmark and round. Vendor multipliers quoted in marketing material are a different kind of statement.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>Ask suppliers for cost per million tokens at a stated latency, model, precision and concurrency. A peak throughput figure answers none of these.</p></aside>
+<h3 id="a-short-checklist-for-comparing-offers">A short checklist for comparing offers</h3>
+<p>Two offers for inference capacity can be compared only when both state the same model and revision, numeric format, context length, mix of input and output tokens, concurrency, latency target and accuracy test. With these fixed, the measures that matter are sustained tokens per second within the target, memory headroom at peak concurrency, power drawn during the test and the total cost per million tokens. A benchmark that changes any of these fields between the two offers measures something else.</p>
+<h2 id="9-the-data-center-power-cooling-and-cost">9. The data center: power, cooling and cost</h2>
+<p>An AI rack is a single engineering object. Vera Rubin NVL72 holds 72 GPUs and 36 Vera CPUs <a class="cite" href="#ref-14">[14]</a>. Each Vera CPU has 88 cores designed by NVIDIA and up to 1.5 TB of memory, and it connects to the GPUs over NVLink-C2C at 1.8 TB/s <a class="cite" href="#ref-10">[10]</a>. The rack is liquid cooled and accepts coolant at 45 °C <a class="cite" href="#ref-14">[14]</a>. NVIDIA&#39;s reference architecture lists up to 227 kW of thermal design power per rack <a class="cite" href="#ref-28">[28]</a>.</p>
+<figure id="fig-rack"><img src="img/rack.jpg" alt="NVLink joins the GPUs of a rack. InfiniBand or Ethernet joins racks." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> NVLink joins the GPUs of a rack. InfiniBand or Ethernet joins racks.</figcaption></figure>
+<p>The electricity involved is now a matter of energy policy. The International Energy Agency estimates that data centers used about 485 TWh in 2025 and projects about 950 TWh in 2030, roughly 3 percent of world electricity demand. It expects the power density of AI servers, which rose 11 times between 2020 and 2025, to rise about 4 times more by 2027. It also reports that energy per task has been falling by at least 10 times a year in recent years, while video and agent workloads use far more energy per task <a class="cite" href="#ref-29">[29]</a>.</p>
+<p>Cost per token follows from two quantities that the operator can measure:</p>
+<div class="eq"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mtext>cost per million tokens</mtext><mo>=</mo><mfrac><mtext>cost per GPU hour</mtext><mrow><mtext>tokens per second per GPU</mtext><mo>×</mo><mn>3600</mn></mrow></mfrac><mo>×</mo><msup><mn>10</mn><mn>6</mn></msup></mrow><annotation encoding="application/x-tex">\text{cost per million tokens}=\frac{\text{cost per GPU hour}}{\text{tokens per second per GPU}\times 3600}\times 10^{6}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord text"><span class="mord">cost per million tokens</span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:2.2519em;vertical-align:-0.8804em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord">tokens per second per GPU</span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">3600</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord text"><span class="mord">cost per GPU hour</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8804em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8641em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8641em;"><span style="top:-3.113em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">6</span></span></span></span></span></span></span></span></span></span></span></span></span></div>
+<p>As an illustration with invented inputs, not market prices: at 3 dollars per GPU hour and 1,000 tokens per second of sustained output, a million tokens cost about 0.83 dollars in GPU time. At 100 tokens per second, the same hardware costs 8.33 dollars per million. The hourly price is the same in both cases: the whole difference comes from sustained throughput.</p>
+<h3 id="from-tokens-to-the-business-case">From tokens to the business case</h3>
+<p>The hourly price of a GPU is only the start of the cost. Power and cooling, networking, storage for checkpoints and caches, software, operations staff and idle capacity reserved for peaks all enter the calculation. For an owned system, the period of depreciation matters because each hardware generation changes the cost per token of the previous one. For rented capacity, the commitment term and the availability guarantee matter as much as the price.</p>
+<p>The demand side deserves the same attention. A shorter prompt, a smaller model for simple requests, reuse of cached prefixes and a limit on answer length reduce tokens before any hardware is bought. The cheapest token is the one that did not need to be generated. A sound business case therefore states the value of an answer, the latency it requires and the volume expected, and only then chooses the hardware.</p>
+<h2 id="10-financial-markets-and-brazil">10. Financial markets and Brazil</h2>
+<p>Finance relies on GPUs for some workloads and not for others. Three workloads are natural: training and research on market data, risk and pricing simulation, and language models that read filings, contracts, news and customer interactions. In May 2026 NVIDIA reported results on the STAC-AI LANG6 benchmark, which processes regulatory filings from the EDGAR database with Llama 3.1 70B: 12,040 words per second in batch mode on an 8 GPU Blackwell system, against 1,071 on one server with two Grace Hopper superchips, both on the EDGAR4 data set <a class="cite" href="#ref-30">[30]</a>. The two configurations differ in size and in numeric precision, so the ratio is not a per GPU comparison.</p>
+<p>Latency is a different story. On the STAC-ML benchmark, a single Grace Hopper GPU ran small LSTM models with 99th percentile latencies between about 4.6 and 15.8 microseconds <a class="cite" href="#ref-31">[31]</a>. These are small recurrent networks, not language models. In a different test, STAC-T0, which times the network input and output path from tick to trade, an FPGA solution published in 2024 reached a minimum actionable latency of 13.9 nanoseconds <a class="cite" href="#ref-32">[32]</a>. The two benchmarks are not comparable, but the difference in orders of magnitude supports our reading that the fastest order path stays in FPGA or ASIC logic next to the network card, while GPUs serve research, risk, documents and signals that can tolerate latencies of microseconds or more.</p>
+<p>Regulators follow adoption closely. In the United Kingdom, 86 percent of firms answering the 2026 Bank of England and FCA survey use AI, and the three largest cloud and compute providers account for 79 percent of reported relationships <a class="cite" href="#ref-33">[33]</a>. The European Central Bank reports that use of generative AI among euro area banks rose from 46 percent in 2024 to 86 percent in 2025 and points to concentration among providers as an operational resilience risk <a class="cite" href="#ref-34">[34]</a>. In the European Union, Regulation (EU) 2026/1744, published in the Official Journal on 24 July 2026, moved the obligations for stand-alone high risk uses such as credit scoring to 2 December 2027 <a class="cite" href="#ref-35">[35]</a>. In the United States, the revised interagency guidance on model risk management of April 2026 (SR 26-2) leaves generative and agentic AI outside its scope and expects banks to set controls for those tools through their own risk management and governance <a class="cite" href="#ref-36">[36]</a>. In Singapore, the monetary authority issued AI risk management guidelines on 7 October 2026, effective from 7 October 2027, with an additional year for life cycle controls and for capability and capacity <a class="cite" href="#ref-37">[37]</a>.</p>
+<p>In Brazil, press reporting on a central bank survey published in December 2026 indicates that 760 of 1,365 supervised institutions use AI, that about 62 percent adopt generative AI and that an independent assessment of regulatory compliance appears in only 5.1 percent of cases <a class="cite" href="#ref-38">[38]</a>. The president of the securities commission, the CVM, announced in September 2026 plans to use AI tools for market surveillance <a class="cite" href="#ref-39">[39]</a>. We found no CVM rule that sets AI obligations for market participants. Brazil also had no general AI law: on 21 December 2026 the Chamber of Deputies postponed the vote on bill PL 2338/2023 to February 2027 <a class="cite" href="#ref-40">[40]</a>. On infrastructure, the Brazilian AI Plan foresees about R$ 23 billion through 2028, including a planned AI supercomputer in Macaíba, in Rio Grande do Norte <a class="cite" href="#ref-41">[41]</a>.</p>
+<p>A trading or investment firm can apply a simple separation. The path that sends orders stays deterministic, auditable and small. Models that analyze documents, explain positions or propose signals run beside it, with their outputs checked by explicit limits before they can affect an order. This keeps a probabilistic component from becoming an uncontrolled actor, and it lets the two parts be sized with different hardware. This is our architectural recommendation, not a regulatory requirement.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>For a regulated institution, the questions about a GPU platform include where data is processed, which model version produced a decision, how that decision can be reproduced and what happens if the provider fails. These belong in the architecture from the start.</p></aside>
+<h2 id="11-alternatives-and-when-a-gpu-does-not-pay">11. Alternatives and when a GPU does not pay</h2>
+<p>NVIDIA is not the only source of AI compute. Google offers its eighth generation TPUs, the 8t for training and the 8i for inference, with published figures of 12.6 and 10.1 PFLOPS in 4 bit precision per chip <a class="cite" href="#ref-42">[42]</a>. AWS offers Trainium3, with 2.52 PFLOPS in FP8, 144 GB of HBM3e and 4.9 TB/s per chip <a class="cite" href="#ref-43">[43]</a>. AMD announced its Helios rack with 72 MI455X GPUs and projects 432 GB of HBM4 and 23.3 TB/s per GPU <a class="cite" href="#ref-44">[44]</a>. NVIDIA itself now lists language processing units based on Groq technology, built around on-chip SRAM, as part of the Vera Rubin platform <a class="cite" href="#ref-10">[10]</a> <a class="cite" href="#ref-45">[45]</a>. All these figures are vendor statements, and several are projections.</p>
+<p>A GPU is often the wrong choice when requests are few or irregular, so that batches stay near one and capacity idles; when a small model meets its latency target on a CPU; when the code is mostly serial or full of branches; when the requirement is deterministic latency in nanoseconds; or when buying capacity through an API costs less than owning hardware that is rarely busy. These conclusions are our engineering judgment, derived from the roofline and batching arguments above <a class="cite" href="#ref-15">[15]</a> <a class="cite" href="#ref-3">[3]</a> <a class="cite" href="#ref-32">[32]</a>.</p>
+<figure id="fig-decision"><img src="img/decision.jpg" alt="A starting point to decide whether a workload needs a GPU. Engineering judgment, to be confirmed by measurement." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> A starting point to decide whether a workload needs a GPU. Engineering judgment, to be confirmed by measurement.</figcaption></figure>
+<h2 id="12-known-limits-of-this-paper">12. Known limits of this paper</h2>
+<ul>
+<li>xCoreng did not run benchmarks on GPUs for this paper. Performance figures come from the cited sources or are labeled estimates and illustrations, and vendor figures are not independent measurements.</li>
+<li>The roofline, decode ceiling and cache estimates use peak values and simplified models. Real workloads are slower and depend on software.</li>
+<li>NVIDIA documents disagree on the memory and link bandwidth of Rubin. Specifications can change after publication.</li>
+<li>Some Brazilian figures come from press reporting, not from the regulator&#39;s own publication.</li>
+<li>The paper does not cover graphics, scientific computing, export controls or purchase prices.</li>
+<li>The paper was reviewed by AI agents acting as editorial, GPU architecture and financial markets reviewers, not by licensed professionals.</li>
+</ul>
+<h2 id="13-key-takeaways">13. Key takeaways</h2>
+<ul>
+<li>Language models are matrix multiplication plus data movement, and the second is usually harder.</li>
+<li>Tensor Cores provide the arithmetic. HBM bandwidth and capacity often decide the speed and the number of users.</li>
+<li>Prefill and decode behave differently and are increasingly run separately.</li>
+<li>Batching, cache management and numeric precision can matter as much as the GPU generation.</li>
+<li>Peak figures are only comparable with the same format, sparsity, phase and unit.</li>
+<li>The right question is cost per useful token at a required latency and accuracy.</li>
+</ul>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is educational and is not engineering, investment or legal advice. NVIDIA, CUDA, NVLink and other product names are trademarks of their owners; xCoreng is not affiliated with NVIDIA.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies, where the work covers software architecture, data platforms, AI systems and technology for financial markets.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">13 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Token</strong>: a unit of text, often part of a word, that a model reads or writes.</p>
+<p><strong>Kernel</strong>: a function that runs on the GPU across many threads.</p>
+<p><strong>SM (streaming multiprocessor)</strong>: the basic processor of an NVIDIA GPU.</p>
+<p><strong>Warp</strong>: a group of 32 threads that execute the same instruction.</p>
+<p><strong>Tensor Core</strong>: a unit that performs small matrix multiply and accumulate operations.</p>
+<p><strong>HBM</strong>: high bandwidth memory, DRAM stacked next to the GPU.</p>
+<p><strong>KV cache</strong>: stored keys and values of earlier tokens, reused during decoding.</p>
+<p><strong>Prefill</strong>: processing of the prompt before the first generated token.</p>
+<p><strong>Decode</strong>: generation of the answer, one token per step.</p>
+<p><strong>Roofline</strong>: a model that shows whether arithmetic or memory limits performance.</p>
+<p><strong>NVLink</strong>: NVIDIA&#39;s direct link between GPUs, and between CPU and GPU in its C2C form.</p>
+<p><strong>Quantization</strong>: storing numbers with fewer bits.</p>
+<p><strong>MoE (mixture of experts)</strong>: a model that activates only some of its subnetworks for each token.</p>
+</div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[n]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">45 sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><ol class="refs"><li id="ref-1"><span class="rn">[1]</span><span>arXiv, Vaswani et al., Attention Is All You Need (2017, v7 2023) <a href="https://arxiv.org/pdf/1706.03762" rel="noopener">https://arxiv.org/pdf/1706.03762</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>NVIDIA Technical Blog, Mastering LLM Techniques: Inference Optimization (17 November 2023) <a href="https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization" rel="noopener">https://developer.nvidia.com/blog/mastering-llm-techniques-inference-optimization</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>USENIX OSDI, Yu et al., Orca (2022) <a href="https://www.usenix.org/conference/osdi22/presentation/yu" rel="noopener">https://www.usenix.org/conference/osdi22/presentation/yu</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>arXiv / SOSP, Kwon et al., Efficient Memory Management for LLM Serving with PagedAttention (2023) <a href="https://arxiv.org/pdf/2309.06180" rel="noopener">https://arxiv.org/pdf/2309.06180</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>NVIDIA Technical Blog, NVIDIA Dynamo 1 is production ready (16 March 2026) <a href="https://developer.nvidia.com/blog/nvidia-dynamo-1-production-ready" rel="noopener">https://developer.nvidia.com/blog/nvidia-dynamo-1-production-ready</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>arXiv, Zhong et al., DistServe (2024) <a href="https://arxiv.org/abs/2401.09670" rel="noopener">https://arxiv.org/abs/2401.09670</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>NVIDIA, CUDA Programming Guide: Programming Model (accessed December 2026) <a href="https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/programming-model.html" rel="noopener">https://docs.nvidia.com/cuda/cuda-programming-guide/01-introduction/programming-model.html</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>NVIDIA Technical Blog, NVIDIA Hopper Architecture In-Depth (2022) <a href="https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/" rel="noopener">https://developer.nvidia.com/blog/nvidia-hopper-architecture-in-depth/</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>NVIDIA Technical Blog, Inside NVIDIA Blackwell Ultra (22 August 2025) <a href="https://developer.nvidia.com/blog/?p=104887" rel="noopener">https://developer.nvidia.com/blog/?p=104887</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>NVIDIA Technical Blog, Inside the NVIDIA Rubin Platform: Six New Chips, One AI Supercomputer (5 January 2026, updated) <a href="https://developer.nvidia.com/blog/inside-the-NVIDIA-rubin-platform-six-new-chips-one-ai-supercomputer" rel="noopener">https://developer.nvidia.com/blog/inside-the-NVIDIA-rubin-platform-six-new-chips-one-ai-supercomputer</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>NVIDIA Developer, cuBLAS (accessed December 2026) <a href="https://developer.nvidia.com/cublas" rel="noopener">https://developer.nvidia.com/cublas</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>NVIDIA, CUTLASS documentation: Efficient GEMM in CUDA (accessed December 2026). <a href="https://docs.nvidia.com/cutlass/latest/media/docs/cpp/efficient%5Fgemm.html" rel="noopener">https://docs.nvidia.com/cutlass/latest/media/docs/cpp/efficient%5Fgemm.html</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>NVIDIA Technical Blog, Introducing NVFP4 for Efficient and Accurate Low-Precision Inference (2025) <a href="https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference" rel="noopener">https://developer.nvidia.com/blog/introducing-nvfp4-for-efficient-and-accurate-low-precision-inference</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>NVIDIA, Vera Rubin NVL72 product page (accessed 29 December 2026) <a href="https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/" rel="noopener">https://www.nvidia.com/en-us/data-center/vera-rubin-nvl72/</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>UC Berkeley, Williams, Waterman and Patterson, Roofline, EECS-2008-134 (October 2008) <a href="https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.pdf" rel="noopener">https://www2.eecs.berkeley.edu/Pubs/TechRpts/2008/EECS-2008-134.pdf</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>arXiv, Gholami et al., AI and Memory Wall (21 March 2024) <a href="https://arxiv.org/pdf/2403.14123" rel="noopener">https://arxiv.org/pdf/2403.14123</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>arXiv, Dao et al., FlashAttention (2022) <a href="https://arxiv.org/abs/2205.14135" rel="noopener">https://arxiv.org/abs/2205.14135</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>NVIDIA, NCCL documentation (version 2.32.3) <a href="https://docs.nvidia.com/deeplearning/nccl/user-guide/docs" rel="noopener">https://docs.nvidia.com/deeplearning/nccl/user-guide/docs</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>NVIDIA, TensorRT LLM documentation: Overview (accessed 2026) <a href="https://nvidia.github.io/TensorRT-LLM/overview.html" rel="noopener">https://nvidia.github.io/TensorRT-LLM/overview.html</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>arXiv, Rajbhandari et al., ZeRO (2019, v3 2020) <a href="https://arxiv.org/abs/1910.02054" rel="noopener">https://arxiv.org/abs/1910.02054</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>arXiv, Shoeybi et al., Megatron-LM (2019, v4 2020) <a href="https://arxiv.org/abs/1909.08053" rel="noopener">https://arxiv.org/abs/1909.08053</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>arXiv, Huang et al., GPipe (2018) <a href="https://arxiv.org/abs/1811.06965" rel="noopener">https://arxiv.org/abs/1811.06965</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>arXiv, Jiang et al., Mixtral of Experts (2024) <a href="https://arxiv.org/abs/2401.04088" rel="noopener">https://arxiv.org/abs/2401.04088</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>NVIDIA, Spectrum Ethernet Platform (accessed December 2026) <a href="https://www.nvidia.com/en-us//networking/products/ethernet/" rel="noopener">https://www.nvidia.com/en-us//networking/products/ethernet/</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>arXiv, Leviathan et al., Fast Inference from Transformers via Speculative Decoding (2022, v2 2023) <a href="https://arxiv.org/abs/2211.17192" rel="noopener">https://arxiv.org/abs/2211.17192</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>MLCommons, MLPerf Inference v6.1 results (16 September 2026) <a href="https://mlcommons.org/2026/09/mlperf-inference-v6-1-results/" rel="noopener">https://mlcommons.org/2026/09/mlperf-inference-v6-1-results/</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>MLCommons, MLPerf Training v6.1 results (16 November 2026) <a href="https://mlcommons.org/2026/11/mlperf-training-v6-1-results/" rel="noopener">https://mlcommons.org/2026/11/mlperf-training-v6-1-results/</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>NVIDIA, Vera Rubin NVL72 AI Factory reference architecture: system hardware (accessed December 2026). <a href="https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/system-hardware" rel="noopener">https://docs.nvidia.com/reference-architectures/vera-rubin-nvl72-ai-factory/system-hardware</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>IEA, Key Questions on Energy and AI (2026) <a href="https://iea.blob.core.windows.net/assets/3179f7f8-01f6-4dd6-bffa-c9f7b73f1dc9/KeyQuestionsonEnergyandAI.pdf" rel="noopener">https://iea.blob.core.windows.net/assets/3179f7f8-01f6-4dd6-bffa-c9f7b73f1dc9/KeyQuestionsonEnergyandAI.pdf</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>NVIDIA Technical Blog, NVIDIA Blackwell Sets STAC-AI Record for LLM Inference in Finance (27 May 2026) <a href="https://developer.nvidia.com/blog/nvidia-blackwell-sets-stac-ai-record-for-llm-inference-in-finance/" rel="noopener">https://developer.nvidia.com/blog/nvidia-blackwell-sets-stac-ai-record-for-llm-inference-in-finance/</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>NVIDIA Technical Blog, Achieving Single-Digit Microsecond Latency Inference for Capital Markets (2 April 2026) <a href="https://developer.nvidia.com/blog/achieving-single-digit-microsecond-latency-inference-for-capital-markets/" rel="noopener">https://developer.nvidia.com/blog/achieving-single-digit-microsecond-latency-inference-for-capital-markets/</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>STAC, New STAC-T0 results with an Exegy/AMD FPGA solution (25 June 2024). <a href="https://stacresearch.com/node/48577" rel="noopener">https://stacresearch.com/node/48577</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Bank of England and FCA, Artificial intelligence in UK financial services 2026 (26 October 2026) <a href="https://www.bankofengland.co.uk/report/2026/artificial-intelligence-in-uk-financial-services-2026" rel="noopener">https://www.bankofengland.co.uk/report/2026/artificial-intelligence-in-uk-financial-services-2026</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>European Central Bank, Financial stability implications of AI adoption (18 November 2026) <a href="https://www.ecb.europa.eu/press/financial-stability-publications/fsr/special/html/ecb.fsrart202611_01~dd6e15a84a.en.html" rel="noopener">https://www.ecb.europa.eu/press/financial-stability-publications/fsr/special/html/ecb.fsrart202611_01~dd6e15a84a.en.html</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Official Journal of the European Union, Regulation (EU) 2026/1744, Digital Omnibus on AI (24 July 2026). <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng/xhtml" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng/xhtml</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Board of Governors of the Federal Reserve System, SR 26-2, Revised Guidance on Model Risk Management (17 April 2026). <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.pdf" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.pdf</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Monetary Authority of Singapore, Guidelines on AI Risk Management (7 October 2026) <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Finsiders Brasil, BC survey on AI in the financial sector (8 December 2026) <a href="https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/" rel="noopener">https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Startups.com.br, CVM plans AI for real-time market surveillance (17 September 2026) <a href="https://startups.com.br/negocios/cvm-quer-usar-ia-para-fiscalizar-mercado-em-tempo-real/" rel="noopener">https://startups.com.br/negocios/cvm-quer-usar-ia-para-fiscalizar-mercado-em-tempo-real/</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Mobile Time, Brazil AI framework vote moved to February 2027 (21 December 2026). <a href="https://www.mobiletime.com.br/noticias/21/12/2026/marco-legal-da-ia-fevereiro-de-2027/" rel="noopener">https://www.mobiletime.com.br/noticias/21/12/2026/marco-legal-da-ia-fevereiro-de-2027/</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Agencia Gov, Brazilian Artificial Intelligence Plan (22 December 2026) <a href="https://agenciagov.ebc.com.br/noticias/202612/pbia-inteligencia-artificial-verde-amarela-para-um-brasil-soberano" rel="noopener">https://agenciagov.ebc.com.br/noticias/202612/pbia-inteligencia-artificial-verde-amarela-para-um-brasil-soberano</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Google Cloud, TPU 8t and TPU 8i technical deep dive (22 April 2026) <a href="https://cloud.google.com/blog/products/compute/tpu-8t-and-tpu-8i-technical-deep-dive" rel="noopener">https://cloud.google.com/blog/products/compute/tpu-8t-and-tpu-8i-technical-deep-dive</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>AWS, Announcing Amazon EC2 Trn3 UltraServers (2 December 2025) <a href="https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-ec2-trn3-ultraservers/" rel="noopener">https://aws.amazon.com/about-aws/whats-new/2025/12/amazon-ec2-trn3-ultraservers/</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>AMD, AMD launches Helios rack-scale AI infrastructure (23 July 2026). <a href="https://www.amd.com/en/blogs/2026/amd-launches-helios-the-highest-performing-rackscale-ai-infrastructure-solution.html" rel="noopener">https://www.amd.com/en/blogs/2026/amd-launches-helios-the-highest-performing-rackscale-ai-infrastructure-solution.html</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>NVIDIA, Groq 3 LPX product page (accessed December 2026). <a href="https://www.nvidia.com/en-gb/data-center/lpx.md" rel="noopener">https://www.nvidia.com/en-gb/data-center/lpx.md</a></span></li></ol></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Inside the AI GPU · figures by xCoreng Technologies. Educational material.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
