@@ -22,6 +22,7 @@ You run after the three content reviewers (Editorial, Technology Architect, Fina
 
 **B. Images (open and look at every PNG and JPG, do not trust scripts)**
 - Cover: shows the wordmark, the kicker, the article TITLE and subtitle in the left title block, the author name and role, 3 to 4 HUD stats that appear in the article text; 3D isometric look; title block and stats survive the 1.91:1 center crop (check `og-cover.jpg` and `linkedin-cover-1200x627@2x.jpg` too).
+- Cover score: `reviews/` records a Cover Reviewer score of 9 or higher (out of 10) for the final cover image, compared side by side with published covers (skill, "Cover review"). Missing or below 9 is a REDO.
 - Every figure: kicker "FIGURE N" matching its caption number, title, footer and source line, no overlapping, clipped or overflowing labels, no empty boxes, legible text, numbers and names identical to the text and `figure-facts.md`, house palette and 3D style, footer title of THIS article (not a previous one).
 - No em dash (U+2014) or en dash (U+2013) in any visible text.
 

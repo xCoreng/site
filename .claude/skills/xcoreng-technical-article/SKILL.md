@@ -37,6 +37,13 @@ Loop: Writer drafts, each reviewer returns APPROVED or a numbered list of requir
 
 **Research standard.** Prefer primary and authoritative sources: regulators, exchanges, vendors, peer-reviewed papers, central banks and BIS, plus classic authors and books of financial markets and microstructure (for example Harris, O'Hara, Hasbrouck, Lehalle and Laruelle, Aldridge, Narang, Budish) and current market papers. Always take a global view: United States, Europe, United Kingdom, Asia, Oceania and the Americas including Brazil. Check dates and cite every claim.
 
+## 0.2 Scheduled articles need write access to the site repository (mandatory, Alexandre 29 Dec 2026)
+Every scheduled article task must have write access to `xCoreng/site`, the repository that publishes the site. Check it twice.
+
+- **When scheduling.** Give the task the access: save `xCoreng/site` to the project, or attach it with push access to the session the task fires into. Confirm it is real (`gh api repos/xCoreng/site --jq .permissions.push` returns `true`). Write the next rule into the task prompt, or into the brief the prompt reads. Do not report the article as scheduled until both are done. A task that would start a session without the repository is not acceptable: recreate it inside the project.
+- **When it fires, before anything else.** In the session or thread that writes the article, call `add_repo` for `xCoreng/site` with access `push`, even if a repository seems attached, and confirm push permission. A project setting reaches only sessions started after it was saved. If the article is handed to another thread, put this instruction in its task.
+- **If access fails**, tell Alexandre at once with the error, not at publishing time, and keep preparing the article meanwhile.
+
 ## 1. Plan first
 Write a deep plan as a Claude Doc (objective, audience layers, outline, figure list, sources to check, corrections to the source material, deliverables, agent review rounds). Share the link, then proceed.
 
@@ -106,6 +113,13 @@ Figures (infographics):
 - QA every figure by viewing the PNG: no overlapping labels, zone labels sized to text (label.length*9.6+30), no empty text nodes, numbers consistent with the article. Run `node --check` on each script after edits.
 
 Cover (`img/cover.jpg`, 3200x1800): 3D isometric scene (glossy tiled prisms with top gloss, glowing core, cyan data beams), left vignette for the title block (kicker, title, subtitle, one-line summary), HUD chips with 3 to 4 key stats from the article, wordmark top left, author name and role at the bottom left. Keep the title block and stats inside the central 1.91:1 band so the 1200x627 crop for LinkedIn loses nothing. Must look technical and impressive.
+
+**Cover review (mandatory, Alexandre 30 Dec 2026).** Alexandre's words: "a capa tem que seguir o padrão dos outros artigos, essa não ficou legal não" (the cover must follow the standard of the other articles).
+
+- A Cover Reviewer agent, separate from whoever drew the cover, opens the new cover next to at least four recently published xcoreng.com covers, side by side, and gives a score from 0 to 10 with reasons.
+- It checks: the same house standard (3D isometric scene, navy and cyan palette, typography, wordmark top left, title block on the left drawn on the image, author bottom left, HUD stats), finish and depth at the level of the published covers, legibility at thumbnail size, the 1.91:1 crop, and a motif of its own.
+- **A score below 9 means redo.** The designer fixes the findings and the reviewer scores the new image, until 9 or higher. A cover that departs from the house standard never scores 9.
+- Record every round and score in the article's `reviews/` folder. No PR, publication or social post before a score of 9 or higher.
 
 Share image (`img/og-cover.jpg`): the cover center-cropped to 1.91:1 at exactly 1200x627 (under 5 MB), plus a 2400x1254 copy for the LinkedIn post.
 
