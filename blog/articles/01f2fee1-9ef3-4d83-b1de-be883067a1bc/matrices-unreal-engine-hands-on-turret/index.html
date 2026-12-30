@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Matrices at Work in Unreal Engine: Building and Aiming a Turret, Step by Step</title>
+<meta name="description" content="A hands-on example in Unreal Engine 5.9: a turret on a moving vehicle, built and aimed with matrices, checked against the engine, with engine screenshots.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="A hands-on example in Unreal Engine 5.9: a turret on a moving vehicle, built and aimed with matrices, checked against the engine, with engine screenshots. Includes 8 figures and 15 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/01f2fee1-9ef3-4d83-b1de-be883067a1bc/matrices-unreal-engine-hands-on-turret/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Matrices at Work in Unreal Engine: Building and Aiming a Turret, Step by Step">
+<meta property="og:description" content="A hands-on example in Unreal Engine 5.9: a turret on a moving vehicle, built and aimed with matrices, checked against the engine, with engine screenshots.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/01f2fee1-9ef3-4d83-b1de-be883067a1bc/matrices-unreal-engine-hands-on-turret/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/01f2fee1-9ef3-4d83-b1de-be883067a1bc/matrices-unreal-engine-hands-on-turret/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/01f2fee1-9ef3-4d83-b1de-be883067a1bc/matrices-unreal-engine-hands-on-turret/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Matrices at Work in Unreal Engine: Building and Aiming a Turret, Step by Step">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Matrices at Work in Unreal Engine: Building and Aiming a Turret, Step by Step">
+<meta name="twitter:description" content="A hands-on example in Unreal Engine 5.9: a turret on a moving vehicle, built and aimed with matrices, checked against the engine, with engine screenshots.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/01f2fee1-9ef3-4d83-b1de-be883067a1bc/matrices-unreal-engine-hands-on-turret/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric vehicle whose turret aims a barrel at a target over a tiled floor, with the title Matrices at Work in Unreal Engine" width="3200" height="1800">
+    <p class="herocap"><b>Figure 1.</b> A turret on a vehicle, aimed with matrices. Illustration; the engine captures follow below.</p>
+  </div>
+  <div class="head">
+    <div>
+      <h1>Matrices at Work in Unreal Engine<span class="sub">Building and Aiming a Turret, Step by Step</span></h1>
+      <p>One turret, four frames and two arctangents, with every number checked against the engine.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 15 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#what-you-will-build">Goal</a><a href="#set-up-the-project">Set up</a><a href="#the-rig-four-frames">Rig</a><a href="#the-matrix-chain">Chain</a><a href="#aim-with-the-inverse">Aim</a><a href="#the-same-turret-in-c">C++</a><a href="#two-traps-measured">Traps</a><a href="#from-lab-to-game">Next steps</a><a href="#known-limits">Limits</a></div></nav>
+<main>
+<article>
+<p class="lead">A matrix is easy to write on paper and easy to misuse inside an engine. This paper builds one small thing in Unreal Engine 5.9, a turret on a moving vehicle that keeps its barrel on a target, and does every step with matrices. The measurements come from the engine itself. Apart from the cover illustration and two diagrams, the pictures are engine captures, and the hand calculation is checked against what the engine reports.</p>
+
+<h2 id="what-you-will-build">What you will build</h2>
+<p>The rig has four frames, each a child of the previous one: the hull, the turret that turns on top of it, the barrel that tilts, and the muzzle at the end of the barrel. A game needs two answers from it on every frame: where the muzzle is, and which way the turret and the barrel must turn to face a target. Both must stay correct while the vehicle drives.</p>
+<p>The theory (what a matrix is, how the product works and why the order matters) is covered in our earlier paper, <a href="/blog/articles/167d5cdc-232c-43dc-856d-d68622c49aec/matrices-2d-3d-games-unreal-engine/">The Matrix Behind the Frame</a>. That paper closed by stating that its C++ listings had not been compiled and that the signs of pitch and yaw had not been verified in the editor. Here the work moves into the editor, first with Python and then with compiled C++.</p>
+<figure id="fig-chain"><img src="img/chain.jpg" alt="Diagram of the four frames: hull, turret, barrel and muzzle, with their local transforms." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The chain of frames and the two directions in which it is used.</figcaption></figure>
+
+<h2 id="set-up-the-project">Set up the project</h2>
+<h3 id="what-you-need">What you need</h3>
+<p>Unreal Engine 5.9 <a class="cite" href="#ref-1">[1]</a> and a blank project with two plugins enabled: Python Editor Script Plugin and Editor Scripting Utilities <a class="cite" href="#ref-2">[2]</a>. The Python route needs no C++ compiler, so it is the shortest way to try an idea. The C++ version comes <a href="#the-same-turret-in-c">later</a>.</p>
+<div class="code" role="group" aria-label="MatrixLab.uproject listing"><div class="codebar"><span class="cl"><b>JSON</b><span class="cf"> · 14 lines</span></span><span class="cr"><i>MatrixLab.uproject</i><button type="button" class="copy" aria-label="Copy JSON code">Copy</button></span></div><pre tabindex="0"><code>{
+  &quot;FileVersion&quot;: 3,
+  &quot;EngineAssociation&quot;: &quot;5.9&quot;,
+  &quot;Plugins&quot;: [
+    {
+      &quot;Name&quot;: &quot;PythonScriptPlugin&quot;,
+      &quot;Enabled&quot;: true
+    },
+    {
+      &quot;Name&quot;: &quot;EditorScriptingUtilities&quot;,
+      &quot;Enabled&quot;: true
+    }
+  ]
+}</code></pre></div>
+<p>A script can run without opening the editor window, which is convenient for calculations. Screenshots need the full editor.</p>
+<div class="code" role="group" aria-label="terminal listing"><div class="codebar"><span class="cl"><b>PowerShell</b><span class="cf"> · 6 lines</span></span><span class="cr"><i>terminal</i><button type="button" class="copy" aria-label="Copy PowerShell code">Copy</button></span></div><pre tabindex="0"><code>$ue = &quot;$HOME\Epic Games\UE_5.9\Engine\Binaries\Win64&quot;
+# Calculations only, no window
+&amp; &quot;$ue\UnrealEditor-Cmd.exe&quot; &quot;$PWD\MatrixLab\MatrixLab.uproject&quot; -run=pythonscript `
+    -script=&quot;$PWD\scripts\lab.py&quot; -unattended -nullrhi
+# Full editor, needed for screenshots
+&amp; &quot;$ue\UnrealEditor.exe&quot; &quot;$PWD\MatrixLab\MatrixLab.uproject&quot; -ExecCmds=&quot;py $PWD/scripts/render.py&quot;</code></pre></div>
+
+<h2 id="the-rig-four-frames">The rig: four frames</h2>
+<p>Each pivot is an actor with no mesh of its own. The visible boxes and the cylinder are separate children, and only they are scaled. This keeps every pivot at a scale of one, for a reason measured in <a href="#two-traps-measured">Two traps, measured</a>.</p>
+<p>The listings are cut from the scripts that ran. The complete files are <a href="code/mlib.py">mlib.py</a>, <a href="code/lab.py">lab.py</a> (calculations) and <a href="code/render.py">render.py</a> (screenshots). Place the three files in a folder named <code>scripts</code> next to the <code>MatrixLab</code> project folder.</p>
+<p>First the helpers, which every later listing uses:</p>
+<div class="code" role="group" aria-label="scripts/mlib.py listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 29 lines</span></span><span class="cr"><i>scripts/mlib.py</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code>&quot;&quot;&quot;Shared helpers: the turret rig built from Unreal FTransform and FMatrix (row vectors).&quot;&quot;&quot;
+import unreal
+
+V = unreal.Vector
+M = unreal.MathLibrary
+
+def rot(pitch=0.0, yaw=0.0, roll=0.0):
+    # Python constructor order is (roll, pitch, yaw), so always pass keywords.
+    return unreal.Rotator(pitch=pitch, yaw=yaw, roll=roll)
+
+def xf(loc=(0, 0, 0), pitch=0.0, yaw=0.0, scale=(1, 1, 1), roll=0.0):
+    return unreal.Transform(location=V(*loc), rotation=rot(pitch, yaw, roll), scale=V(*scale))
+
+def mat(t):
+    return M.conv_transform_to_matrix(t)
+
+def mul(a, b):
+    return M.multiply_matrix_matrix(a, b)
+
+def point(m, p):
+    r = M.matrix_transform_position(m, V(*p))
+    return (r.x, r.y, r.z)
+
+def inv_point(m, p):
+    r = M.matrix_inverse_transform_position(m, V(*p))
+    return (r.x, r.y, r.z)
+
+def rows(m):
+    return [[p.x, p.y, p.z, p.w] for p in (m.x_plane, m.y_plane, m.z_plane, m.w_plane)]</code></pre></div>
+<p>Then the four frames. This script creates the pivots only, which is all the calculations need.</p>
+<div class="code" role="group" aria-label="scripts/lab.py listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 30 lines</span></span><span class="cr"><i>scripts/lab.py</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code>import math, unreal
+from mlib import *
+
+actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+
+
+def spawn(label, parent=None, t=None):
+    a = actors.spawn_actor_from_class(unreal.StaticMeshActor, V(0, 0, 0))
+    a.set_actor_label(label)
+    a.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    if parent:
+        r = unreal.AttachmentRule.KEEP_RELATIVE
+        a.attach_to_actor(parent, &quot;&quot;, r, r, r, False)
+    if t is not None:
+        a.set_actor_relative_transform(t, False, False)
+    return a
+
+def loc(a):
+    p = a.get_actor_location()
+    return (p.x, p.y, p.z)
+
+
+hull_t = xf((1000, 500, 0), yaw=90)
+turret_t = xf((0, 0, 120), yaw=-30)
+barrel_t = xf((80, 0, 20), pitch=10)
+MUZZLE = (200, 0, 0)
+hull = spawn(&quot;Hull&quot;, t=hull_t)
+turret = spawn(&quot;Turret&quot;, hull, turret_t)
+barrel = spawn(&quot;Barrel&quot;, turret, barrel_t)
+muzzle = spawn(&quot;Muzzle&quot;, barrel, xf(MUZZLE))</code></pre></div>
+<p>Two details prevent silent errors. The Python constructor of <code>Rotator</code> takes its arguments in the order roll, pitch, yaw, so the helper always passes keywords <a class="cite" href="#ref-3">[3]</a>. And the attachment rule <code>KEEP_RELATIVE</code> makes the transform that follows a local one, measured from the parent <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>For the screenshots, <code>render.py</code> builds the same chain with the names <code>Hull_Pivot</code>, <code>Turret_Pivot</code>, <code>Barrel_Pivot</code> and <code>Muzzle</code>, and adds the visible meshes (names beginning with <code>SM_</code>) as children.</p>
+<figure id="fig-editor"><img src="img/editor.jpg" alt="Unreal Editor with the vehicle in the viewport, the hierarchy in the Outliner and the relative transform of Turret_Pivot in the Details panel." loading="lazy" width="2560" height="1413"><figcaption><b>Figure 3.</b> The rig in Unreal Editor 5.9. The Outliner shows the hierarchy; Details shows the turret at (0, 0, 120) with a yaw of −30 degrees.</figcaption></figure>
+
+<h3 id="the-frames-drawn">The frames, drawn</h3>
+<p>Hiding the meshes and drawing three short rods at each pivot shows what each frame means: an origin and three axes. Red is X (forward), green is Y (right) and blue is Z (up), in centimetres <a class="cite" href="#ref-5">[5]</a><a class="cite" href="#ref-6">[6]</a>.</p>
+<figure id="fig-axes"><img src="img/axes.jpg" alt="The four pivots drawn as red, green and blue axes linked from hull to muzzle." loading="lazy" width="1920" height="1080"><figcaption><b>Figure 4.</b> Engine screenshot of the four frames: hull (bottom right, on the floor), turret (above it), barrel pivot (middle) and muzzle (left). X is red, Y green and Z blue; the yellow rods link each frame to its parent.</figcaption></figure>
+
+<h2 id="the-matrix-chain">The matrix chain</h2>
+<h3 id="ask-the-engine-about-its-signs-first">Ask the engine about its signs first</h3>
+<p>Before trusting any formula, rotate the X axis by 90 degrees and read the result. In the editor, a yaw of +90 sends (1, 0, 0) to (0, 1, 0), and a pitch of +90 sends it to (0, 0, 1). Positive pitch raises the nose. The values come back with rounding noise of about 2 × 10⁻¹⁶.</p>
+<p>Unreal writes a point as a row on the left of the matrix, so the translation sits in the fourth row and a product reads from left to right: first the child, then the parent <a class="cite" href="#ref-7">[7]</a>. Dunn and Parberry use the same row convention <a class="cite" href="#ref-8">[8]</a>, while Lengyel writes points as columns, which reverses the written order of the product <a class="cite" href="#ref-9">[9]</a>. Check which convention a source uses before copying a formula from it.</p>
+<div class="code" role="group" aria-label="scripts/lab.py listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>scripts/lab.py</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code>H, T, B = mat(hull_t), mat(turret_t), mat(barrel_t)
+world = mul(mul(B, T), H)
+p_matrix = point(world, MUZZLE)              # child * parent * grandparent
+p_wrong = point(mul(mul(H, T), B), MUZZLE)   # reversed: runs without error, is wrong</code></pre></div>
+<p>Each part has a local matrix, measured from its parent, and a world matrix, obtained by multiplying up the chain. These are the matrices of the hull, the turret and the barrel; the muzzle only adds the translation (200, 0, 0) to the barrel.</p>
+<div class="code" role="group" aria-label="matrices of each part listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 23 lines</span></span><span class="cr"><i>matrices of each part</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code>hull, local and world (it has no parent)
+    0.000000      1.000000      0.000000      0.000000
+   -1.000000      0.000000      0.000000      0.000000
+    0.000000      0.000000      1.000000      0.000000
+ 1000.000000    500.000000      0.000000      1.000000
+
+turret, local
+    0.866025     -0.500000      0.000000      0.000000
+    0.500000      0.866025      0.000000      0.000000
+    0.000000      0.000000      1.000000      0.000000
+    0.000000      0.000000    120.000000      1.000000
+
+turret, world = turret x hull
+    0.500000      0.866025      0.000000      0.000000
+   -0.866025      0.500000      0.000000      0.000000
+    0.000000      0.000000      1.000000      0.000000
+ 1000.000000    500.000000    120.000000      1.000000
+
+barrel, local
+    0.984808      0.000000      0.173648      0.000000
+    0.000000      1.000000      0.000000      0.000000
+   -0.173648      0.000000      0.984808      0.000000
+   80.000000      0.000000     20.000000      1.000000</code></pre></div>
+<p>With the hull at (1000, 500, 0) turned 90 degrees, the turret 120 cm above it turned by −30 degrees, and the barrel pivot at (80, 0, 20) pitched up 10 degrees, the engine returns this world matrix for the barrel:</p>
+<div class="code" role="group" aria-label="barrel to world listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>barrel to world</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code>    0.492404      0.852869      0.173648      0.000000
+   -0.866025      0.500000      0.000000      0.000000
+   -0.086824     -0.150384      0.984808      0.000000
+ 1040.000000    569.282032    140.000000      1.000000</code></pre></div>
+<p>The first three rows are the barrel's X, Y and Z axes expressed in the world, and the fourth is its position. These are the rods drawn at the barrel pivot in Figure 4.</p>
+<p>The muzzle is 200 cm along the barrel, so its row is (200, 0, 0, 1). Only the first and fourth rows take part: 200 × 0.492404 + 1040 = 1138.48, 200 × 0.852869 + 569.282 = 739.86 and 200 × 0.173648 + 140 = 174.73. That is the answer of the whole chain, obtained with three multiplications and three additions.</p>
+
+<h3 id="check-the-hand-calculation-against-the-engine">Check the hand calculation against the engine</h3>
+<p>The engine offers two other routes to the same point: the location of the attached muzzle actor, and the composition of the <code>FTransform</code> objects <a class="cite" href="#ref-10">[10]</a>. All three agree.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Muzzle position by three routes"><table>
+<thead><tr><th>Route</th><th>X (cm)</th><th>Y (cm)</th><th>Z (cm)</th></tr></thead>
+<tbody>
+<tr><td>Product of FMatrix, barrel × turret × hull</td><td>1138.481</td><td>739.856</td><td>174.730</td></tr>
+<tr><td>Attached actor, as the engine reports it</td><td>1138.481</td><td>739.856</td><td>174.730</td></tr>
+<tr><td>FTransform composition</td><td>1138.481</td><td>739.856</td><td>174.730</td></tr>
+<tr><td>Product in reverse order, hull × turret × barrel</td><td>1256.713</td><td>106.218</td><td>349.338</td></tr>
+</tbody></table></div>
+<p>The difference between the first two rows is 1.2 × 10⁻¹³ cm, which is the rounding of double precision <a class="cite" href="#ref-11">[11]</a>. The last row is the classic mistake: it runs without any warning and places the muzzle 668 cm away.</p>
+<figure id="fig-order"><img src="img/order.jpg" alt="Cyan sphere at the muzzle and a large magenta sphere far behind the vehicle." loading="lazy" width="1920" height="1080"><figcaption><b>Figure 5.</b> Engine screenshot: the muzzle by the correct order (cyan) and by the reverse order (magenta), 668 cm apart.</figcaption></figure>
+
+<h2 id="aim-with-the-inverse">Aim with the inverse</h2>
+<p>The chain goes from local to world. Aiming needs the opposite direction: the target is known in the world, and the turret needs to know where it is from its own point of view. That is the job of the inverse matrix.</p>
+<p>Take the frame of the turret pivot before its own yaw (its translation, written T₀ in Figure 2, followed by the hull), invert it and apply it to the target. For the target at (400, 1800, 450) the result is (1300, 600, 330): measured from the turret pivot along the axes of the vehicle, 13 metres ahead, 6 metres to the right and 3.3 metres up.</p>
+<figure id="fig-aimgeo"><img src="img/aimgeo.jpg" alt="Top view giving the yaw angle and side view giving the pitch angle." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> The two angles, obtained from the target expressed in turret space.</figcaption></figure>
+<p>Two arctangents finish the job (Figure 6). The yaw is the angle of (x, y) in the plane. For the pitch, the barrel pivot sits 80 cm ahead of and 20 cm above the turret pivot, so these offsets are subtracted first. This closed form is exact for this rig because the muzzle lies on the barrel axis and the pivot has no sideways offset.</p>
+<div class="code" role="group" aria-label="scripts/lab.py listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 22 lines</span></span><span class="cr"><i>scripts/lab.py</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code>def aim(hull_t, target):
+    base = mul(mat(xf((0, 0, 120))), mat(hull_t))      # turret pivot, before its own yaw
+    x, y, z = inv_point(base, target)                  # target in turret space
+    yaw = math.degrees(math.atan2(y, x))
+    horizontal = math.hypot(x, y)
+    pitch = math.degrees(math.atan2(z - 20.0, horizontal - 80.0))
+    return yaw, pitch, (x, y, z)
+
+def miss_distance(target):
+    a = loc(barrel); b = loc(muzzle)
+    d = [b[i] - a[i] for i in range(3)]
+    n = math.sqrt(sum(c * c for c in d)); d = [c / n for c in d]
+    w = [target[i] - a[i] for i in range(3)]
+    s = sum(w[i] * d[i] for i in range(3))
+    if s &lt; math.dist(a, b):        # behind the barrel, or short of the muzzle: not a hit
+        return float(&quot;inf&quot;)
+    return math.dist(target, [a[i] + s * d[i] for i in range(3)])
+
+TARGET = (400.0, 1800.0, 450.0)
+yaw, pitch, local = aim(hull_t, TARGET)
+turret.set_actor_relative_rotation(rot(yaw=yaw), False, False)
+barrel.set_actor_relative_rotation(rot(pitch=pitch), False, False)</code></pre></div>
+<p>The engine returns a yaw of 24.775 degrees and a pitch of 12.916 degrees. To check them, measure the distance from the target to the line that leaves the barrel pivot through the muzzle, using the positions the engine reports after the rotation: 0.000005 cm. The check also requires the target to lie beyond the muzzle, because a barrel pointing the opposite way sits on the same infinite line.</p>
+<figure id="fig-aim"><img src="img/aim.jpg" alt="The turret turned and the barrel raised, with a line from the muzzle to a red sphere." loading="lazy" width="1920" height="1080"><figcaption><b>Figure 7.</b> Engine screenshot after aiming. The yellow line starts at the muzzle and ends at the target.</figcaption></figure>
+
+<h3 id="now-drive">Now drive</h3>
+<p>A turret that aims once proves little. The script moves the hull around a circle of 6 metres radius in 361 poses, one per degree, and solves the aim again at each one. The yaw sweeps the full circle and the pitch varies with the distance. The listing keeps one sample every 45 degrees; the table shows every 90.</p>
+<div class="code" role="group" aria-label="lab.py listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 11 lines</span></span><span class="cr"><i>lab.py</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code>worst = 0.0; samples = []
+for i in range(361):
+    a = math.radians(i)
+    ht = xf((1000 + 600 * math.cos(a), 500 + 600 * math.sin(a), 0), yaw=i + 90)
+    hull.set_actor_transform(ht, False, False)
+    y_, p_, _ = aim(ht, TARGET)
+    turret.set_actor_relative_rotation(rot(yaw=y_), False, False)
+    barrel.set_actor_relative_rotation(rot(pitch=p_), False, False)
+    e = miss_distance(TARGET); worst = max(worst, e)
+    if i % 45 == 0:
+        samples.append({&quot;step_deg&quot;: i, &quot;yaw&quot;: y_, &quot;pitch&quot;: p_, &quot;miss_cm&quot;: e})</code></pre></div>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Aim while driving"><table>
+<thead><tr><th>Step (degrees of the circle)</th><th>Yaw (degrees)</th><th>Pitch (degrees)</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>42.71</td><td>10.40</td></tr>
+<tr><td>90</td><td>−49.40</td><td>20.21</td></tr>
+<tr><td>180</td><td>−180.00</td><td>14.26</td></tr>
+<tr><td>270</td><td>107.53</td><td>9.21</td></tr>
+</tbody></table></div>
+<p>The largest miss over the 361 poses was 0.00023 cm, a few micrometres. We did not isolate the source of this residue, which is far below anything a player could see.</p>
+
+<h2 id="the-same-turret-in-c">The same turret in C++</h2>
+<p>Python is convenient for a lab, but it runs only inside the editor. A game needs the turret as a C++ class. This section ports the same four frames and the same aim, compiles them, and repeats the muzzle, aim and driving measurements with an automation test.</p>
+<h3 id="add-a-module-to-the-project">Add a module to the project</h3>
+<p>You need Visual Studio with the C++ toolchain. We used Visual Studio Community 2026. The project file gains a module entry:</p>
+<div class="code" role="group" aria-label="MatrixLab.uproject listing"><div class="codebar"><span class="cl"><b>JSON</b><span class="cf"> · 21 lines</span></span><span class="cr"><i>MatrixLab.uproject</i><button type="button" class="copy" aria-label="Copy JSON code">Copy</button></span></div><pre tabindex="0"><code>{
+  &quot;FileVersion&quot;: 3,
+  &quot;EngineAssociation&quot;: &quot;5.9&quot;,
+  &quot;Modules&quot;: [
+    {
+      &quot;Name&quot;: &quot;MatrixLab&quot;,
+      &quot;Type&quot;: &quot;Runtime&quot;,
+      &quot;LoadingPhase&quot;: &quot;Default&quot;
+    }
+  ],
+  &quot;Plugins&quot;: [
+    {
+      &quot;Name&quot;: &quot;PythonScriptPlugin&quot;,
+      &quot;Enabled&quot;: true
+    },
+    {
+      &quot;Name&quot;: &quot;EditorScriptingUtilities&quot;,
+      &quot;Enabled&quot;: true
+    }
+  ]
+}</code></pre></div>
+<p>Create the folder <code>MatrixLab/Source</code> with the two target files, <a href="code/cpp/MatrixLab.Target.cs">MatrixLab.Target.cs</a> and <a href="code/cpp/MatrixLabEditor.Target.cs">MatrixLabEditor.Target.cs</a>. Inside it, create a folder <code>MatrixLab</code> with the build rules, the module file <a href="code/cpp/MatrixLab/MatrixLab.cpp">MatrixLab.cpp</a>, the class (<a href="code/cpp/MatrixLab/TurretRig.h">TurretRig.h</a> and <a href="code/cpp/MatrixLab/TurretRig.cpp">TurretRig.cpp</a>) and the test, <a href="code/cpp/MatrixLab/TurretRigTest.cpp">TurretRigTest.cpp</a>.</p>
+<div class="code" role="group" aria-label="MatrixLab.Build.cs listing"><div class="codebar"><span class="cl"><b>C#</b><span class="cf"> · 10 lines</span></span><span class="cr"><i>MatrixLab.Build.cs</i><button type="button" class="copy" aria-label="Copy C# code">Copy</button></span></div><pre tabindex="0"><code>using UnrealBuildTool;
+
+public class MatrixLab : ModuleRules
+{
+	public MatrixLab(ReadOnlyTargetRules Target) : base(Target)
+	{
+		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
+		PublicDependencyModuleNames.AddRange(new string[] { &quot;Core&quot;, &quot;CoreUObject&quot;, &quot;Engine&quot; });
+	}
+}</code></pre></div>
+<h3 id="the-class">The class</h3>
+<p>The hierarchy that the Python script assembled actor by actor becomes four scene components of one actor, created in the constructor.</p>
+<div class="code" role="group" aria-label="TurretRig.cpp listing"><div class="codebar"><span class="cl"><b>C++</b><span class="cf"> · 19 lines</span></span><span class="cr"><i>TurretRig.cpp</i><button type="button" class="copy" aria-label="Copy C++ code">Copy</button></span></div><pre tabindex="0"><code>ATurretRig::ATurretRig()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	Hull = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT(&quot;Hull&quot;));
+	RootComponent = Hull;
+
+	Turret = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT(&quot;Turret&quot;));
+	Turret-&gt;SetupAttachment(Hull);
+	Turret-&gt;SetRelativeLocation(FVector(0.0, 0.0, 120.0));
+
+	Barrel = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT(&quot;Barrel&quot;));
+	Barrel-&gt;SetupAttachment(Turret);
+	Barrel-&gt;SetRelativeLocation(FVector(80.0, 0.0, 20.0));
+
+	Muzzle = CreateDefaultSubobject&lt;USceneComponent&gt;(TEXT(&quot;Muzzle&quot;));
+	Muzzle-&gt;SetupAttachment(Barrel);
+	Muzzle-&gt;SetRelativeLocation(FVector(200.0, 0.0, 0.0));
+}</code></pre></div>
+<p>The aim follows the same steps as before: build the matrix of the turret pivot without its yaw, bring the target back with the inverse <a class="cite" href="#ref-7">[7]</a>, and solve two angles. Note the argument order: the C++ constructor of <code>FRotator</code> takes pitch, yaw, roll, while the Python <code>Rotator</code> takes roll, pitch, yaw.</p>
+<div class="code" role="group" aria-label="TurretRig.cpp listing"><div class="codebar"><span class="cl"><b>C++</b><span class="cf"> · 50 lines</span></span><span class="cr"><i>TurretRig.cpp</i><button type="button" class="copy" aria-label="Copy C++ code">Copy</button></span></div><pre tabindex="0"><code>void ATurretRig::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (Target)
+	{
+		AimAt(Target-&gt;GetActorLocation());
+	}
+}
+
+void ATurretRig::AimAt(const FVector&amp; WorldTarget)
+{
+	// Turret pivot before its own yaw, in the world: child * parent.
+	const FMatrix PivotToWorld =
+		FTranslationMatrix(Turret-&gt;GetRelativeLocation()) *
+		Hull-&gt;GetComponentTransform().ToMatrixWithScale();
+
+	// The inverse brings the target into the turret&#x27;s space.
+	const FVector Local = PivotToWorld.InverseTransformPosition(WorldTarget);
+
+	const FVector Pivot = Barrel-&gt;GetRelativeLocation();            // (80, 0, 20)
+	const double Yaw = FMath::RadiansToDegrees(FMath::Atan2(Local.Y, Local.X));
+	const double Horizontal = FMath::Sqrt(Local.X * Local.X + Local.Y * Local.Y);
+	const double Pitch = FMath::RadiansToDegrees(
+		FMath::Atan2(Local.Z - Pivot.Z, Horizontal - Pivot.X));
+
+	Turret-&gt;SetRelativeRotation(FRotator(0.0, Yaw, 0.0));           // pitch, yaw, roll
+	Barrel-&gt;SetRelativeRotation(FRotator(Pitch, 0.0, 0.0));
+}
+
+FVector ATurretRig::MuzzleByMatrix() const
+{
+	const FMatrix BarrelToWorld =
+		Barrel-&gt;GetRelativeTransform().ToMatrixWithScale() *
+		Turret-&gt;GetRelativeTransform().ToMatrixWithScale() *
+		Hull-&gt;GetComponentTransform().ToMatrixWithScale();
+	return BarrelToWorld.TransformPosition(Muzzle-&gt;GetRelativeLocation());
+}
+
+double ATurretRig::MissDistance(const FVector&amp; WorldTarget) const
+{
+	const FVector From = Barrel-&gt;GetComponentLocation();
+	const FVector Axis = (Muzzle-&gt;GetComponentLocation() - From).GetSafeNormal();
+	const FVector ToTarget = WorldTarget - From;
+	const double Along = FVector::DotProduct(ToTarget, Axis);
+	if (Along &lt; FVector::Dist(From, Muzzle-&gt;GetComponentLocation()))
+	{
+		return TNumericLimits&lt;double&gt;::Max();   // behind the muzzle: not a hit
+	}
+	return (ToTarget - Axis * Along).Size();
+}</code></pre></div>
+<h3 id="compile-and-test">Compile and test</h3>
+<p>Close Unreal Editor before building. With an editor open and Live Coding active, the build stops with the message "Unable to build while Live Coding is active".</p>
+<div class="code" role="group" aria-label="terminal listing"><div class="codebar"><span class="cl"><b>PowerShell</b><span class="cf"> · 5 lines</span></span><span class="cr"><i>terminal</i><button type="button" class="copy" aria-label="Copy PowerShell code">Copy</button></span></div><pre tabindex="0"><code>$engine = &quot;$HOME\Epic Games\UE_5.9\Engine&quot;
+&amp; &quot;$engine\Build\BatchFiles\Build.bat&quot; MatrixLabEditor Win64 Development `
+    -project=&quot;$PWD\MatrixLab\MatrixLab.uproject&quot; -waitmutex
+&amp; &quot;$engine\Binaries\Win64\UnrealEditor-Cmd.exe&quot; &quot;$PWD\MatrixLab\MatrixLab.uproject&quot; `
+    -ExecCmds=&quot;Automation RunTests XCoreng.Matrices;Quit&quot; -unattended -nullrhi -log</code></pre></div>
+<p>The test spawns the rig in an empty world and checks three things: the hand-written matrix chain against the component hierarchy, one aim at the target (400, 1800, 450), and the 361 driving poses. It passed, with this output:</p>
+<div class="code" role="group" aria-label="test output listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 5 lines</span></span><span class="cr"><i>test output</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code>muzzle matrix  (1138.4808, 739.8557, 174.7296)
+muzzle engine  (1138.4808, 739.8557, 174.7296)
+yaw 24.775141  pitch 12.916131
+miss 0.000000000 cm
+worst miss over 361 poses 0.000000000 cm</code></pre></div>
+<p>The muzzle position and both angles agree with the Python run to the digits shown. The miss prints as zero at nine decimals, where the Python route left 0.000005 cm in the single aim and at most 0.00023 cm while driving. We did not isolate the reason for the difference.</p>
+
+<h2 id="two-traps-measured">Two traps, measured</h2>
+<h3 id="non-uniform-scale-in-a-parent">Non-uniform scale in a parent</h3>
+<p>Scale a parent by (2, 1, 1), attach a child 100 cm along X turned by 45 degrees, and ask where a point 100 cm along the child ends. The parent's scale moves the child to X = 200. The full matrix product answers (341.42, 70.71, 0). The engine, for the attached actor, answers (341.42, 141.42, 0). The two differ by 70.71 cm.</p>
+<p>Both are consistent with their own rules. A matrix product can shear. An <code>FTransform</code> stores only rotation, translation and scale, so it cannot represent shear, and component hierarchies are composed with <code>FTransform</code> <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-12">[12]</a>. Not every rotation separates the two answers: in the same test, a roll of 45 degrees (measured on a point off the X axis) or a yaw of 180 gives identical results. A yaw of 90 degrees separates them although no shear appears, because <code>FTransform</code> applies the parent's scale along the child's own axes. Keeping rotation apart from the matrix, usually as a quaternion, is also a long-established technique for interpolating it <a class="cite" href="#ref-13">[13]</a>.</p>
+<figure id="fig-shear"><img src="img/shear.jpg" alt="Two rods from the same joint ending at different points, one cyan and one magenta." loading="lazy" width="1920" height="1080"><figcaption><b>Figure 8.</b> Engine screenshot seen from above: the yellow rod is the parent; the attached actor (cyan) and the FMatrix product (magenta) end 70.71 cm apart.</figcaption></figure>
+
+<h3 id="the-inverse-of-a-transform-is-not-always-a-transform">The inverse of a transform is not always a transform</h3>
+<p>Take a transform with a scale of (2, 1, 1) and a yaw of 45 degrees, send the point (100, 50, 0) through it, and bring it back. <code>inverse_transform_location</code> and the matrix inverse both return (100, 50, 0). In our measurement, building the inverse transform first, with <code>inverse()</code>, and applying it returns (162.5, 87.5, 0). The exact inverse of this transform contains shear, which the object cannot hold. Use the inverse-transform method, or an <code>FMatrix</code>.</p>
+<blockquote class="note"><p><strong>Rule of thumb:</strong> keep every pivot at a scale of one and put scale only on leaf meshes, as the rig in this paper does.</p></blockquote>
+
+<h2 id="from-lab-to-game">From lab to game</h2>
+<p>The lab proves the geometry. A shipped turret needs more, and each item is a separate piece of work: limits on the pitch range, a maximum turning speed (interpolate towards the solved angles instead of assigning them), a lead for moving targets, gravity for ballistic projectiles, a line-of-sight test, and replication if the game is networked. For characters with skeletons, a socket on the weapon bone plays the role of the muzzle <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>The same three operations appear wherever one object follows another: a camera on a boom, a sword in a hand, a sensor on a drone. Compose child by parent to go out to the world, invert to come back, and measure the result against the engine before trusting it. For a wider treatment of transforms in a rendering pipeline, see Akenine-Möller and co-authors <a class="cite" href="#ref-15">[15]</a>.</p>
+
+<h2 id="known-limits">Known limits</h2>
+<p>The C++ version was compiled once, for the Development editor on Win64, with MSVC 14.52, which the build tool flags as newer than its preferred 14.50. Its automation test calls <code>AimAt</code> directly, so the per-frame <code>Tick</code> path with a target actor and the call from Blueprint were not exercised, and no packaged game build was made. The turret formula assumes that the barrel pivot has no sideways offset and that the muzzle lies on the barrel axis. A target closer than 80 cm horizontally to the turret pivot makes the pitch exceed 90 degrees in magnitude, up or down, and a target between the barrel pivot and the muzzle cannot be hit, because a shot starts beyond it. The formula also ignores pitch limits, turning speed, target motion and gravity. A rolled hull and negative scale were not tested. The hull stayed level in every pose. The frame time of these operations was not measured. The screenshots use the basic shapes of the engine, not game art. All results come from one machine and one engine version (5.9.0).</p>
+
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies and works on software engineering and technology for financial markets, including the numerical methods behind data, risk and real-time systems.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">7 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Frame</strong>: an origin and three axes in which positions are measured.</p><p><strong>Local transform</strong>: the position, rotation and scale of a child relative to its parent.</p><p><strong>FMatrix</strong>: the 4 by 4 matrix class of Unreal, with points written as rows.</p><p><strong>FTransform</strong>: rotation, translation and scale stored separately; it cannot represent shear.</p><p><strong>Inverse</strong>: the transform that brings a point from the parent or world frame back to the local one.</p><p><strong>Shear</strong>: a deformation that changes the angles between axes.</p><p><strong>Yaw and pitch</strong>: rotation about the vertical axis and elevation of the nose.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">15 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Epic Games. &quot;Unreal Engine 5.9 is now available&quot;, December 2026. <a href="https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available" rel="noopener">https://www.unrealengine.com/news/unreal-engine-5-9-is-now-available</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Epic Games. &quot;Scripting the Unreal Editor using Python&quot;. <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python" rel="noopener">https://dev.epicgames.com/documentation/en-us/unreal-engine/scripting-the-unreal-editor-using-python</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Epic Games. &quot;unreal.Rotator&quot;, Python API, version 5.5 documentation. <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Rotator?application_version=5.5" rel="noopener">https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Rotator?application_version=5.5</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Epic Games. &quot;unreal.AttachmentRule&quot;, Python API, version 5.8 documentation. <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/AttachmentRule" rel="noopener">https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/AttachmentRule</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Epic Games. &quot;Coordinate System and Spaces in Unreal Engine&quot;. <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/coordinate-system-and-spaces-in-unreal-engine" rel="noopener">https://dev.epicgames.com/documentation/en-us/unreal-engine/coordinate-system-and-spaces-in-unreal-engine</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Epic Games. &quot;Units of Measurement in Unreal Engine&quot;. <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/units-of-measurement-in-unreal-engine" rel="noopener">https://dev.epicgames.com/documentation/en-us/unreal-engine/units-of-measurement-in-unreal-engine</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Epic Games. &quot;Matrix.h&quot; and &quot;TranslationMatrix.h&quot;, Core module source shipped with Unreal Engine 5.9.0; API page for TMatrix. <a href="https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Core/TMatrix" rel="noopener">https://dev.epicgames.com/documentation/unreal-engine/API/Runtime/Core/TMatrix</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Dunn, F. and Parberry, I. &quot;3D Math Primer for Graphics and Game Development&quot;, 2nd ed., A K Peters/CRC Press, 2011. <a href="https://gamemath.com/book/" rel="noopener">https://gamemath.com/book/</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Lengyel, E. &quot;Foundations of Game Engine Development, Volume 1: Mathematics&quot;, Terathon Software, 2016. <a href="https://foundationsofgameenginedev.com/" rel="noopener">https://foundationsofgameenginedev.com/</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Epic Games. &quot;unreal.Transform&quot;, Python API. <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Transform" rel="noopener">https://dev.epicgames.com/documentation/en-us/unreal-engine/python-api/class/Transform</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Epic Games. &quot;Large World Coordinates: project conversion guidelines&quot;. <a href="https://dev.epicgames.com/documentation/unreal-engine/large-world-coordinates-project-conversion-guidelines-in-unreal-engine-5" rel="noopener">https://dev.epicgames.com/documentation/unreal-engine/large-world-coordinates-project-conversion-guidelines-in-unreal-engine-5</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Schmidt, R. &quot;The Tragic Tale of FTransform&quot;. Gradientspace, 2024. <a href="http://www.gradientspace.com/tutorials/2024/11/25/the-tragic-tale-of-ftransform" rel="noopener">http://www.gradientspace.com/tutorials/2024/11/25/the-tragic-tale-of-ftransform</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Shoemake, K. &quot;Animating rotation with quaternion curves&quot;. Proceedings of SIGGRAPH 1985, ACM. <a href="https://doi.org/10.1145/325334.325242" rel="noopener">https://doi.org/10.1145/325334.325242</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Epic Games. &quot;Skeletal Mesh Sockets in Unreal Engine&quot;. <a href="https://dev.epicgames.com/documentation/en-us/unreal-engine/skeletal-mesh-sockets-in-unreal-engine" rel="noopener">https://dev.epicgames.com/documentation/en-us/unreal-engine/skeletal-mesh-sockets-in-unreal-engine</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Akenine-Möller, T., Haines, E., Hoffman, N. et al. &quot;Real-Time Rendering&quot;, 4th ed., A K Peters/CRC Press, 2018. <a href="https://www.realtimerendering.com/" rel="noopener">https://www.realtimerendering.com/</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Matrices at Work in Unreal Engine · figures by xCoreng Technologies.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
