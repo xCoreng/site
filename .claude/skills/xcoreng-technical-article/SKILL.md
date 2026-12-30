@@ -114,6 +114,13 @@ Figures (infographics):
 
 Cover (`img/cover.jpg`, 3200x1800): 3D isometric scene (glossy tiled prisms with top gloss, glowing core, cyan data beams), left vignette for the title block (kicker, title, subtitle, one-line summary), HUD chips with 3 to 4 key stats from the article, wordmark top left, author name and role at the bottom left. Keep the title block and stats inside the central 1.91:1 band so the 1200x627 crop for LinkedIn loses nothing. Must look technical and impressive.
 
+**Cover review (mandatory, Alexandre 30 Dec 2026).** Alexandre's words: "a capa tem que seguir o padrão dos outros artigos, essa não ficou legal não" (the cover must follow the standard of the other articles).
+
+- A Cover Reviewer agent, separate from whoever drew the cover, opens the new cover next to at least four recently published xcoreng.com covers, side by side, and gives a score from 0 to 10 with reasons.
+- It checks: the same house standard (3D isometric scene, navy and cyan palette, typography, wordmark top left, title block on the left drawn on the image, author bottom left, HUD stats), finish and depth at the level of the published covers, legibility at thumbnail size, the 1.91:1 crop, and a motif of its own.
+- **A score below 9 means redo.** The designer fixes the findings and the reviewer scores the new image, until 9 or higher. A cover that departs from the house standard never scores 9.
+- Record every round and score in the article's `reviews/` folder. No PR, publication or social post before a score of 9 or higher.
+
 Share image (`img/og-cover.jpg`): the cover center-cropped to 1.91:1 at exactly 1200x627 (under 5 MB), plus a 2400x1254 copy for the LinkedIn post.
 
 Web page (`template.html` + `build.py`, or the site template in `.copilot/ARTICLES.md`):
