@@ -1,0 +1,937 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relationships and Events: Neo4j and ClickHouse Behind a Shopping Cart</title>
+<meta name="description" content="How Neo4j and ClickHouse work together behind an e-commerce shopping cart: conceptual architecture, Node.js and Go services, measured latency and tested failures.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/ed779446-f53c-4dfc-bc31-e99ba4e7ee0d/neo4j-clickhouse-shopping-cart/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Relationships and Events: Neo4j and ClickHouse Behind a Shopping Cart">
+<meta property="og:description" content="How Neo4j and ClickHouse work together behind an e-commerce shopping cart: conceptual architecture, Node.js and Go services, measured latency and tested failures.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/ed779446-f53c-4dfc-bc31-e99ba4e7ee0d/neo4j-clickhouse-shopping-cart/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/ed779446-f53c-4dfc-bc31-e99ba4e7ee0d/neo4j-clickhouse-shopping-cart/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/ed779446-f53c-4dfc-bc31-e99ba4e7ee0d/neo4j-clickhouse-shopping-cart/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of Relationships and Events: a shopping cart linked to a graph of nodes and to stacks of columns">
+<meta property="article:published_time" content="2026-12-30">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Relationships and Events: Neo4j and ClickHouse Behind a Shopping Cart">
+<meta name="twitter:description" content="How Neo4j and ClickHouse work together behind an e-commerce shopping cart: conceptual architecture, Node.js and Go services, measured latency and tested failures.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/ed779446-f53c-4dfc-bc31-e99ba4e7ee0d/neo4j-clickhouse-shopping-cart/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of Relationships and Events: a shopping cart linked to a graph of nodes and to stacks of columns" width="3200" height="1800"></div>
+<div class="head"><div><h1>Relationships and Events<span class="sub">Neo4j and ClickHouse Behind a Shopping Cart</span></h1><p>A conceptual architecture for an e-commerce cart, implemented twice, in Node.js and in Go, and tested against the failures that matter</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 21 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#two-questions-about-one-cart">Questions</a><a href="#who-owns-what">Architecture</a><a href="#two-models-of-one-shop">Models</a><a href="#adding-an-item-step-by-step">Write path</a><a href="#the-loop-back-from-history-to-edges">Affinity</a><a href="#recommending-inside-a-budget">Recommend</a><a href="#the-two-implementations">Node and Go</a><a href="#what-the-laboratory-measured">Results</a><a href="#failure-replay-and-erasure">Failures</a><a href="#privacy-and-regulation">Privacy</a><a href="#when-not-to-use-both">When not</a></div></nav>
+<main><article>
+<p class="lead">A shopper adds a camera body to the cart. Within a few milliseconds the shop would like to offer a battery and a memory card that actually fit it, skip the lens the customer bought last spring, and hide whatever sold out a minute ago. The same shop would like to know, tonight, which products are bought together, where carts are abandoned and how demand is moving. The first set of questions follows relationships from a few starting points. The second scans millions of events. The shopper sees one feature, but the system carries two workloads.</p>
+<p>This paper shows how a graph database, Neo4j, and a column-oriented analytical database, ClickHouse, can work together behind a shopping cart, without either of them pretending to be the cart. The architecture is conceptual, and the behaviour reported here comes from a laboratory that can be rerun: PostgreSQL as the system of record, a Kafka-compatible log, the two derived stores, and the same cart service written in Node.js and in Go. The data are synthetic and the shop is fictional. What the laboratory can tell is how the pieces behave; it cannot tell whether a recommendation sells more.</p>
+<p><strong>For the executive:</strong> the value of the pair is not speed alone. It is that each question is answered by a store shaped for it, and that neither derived store holds the only copy of an order, so losing one loses no orders, provided the history is retained where it can be replayed. Rebuilding a store from empty was not tested.</p>
+<h2 id="two-questions-about-one-cart">Two questions about one cart</h2>
+<p>Abandonment is the normal fate of a cart. The Baymard Institute puts the average documented online rate at 70.22%, an unweighted mean of 50 studies published between 2006 and 2025, with extra costs and slow delivery among the reasons shoppers give <a class="cite" href="#ref-1">[1]</a>. The market in which this happens is large: Brazilian e-commerce billed R$ 235.5 billion in 2025 according to ABIACOM data <a class="cite" href="#ref-2">[2]</a>, and EMARKETER estimates worldwide e-commerce sales of US$ 7.09 trillion in 2026 <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Recommendation in the cart is an old idea. Amazon described item-to-item collaborative filtering in 2003, computing relations between products rather than between shoppers <a class="cite" href="#ref-4">[4]</a>. The measures used here are older still, from the association rules literature that followed Agrawal, Imieliński and Swami <a class="cite" href="#ref-5">[5]</a>. <strong>Support</strong> is the share of orders that contain both products. <strong>Confidence</strong> is the share of orders containing product A that also contain B. <strong>Lift</strong> divides confidence by the share of all orders that contain B, so that a lift of 1 means the two are bought together no more often than chance.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="Two questions about the same cart, and the shape of data each one needs." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> Two questions about the same cart, and the shape of data each one needs.</figcaption></figure>
+
+<p>Co-purchase statistics alone are a weak guide in a catalogue with technical constraints. A customer who buys a camera and a spare battery for another body leaves a pair in the history that should never be recommended to the next buyer of the first camera. The rule that a battery must match a body is not statistical. It is a relationship, and it lives naturally in a graph: the camera <em>requires</em> a specification that the battery <em>provides</em>.</p>
+<h2 id="who-owns-what">Who owns what</h2>
+<p>Neither Neo4j nor ClickHouse holds the cart. A cart has stock limits, prices that must be honoured, a checkout that must happen once, and two browser tabs that may change it at the same moment. That is the work of a transactional database, and the lab uses PostgreSQL for it. The two other stores are <strong>derived data</strong> in the sense Kleppmann and Riccomini give the term: they can be rebuilt from a system of record and a log of what happened <a class="cite" href="#ref-6">[6]</a>.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Store</th>
+<th>Role</th>
+<th>Holds</th>
+<th>Can be rebuilt from</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PostgreSQL</td>
+<td>System of record</td>
+<td>Carts, lines, orders, stock, outbox</td>
+<td>Backups</td>
+</tr>
+<tr>
+<td>Event log (Redpanda)</td>
+<td>Transport and replay</td>
+<td>Cart events, keyed by cart</td>
+<td>The outbox, while rows are retained</td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td>Event history</td>
+<td>Every item change and checkout</td>
+<td>The log, within its retention</td>
+</tr>
+<tr>
+<td>Neo4j</td>
+<td>Connected read model</td>
+<td>Products, specifications, purchases, affinity edges</td>
+<td>Catalogue, orders and ClickHouse</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-2"><img src="img/step02.jpg" alt="Conceptual architecture: one system of record, one event log and two derived stores." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> Conceptual architecture: one system of record, one event log and two derived stores.</figcaption></figure>
+
+<p>The application never writes to two databases in one request. It writes the cart change and an event describing it into PostgreSQL in a single transaction, the <em>transactional outbox</em> pattern <a class="cite" href="#ref-7">[7]</a>. A relay publishes the event afterwards. Two consumer groups then project it, one into ClickHouse and one into Neo4j. A direct write to each store would be shorter to code and wrong: any crash between the first and the second write leaves the stores disagreeing with no record of what is missing.</p>
+<h3 id="why-not-a-direct-connector">Why not a direct connector</h3>
+<p>No official direct connector between Neo4j and ClickHouse turned up in our research. The integration goes through something both sides speak. The options differ in who operates them; only the third was tested here.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Path</th>
+<th>What it is</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Kafka sink connectors</td>
+<td>Neo4j Connector for Kafka <a class="cite" href="#ref-8">[8]</a> and ClickHouse Kafka Connect sink <a class="cite" href="#ref-9">[9]</a></td>
+<td>No application code for the projections</td>
+</tr>
+<tr>
+<td>ClickHouse Kafka engine</td>
+<td>Consumer inside the database, feeding a materialised view <a class="cite" href="#ref-10">[10]</a></td>
+<td>At-least-once, so duplicates are possible</td>
+</tr>
+<tr>
+<td>Application services</td>
+<td>Node.js or Go consumers and a batch job</td>
+<td>Used here, so that every behaviour is visible</td>
+</tr>
+<tr>
+<td>Graph query layer over ClickHouse</td>
+<td>Third-party engines such as PuppyGraph <a class="cite" href="#ref-11">[11]</a></td>
+<td>Replaces Neo4j rather than connecting to it</td>
+</tr>
+<tr>
+<td>Neo4j change data capture</td>
+<td>Changes flow from the graph outwards <a class="cite" href="#ref-12">[12]</a></td>
+<td>Needs Enterprise or the higher Aura tiers</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="two-models-of-one-shop">Two models of one shop</h2>
+<p>The graph holds only what a traversal needs. A <code>Product</code> node carries its SKU, whether it is in stock and whether it is durable, meaning that a customer who owns one is unlikely to want a second. <code>Spec</code> nodes such as <code>mount:K</code> or <code>battery:O</code> are required by some products and provided by others. A <code>Customer</code> node is an identifier with <code>BOUGHT</code> relationships. <code>BOUGHT_WITH</code> relationships between products carry confidence and lift. There are no carts, no prices and no personal attributes in the graph.</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="The graph model and the event table." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> The graph model and the event table.</figcaption></figure>
+
+<p>Keeping carts out of the graph is deliberate. A projected cart is always slightly late, and a recommendation computed from a late cart can offer the item the shopper added a second ago. The API therefore reads the cart lines from PostgreSQL and passes them to the graph as a parameter.</p>
+<p>ClickHouse receives one row per event and product in a <code>ReplacingMergeTree</code> table. The engine removes rows with the same sorting key during background merges, which means eventually; a query that must not count a duplicate reads with <code>FINAL</code> and pays for it <a class="cite" href="#ref-13">[13]</a>. The sorting key ends in the event identifier, so a redelivered event collapses into the original.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>SQL</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>CREATE TABLE IF NOT EXISTS shop.cart_events (
+  event_id UUID,
+  event_type LowCardinality(String),
+  cart_id UUID,
+  customer_id String,
+  sku String,
+  qty UInt16,
+  price_cents UInt32,
+  cart_version UInt32,
+  occurred_at DateTime64(3, 'UTC'),
+  ingested_at DateTime64(3, 'UTC') DEFAULT now64(3)
+) ENGINE = ReplacingMergeTree(ingested_at)
+PARTITION BY toYYYYMM(occurred_at)
+ORDER BY (event_type, cart_id, sku, event_id);</code></pre></div>
+<p>ClickHouse also deduplicates retried insert blocks on replicated tables, but that window is finite and it is off by default on a plain <code>MergeTree</code> <a class="cite" href="#ref-14">[14]</a>. The table design does not depend on it. Asynchronous inserts are enabled by default in current releases, and with <code>wait_for_async_insert</code> the client is acknowledged only after the server has flushed <a class="cite" href="#ref-15">[15]</a>.</p>
+<h2 id="adding-an-item-step-by-step">Adding an item, step by step</h2>
+<p>The shopper waits for exactly one thing: the commit in PostgreSQL.</p>
+<figure id="fig-4"><img src="img/step04.jpg" alt="What happens when an item is added, and what the shopper does not wait for." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> What happens when an item is added, and what the shopper does not wait for.</figcaption></figure>
+
+<p>The request is a <code>PUT</code> that sets a quantity, not a <code>POST</code> that adds one. Repeating it after a timeout changes nothing, which makes the client's retry safe. Inside the transaction the cart row is locked, so that two tabs are serialised; the line is written; the cart version increases; and the event goes into the outbox.</p>
+<h3 id="nodejs">Node.js</h3>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Node.js</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>// Sets the quantity of one line; zero removes it. Repeating the call changes nothing.
+export const setItem = (pool, cartId, customerId, sku, qty) =&gt; inTransaction(pool, async (db) =&gt; {
+  const cart = await lockCart(db, cartId, customerId);
+  if (cart.status !== 'open') throw new DomainError(409, 'cart already checked out');
+  const product = (await db.query('SELECT price_cents, stock FROM products WHERE sku = $1', [sku])).rows[0];
+  if (!product) throw new DomainError(404, 'unknown sku');
+  if (qty &gt; product.stock) throw new DomainError(409, 'not enough stock');
+  const line = (await db.query(
+    'SELECT qty FROM cart_items WHERE cart_id = $1 AND sku = $2', [cartId, sku])).rows[0];
+  if ((line?.qty ?? 0) === qty) return { cartId, version: cart.version };
+  if (qty === 0) {
+    await db.query('DELETE FROM cart_items WHERE cart_id = $1 AND sku = $2', [cartId, sku]);
+  } else {
+    await db.query(
+      `INSERT INTO cart_items (cart_id, sku, qty, unit_price_cents) VALUES ($1, $2, $3, $4)
+       ON CONFLICT (cart_id, sku) DO UPDATE SET qty = excluded.qty, unit_price_cents = excluded.unit_price_cents`,
+      [cartId, sku, qty, product.price_cents]);
+  }
+  const version = cart.version + 1;
+  await db.query('UPDATE carts SET version = $2, updated_at = now() WHERE cart_id = $1', [cartId, version]);
+  await emit(db, qty === 0 ? 'item_removed' : 'item_added', cart, version,
+    [{ sku, qty, priceCents: product.price_cents }]);
+  return { cartId, version };
+});</code></pre></div>
+<h3 id="go">Go</h3>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Go</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>// setItem sets the quantity of one line; zero removes it. Repeating the call changes nothing.
+func setItem(ctx context.Context, pool *pgxpool.Pool, cartID, customerID, sku string, qty int) (out change, err error) {
+    err = pgx.BeginFunc(ctx, pool, func(tx pgx.Tx) error {
+        c, err := lockCart(ctx, tx, cartID, customerID)
+        if err != nil {
+            return err
+        }
+        if c.status != "open" {
+            return fail(http.StatusConflict, "cart already checked out")
+        }
+        var price, stock int
+        err = tx.QueryRow(ctx, "SELECT price_cents, stock FROM products WHERE sku = $1", sku).Scan(&amp;price, &amp;stock)
+        if errors.Is(err, pgx.ErrNoRows) {
+            return fail(http.StatusNotFound, "unknown sku")
+        } else if err != nil {
+            return err
+        }
+        if qty &gt; stock {
+            return fail(http.StatusConflict, "not enough stock")
+        }
+        current := 0
+        err = tx.QueryRow(ctx, "SELECT qty FROM cart_items WHERE cart_id = $1 AND sku = $2", cartID, sku).Scan(&amp;current)
+        if err != nil &amp;&amp; !errors.Is(err, pgx.ErrNoRows) {
+            return err
+        }
+        if current == qty {
+            out = change{cartID, c.version}
+            return nil
+        }
+        kind := "item_added"
+        if qty == 0 {
+            kind = "item_removed"
+            _, err = tx.Exec(ctx, "DELETE FROM cart_items WHERE cart_id = $1 AND sku = $2", cartID, sku)
+        } else {
+            _, err = tx.Exec(ctx, `INSERT INTO cart_items (cart_id, sku, qty, unit_price_cents) VALUES ($1, $2, $3, $4)
+                ON CONFLICT (cart_id, sku) DO UPDATE SET qty = excluded.qty, unit_price_cents = excluded.unit_price_cents`,
+                cartID, sku, qty, price)
+        }
+        if err != nil {
+            return err
+        }
+        out = change{cartID, c.version + 1}
+        if _, err = tx.Exec(ctx, "UPDATE carts SET version = $2, updated_at = now() WHERE cart_id = $1",
+            cartID, out.Version); err != nil {
+            return err
+        }
+        return emit(ctx, tx, kind, c, out.Version, []item{{sku, qty, price}})
+    })
+    return out, err
+}</code></pre></div>
+<p>Both versions follow the same steps. Node.js passes a callback to a small transaction helper; Go uses <code>pgx.BeginFunc</code>, which commits when the function returns nil. Checkout follows the same pattern, with two additions: product rows are locked in SKU order, so that two checkouts cannot deadlock, and a unique constraint on the cart makes a second order impossible. A repeated checkout returns the first order.</p>
+<h3 id="from-the-outbox-to-the-stores">From the outbox to the stores</h3>
+<p>The relay reads unpublished rows in order, publishes them keyed by cart identifier, and only then marks them as published. A crash between the two steps publishes some events twice. That is accepted: delivery is at least once, and every consumer must be idempotent <a class="cite" href="#ref-7">[7]</a>. An advisory lock lets only one relay work at a time, because two relays reading with skip-locked rows would reorder the events of a single cart. The cost is that the relay is a single writer, which is adequate for this lab and would need partitioning by cart at a larger scale.</p>
+<p>The two projectors are separate consumer groups. If Neo4j is down, the ClickHouse projector carries on, and the reverse. Each commits its offset only after its store has accepted the batch. In Neo4j, a redelivered checkout runs the same <code>MERGE</code> statements on unique keys and changes nothing. A <code>stock_depleted</code> event, written at checkout when the last unit is sold, makes the same projector set <code>inStock</code> to false:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Cypher</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>// MERGE on unique keys makes this safe to run again for a redelivered checkout.
+MERGE (u:Customer {id: $customerId})
+WITH u
+UNWIND $skus AS sku
+MATCH (p:Product {sku: sku})
+MERGE (u)-[:BOUGHT]-&gt;(p)</code></pre></div>
+<p><code>MERGE</code> alone does not guarantee uniqueness under concurrency; the uniqueness constraint does <a class="cite" href="#ref-16">[16]</a>. Neo4j Community offers property uniqueness constraints, which is what the lab uses. Popular products are also places where concurrent writers meet, since creating a relationship locks both end nodes <a class="cite" href="#ref-16">[16]</a>.</p>
+<h2 id="the-loop-back-from-history-to-edges">The loop back: from history to edges</h2>
+<p>A scheduled job asks ClickHouse which pairs of products appear together in completed carts of the last 90 days, keeps those with at least 30 occurrences and a lift of at least 1.2, limits each product to its 20 strongest partners and writes the result to Neo4j.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="The affinity job, from completed carts to weighted edges." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> The affinity job, from completed carts to weighted edges.</figcaption></figure>
+
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>SQL</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>WITH
+  baskets AS (
+    SELECT cart_id, groupUniqArray(sku) AS items
+    FROM shop.cart_events FINAL
+    WHERE event_type = 'cart_checked_out'
+      AND occurred_at &gt;= now() - INTERVAL 90 DAY
+    GROUP BY cart_id),
+  total AS (SELECT count() AS n FROM baskets),
+  singles AS (SELECT arrayJoin(items) AS sku, count() AS c FROM baskets GROUP BY sku),
+  pairs AS (
+    SELECT a, arrayJoin(items) AS b, count() AS both
+    FROM (SELECT arrayJoin(items) AS a, items FROM baskets)
+    WHERE a != b
+    GROUP BY a, b
+    HAVING both &gt;= {min_pairs:UInt32})
+SELECT p.a AS a, p.b AS b, p.both AS pairs,
+       p.both / t.n AS support,
+       p.both / sa.c AS confidence,
+       (p.both / sa.c) / (sb.c / t.n) AS lift
+FROM pairs AS p
+INNER JOIN singles AS sa ON sa.sku = p.a
+INNER JOIN singles AS sb ON sb.sku = p.b
+CROSS JOIN total AS t
+WHERE lift &gt;= {min_lift:Float64}
+ORDER BY a, confidence DESC, b
+LIMIT {top_k:UInt32} BY a</code></pre></div>
+<p>The load into Neo4j tags every edge with a run identifier and then deletes only edges of older runs, so readers never see an empty graph. Above 1,000 edges the load spans several transactions, during which a reader can see old and new weights side by side. A job that receives no pairs stops before it deletes anything. In the lab the job produced 290 edges; the ClickHouse count took between 74 and 115 milliseconds and, after the first run, the load and prune in Neo4j between 42 and 93 milliseconds. The job is the point where the two databases meet. Both versions read the pairs from ClickHouse, stop if there are none, load them into Neo4j in batches of 1,000 and prune the edges of older runs.</p>
+<h3 id="nodejs_1">Node.js</h3>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Node.js</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>  const result = await ch.query({ query: sql('affinity.sql'), format: 'JSONEachRow',
+    query_params: { min_pairs: 30, min_lift: 1.2, top_k: 20 } });
+  const rows = (await result.json()).map((r) =&gt; ({ a: r.a, b: r.b, pairs: Number(r.pairs),
+    support: r.support, confidence: r.confidence, lift: r.lift }));
+  const queried = performance.now();
+  // An empty result is treated as a broken input, not as "nothing is related".
+  if (rows.length === 0) throw new Error('no pairs: keeping the previous edges');
+  const run = new Date().toISOString();
+  for (let i = 0; i &lt; rows.length; i += 1000) {
+    await driver.executeQuery(sql('affinity_load.cypher'), { rows: rows.slice(i, i + 1000), run }, { database: 'neo4j' });
+  }
+  await driver.executeQuery(sql('affinity_prune.cypher'), { run }, { database: 'neo4j' });</code></pre></div>
+<h3 id="go_1">Go</h3>
+<p>The Go version scans the rows into <code>rows</code> and then continues:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Go</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>    queried := time.Now()
+    // An empty result is treated as a broken input, not as "nothing is related".
+    if len(rows) == 0 {
+        return errors.New("no pairs: keeping the previous edges")
+    }
+    run := time.Now().UTC().Format(time.RFC3339Nano)
+    write := func(q string, params map[string]any) error {
+        _, err := neo4j.ExecuteQuery(ctx, d, q, params, neo4j.EagerResultTransformer,
+            neo4j.ExecuteQueryWithDatabase("neo4j"))
+        return err
+    }
+    load := query("affinity_load.cypher")
+    for i := 0; i &lt; len(rows); i += 1000 {
+        if err := write(load, map[string]any{"rows": rows[i:min(i+1000, len(rows))], "run": run}); err != nil {
+            return err
+        }
+    }
+    if err := write(query("affinity_prune.cypher"), map[string]any{"run": run}); err != nil {
+        return err
+    }</code></pre></div>
+<p>A refreshable materialised view could maintain the pair table inside ClickHouse <a class="cite" href="#ref-17">[17]</a>; a separate job keeps the thresholds and the guard in one reviewable place.</p>
+<p>The same table answers the analytical question. <code>windowFunnel</code> reports how far each cart progressed through an ordered sequence of conditions within a time window <a class="cite" href="#ref-18">[18]</a>:</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>SQL</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>SELECT level, count() AS carts
+FROM (
+  SELECT cart_id,
+         windowFunnel(86400)(toDateTime(occurred_at),
+                             event_type = 'item_added',
+                             event_type = 'cart_checked_out') AS level
+  FROM shop.cart_events FINAL
+  GROUP BY cart_id)
+GROUP BY level ORDER BY level</code></pre></div>
+<p>The lab's funnel shows the abandonment that its own generator was told to produce, so the abandonment rate reflects a setting of the generator and is not a finding.</p>
+<h2 id="recommending-inside-a-budget">Recommending, inside a budget</h2>
+<p>The recommendation statement gathers candidates from two sources, co-purchase edges and technical fit, adds their scores and then removes what must not be shown: items out of stock, items already in the cart, durable items the customer already owns, and anything that provides a specification of the wrong value.</p>
+<figure id="fig-6"><img src="img/step06.jpg" alt="Candidates, filters and fallback in the recommendation read." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> Candidates, filters and fallback in the recommendation read.</figcaption></figure>
+
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Cypher</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>MATCH (item:Product) WHERE item.sku IN $skus
+WITH collect(item) AS items
+OPTIONAL MATCH (u:Customer {id: $customerId})
+CALL (items) {
+  UNWIND items AS item
+  MATCH (item)-[r:BOUGHT_WITH]-&gt;(cand:Product)
+  RETURN cand, r.confidence AS score, 'bought_together' AS reason
+  UNION ALL
+  UNWIND items AS item
+  MATCH (item)-[:REQUIRES]-&gt;(:Spec)&lt;-[:PROVIDES]-(cand:Product)
+  RETURN cand, 0.2 AS score, 'fits_requirement' AS reason
+}
+WITH u, items, cand, sum(score) AS score, collect(DISTINCT reason) AS reasons
+WHERE cand.inStock
+  AND NOT cand IN items
+  AND NOT (cand.durable AND u IS NOT NULL AND EXISTS { (u)-[:BOUGHT]-&gt;(cand) })
+  AND all(spec IN COLLECT { MATCH (cand)-[:PROVIDES]-&gt;(s:Spec) RETURN s }
+          WHERE none(i IN items WHERE EXISTS {
+                  MATCH (i)-[:REQUIRES]-&gt;(need:Spec) WHERE need.type = spec.type })
+             OR any(i IN items WHERE EXISTS { (i)-[:REQUIRES]-&gt;(spec) }))
+RETURN cand.sku AS sku, round(score, 6) AS score, reasons
+ORDER BY score DESC, sku
+LIMIT $limit</code></pre></div>
+<p>The last filter is the one that a pair table cannot express. It reads: for every specification the candidate provides, either nothing in the cart requires that type of specification, or something in the cart requires exactly that one. A tripod provides nothing and passes. A lens of the wrong mount fails as soon as a camera is in the cart. Technical fit also supplies candidates without any purchase history: an accessory that fits a body in the cart enters the list with a score of 0.2. In this lab the established accessories scored higher, so a new one would not reach the top five; a shop that wants to introduce new products needs an explicit rule for that.</p>
+<p>In the lab, among the 77 co-purchase edges that start at a camera, <strong>none</strong> was technically incompatible. The thresholds had already removed the noise that the generator had injected. The graph rule did no visible cleaning in this dataset; its value here is as a guarantee that does not depend on where a threshold happens to sit. Teams with sparse history, new products or lower thresholds should expect a different number and should measure it.</p>
+<p>The read has a budget of 250 milliseconds. If the graph does not answer, the API returns popular bags, tripods and care kits, marked <code>source: "fallback"</code>, and the shopper keeps shopping. That list is rebuilt every 30 seconds from checkout counts in ClickHouse and held in the API's memory. Price and stock of every candidate are read once more from PostgreSQL before anything is returned.</p>
+<h3 id="the-cold-plan-trap">The cold plan trap</h3>
+<p>The first end-to-end run failed: every early recommendation was a fallback. The statement itself was fine; on a freshly started database, however, compiling it took about 1.4 seconds, far beyond the budget. Neo4j caches executable plans keyed on the exact query text and on the type and size category of every parameter <a class="cite" href="#ref-19">[19]</a>. A cart with one line and a cart with several lines turned out to be different cache entries. Over five restarts the first statement took a median of 1,361 milliseconds, the first cart with several lines 404 milliseconds, and a request with a warmed shape 21 milliseconds.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="Query compilation after a restart against the read budget." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> Query compilation after a restart against the read budget.</figcaption></figure>
+
+<p>The mitigation is small: compile both shapes off the request path, at start and every five seconds. It does not close the gap entirely. A request can still arrive in the seconds after a restart, and only carts of one and of six lines are warmed, so other sizes may be planned on first use.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Node.js</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>  // A restarted database has an empty plan cache, and compiling this statement takes far
+  // longer than the read budget, so it is compiled off the request path. Neo4j keys cached
+  // plans on parameter types and size bands: a list of one SKU and a list of several are
+  // warmed separately, with a customer id of realistic length.
+  async function warmUp() {
+    const { rows } = await pool.query("SELECT sku FROM products WHERE category = 'camera' ORDER BY sku");
+    const cameras = rows.map((r) =&gt; r.sku);
+    for (const skus of [cameras.slice(0, 1), cameras]) {
+      await driver.executeQuery(query, { skus, customerId: 'c00000', limit: neo4j.int(5) },
+        { database: 'neo4j', routing: 'READ' });
+    }
+  }</code></pre></div>
+<h2 id="the-two-implementations">The two implementations</h2>
+<p>Both services expose the same four operations, read the same SQL and Cypher files, and run as separate processes: API, relay, two projectors and the affinity job.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Concern</th>
+<th>Node.js</th>
+<th>Go</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Runtime</td>
+<td>Node.js 22</td>
+<td>Go 1.27</td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>pg 8</td>
+<td>pgx v5</td>
+</tr>
+<tr>
+<td>Kafka API</td>
+<td>@confluentinc/kafka-javascript 1.11</td>
+<td>franz-go 1.22</td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td>@clickhouse/client 1.26, HTTP</td>
+<td>clickhouse-go 2.53, native protocol</td>
+</tr>
+<tr>
+<td>Neo4j</td>
+<td>neo4j-driver 6.3 <a class="cite" href="#ref-20">[20]</a></td>
+<td>neo4j-go-driver 6.4 <a class="cite" href="#ref-21">[21]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>One package choice needs a remark. KafkaJS, long the default in Node.js, has published no release since February 2023, so the lab uses Confluent's client <a class="cite" href="#ref-20">[20]</a>, which offers a KafkaJS-style interface <a class="cite" href="#ref-22">[22]</a>.</p>
+<p>The read paths show the idiomatic difference. Node.js races the query against a timer and also sets a transaction timeout on the server. Go derives a context with a deadline, which cancels the call, and sets the same server timeout <a class="cite" href="#ref-23">[23]</a>.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Go</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>func (r *recommender) fromGraph(ctx context.Context, skus []string, customerID string) ([]suggestion, error) {
+    ctx, cancel := context.WithTimeout(ctx, budget)
+    defer cancel()
+    session := r.graph.NewSession(ctx, neo4j.SessionConfig{DatabaseName: "neo4j", AccessMode: neo4j.AccessModeRead})
+    defer session.Close(context.WithoutCancel(ctx))
+    result, err := session.Run(ctx, r.cypher,
+        map[string]any{"skus": skus, "customerId": customerID, "limit": 5}, neo4j.WithTxTimeout(budget))
+    if err != nil {
+        return nil, err
+    }
+    records, err := result.Collect(ctx)
+    if err != nil {
+        return nil, err
+    }
+    // ... records are mapped to suggestions
+}</code></pre></div>
+<p>A contract test runs one scenario of 17 steps against each implementation: adding, repeating a request, a second customer touching a cart that is not theirs, an unknown SKU, checkout twice, a sold-out product and a customer who already owns a lens. The two sets of responses are identical.</p>
+<h2 id="what-the-laboratory-measured">What the laboratory measured</h2>
+<p>The machine had 4 virtual CPUs and ran the databases, the services and the load generator together. PostgreSQL 18, Redpanda 26.3, ClickHouse 26.12 and Neo4j Community 2026.11 ran in Docker. The dataset had 66 products, 5,000 customers, 20,000 generated orders and 40,000 abandoned carts. Each load cell is one run of 3,000 requests.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="Latency of the Node.js and Go services under load." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> Latency of the Node.js and Go services under load.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>Node.js</th>
+<th>Go</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PUT item, p50 / p95, 8 callers</td>
+<td>8.1 / 15.3 ms</td>
+<td>5.1 / 8.6 ms</td>
+</tr>
+<tr>
+<td>GET recommendations, p50 / p95, 8 callers</td>
+<td>7.7 / 16.5 ms</td>
+<td>5.2 / 9.5 ms</td>
+</tr>
+<tr>
+<td>Event to ClickHouse under load, p50 / p99</td>
+<td>733 / 2,115 ms</td>
+<td>168 / 222 ms</td>
+</tr>
+<tr>
+<td>Checkout to purchase edge in Neo4j, p50, idle</td>
+<td>27 ms</td>
+<td>22 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>The Go service answered faster and sustained more requests per second in this setup. That is not a verdict on the languages. The Node.js API ran as a single process, therefore on one core for its JavaScript, and nothing was tuned. The projection delay differs even more, and the two consumers batch differently: the Node.js projector writes one insert per partition batch, with up to six partitions in parallel, while the Go projector collects records from all partitions into one insert. Since each insert waits for a server flush, this is the likely cause, but it was not isolated, so the gap should not be attributed to the runtime.</p>
+<p>For scale, the graph statement alone had a median of about 2 milliseconds. Counting co-purchases on demand in ClickHouse, over the 20,000 orders, had a median of about 13 milliseconds and applied none of the filters. Precomputing is the right design; this comparison is not a contest between databases, and a precomputed table in any key-value store would also answer a single-hop lookup quickly.</p>
+<h2 id="what-can-be-stale-and-for-how-long">What can be stale, and for how long</h2>
+<p>Splitting one workload across three stores trades a single consistent view for several views of different ages. The trade is acceptable only when each age is known and each stale answer is harmless.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Information</th>
+<th>Read from</th>
+<th>Can lag by</th>
+<th>If it lags</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cart lines and stock at checkout</td>
+<td>PostgreSQL</td>
+<td>Nothing</td>
+<td>Not allowed to</td>
+</tr>
+<tr>
+<td>Price of a cart line</td>
+<td>PostgreSQL, copied when the quantity is set</td>
+<td>Since the last change to that line</td>
+<td>A later price change is not applied (see Known limits)</td>
+</tr>
+<tr>
+<td>Purchase history in the graph</td>
+<td>Neo4j</td>
+<td>The projection delay, tens of milliseconds when idle</td>
+<td>A durable item just bought may be offered once more</td>
+</tr>
+<tr>
+<td>Sold-out flag</td>
+<td>Neo4j, then PostgreSQL</td>
+<td>The projection delay; indefinitely after a restock</td>
+<td>A sold-out item is filtered by PostgreSQL; a restocked one stays hidden until the flag is reset</td>
+</tr>
+<tr>
+<td>Affinity weights</td>
+<td>Neo4j</td>
+<td>The interval between job runs</td>
+<td>Slightly older suggestions</td>
+</tr>
+<tr>
+<td>Funnel and pair counts</td>
+<td>ClickHouse</td>
+<td>The projection delay and unmerged rows</td>
+<td>Reports are a little behind</td>
+</tr>
+</tbody>
+</table></div>
+<p>A new feature that needs a number to be exact and current, such as a quantity limit per customer, belongs in the system of record, however convenient it would be to read it from a derived store.</p>
+<h2 id="running-it-in-production">Running it in production</h2>
+<p>The lab shows behaviour, not operations. Five signals would tell an operator that the pair is healthy, none of which comes from a database's default dashboard.</p>
+<ul>
+<li><strong>Age of the oldest unpublished outbox row.</strong> It rises when the relay or the log is in trouble, before anyone notices stale data.</li>
+<li><strong>Lag of each consumer group.</strong> Measured per projector, since one can fall behind alone.</li>
+<li><strong>Share of responses marked as fallback.</strong> The first symptom of the cold plan problem above was exactly this, and no error was raised to the shopper.</li>
+<li><strong>Age and edge count of the last affinity run.</strong> A job that stops quietly leaves recommendations ageing for weeks.</li>
+<li><strong>Difference between orders in PostgreSQL and checkouts in ClickHouse.</strong> A daily reconciliation of counts and totals catches events that were lost for reasons nobody predicted.</li>
+</ul>
+<p>The outbox table also needs a retention job, which the lab omits, and the topic needs a retention long enough to rebuild a projector after a realistic outage. A full rebuild of the graph starts from the catalogue and the orders, not from the log, so that path should be written and rehearsed separately. Managed services for both stores exist and remove much of the work of upgrades and backups; they do not remove the need for the five signals. With more than one relay, the outbox must be divided by cart identifier so that each relay owns its carts. The partitioner deserves a check too: the two client libraries used here both hash keys with murmur2 by default, but other libraries do not, and producers that disagree can place two events of one cart in different partitions.</p>
+<h2 id="failure-replay-and-erasure">Failure, replay and erasure</h2>
+<p>An architecture with four stateful components is judged by what happens when one of them is missing.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="Failure behaviour verified by the lab harness." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> Failure behaviour verified by the lab harness.</figcaption></figure>
+
+<p>With Neo4j stopped, adding to the cart and checkout worked and recommendations fell back in a few milliseconds; after the restart, graph answers returned within 12 to 15 seconds. With ClickHouse stopped, adding to the cart and graph recommendations still worked, and every event arrived after the restart. With the log stopped, events waited in the outbox and were published when it came back. Rewinding both consumer groups to the start of the topic made the projectors read 9,616 messages again and changed no logical count: 173,822 rows in ClickHouse and 35,753 purchase relationships before and after. The topic held only the events of the running services; the generated history was loaded straight into the two stores.</p>
+<p>An earlier version of this test reported success without replaying anything: the command that rewinds a consumer group is refused while a killed consumer is still a member, and it exits without an error code. The harness now waits for the group to empty and fails unless the lag shows that the offsets moved. A replay test should always assert that something was replayed.</p>
+<p>The lab did not test a relay killed between publishing and marking, a network partition, a ClickHouse replica, concurrent checkouts of the last unit under load, a rebuild of either store from empty, or a topic whose retention has expired. Neo4j Community is a single instance; clustering and change data capture are Enterprise features <a class="cite" href="#ref-24">[24]</a><a class="cite" href="#ref-12">[12]</a>, and Community is licensed under GPLv3 <a class="cite" href="#ref-25">[25]</a>.</p>
+<h3 id="erasure-across-three-stores">Erasure across three stores</h3>
+<p>A recommendation system is profiling, and profiling comes with obligations. In the lab an erasure request removes the customer from ClickHouse and Neo4j, replaces the identifier on retained orders, removes published outbox rows and records the identifier in a list that both projectors check. Without that last step, a replay of the log would bring the customer back.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Node.js</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>export async function forget(customerId) {
+  const pool = postgres();
+  const ch = clickhouse();
+  const driver = graph();
+  await pool.query('INSERT INTO erased_customers (customer_id) VALUES ($1) ON CONFLICT DO NOTHING', [customerId]);
+  // Orders are kept for tax duties, but no longer name the person.
+  await pool.query("UPDATE orders SET customer_id = 'erased' WHERE customer_id = $1", [customerId]);
+  await pool.query("UPDATE carts SET customer_id = 'erased' WHERE customer_id = $1", [customerId]);
+  await pool.query("DELETE FROM outbox WHERE payload-&gt;&gt;'customerId' = $1 AND published_at IS NOT NULL", [customerId]);
+  await ch.command({ query: 'DELETE FROM shop.cart_events WHERE customer_id = {id:String}',
+    query_params: { id: customerId } });
+  await driver.executeQuery('MATCH (u:Customer {id: $id}) DETACH DELETE u', { id: customerId }, { database: 'neo4j' });
+  // ...
+}</code></pre></div>
+<p>This is a sketch of the mechanics, not a compliance procedure. A projector that checks the list just before an erasure can still write one batch after it, so the deletion should be repeated once consumer lag has passed. Unpublished outbox rows are still published, and the projectors then ignore those events, but the rows stay in PostgreSQL with the customer identifier until a second clean-up removes them; sold-out flags are still applied, without the customer identifier. The event log still holds the events until its retention expires, backups are not covered, a ClickHouse lightweight delete removes data from disk only as parts are merged, and the list itself contains identifiers. The sketch also simplifies retention: a real shop must usually keep invoices and other legally required records that identify the buyer, restricted to that purpose, for the legal period (LGPD, Article 16) <a class="cite" href="#ref-26">[26]</a>, rather than overwrite every identifier.</p>
+<h2 id="privacy-and-regulation">Privacy and regulation</h2>
+<p>Cart recommendations are ordinary commerce, and they are still personal data processing. The points below are a reading for engineers, at 30 December 2026, not legal advice.</p>
+<ul>
+<li><strong>Brazil.</strong> Article 20 of the LGPD gives a right to request review of decisions taken solely by automated processing that affect a person's interests, including consumer profiles, and to clear information about the criteria <a class="cite" href="#ref-26">[26]</a>. The data protection authority's 2027 to 2028 regulatory agenda includes the review of automated decisions <a class="cite" href="#ref-27">[27]</a>.</li>
+<li><strong>Brazil, consumer law.</strong> A cart shows an offer. Under the Consumer Defence Code, a sufficiently precise offer binds the supplier, and a refusal to honour it gives the consumer remedies (Articles 30 and 35) <a class="cite" href="#ref-28">[28]</a>. Decree 7.962/2013 requires online shops to show the full offer conditions, including availability and any extra charges, to present a summary before the purchase and to let the buyer correct input errors <a class="cite" href="#ref-29">[29]</a>. In a case reported in January 2026, the Superior Court of Justice kept an order to hold the promotional price and stock until the online purchase is completed, while accepting that a justified reason, such as a gross pricing error or fraud, can excuse the retailer (REsp 2.167.766) <a class="cite" href="#ref-30">[30]</a>. Price-change and stock rules in the cart are therefore legal decisions, not only product decisions.</li>
+<li><strong>European Union.</strong> The GDPR requires a lawful basis, grants erasure and an absolute right to object to direct marketing, including related profiling; Article 22 concerns solely automated decisions with legal or similarly significant effects, which a product suggestion normally is not <a class="cite" href="#ref-31">[31]</a>. Storing or reading information on the shopper's device falls under the ePrivacy rules <a class="cite" href="#ref-32">[32]</a>. Online platforms, such as marketplaces, other than micro and small enterprises, have recommender transparency duties under the Digital Services Act, with a non-profiling option for the very large ones <a class="cite" href="#ref-33">[33]</a>.</li>
+<li><strong>United States.</strong> California's requirements for automated decision-making technology must be met from 1 January 2027 where it is used for significant decisions <a class="cite" href="#ref-34">[34]</a>; the regulations state that such a decision does not include advertising to a consumer <a class="cite" href="#ref-35">[35]</a>. Other privacy duties remain.</li>
+<li><strong>Asia and Oceania.</strong> China's recommendation provisions require providers to offer either an option not targeted on personal characteristics or a convenient way to switch recommendations off <a class="cite" href="#ref-36">[36]</a>. Since 10 December 2026, Australian privacy policies must also disclose the use of computer programs that make, or substantially and directly help make, decisions using personal information that could reasonably be expected to significantly affect a person's rights or interests <a class="cite" href="#ref-37">[37]</a>. It is a disclosure duty. The regulator's examples include recommendations that steer housing decisions and personalised pricing of essential goods, so a shop should assess this and not assume that recommendations are outside it.</li>
+<li><strong>Payments.</strong> Card numbers have no place in the cart events, the log, the graph or the warehouse. Keep a token from the payment provider, and never store the security code or other sensitive authentication data. Tokenisation can reduce PCI DSS scope but does not remove the obligation to comply <a class="cite" href="#ref-38">[38]</a>.</li>
+</ul>
+<p>The design choices that help are cheap at the start: pseudonymous identifiers, no names or contact data in derived stores, a retention period on every copy, and a switch that serves recommendations based only on the cart, without purchase history. Pseudonymous data is still personal data while it can be linked back to a person <a class="cite" href="#ref-31">[31]</a>.</p>
+<h2 id="when-not-to-use-both">When not to use both</h2>
+<p>Two derived stores mean two schemas, two upgrade paths, two sets of backups and monitoring, and one more reason to be called at night.</p>
+<figure id="fig-10"><img src="img/step10.jpg" alt="Questions to answer before running both stores." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> Questions to answer before running both stores.</figcaption></figure>
+
+<p>A shop with a few thousand products and no compatibility rules can precompute a pair table nightly in PostgreSQL and serve it from there. A shop whose analytical queries are small does not need a column store. The pair earns its place when recommendations need several hops or hard rules over relationships, and when the event history is large enough that analytics would disturb the database that takes the orders.</p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li>All data are synthetic and generated by the same author who wrote the queries. The co-purchase patterns are the ones the generator was told to produce.</li>
+<li>No claim is made about conversion, revenue or relevance. That needs an experiment with real shoppers.</li>
+<li>The catalogue has 66 products. Traversal cost on a large catalogue with dense affinity edges was not measured.</li>
+<li>Latency figures are single runs on one shared machine, with no statistics across runs.</li>
+<li>The API takes the customer identifier from the request body. A real shop must take it from an authenticated session.</li>
+<li>The cart line stores the price at the last change of quantity, and checkout charges that stored price. If the catalogue price has risen or fallen since, the shopper is neither told nor asked to confirm. A real shop needs an explicit rule that respects consumer law, and must show any change before the order is placed.</li>
+<li>Stock is checked when a quantity is set and again at checkout, but it is not reserved while the item sits in the cart, so checkout can fail for an item the shop showed as available. Restocking does not send an event back to the graph.</li>
+<li>The historical carts and orders were loaded directly into ClickHouse and Neo4j. They exist neither in PostgreSQL nor in the log, so the replay test covers only events from the running services.</li>
+<li>The review of this paper was carried out by AI agents, not by a data protection lawyer.</li>
+</ul>
+<p>The code, the queries, the generator and the result files are in the <a href="lab/neo4j-clickhouse-cart-lab.zip">laboratory kit</a>.</p>
+<h2 id="takeaway">Takeaway</h2>
+<p>Let a transactional database own the cart. Publish what happened through an outbox. Let ClickHouse remember every event and count what goes together. Let Neo4j answer what is connected to this cart, with rules that statistics cannot guarantee. Give the graph a time budget and a safe fallback, warm its plans, and test the replay and the erasure before anyone asks for them.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">12 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Affinity edge</strong>: A weighted relationship between two products bought together.</p><p><strong>At-least-once delivery</strong>: A message is never lost but may arrive more than once.</p><p><strong>Column store</strong>: A database that stores each column separately, suited to scanning and aggregating many rows.</p><p><strong>Confidence</strong>: The share of orders with product A that also contain product B.</p><p><strong>Derived data</strong>: A copy of information, shaped for a purpose, that can be rebuilt from its source.</p><p><strong>Graph database</strong>: A database of nodes and relationships, suited to following connections.</p><p><strong>Idempotent</strong>: An operation that has the same effect when performed more than once.</p><p><strong>Lift</strong>: Confidence divided by the overall share of orders containing B; 1 means independence.</p><p><strong>Outbox</strong>: A table where events are written in the same transaction as the change they describe.</p><p><strong>p50, p95, p99</strong>: The latency below which 50, 95 or 99 percent of requests complete.</p><p><strong>Projector</strong>: A consumer that turns events into the data of a derived store.</p><p><strong>System of record</strong>: The authoritative copy of a piece of information.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">38 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Baymard Institute, "Cart Abandonment Rate Statistics", updated 28 October 2026. <a href="https://baymard.com/lists/cart-abandonment-rate" rel="noopener">https://baymard.com/lists/cart-abandonment-rate</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Mundo do Marketing, "E-commerce brasileiro cresce 15,3% e fatura R$ 235,5 bilhões em 2025" (ABIACOM data), 19 February 2026. <a href="https://mundodomarketing.com.br/e-commerce-brasileiro-cresce-15-3-e-fatura-r-235-5-bilhoes-em-2025" rel="noopener">https://mundodomarketing.com.br/e-commerce-brasileiro-cresce-15-3-e-fatura-r-235-5-bilhoes-em-2025</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>A. Feger, "Worldwide Ecommerce Benchmarks: Q4 2026", EMARKETER, 10 December 2026. <a href="https://www.emarketer.com/content/worldwide-ecommerce-benchmarks-q4-2026" rel="noopener">https://www.emarketer.com/content/worldwide-ecommerce-benchmarks-q4-2026</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>G. Linden, B. Smith and J. York, "Amazon.com recommendations: item-to-item collaborative filtering", IEEE Internet Computing 7(1), 76-80, 2003. <a href="https://doi.org/10.1109/MIC.2003.1167344" rel="noopener">https://doi.org/10.1109/MIC.2003.1167344</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>R. Agrawal, T. Imieliński and A. Swami, "Mining association rules between sets of items in large databases", Proceedings of ACM SIGMOD, 1993. <a href="https://doi.org/10.1145/170035.170072" rel="noopener">https://doi.org/10.1145/170035.170072</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>M. Kleppmann and C. Riccomini, Designing Data-Intensive Applications, 2nd edition, O'Reilly, 2026. <a href="https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html" rel="noopener">https://martin.kleppmann.com/2026/03/24/designing-data-intensive-applications-2e.html</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>C. Richardson, "Pattern: Transactional outbox", microservices.io. <a href="https://microservices.io/patterns/data/transactional-outbox" rel="noopener">https://microservices.io/patterns/data/transactional-outbox</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Neo4j Connector for Kafka, "Configuring sink connector". <a href="https://neo4j.com/docs/kafka/current/sink/" rel="noopener">https://neo4j.com/docs/kafka/current/sink/</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>ClickHouse documentation, "ClickHouse Kafka Connect Sink". <a href="https://clickhouse.com/docs/integrations/connectors/data-ingestion/kafka/kafka-clickhouse-connect-sink" rel="noopener">https://clickhouse.com/docs/integrations/connectors/data-ingestion/kafka/kafka-clickhouse-connect-sink</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>ClickHouse documentation, "Using the Kafka table engine". <a href="https://clickhouse.com/docs/integrations/kafka/kafka-table-engine" rel="noopener">https://clickhouse.com/docs/integrations/kafka/kafka-table-engine</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>PuppyGraph documentation, "Querying ClickHouse data as a graph". <a href="https://docs.puppygraph.com/getting-started/querying-clickhouse-data-as-a-graph/" rel="noopener">https://docs.puppygraph.com/getting-started/querying-clickhouse-data-as-a-graph/</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Neo4j, "Change Data Capture". <a href="https://neo4j.com/docs/cdc/current/" rel="noopener">https://neo4j.com/docs/cdc/current/</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>ClickHouse documentation, "ReplacingMergeTree". <a href="https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/replacingmergetree</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>ClickHouse documentation, "Deduplicating inserts on retries". <a href="https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries" rel="noopener">https://clickhouse.com/docs/concepts/features/operations/insert/deduplicating-inserts-on-retries</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>ClickHouse documentation, "Asynchronous inserts". <a href="https://clickhouse.com/docs/optimize/asynchronous-inserts" rel="noopener">https://clickhouse.com/docs/optimize/asynchronous-inserts</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Neo4j Cypher Manual, "MERGE". <a href="https://neo4j.com/docs/cypher-manual/current/clauses/merge/" rel="noopener">https://neo4j.com/docs/cypher-manual/current/clauses/merge/</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>ClickHouse documentation, "Refreshable materialized view". <a href="https://clickhouse.com/docs/materialized-view/refreshable-materialized-view" rel="noopener">https://clickhouse.com/docs/materialized-view/refreshable-materialized-view</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>ClickHouse documentation, "Parametric aggregate functions" (windowFunnel). <a href="https://clickhouse.com/docs/sql-reference/aggregate-functions/parametric-functions" rel="noopener">https://clickhouse.com/docs/sql-reference/aggregate-functions/parametric-functions</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Neo4j Cypher Manual, "Query caches". <a href="https://neo4j.com/docs/cypher-manual/current/planning-and-tuning/caching/" rel="noopener">https://neo4j.com/docs/cypher-manual/current/planning-and-tuning/caching/</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>npm registry, package metadata for neo4j-driver, @clickhouse/client, kafkajs and @confluentinc/kafka-javascript, retrieved 30 December 2026. <a href="https://registry.npmjs.org/kafkajs" rel="noopener">https://registry.npmjs.org/kafkajs</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Go module proxy, neo4j-go-driver v6, retrieved 30 December 2026. <a href="https://proxy.golang.org/github.com/neo4j/neo4j-go-driver/v6/@latest" rel="noopener">https://proxy.golang.org/github.com/neo4j/neo4j-go-driver/v6/@latest</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Confluent documentation, "Migrate to the JavaScript client". <a href="https://docs.confluent.io/kafka-clients/javascript/current/migration.html" rel="noopener">https://docs.confluent.io/kafka-clients/javascript/current/migration.html</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Neo4j Go Driver Manual, "Run your own transactions". <a href="https://neo4j.com/docs/go-manual/current/transactions/" rel="noopener">https://neo4j.com/docs/go-manual/current/transactions/</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Neo4j Operations Manual, "Introduction" (editions). <a href="https://neo4j.com/docs/operations-manual/current/introduction/" rel="noopener">https://neo4j.com/docs/operations-manual/current/introduction/</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Neo4j, "Neo4j Licensing". <a href="https://neo4j.com/licensing/" rel="noopener">https://neo4j.com/licensing/</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Brazil, Lei 13.709/2018 (LGPD), Articles 16 and 20. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Mattos Filho, "ANPD publica agenda regulatória 2027-2028", December 2026. <a href="https://www.mattosfilho.com.br/unico/anpd-agenda-regulatoria-2027-2028/" rel="noopener">https://www.mattosfilho.com.br/unico/anpd-agenda-regulatoria-2027-2028/</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Brazil, Lei 8.078/1990 (Código de Defesa do Consumidor), Articles 30 and 35. <a href="https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/leis/l8078compilado.htm</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Brazil, Decreto 7.962/2013, Articles 2 and 4. <a href="https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2013/decreto/d7962.htm</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Consultor Jurídico, "Dever de cumprir oferta no comércio eletrônico não é absoluto, define STJ", 27 January 2026. <a href="https://conjur.com.br/2026-jan-27/dever-de-cumprir-oferta-no-comercio-eletronico-nao-e-absoluto-define-stj/" rel="noopener">https://conjur.com.br/2026-jan-27/dever-de-cumprir-oferta-no-comercio-eletronico-nao-e-absoluto-define-stj/</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Regulation (EU) 2016/679 (GDPR), Articles 6, 17, 21 and 22. <a href="https://eur-lex.europa.eu/eli/reg/2016/679/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg/2016/679/oj</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>European Data Protection Board, Guidelines 2/2023 on the technical scope of Article 5(3) of the ePrivacy Directive, version 2.0, October 2024. <a href="https://edpb.europa.eu/system/files/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf" rel="noopener">https://edpb.europa.eu/system/files/2024-10/edpb_guidelines_202302_technical_scope_art_53_eprivacydirective_v2_en_0.pdf</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Regulation (EU) 2022/2065 (Digital Services Act), Articles 19, 27 and 38. <a href="https://eur-lex.europa.eu/eli/reg/2022/2065/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg/2022/2065/oj</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>California Privacy Protection Agency, "Frequently Asked Questions" (automated decision-making technology). <a href="https://cppa.ca.gov/faq.html" rel="noopener">https://cppa.ca.gov/faq.html</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>California Privacy Protection Agency, approved regulations text, section 7001(ddd). <a href="https://cppa.ca.gov/regulations/pdf/ccpa_updates_cyber_risk_admt_appr_text.pdf" rel="noopener">https://cppa.ca.gov/regulations/pdf/ccpa_updates_cyber_risk_admt_appr_text.pdf</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>DigiChina, Stanford University, translation of China's Internet Information Service Algorithmic Recommendation Management Provisions, effective 1 March 2022. <a href="https://digichina.stanford.edu/work/translation-internet-information-service-algorithmic-recommendation-management-provisions-effective-march-1-2022" rel="noopener">https://digichina.stanford.edu/work/translation-internet-information-service-algorithmic-recommendation-management-provisions-effective-march-1-2022</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Office of the Australian Information Commissioner, "APP 1.7-1.9 Transparency Obligation Fact Sheet", 2026. <a href="https://www.oaic.gov.au/__data/assets/pdf_file/0021/269013/APP-1.7-1.9-Transparency-Obligation-Fact-Sheet.PDF" rel="noopener">https://www.oaic.gov.au/__data/assets/pdf_file/0021/269013/APP-1.7-1.9-Transparency-Obligation-Fact-Sheet.PDF</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>PCI Security Standards Council, "Information Supplement: PCI DSS Tokenization Guidelines", 2011. <a href="https://listings.pcisecuritystandards.org/documents/Tokenization_Guidelines_Info_Supplement.pdf" rel="noopener">https://listings.pcisecuritystandards.org/documents/Tokenization_Guidelines_Info_Supplement.pdf</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · December 2026</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>
