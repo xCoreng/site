@@ -18,3 +18,4 @@ find_package(Boost ${FORMULAS_BOOST_VERSION} EXACT REQUIRED COMPONENTS unit_test
 
 enable_testing()
 add_subdirectory(01-displacement)
+add_subdirectory(02-position)
