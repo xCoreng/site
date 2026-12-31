@@ -6,6 +6,7 @@ All data in this lab are simulated with fixed seeds. It is teaching code, not a 
 | Folder | Formula | Use case |
 | --- | --- | --- |
 | `01-displacement` | displacement, dx = xf - xi | odometry of a differential drive warehouse robot |
+| `02-position` | position, dx = x2 - x1 on one axis | absolute position of a lift car, levelling |
 
 ## Build, test, run (Ubuntu 24.04)
 
@@ -28,3 +29,15 @@ ctest --test-dir build --output-on-failure
 
 Simplifications: flat floor, instantaneous changes of speed, no controller, no sensor fusion, marker fixes replace the pose.
 Error magnitudes are teaching values, not measurements of any product.
+
+## 02-position
+
+| File | Content |
+| --- | --- |
+| `include/position.hpp` | point and difference types, counter wrap, teaching frame with the BiSS CRC, plausibility tracker, landings, levelling |
+| `include/sim.hpp` | the simulated building, ropes and sensors |
+| `src/main.cpp` | the experiments; every number in the article is in `results/output.txt` |
+| `tests/` | Boost.Test cases; `must_not_compile.cpp` checks at configure time that two positions cannot be added |
+
+It is not a safety function, carries no safety integrity level and must not be connected to a lift.
+The creep, rope and frame values are teaching values, not measurements of any product.
