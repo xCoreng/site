@@ -1,0 +1,85 @@
+SIMULATED DATA, fixed seeds. Displacement and odometry of a warehouse robot.
+Boost 1.83.0, C++ 202002
+Nominal robot: wheel radius 0.080 m, wheel base 0.500 m, 4096 counts per wheel revolution, 16-bit counter.
+
+[1] Displacement and distance travelled (ground truth)
+  checkpoint   time_s  distance_m   dx_m    dy_m  |disp|_m  |disp|/distance
+  pick 1         13.1        9.66    3.00    7.00      7.62      0.789
+  pick 2         39.4       28.97    7.00    5.00      8.60      0.297
+  pick 3         64.9       47.28   11.00   10.00     14.87      0.314
+  pick 4         90.3       65.60   15.00    3.00     15.30      0.233
+  pick 5        112.4       79.91   19.00    8.00     20.62      0.258
+  pick 6        137.1       97.22   23.00    6.00     23.77      0.244
+  parked        165.7      125.48    0.40   -0.00      0.40      0.003
+  route: 125.48 m in 165.7 s; boost::geometry::length of the 10 Hz polyline 125.48 m; net displacement (0.40, -0.00) m, 0.40 m
+  the same trip looked at less often (straight lines between position samples):
+   sample_every_s  polyline_length_m  |disp|_m  |disp|/length
+              0.1             125.48      0.40        0.0032
+              1.0             125.14      0.40        0.0032
+              5.0             114.37      0.40        0.0035
+             10.0             100.81      0.40        0.0040
+             30.0              66.43      0.40        0.0060
+             60.0              45.09      0.40        0.0089
+
+[2] Pose update rule and sampling rate (exact wheel angles, no quantisation, no noise, nominal robot)
+  50 sampling phases per cell; largest position error along the route, median (95th percentile), metres
+   rate_Hz        euler                midpoint             exact arc
+        1   1.00978 ( 1.38855)   1.17554 ( 1.41182)   0.97526 ( 1.19995)
+        2   0.40107 ( 0.56593)   0.31636 ( 0.42614)   0.26571 ( 0.37438)
+        5   0.13787 ( 0.15981)   0.05049 ( 0.06502)   0.04229 ( 0.05682)
+       10   0.06428 ( 0.06654)   0.01366 ( 0.01435)   0.01160 ( 0.01229)
+       20   0.03115 ( 0.03204)   0.00339 ( 0.00379)   0.00287 ( 0.00327)
+       50   0.01219 ( 0.01223)   0.00053 ( 0.00060)   0.00045 ( 0.00051)
+      100   0.00605 ( 0.00608)   0.00013 ( 0.00014)   0.00011 ( 0.00012)
+      200   0.00301 ( 0.00302)   0.00003 ( 0.00004)   0.00003 ( 0.00004)
+
+[3] One error source at a time (exact arc, 50 Hz, 200 seeds), metres: median (95th percentile)
+  case                         end error          max error on route   heading_end_deg
+  counts 4096 only                0.000 ( 0.000)     0.002 ( 0.005)      0.00
+  counts 256 only                 0.001 ( 0.002)     0.029 ( 0.079)      0.00
+  counts 64 only                  0.006 ( 0.011)     0.118 ( 0.313)      0.00
+  slip noise 0.5 mm/sqrt(m)       0.183 ( 0.446)     0.217 ( 0.459)      0.62
+  both wheels 0.5 % larger        0.723 ( 0.723)     0.723 ( 0.723)      0.90
+  right wheel 0.2 % larger        6.447 ( 6.447)     6.447 ( 6.447)     28.73
+  wheel base 1 % wider            1.449 ( 1.449)     1.449 ( 1.449)      1.80
+  all of them                     6.903 ( 7.208)     6.903 ( 7.208)     29.50
+
+[3b] Quantisation alone on a straight line (perfect robot, 64 counts, 50 Hz, 20 seeds), end error in metres
+   distance_m    mean    worst
+           10   0.038    0.100
+          100   0.336    1.090
+         1000   4.718   12.614
+
+[4] Distance travelled is a sum of magnitudes: error of the estimated distance, per cent (median, 200 seeds)
+  nominal geometry, exact arc; true distance above
+  counts/rev   noise      2 Hz      10 Hz     50 Hz    200 Hz   | end displacement error at 200 Hz, m
+        64   none      +0.018    +0.137    +0.181    +2.841   | 0.006
+        64   slip      +0.022    +0.137    +0.178    +2.863   | 0.185
+       256   none      +0.007    +0.019    +0.137    +0.176   | 0.001
+       256   slip      +0.008    +0.019    +0.147    +0.173   | 0.183
+      4096   none      +0.000    +0.003    +0.007    +0.052   | 0.000
+      4096   slip      +0.002    +0.005    +0.008    +0.050   | 0.182
+  64 counts, 200 Hz, seed 1: estimated distance 128.519 m with turns on the spot, 125.483 m without (true 125.480 m)
+
+[5] UMBmark (4 x 4 m square, 5 runs each way) on the robot of the figures
+  injected:   Ed = 1.0020, Eb = 1.0100, mean diameter scale = 1.0050
+  recovered:  Ed = 1.0019, Eb = 1.0103 (alpha 0.919 deg, beta 0.869 deg), tape scale 1.0052
+  Emax,syst uncalibrated 262 mm; after tape and UMBmark, fresh runs, 23 mm
+  centres of gravity uncalibrated, mm: cw (-182, -188) ccw (58, -59)
+  run to run standard deviation of the return position, mm: cw 14, ccw 26
+  estimate_nominal         end error 6.644 m, max error 6.644 m, estimated distance 124.88 m, estimated |disp| 6.566 m (true 0.400 m)
+  estimate_calibrated      end error 0.071 m, max error 0.208 m, estimated distance 125.53 m, estimated |disp| 0.451 m (true 0.400 m)
+
+[6] 200 robots with random geometry (scale sd 0.4 %, Ed sd 0.2 %, Eb sd 0.8 %, slip 0.5 mm/sqrt(m))
+  Emax,syst, mm: before 265 (506), after 15 (29)
+  recovery error: Ed 0.004 % (0.014), Eb 0.036 % (0.100)
+
+[7] Floor markers: pose replaced by a fix (sd 5 mm, 0.5 deg) every N metres; 200 robots; metres, median (95th percentile)
+  spacing_m    nominal geometry: max error      rms error       calibrated: max error         rms error     end error
+     none        4.933 ( 12.380)     2.080           0.304 (  0.678)     0.128      0.229
+       40        1.687 (  4.511)     0.541           0.188 (  0.414)     0.068      0.034
+       20        0.726 (  1.582)     0.231           0.181 (  0.356)     0.062      0.033
+       10        0.305 (  0.537)     0.105           0.147 (  0.227)     0.047      0.038
+        5        0.129 (  0.197)     0.037           0.094 (  0.136)     0.027      0.007
+        2        0.053 (  0.070)     0.014           0.047 (  0.061)     0.013      0.011
+        1        0.030 (  0.038)     0.009           0.029 (  0.036)     0.009      0.006
