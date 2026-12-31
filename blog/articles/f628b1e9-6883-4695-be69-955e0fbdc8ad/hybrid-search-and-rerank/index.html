@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hybrid Search and Rerank: What Each Stage Adds, and What It Costs</title>
+<meta name="description" content="BM25, vector search, rank fusion and cross-encoder reranking measured on financial report pages and scientific claims, with a reproducible lab.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/f628b1e9-6883-4695-be69-955e0fbdc8ad/hybrid-search-and-rerank/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Hybrid Search and Rerank: What Each Stage Adds, and What It Costs">
+<meta property="og:description" content="BM25, vector search, rank fusion and cross-encoder reranking measured on financial report pages and scientific claims, with a reproducible lab.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/f628b1e9-6883-4695-be69-955e0fbdc8ad/hybrid-search-and-rerank/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/f628b1e9-6883-4695-be69-955e0fbdc8ad/hybrid-search-and-rerank/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/f628b1e9-6883-4695-be69-955e0fbdc8ad/hybrid-search-and-rerank/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of Hybrid Search and Rerank: a lattice of terms and a cloud of vectors merging into a ranked stack of pages">
+<meta property="article:published_time" content="2026-12-31">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Hybrid Search and Rerank: What Each Stage Adds, and What It Costs">
+<meta name="twitter:description" content="BM25, vector search, rank fusion and cross-encoder reranking measured on financial report pages and scientific claims, with a reproducible lab.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/f628b1e9-6883-4695-be69-955e0fbdc8ad/hybrid-search-and-rerank/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of Hybrid Search and Rerank: a lattice of terms and a cloud of vectors merging into a ranked stack of pages" width="3200" height="1800"></div>
+<div class="head"><div><h1>Hybrid Search and Rerank<span class="sub">What Each Stage Adds, and What It Costs</span></h1><p>BM25, vector search, reciprocal rank fusion and cross-encoder reranking, measured on questions about company financial reports and on scientific claims, with a reproducible lab</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 34 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#why-one-kind-of-search-is-not-enough">Why</a><a href="#bm25-counting-words-with-judgement">BM25</a><a href="#fusion-merging-two-rankings-that-do-not-speak-the-same-language">Fusion</a><a href="#reranking-read-the-pair-not-the-vectors">Rerank</a><a href="#the-laboratory">Lab</a><a href="#results-on-financial-report-pages">Results</a><a href="#the-cheapest-improvement-was-not-a-model">Metadata</a><a href="#reranking-the-measured-lift">Lift</a><a href="#what-it-costs">Cost</a><a href="#known-limits">Limits</a><a href="#takeaway">Takeaway</a></div></nav>
+<main><article>
+<p class="lead">Before any model writes a word, a retrieval system has one job, which is to put the right page in front of the reader. It usually has two ways of looking for it. Lexical search matches the words of the question against the words of the documents. Vector search compares the question and the documents as points produced by a neural model, so that different words with similar meaning can still meet. Each misses things that the other finds. Hybrid search runs both and merges the two lists, and a reranker then reads the best candidates one at a time, more slowly and more carefully.</p>
+<p>For a bank, an asset manager or an exchange, the pages in question are annual reports, prospectuses, circulars, research notes and procedures. Nothing in the answer signals that the page was wrong, because the model writes fluently from whatever it was given. This paper asks how much each stage adds when the same questions and the same documents are used throughout, and what it costs in computing time. It is the retrieval companion to our earlier papers on <a href="https://xcoreng.com/blog/articles/aaa9cd73-b999-4c15-b6d9-7c6f1c644cac/embeddings-geometry-filings/">embeddings</a>, <a href="https://xcoreng.com/blog/articles/ee91b05e-2bec-42b8-9ace-c07a7c5511f5/chunking/">chunking</a> and <a href="https://xcoreng.com/blog/articles/0da435bb-7e48-4947-86be-94bc6689537b/rag-explained/">the RAG pipeline</a>.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="The pipeline measured: two retrievers, one fused list, a reranker over a short list." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> The pipeline measured: two retrievers, one fused list, a reranker over a short list.</figcaption></figure>
+
+<h2 id="why-one-kind-of-search-is-not-enough">Why one kind of search is not enough</h2>
+<p>Consider two requests against a library of filings. The first asks for the note that discloses a specific covenant of a named subsidiary in a given year. The words matter: the company name, the year and the term of art must appear on the page. The second asks whether a firm saw demand soften in its overseas business, while the report speaks of lower volumes in international markets. Almost no word is shared.</p>
+<p>A lexical engine handles the first request well and stumbles on the second. A vector model tends to do the reverse, and it can blur distinctions that finance treats as sharp, such as one fiscal year against the next, or one subsidiary against its parent. Vocabulary is also not neutral in this domain: a study of United States annual reports found that almost three fourths of the words a general dictionary marks as negative are not typically negative in financial text <a class="cite" href="#ref-1">[1]</a>. A model trained on general language brings general habits with it.</p>
+<p>Financial text adds a harder form of the first request. Analysts and operations staff search by identifier: an ISIN, the international code of a security under ISO 6166, which in Brazil is assigned by B3 <a class="cite" href="#ref-2">[2]</a>; a trading code such as PETR3 or PETR4, which differ by one character and name the common and the preferred share of the same company; a contract code, a regulation number or an account. These strings carry no meaning for a model to generalise from, and a near match is a wrong answer.</p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="Lexical and vector search fail on different questions." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> Lexical and vector search fail on different questions.</figcaption></figure>
+
+<p>There is also a structural limit. A single vector of fixed length can only represent so many different sets of best matches. Work presented at ICLR 2026 built a deliberately simple test on which strong embedding models struggled to reach 20 percent recall at 100 results, while BM25 came close to perfect <a class="cite" href="#ref-3">[3]</a>. That test is synthetic and designed to expose the limit, so it does not predict performance on ordinary questions. It does explain why a second, different signal is worth keeping.</p>
+<h2 id="bm25-counting-words-with-judgement">BM25: counting words with judgement</h2>
+<p>BM25 is the lexical ranking function that most search engines still use by default. It descends from the probabilistic relevance framework developed over several decades <a class="cite" href="#ref-4">[4]</a> and from the observation, made in 1972, that a term is more informative the fewer documents contain it <a class="cite" href="#ref-5">[5]</a>. The idea behind it is simple. A page scores higher when it contains the words of the question, more so when those words are rare in the collection, and less so as repetitions pile up or as the page grows long.</p>
+<p>For a query with terms t, the score of a document d is the sum over those terms of the inverse document frequency multiplied by a saturated term frequency:</p>
+<div class="code formula" role="group" aria-label="Formula"><pre tabindex="0"><code>score(d, q) = sum over t in q of  IDF(t) * tf / (tf + k1 * (1 - b + b * |d| / avgdl))
+IDF(t)      = ln(1 + (N - df + 0.5) / (df + 0.5))</code></pre></div>
+<p>Here tf is the number of times the term occurs in the page, df the number of pages containing it, N the number of pages, and avgdl the mean page length. The parameter k1 controls how fast repetition stops counting, and b how strongly long pages are discounted. Robertson and Zaragoza report that values of b between 0.5 and 0.8 and k1 between 1.2 and 2 are reasonably good in many settings <a class="cite" href="#ref-4">[4]</a>; the laboratory below uses k1 = 1.2 and b = 0.75.</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="Term saturation and length normalisation in BM25." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> Term saturation and length normalisation in BM25.</figcaption></figure>
+
+<p>A small worked case shows the behaviour. Take a collection of 1,000 pages in which the word "covenant" appears on 20 and the word "company" on 900. Their inverse document frequencies are about 3.89 and 0.11. A single mention of the rare word therefore outweighs any number of mentions of the common one, because the term-frequency factor never exceeds 1. No list of stop words is needed for that to happen.</p>
+<p>In a real engine the statistics behind the formula move. Adding documents changes N, df and the average length, so the same page can score differently next week, and in a distributed index each shard may compute its own figures. This rarely changes which pages are found, but it matters when a team tries to reproduce an old ranking for an auditor. Tokenisation matters more. A tokenizer that splits "1,234.5" into three numbers, or drops the hyphen from a product code, decides what can ever be matched. The laboratory keeps numbers with their separators whole and applies no stemming.</p>
+<p>BM25 is strong for reasons that are easy to audit: a result can be explained by pointing at the matched words. The same literalness is its weakness, since a page that says the same thing in other words scores zero. Note also that not every "full text search" is BM25. The built-in ranking functions of PostgreSQL use no global information, so they have no inverse document frequency <a class="cite" href="#ref-6">[6]</a>, and ClickHouse states that its text index is not a relevance engine and does not implement scoring models such as BM25 <a class="cite" href="#ref-7">[7]</a>.</p>
+<h2 id="vector-search-matching-meaning-losing-detail">Vector search: matching meaning, losing detail</h2>
+<p>In vector search an encoder turns each passage into a list of numbers, once, at ingestion. At query time the question is encoded in the same way and the passages with the highest cosine similarity are returned. Training on pairs of questions and answering passages is what makes this work: dense passage retrieval, trained that way, beat a lexical baseline by 9 to 19 points in top 20 accuracy on the question answering sets it was built for <a class="cite" href="#ref-8">[8]</a>. Outside the training domain the picture changes. In the BEIR benchmark, which tests models on collections they were not trained on, BM25 was a strong baseline and the dense retriever of that generation fell well below it on average <a class="cite" href="#ref-9">[9]</a>.</p>
+<p>Training explains the behaviour. A bi-encoder of the BERT family is usually trained by contrast: it is shown a question, a passage that answers it and passages that do not, and is adjusted until the first lands nearer than the others <a class="cite" href="#ref-10">[10]</a> <a class="cite" href="#ref-8">[8]</a>. What the model treats as near therefore reflects the pairs it was shown. A model raised on web questions has had little reason to separate fiscal 2018 from fiscal 2019, since both sentences are about the same thing. In a filing they are different facts.</p>
+<p>Two practical points follow. First, the encoder is no neutral index; it is a model with a domain and a length limit. The two small encoders used here read at most 512 tokens, so long pages must be split. Second, between lexical and dense search lies a family of learned methods, such as SPLADE, which expands a text into weighted terms that still fit an inverted index <a class="cite" href="#ref-11">[11]</a>, and late interaction models such as ColBERT, which keep one vector per token and compare them at query time <a class="cite" href="#ref-12">[12]</a>. Both are serious options that this laboratory did not test.</p>
+<h2 id="fusion-merging-two-rankings-that-do-not-speak-the-same-language">Fusion: merging two rankings that do not speak the same language</h2>
+<p>A BM25 score is unbounded and depends on the collection. A cosine similarity lies between minus one and one and, for many encoders, in a narrow band. Adding the two raw numbers is meaningless. There are two common ways out.</p>
+<p><strong>Reciprocal rank fusion</strong> ignores the scores and keeps only the positions. Each list gives a document 1 / (k + rank), and the contributions are added. It was proposed in 2009 with k = 60, a value its authors fixed in a pilot study and described as near optimal but not critical <a class="cite" href="#ref-13">[13]</a>.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>def rrf(rankings, k=60):
+    scores = {}
+    for ranking in rankings:                      # each ranking: ids, best first
+        for rank, doc in enumerate(ranking, 1):
+            scores[doc] = scores.get(doc, 0.0) + 1.0 / (k + rank)
+    return sorted(scores, key=scores.get, reverse=True)</code></pre></div>
+<figure id="fig-4"><img src="img/step04.jpg" alt="Reciprocal rank fusion combines positions, never scores." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> Reciprocal rank fusion combines positions, never scores.</figcaption></figure>
+
+<p><strong>Convex combination</strong> rescales each list of scores to a common range and takes a weighted sum, alpha for the dense side and 1 minus alpha for the lexical side. It keeps information that ranks throw away, namely how far ahead the first result is. A study of fusion functions found it better than reciprocal rank fusion both inside and outside the training domain, found reciprocal rank fusion sensitive to its parameter, and noted that the single weight can be tuned from a small set of examples <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>Product defaults differ more than most teams assume. Elasticsearch, OpenSearch and Vespa use k = 60 <a class="cite" href="#ref-15">[15]</a> <a class="cite" href="#ref-16">[16]</a> <a class="cite" href="#ref-17">[17]</a>. Qdrant defaults to k = 2 with ranks counted from zero <a class="cite" href="#ref-18">[18]</a>. Weaviate fuses rescaled scores by default rather than ranks <a class="cite" href="#ref-19">[19]</a>. Azure AI Search uses reciprocal rank fusion and advises a small k such as 60 <a class="cite" href="#ref-20">[20]</a>. Two systems described as "hybrid with RRF" can therefore order the same results differently.</p>
+<h2 id="reranking-read-the-pair-not-the-vectors">Reranking: read the pair, not the vectors</h2>
+<p>The encoder in vector search never sees the question and the page together. A cross-encoder does: it receives both as one input and returns a relevance score, attending to how each word of one relates to each word of the other. That is far more expensive, because nothing can be computed in advance. The authors of Sentence-BERT give the classic illustration: finding the most similar pair among 10,000 sentences takes about 65 hours with a cross-encoder and about 5 seconds with precomputed sentence vectors <a class="cite" href="#ref-10">[10]</a>.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="A bi-encoder reads question and page apart; a cross-encoder reads them together." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> A bi-encoder reads question and page apart; a cross-encoder reads them together.</figcaption></figure>
+
+<p>Hence the two stage design. A cheap retriever narrows millions of pages to a few dozen, and the cross-encoder orders those few. Reranking with BERT raised MRR at 10 by 27 percent over the previous best on the MS MARCO passage task when it was introduced <a class="cite" href="#ref-21">[21]</a>, and the approach has since become a field of its own <a class="cite" href="#ref-22">[22]</a>. In BEIR, reranking the BM25 candidates with a small cross-encoder improved nDCG at 10 on average and lost on 2 of 18 collections <a class="cite" href="#ref-9">[9]</a>.</p>
+<p>Two limits deserve emphasis. A reranker only reorders what it is given, so it cannot recover a page that the first stage missed. And it carries its own training domain: in the T2-RAGBench paper, the same MiniLM model used here scored a lower MRR at 3 on financial pages made of text and tables than both vector only and hybrid retrieval <a class="cite" href="#ref-23">[23]</a>. A preprint on the same collection, using a large commercial reranker, reports a substantial gain <a class="cite" href="#ref-24">[24]</a>. The two setups differ, so the lift of a reranker is a property of the model, the documents and the questions together, and has to be measured.</p>
+<h2 id="how-to-measure-a-retriever">How to measure a retriever</h2>
+<p>Most disappointment with retrieval comes from judging it by the fluency of the answers. A retriever can be measured on its own, without any language model, if there is a set of questions for which the right pages are known. Four figures cover most needs.</p>
+<p><strong>Recall at k</strong> asks whether the right page is among the first k. It is the ceiling for everything that follows: a model that never receives the page cannot cite it. <strong>Recall at 1</strong> is the strict version, the page is first. <strong>MRR at 10</strong> gives a score of 1 when the right page is first, one half when it is second, one third when it is third, and zero beyond the tenth, then averages over questions. <strong>nDCG at 10</strong> also rewards position, and handles questions with several relevant pages by comparing the ranking obtained with the best possible one <a class="cite" href="#ref-25">[25]</a>.</p>
+<p>Take five questions whose right page came at positions 1, 2, 3, 7 and not at all. Recall at 1 is 20 percent, recall at 5 is 60 percent, and MRR at 10 is (1 + 0.500 + 0.333 + 0.143 + 0) / 5 = 0.395. A change that moves the fourth page from position 7 to position 2 leaves recall at 10 untouched, raises recall at 5 to 80 percent and raises MRR to 0.467. Which figure matters depends on how many pages the model is given.</p>
+<p>A measurement differs from a demonstration in two habits. Settings are chosen on one set of questions and reported on another, because a parameter picked on the test questions flatters itself. And differences carry an interval. This paper uses a paired bootstrap: the questions are resampled 10,000 times, the difference between two methods is recomputed on the same resample each time, and the middle 95 percent of those differences is reported. When the interval crosses zero, the two methods have not been shown to differ.</p>
+<h2 id="the-laboratory">The laboratory</h2>
+<p>The lab runs in one Docker image on four CPU cores, with no network access during the runs, fixed seeds and pinned library versions.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Choice</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Finance collection</td>
+<td>T2-RAGBench: 7,318 report pages with text and tables, questions rewritten to stand on their own <a class="cite" href="#ref-23">[23]</a> <a class="cite" href="#ref-26">[26]</a></td>
+</tr>
+<tr>
+<td>Contrast collection</td>
+<td>SciFact: 5,183 scientific abstracts and claims <a class="cite" href="#ref-27">[27]</a></td>
+</tr>
+<tr>
+<td>Passages</td>
+<td>Windows of 400 tokens with 50 overlap; a document takes the score of its best passage</td>
+</tr>
+<tr>
+<td>Lexical</td>
+<td>BM25, k1 = 1.2, b = 0.75</td>
+</tr>
+<tr>
+<td>Dense</td>
+<td>BGE-small-en-v1.5 and E5-small-v2, exact cosine search</td>
+</tr>
+<tr>
+<td>Fusion</td>
+<td>Reciprocal rank fusion and convex combination over the top 100 documents of each list</td>
+</tr>
+<tr>
+<td>Rerankers</td>
+<td>ms-marco-MiniLM-L-6-v2 and bge-reranker-base</td>
+</tr>
+<tr>
+<td>Metrics</td>
+<td>Recall at k, MRR at 10, nDCG at 10, paired bootstrap intervals</td>
+</tr>
+</tbody>
+</table></div>
+<p>Fusion settings were chosen by nDCG at 10 on development questions: 2,025 for the report pages (the FinQA and TAT-DQA development splits) and 505 for SciFact (claims from its training file). Every result below comes from separate test questions, which for SciFact are 188 claims from its development file. In the finance collection the test questions come from the FinQA and TAT-DQA test splits, and the pages of all FinQA, TAT-DQA and ConvFinQA subsets sit in the same index, so each question must find its page among 7,318. Each question has exactly one correct page, so recall at k is simply the share of questions whose page appears in the first k. A page that also answers the question but is not the labelled one counts as a miss.</p>
+<p>Three choices keep the test honest. Search is exact, not approximate, so that index settings do not blur the comparison; approximate indexes are the subject of our paper on <a href="https://xcoreng.com/blog/articles/528ac99c-0785-4192-a867-91bf887b60ef/vector-indexes/">vector indexes</a>. No page was excluded for being hard. And a variant that prefixes each passage with the company name and the report year was run separately, because that is metadata many real systems have and many tutorials forget.</p>
+<h2 id="results-on-financial-report-pages">Results on financial report pages</h2>
+<p>The first table uses the pages exactly as the dataset publishes them. Recall at 5 is the share of the 2,289 test questions whose page appears among the first five. Two of the original 2,291 test rows carry an empty question and were removed.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Recall at 1</th>
+<th>Recall at 5</th>
+<th>Recall at 20</th>
+<th>MRR at 10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM25</td>
+<td>46.7</td>
+<td>72.8</td>
+<td>85.7</td>
+<td>0.577</td>
+</tr>
+<tr>
+<td>Vectors, BGE-small</td>
+<td>26.1</td>
+<td>49.0</td>
+<td>66.1</td>
+<td>0.357</td>
+</tr>
+<tr>
+<td>RRF, k = 60</td>
+<td>37.4</td>
+<td>64.5</td>
+<td>81.3</td>
+<td>0.488</td>
+</tr>
+<tr>
+<td>RRF, k = 1 (tuned)</td>
+<td>41.0</td>
+<td>71.8</td>
+<td>85.4</td>
+<td>0.542</td>
+</tr>
+<tr>
+<td>Convex, alpha = 0.05 (tuned)</td>
+<td>46.9</td>
+<td>73.2</td>
+<td>85.9</td>
+<td>0.580</td>
+</tr>
+</tbody>
+</table></div>
+<p>The common recipe does harm here. Reciprocal rank fusion at its customary constant of 60 found the right page in the first five for 64.5 percent of questions, against 72.8 percent for BM25 alone. Equal votes for two lists of very unequal quality pull the good list down. Tuning k to 1 recovers most of the loss. The convex combination does best, but look at the weight it chose: 0.05 on the vector side, which is close to saying "use BM25". Its gain over BM25 is 0.4 points of recall at 5, with a 95 percent interval from 0.0 to 0.8. That is not a reason to run a second index.</p>
+<p>Weak as it is, the vector side still contributes something. BM25 alone put the page in the first five for 28.6 percent of questions where the vector search did not, and the reverse happened for 4.7 percent. Both succeeded for 44.3 percent and both failed for 22.5 percent. With E5-small as the dense retriever the picture is similar. E5-small on its own found the page in the first five for 54.8 percent of questions, and the tuned convex combination for 74.4 percent, which is 1.6 points above BM25 (interval 0.7 to 2.5). Tuned reciprocal rank fusion was not measurably better than BM25 at 5 (difference 0.3, interval minus 0.8 to 1.5) and was worse on MRR at 10 (by 1.5 points).</p>
+<h2 id="the-cheapest-improvement-was-not-a-model">The cheapest improvement was not a model</h2>
+<p>Report pages often do not name the company: in a simple string match the full company name appeared on about a third of them, while the year was almost always there. The questions usually name both. Prefixing every passage with the company name and report year from the dataset's metadata, and changing nothing else, produced this.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Recall at 5, as published</th>
+<th>Recall at 5, with company and year</th>
+<th>Change in points</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM25</td>
+<td>72.8</td>
+<td>91.0</td>
+<td>+18.2</td>
+</tr>
+<tr>
+<td>Vectors, BGE-small</td>
+<td>49.0</td>
+<td>80.9</td>
+<td>+31.9</td>
+</tr>
+<tr>
+<td>RRF, k = 60</td>
+<td>64.5</td>
+<td>90.7</td>
+<td>+26.2</td>
+</tr>
+<tr>
+<td>RRF, tuned (k = 2)</td>
+<td>71.8</td>
+<td>92.7</td>
+<td>+20.9</td>
+</tr>
+<tr>
+<td>Convex, tuned (alpha = 0.3)</td>
+<td>73.2</td>
+<td>93.4</td>
+<td>+20.2</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-6"><img src="img/step06.jpg" alt="Recall at 5 by method on the two collections, with report pages shown with and without company and year." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> Recall at 5 by method on the two collections, with report pages shown with and without company and year.</figcaption></figure>
+
+<p>No fusion or reranking step in this lab came close to that. With the metadata in place, hybrid search earns its keep modestly: the convex combination beats BM25 by 2.4 points of recall at 5 (interval 1.6 to 3.3), and tuned reciprocal rank fusion by 1.7 (0.7 to 2.7).</p>
+<aside class="note warn"><span class="nl">Caution</span><p>this benchmark rewards the prefix more than real traffic may. Its questions were rewritten to stand alone and so usually name the company and the year <a class="cite" href="#ref-23">[23]</a>. Users often leave both out, and then the gain depends on the application supplying them from context.</p></aside>
+<h2 id="results-on-scientific-abstracts">Results on scientific abstracts</h2>
+<p>SciFact behaves as the textbooks suggest. A claim can have more than one supporting abstract, so recall at k here is the share of the relevant abstracts found in the first k, averaged over claims. Claims are paraphrases of the abstracts that support them, and the two retrievers are close in quality.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Recall at 1</th>
+<th>Recall at 5</th>
+<th>MRR at 10</th>
+<th>nDCG at 10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM25</td>
+<td>71.1</td>
+<td>86.5</td>
+<td>0.796</td>
+<td>0.825</td>
+</tr>
+<tr>
+<td>Vectors, BGE-small</td>
+<td>74.2</td>
+<td>90.8</td>
+<td>0.833</td>
+<td>0.855</td>
+</tr>
+<tr>
+<td>RRF, k = 60</td>
+<td>72.3</td>
+<td>90.8</td>
+<td>0.819</td>
+<td>0.848</td>
+</tr>
+<tr>
+<td>RRF, k = 2 (tuned)</td>
+<td>72.3</td>
+<td>92.4</td>
+<td>0.828</td>
+<td>0.857</td>
+</tr>
+<tr>
+<td>Convex, alpha = 0.7 (tuned)</td>
+<td>77.7</td>
+<td>92.2</td>
+<td>0.860</td>
+<td>0.880</td>
+</tr>
+</tbody>
+</table></div>
+<p>Here fusion adds something that neither retriever has alone. The convex combination raises nDCG at 10 by 2.5 points over vectors (interval 0.8 to 4.3) and by 5.4 over BM25 (2.5 to 8.6). The test set has 188 claims, so differences of a point or two should not be read as real.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="How much the single fusion parameter matters on each collection." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> How much the single fusion parameter matters on each collection.</figcaption></figure>
+
+<p>With BGE-small, the chosen weight moved from 0.05 on report pages to 0.3 with metadata and 0.7 on abstracts. No single default would have served all three.</p>
+<p>The overlap between the retrievers explains why the gain from fusion over vectors alone is modest. BM25 and BGE-small both placed all of the evidence in the first five for 81.4 percent of claims, only the vector search did for 5.9 percent, only BM25 for 2.7 percent, and for 5.3 percent neither placed any of it there. The remaining 4.8 percent are claims with several supporting abstracts, of which a retriever found only some. The part that a second retriever can add is the part the first one misses, and on this collection that part is small.</p>
+<h3 id="a-second-encoder">A second encoder</h3>
+<p>One small encoder is a thin basis for a claim about vector search, so both collections were also run with E5-small-v2, which pools its output differently and expects its own prefixes on questions and passages.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Recall at 5</th>
+<th>BGE-small</th>
+<th>E5-small</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Report pages, vectors alone</td>
+<td>49.0</td>
+<td>54.8</td>
+</tr>
+<tr>
+<td>Report pages, tuned convex fusion</td>
+<td>73.2</td>
+<td>74.4</td>
+</tr>
+<tr>
+<td>SciFact, vectors alone</td>
+<td>90.8</td>
+<td>92.2</td>
+</tr>
+<tr>
+<td>SciFact, RRF with k = 60</td>
+<td>90.8</td>
+<td>91.7</td>
+</tr>
+<tr>
+<td>SciFact, tuned RRF</td>
+<td>92.4</td>
+<td>93.7</td>
+</tr>
+<tr>
+<td>SciFact, tuned convex fusion</td>
+<td>92.2</td>
+<td>93.3</td>
+</tr>
+</tbody>
+</table></div>
+<p>The picture is similar with either model: vectors alone are far behind BM25 on report pages and ahead of it in recall at 5 on abstracts, and tuned convex fusion scores above both single retrievers in recall at 5 on both collections. The level moves by one to six points. A single figure can hide a trade-off. On SciFact, E5-small alone had a higher recall at 5 than BGE-small but a lower MRR at 10, 0.787 against 0.833 and slightly below the 0.796 of BM25, which means it found the abstracts and ordered them less well. Tuned convex fusion with E5-small reached 0.847.</p>
+<h2 id="reranking-the-measured-lift">Reranking: the measured lift</h2>
+<p>The reranker receives the best fused candidates, each represented by its best passage, and reorders them. On the report pages the result was the opposite of the usual promise.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Order of the candidates, report pages</th>
+<th>Recall at 1</th>
+<th>Recall at 5</th>
+<th>MRR at 10</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fused list, no reranker</td>
+<td>46.9</td>
+<td>73.2</td>
+<td>0.580</td>
+</tr>
+<tr>
+<td>MiniLM over the top 10</td>
+<td>35.3</td>
+<td>67.1</td>
+<td>0.486</td>
+</tr>
+<tr>
+<td>MiniLM over the top 20</td>
+<td>33.8</td>
+<td>62.5</td>
+<td>0.459</td>
+</tr>
+<tr>
+<td>MiniLM over the top 50</td>
+<td>32.0</td>
+<td>58.8</td>
+<td>0.432</td>
+</tr>
+</tbody>
+</table></div>
+<p>Figure 8 repeats the comparison at depths from 5 to 100 on a random sample of 500 test questions, which is why its starting values differ slightly from the table.</p>
+<p>Reranking the top 20 with MiniLM lost 12.0 points of MRR at 10 (interval 10.4 to 13.7). The larger bge-reranker-base was compared on a random sample of 300 of the 2,289 test questions. There the fused list scored 0.589, MiniLM 0.469 and the BGE reranker 0.587: far better than the small model, and no better than not reranking. Its recall at 5 was 3.3 points higher, with an interval from minus 1.0 to plus 7.7.</p>
+<p>Three checks rule out easy explanations, though they do not prove a cause. The recall was there to be used: the right page was among the top 20 candidates for 85.7 percent of those 300 questions, against 71.7 percent in the first five. Passing every passage of each candidate page to MiniLM, not only the best one, helped by 3 points of MRR on 200 questions and still left it far behind. And adding company and year did not rescue it: on a separate sample of 500 questions, MiniLM over the top 20 took MRR at 10 from 0.802 to 0.676. The likeliest reading, consistent with the T2-RAGBench authors' finding <a class="cite" href="#ref-23">[23]</a>, is that a model trained on web search passages judges pages made largely of tables of numbers badly.</p>
+<p>A safer way to use a reranker is to let it vote instead of decide: fuse its order with the first stage order, with a weight chosen on development questions. The weight chosen was small, 0.1 for the reranker, and on the test set the result matched the fused list within 0.5 points. That protects against damage, and adds almost nothing.</p>
+<p>On SciFact there was no damage and no gain. MiniLM over the top 20 scored 0.849 in MRR at 10 against 0.860 for the fused list, and the BGE reranker 0.839, all within the noise of 188 claims. The first stage had little left to fix.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="Rerank depth against quality, and median time per stage." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> Rerank depth against quality, and median time per stage.</figcaption></figure>
+
+<h2 id="where-the-errors-are">Where the errors are</h2>
+<p>The test questions come from two source collections, and the pattern holds in both. TAT-DQA questions are harder for every method.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method, report pages as published, recall at 5</th>
+<th>FinQA questions</th>
+<th>TAT-DQA questions</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM25</td>
+<td>78.0</td>
+<td>67.6</td>
+</tr>
+<tr>
+<td>Vectors, BGE-small</td>
+<td>56.3</td>
+<td>41.6</td>
+</tr>
+<tr>
+<td>Convex fusion</td>
+<td>78.7</td>
+<td>67.7</td>
+</tr>
+<tr>
+<td>MiniLM over the top 20</td>
+<td>68.0</td>
+<td>57.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>A likely reason the report pages are difficult is that many of them resemble one another; we did not measure this directly. A company publishes the same note, with the same headings and table labels, year after year, and competitors in one industry use the same vocabulary. When the page does not say whose it is, the words of the question match dozens of near copies, and a single vector has even less to hold on to. This would explain why adding the name and the year helped so much, and it is a property that filings, fund documents and policy manuals share.</p>
+<p>The metadata of the collection lets part of this be checked. For every test question where the page ranked first was not the labelled one, we compared the company and the report year of the two pages.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>First result was wrong</th>
+<th>Share of all questions</th>
+<th>Same company and year</th>
+<th>Same company, another year</th>
+<th>Another company</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM25</td>
+<td>53.3%</td>
+<td>38.5%</td>
+<td>24.0%</td>
+<td>37.5%</td>
+</tr>
+<tr>
+<td>Vectors, BGE-small</td>
+<td>73.9%</td>
+<td>30.7%</td>
+<td>27.0%</td>
+<td>42.3%</td>
+</tr>
+<tr>
+<td>Convex fusion</td>
+<td>53.1%</td>
+<td>38.8%</td>
+<td>24.5%</td>
+<td>36.6%</td>
+</tr>
+<tr>
+<td>Convex fusion, company and year added</td>
+<td>34.9%</td>
+<td>57.9%</td>
+<td>31.6%</td>
+<td>10.5%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The last three columns are shares of the wrong results. On the text as published, more than a third of the wrong first pages of the fused list belonged to another company altogether, and about a quarter to the right company in the wrong year. With the name and the year written into each passage, wrong company errors fall from about 19 percent of all questions to under 4 percent. What remains is mostly a different page of the same report, which is a harder problem: the two pages share the company, the year and much of the vocabulary, and only the content of a table or a note separates them.</p>
+<p>How far down the labelled page sits matters as much as how often it misses the top, because it bounds what any later stage can do.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Labelled page within the first</th>
+<th>1</th>
+<th>5</th>
+<th>10</th>
+<th>20</th>
+<th>50</th>
+<th>100</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Convex fusion, as published</td>
+<td>46.9%</td>
+<td>73.2%</td>
+<td>80.6%</td>
+<td>85.9%</td>
+<td>91.2%</td>
+<td>95.0%</td>
+</tr>
+<tr>
+<td>Convex fusion, company and year added</td>
+<td>65.1%</td>
+<td>93.4%</td>
+<td>96.7%</td>
+<td>98.8%</td>
+<td>99.5%</td>
+<td>99.7%</td>
+</tr>
+</tbody>
+</table></div>
+<p>On the text as published, about one question in twenty has no chance even with 100 candidates. With the metadata, the page is almost always in the first 20, and the remaining work is to order it.</p>
+<p>Three test questions show the mechanics. They were not picked for effect: they are the first test question in file order that only BM25 placed in the first five, the first that only the vector search did, and the first that neither did.</p>
+<p>A question on the change in Entergy's net revenue from 2014 to 2015, naming retail electric price, weather and a customer credit, was found in the first five by BM25 and not by the vector search: the labelled page was fourth for BM25 and twelfth for BGE-small. Both put first a different page filed under the same company and year. The labelled page carries the report year 2016 in the metadata, although the question is about 2015, because filings restate earlier years as comparatives.</p>
+<p>A question on the average net revenue of Entergy Mississippi between 2016 and 2017 went the other way: the labelled page was first for the vector search and sixth for BM25.</p>
+<p>A question on the change in Comcast's unrecognized tax benefits between 2014 and 2015 defeated both. The labelled page was 21st for BM25 and 88th for the vector search, and their first results came from Caterpillar and RingCentral. A likely reason is that the words that identify the topic, unrecognized tax benefits, appear in the tax note of many issuers, so they can outweigh the name of the company; we did not test this.</p>
+<p>Pages that resemble one another also limit any score measured here. A labelled page and its neighbour from the following year may both contain the figure asked for, shown as current in one and as a comparison in the other, where it may since have been restated. The benchmark counts only one of them.</p>
+<h2 id="what-it-costs">What it costs</h2>
+<p>Times are medians over single questions on four CPU cores with the finance collection in memory.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>Median</th>
+<th>95th percentile</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BM25 search, 22,437 passages</td>
+<td>1.0 ms</td>
+<td>1.6 ms</td>
+</tr>
+<tr>
+<td>Embedding the question</td>
+<td>29 ms</td>
+<td>43 ms</td>
+</tr>
+<tr>
+<td>Exact vector search</td>
+<td>7 ms</td>
+<td>18 ms</td>
+</tr>
+<tr>
+<td>Fusion</td>
+<td>0.1 ms</td>
+<td>0.1 ms</td>
+</tr>
+<tr>
+<td>MiniLM rerank, 10 candidates</td>
+<td>397 ms</td>
+<td>471 ms</td>
+</tr>
+<tr>
+<td>MiniLM rerank, 20 candidates</td>
+<td>678 ms</td>
+<td>793 ms</td>
+</tr>
+<tr>
+<td>MiniLM rerank, 50 candidates</td>
+<td>1,637 ms</td>
+<td>1,805 ms</td>
+</tr>
+<tr>
+<td>BGE reranker, 20 candidates</td>
+<td>4,291 ms</td>
+<td>4,454 ms</td>
+</tr>
+</tbody>
+</table></div>
+<p>Hybrid retrieval costs little per question: about 37 milliseconds, almost all of it spent encoding the question and searching vectors. Its cost is at ingestion and in operations. Encoding the 22,437 passages took 16 to 17 minutes per encoder on this machine, the vectors occupy 34 MB before any index structure, and there are now two indexes and a model version to keep in step. Reranking is the expensive stage, hundreds of milliseconds to seconds per question on a processor. A GPU or a hosted service changes the numbers, but cost still grows with every candidate.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>measure three things on your own questions, in this order: whether the passages carry the names and dates people ask about, whether the second retriever finds pages the first misses, and whether a reranker moves the right page up. Stop at the first stage that does not pay.</p></aside>
+<h2 id="running-it-in-production">Running it in production</h2>
+<p>The laboratory searches a few thousand pages exactly. A production system searches far more, with approximate indexes, permissions, document versions and a latency budget. The order of the stages stays the same.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="A production shape with rights applied first and every stage logged." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> A production shape with rights applied first and every stage logged.</figcaption></figure>
+
+<p>Filter before you rank. Entitlements, document status and effective date belong in the query of both retrievers, not in a filter applied to the final list, or a user can receive fewer results than asked for, or see that a restricted document exists. Metadata such as issuer, period and document type should be indexed as fields and, as measured above, is worth placing in the text of each passage too. Check what the engine really does with the filter. Some approximate indexes apply it after the index scan and return fewer results than asked for, as the pgvector documentation describes for its own indexes <a class="cite" href="#ref-28">[28]</a>. Only passages that have passed the entitlement filter should reach the reranker, the language model or a cache, and a cached result should not be served to a user with different rights.</p>
+<p>Two further rules matter in finance. Keep point-in-time history: store when each document and each amendment became available, so that a question asked as of a past date, in a backtest or an audit, cannot see a later restatement, and so that a current question does not quote a superseded figure as current. A report year is not a publication date. And treat inside information and information barriers as part of retrieval: restricted documents, their passages, vectors and the query logs need the same access controls as the source, and do not assume that a filter isolates them. Elasticsearch, for one, documents that document level security does not change the index-wide statistics used in scoring <a class="cite" href="#ref-29">[29]</a>, so restricted documents can still influence what another user sees. Across an information barrier, prefer separate indexes and caches, and have compliance approve any that are shared.</p>
+<p>Keep the two indexes consistent. A page that has been withdrawn from one and not from the other will keep appearing through fusion. Record, for every answer, who asked and when, the query, the filters, rights and as-of date applied, the identifiers and ranks from each retriever, the fusion parameters, the versions of the models, tokenizer and index, the reranker scores, and the exact passages sent to the language model, or a version identifier and hash that can recover them. Without the passage versions, a ranking cannot be reconstructed after a document changes. Agree with compliance how long this log is kept, who may read it and whether it is a regulated record, since it can hold personal and inside information.</p>
+<p>Personal data needs its own rule. Passages, vectors, caches, query logs and test sets are copies of whatever the source holds. Decide the legal basis and retention period for each, and make sure that a correction or a justified deletion reaches all of them, including the old index kept during a re-indexing. Point-in-time history does not override data protection law: Brazil's law, for one, provides for deletion at the end of processing, with exceptions such as a legal duty to keep the data <a class="cite" href="#ref-30">[30]</a>. Where a record must be kept and a person asks for erasure, take the question to the privacy and legal teams.</p>
+<p>Set a latency budget before choosing a depth. If a user may wait two seconds for an answer and the language model takes most of it, a reranker that needs 700 milliseconds on a processor has to justify itself. Options, in rising order of cost, are fewer candidates, shorter passages, a smaller model, a GPU and a hosted service. A hosted service also sends the question and the candidate pages to a third party, so settle that before the first call, including in a pilot. Check what the provider stores, where, for how long and whether it trains on it, whether inside information may leave at all, and how you will learn of a model change. Then apply your sector's third-party rules. In the European Union, DORA requires financial entities to keep a register of their contracts for technology services <a class="cite" href="#ref-31">[31]</a>. In Britain, banks and other firms in scope follow the outsourcing statement SS2/21 <a class="cite" href="#ref-32">[32]</a>, and new reporting of material third party arrangements applies to specified firms from 18 March 2027 <a class="cite" href="#ref-33">[33]</a>. In the United States, Regulation S-P requires covered firms to oversee service providers that handle customer information <a class="cite" href="#ref-34">[34]</a>, and the banking agencies' 2023 third-party guidance is being revised through a proposal of September 2026 that is not final <a class="cite" href="#ref-35">[35]</a>. In Brazil, securities intermediaries must assess relevant providers and secure access to the data and record keeping by contract <a class="cite" href="#ref-36">[36]</a>; institutions under CMN Resolution 4.893 have prior diligence, notice to the central bank and conditions for services abroad when a relevant cloud or data processing service is involved <a class="cite" href="#ref-37">[37]</a> <a class="cite" href="#ref-38">[38]</a>; and sending personal data abroad needs a mechanism under article 33 of the data protection law <a class="cite" href="#ref-30">[30]</a>.</p>
+<p>Plan the re-indexing day. A new embedding model means new vectors for every passage, and the two versions cannot be mixed in one search, since their spaces are unrelated. Build the new index beside the old one, run the labelled questions against both, and switch only when the figures say so.</p>
+<p>Engines assemble these pieces differently, as read in their documentation in December 2026.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Engine</th>
+<th>Lexical ranking</th>
+<th>Fusion offered</th>
+<th>Note</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Elasticsearch</td>
+<td>BM25</td>
+<td>RRF, k = 60</td>
+<td>Fusion and reranking retrievers depend on the licence tier <a class="cite" href="#ref-15">[15]</a></td>
+</tr>
+<tr>
+<td>OpenSearch</td>
+<td>BM25</td>
+<td>RRF, k = 60, or score normalisation</td>
+<td>RRF through a search pipeline <a class="cite" href="#ref-16">[16]</a></td>
+</tr>
+<tr>
+<td>Qdrant</td>
+<td>Sparse vectors and BM25</td>
+<td>RRF, k = 2, or distribution based</td>
+<td>Ranks counted from zero <a class="cite" href="#ref-18">[18]</a></td>
+</tr>
+<tr>
+<td>Weaviate</td>
+<td>BM25</td>
+<td>Rescaled score fusion by default, or RRF</td>
+<td>Set the weight explicitly <a class="cite" href="#ref-19">[19]</a></td>
+</tr>
+<tr>
+<td>Vespa</td>
+<td>BM25</td>
+<td>RRF, k = 60, and custom expressions</td>
+<td>Phased ranking with a rerank count <a class="cite" href="#ref-17">[17]</a></td>
+</tr>
+<tr>
+<td>Azure AI Search</td>
+<td>BM25</td>
+<td>RRF</td>
+<td>Semantic reranker reads the top 50 only <a class="cite" href="#ref-20">[20]</a></td>
+</tr>
+<tr>
+<td>PostgreSQL</td>
+<td>ts_rank, without IDF</td>
+<td>Written by the application</td>
+<td>Not BM25 <a class="cite" href="#ref-6">[6]</a></td>
+</tr>
+<tr>
+<td>ClickHouse</td>
+<td>Text index without relevance scoring</td>
+<td>Written in SQL</td>
+<td>Not BM25 in the release read <a class="cite" href="#ref-7">[7]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>Defaults change between versions, so treat the table as a list of things to check, not as a specification.</p>
+<h2 id="measuring-it-on-your-own-documents">Measuring it on your own documents</h2>
+<p>The figures in this paper describe two public collections. The procedure can be reused elsewhere, but the figures should not be assumed to hold. A team can repeat the measurement on its own corpus without any language model.</p>
+<p>Start from real questions. Search logs, help desk tickets and the questions analysts send to each other are better than questions written by someone who has the answer page open, because the latter borrow its words and favour lexical search. Questions from logs may contain personal or confidential data, so the labelled set needs the same access rules as its source. Include on purpose the cases that matter in finance: identifiers, a named subsidiary, a specific period, a superseded version of a policy, and questions whose answer is not in the collection.</p>
+<p>Label pages, not answers. For each question, record every page that would satisfy a careful reader, with the date on which that judgement holds. A single labelled page per question, as in the finance collection used here, is cheaper and undercounts good results.</p>
+<p>Keep two sets. Tune the fusion parameter on one and report on the other. The number of questions limits the precision: in this lab, the interval on the difference between convex fusion and vectors in nDCG at 10 was about 3.5 points wide with 188 claims, while the interval on the difference between convex fusion and BM25 in recall at 5 was under 1 point wide with 2,289 questions. The two are not the same comparison, so this is an order of magnitude, but a set of a few hundred questions should not be expected to separate methods that differ by one or two points.</p>
+<p>Change one thing at a time, in an order set by cost: BM25 alone, then the metadata in fields and in passage text, then vectors and fusion, then a reranker. Keep a step only when the interval of its gain stays above zero on the reporting set and its latency fits the budget. Repeat the run when the model, the tokenizer, the chunking or the mix of documents changes.</p>
+<p>Handle identifiers outside the ranking. Detect ISINs, trading codes, document numbers and account references in the question, resolve securities codes to an issuer and instrument through a reference table valid on the date asked about, and filter on those metadata fields. Do not require the code to appear in the passage: many pages that answer never print it. Where a question names two securities, accept either, and where a code does not resolve, say so rather than returning the nearest match. Use an exact-match keyword field with a strong boost for codes that appear in the text. Check that the tokenizer keeps each code whole. The laboratory keeps a code such as PETR4 as one token, but did not test identifier queries, since the two collections contain none that are labelled as such.</p>
+<h2 id="the-financial-markets-view">The financial markets view</h2>
+<p>Retrieval is where an answer gets its evidence, and a firm that can show that evidence is better placed to answer a supervisor. In the United States, FINRA treats its rules as technology neutral, and its 2027 oversight report, published in December 2026, points firms using AI towards testing, attention to how prompts and responses are retained, notice and testing of significant vendor model updates, and human oversight <a class="cite" href="#ref-39">[39]</a>. On 10 December 2026 the Securities and Exchange Commission proposed changes to the books and records rule for investment advisers, noted that AI-generated communications can already be required records, and asked for comment on whether to clarify the rule, including for prompts; comments close on 12 February 2027 and existing duties apply meanwhile <a class="cite" href="#ref-40">[40]</a>. The revised interagency guidance on model risk, SR 26-2, replaced SR 11-7 in April 2026 and states that generative and agentic AI models are outside its scope, while other models remain in it <a class="cite" href="#ref-41">[41]</a>. In November 2026 the Office of the Comptroller of the Currency gave its examiners a framework for reviewing how banks use AI, which it calls super intelligence, including agentic systems; the OCC states that it creates no new enforceable requirement <a class="cite" href="#ref-42">[42]</a>. Whether an embedding model or a reranker that generates no text falls inside the scope of SR 26-2 is a question to put to the model risk function, not one this paper can answer.</p>
+<p>In the European Union, the obligations for high risk systems under the AI Act were moved to December 2027 and August 2028 by an amending regulation of 2026 <a class="cite" href="#ref-43">[43]</a>. Searching documents is not high risk by itself; the use made of the results decides. That does not leave a search system unregulated: for financial entities, the Digital Operational Resilience Act already applies to their information and communication technology and its suppliers <a class="cite" href="#ref-31">[31]</a>. ESMA has said that existing investor protection duties apply when AI is used in retail investment services, with management bodies responsible <a class="cite" href="#ref-44">[44]</a>. The British prudential regulator's model risk principles cover vendor and machine learning models at the banks in their scope <a class="cite" href="#ref-45">[45]</a>.</p>
+<p>In Asia, the Monetary Authority of Singapore published guidelines on AI risk management in October 2026, to take effect a year later <a class="cite" href="#ref-46">[46]</a>, and the Hong Kong Monetary Authority announced a framework built on accountability, resilience and trust <a class="cite" href="#ref-47">[47]</a>. The Reserve Bank of India issued voluntary, non-prescriptive guidance on responsible AI adoption in December 2026 <a class="cite" href="#ref-48">[48]</a>. Australia's prudential regulator has asked for supply chain mapping and exit plans for critical AI providers <a class="cite" href="#ref-49">[49]</a>.</p>
+<p>In Brazil's securities market, we found no rule of the securities commission, CVM, written for retrieval or for language models, in a search made on 31 December 2026; the general duties apply. Resolution CVM 35 requires intermediaries' technological systems to be auditable and, in article 48, requires them to keep documents, correspondence and reports for at least five years <a class="cite" href="#ref-36">[36]</a>. Whether a retrieval log is such a record is a question for compliance. In July 2026 CVM created a financial technology division <a class="cite" href="#ref-50">[50]</a>, whose duties include guidelines for advanced analytical tools and rules on the responsible use of AI inside the agency <a class="cite" href="#ref-51">[51]</a>. BSM, the self-regulator that supervises the markets run by B3, added a recommendation on AI to its surveillance alert guide in August 2026 <a class="cite" href="#ref-52">[52]</a>; as reported, it asks for use proportionate to risk that preserves traceability, explainability and responsibility for decisions <a class="cite" href="#ref-53">[53]</a>. It addresses market monitoring, not document search, but the three properties are the ones a retrieval log should support. At the central bank, we found no rule written for AI in the financial system; in September 2026 an official of its regulation department pointed to the risk of many institutions depending on one AI supplier <a class="cite" href="#ref-54">[54]</a>.</p>
+<p>Outside the securities rules, the data protection law gives people a right to request review of decisions taken solely by automated processing of their personal data <a class="cite" href="#ref-30">[30]</a>, and a central bank survey of 1,365 institutions, as reported in December 2026, found that 71.3 percent of those using AI apply it to document analysis, behind only the generation of scripts and of source code <a class="cite" href="#ref-55">[55]</a>. A general AI bill, PL 2338/2023, was not yet law at the end of 2026; the lower house put off its vote to February 2027 <a class="cite" href="#ref-56">[56]</a>.</p>
+<p>For a firm in any of these places the practical reading is the same, namely to be able to say which pages were retrieved, by which method and model version, and how often the right one is missed. None of the above is legal advice.</p>
+<figure id="fig-10"><img src="img/step10.jpg" alt="A decision path that starts with the cheapest fix." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> A decision path that starts with the cheapest fix.</figcaption></figure>
+
+<h2 id="known-limits">Known limits</h2>
+<p>The finance questions were generated and rewritten for a benchmark, not typed by users, and they name the company and year more consistently than people do. Each question has a single labelled page, so another page that also answers it counts as a miss. The report pages come from three research datasets of published annual reports, in English; nothing here speaks for Portuguese, Japanese or mixed language collections, nor for Brazilian filings. Tables are indexed as flat text, without layout.</p>
+<p>The models are small and open, chosen to run on a processor. Larger or finance tuned embedders, commercial rerankers, late interaction and learned sparse methods were not tested, and published work reports large gains from a commercial reranker on the same collection <a class="cite" href="#ref-24">[24]</a>. BM25 used fixed k1 and b and a simple tokenizer without stemming, and the passage length was not varied. The BGE reranker's tokenizer produces more tokens than the one used to cut passages, so 985 of its 6,000 pairs on the report pages lost text to the 512 token limit. Search was exact, so approximate index losses are not included. Each result comes from one run with fixed seeds; the intervals reflect the sampling of questions, not of collections. SciFact is redistributed by different hosts under different licence statements; this lab used the authors' release <a class="cite" href="#ref-27">[27]</a>. A licence tag on a model is not the whole story: the MiniLM reranker is published under Apache 2.0 but was trained on MS MARCO, whose terms restrict that data to non-commercial research <a class="cite" href="#ref-57">[57]</a>, so have the training data reviewed before commercial use. Before publication, the editorial, technical, market and regulatory checks of this paper were carried out by AI agents, not by licensed professionals, and nothing in it is legal advice.</p>
+<h2 id="takeaway">Takeaway</h2>
+<p>Hybrid search and reranking should not be switched on as automatic upgrades, because their value depends on conditions. On report pages, BM25 was hard to beat, the usual rank fusion lost 8 points of recall at 5 against it, and neither open reranker measurably improved the order. On scientific abstracts, fusion helped and reranking was neutral. The largest gain anywhere came from writing the company and the year into each passage. Before adding a stage, hold out a set of labelled questions from your own collection, fix the settings on one part and judge on the other. A few hundred labelled questions of your own will be more informative than any default.</p>
+<p>The <a href="lab/hybrid-search-lab.zip">laboratory code</a> reproduces the retrieval measurements reported here from the public datasets; times depend on the machine.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">12 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>BM25</strong>: A lexical ranking function that weighs rare terms more, saturates repeated terms and discounts long documents.</p><p><strong>Bi-encoder</strong>: A model that encodes the question and each passage separately, so that passage vectors can be computed in advance.</p><p><strong>Cross-encoder</strong>: A model that reads a question and a passage together and returns one relevance score.</p><p><strong>Embedding</strong>: A list of numbers that represents a text for similarity search.</p><p><strong>Fusion</strong>: The merging of rankings from two or more retrievers into one.</p><p><strong>IDF</strong>: Inverse document frequency, a weight that is higher for terms found in fewer documents.</p><p><strong>MRR at 10</strong>: The mean of 1 divided by the position of the first correct result, counted as zero beyond position 10.</p><p><strong>nDCG at 10</strong>: A measure of ranking quality that rewards correct results more the higher they appear in the first 10.</p><p><strong>Passage</strong>: A window of text cut from a longer document and indexed on its own.</p><p><strong>Recall at k</strong>: The share of relevant documents that appear in the first k results.</p><p><strong>Reciprocal rank fusion</strong>: A fusion method that adds 1 / (k + rank) over the lists in which a document appears.</p><p><strong>Reranker</strong>: A second stage model that reorders the candidates of a first stage search.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">57 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Loughran, T. and McDonald, B. When Is a Liability Not a Liability? Textual Analysis, Dictionaries, and 10-Ks. Journal of Finance 66(1), 2011. <a href="https://api.crossref.org/works/10.1111/j.1540-6261.2010.01625.x" rel="noopener">https://api.crossref.org/works/10.1111/j.1540-6261.2010.01625.x</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>B3. ISIN code: B3 as the Brazilian national numbering agency, ISO 6166 (read December 2026). <a href="https://b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/consultas/mercado-a-vista/codigo-isin/sobre-codigo-isin/" rel="noopener">https://b3.com.br/pt_br/market-data-e-indices/servicos-de-dados/market-data/consultas/mercado-a-vista/codigo-isin/sobre-codigo-isin/</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Weller, O., Boratko, M., Naim, I. and Lee, J. On the Theoretical Limitations of Embedding-Based Retrieval. ICLR 2026. <a href="https://arxiv.org/abs/2508.21038" rel="noopener">https://arxiv.org/abs/2508.21038</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Robertson, S. and Zaragoza, H. The Probabilistic Relevance Framework: BM25 and Beyond. Foundations and Trends in Information Retrieval 3(4), 2009. <a href="https://www.staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf" rel="noopener">https://www.staff.city.ac.uk/~sbrp622/papers/foundations_bm25_review.pdf</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Sparck Jones, K. A statistical interpretation of term specificity and its application in retrieval. Journal of Documentation 28(1), 1972. <a href="https://api.crossref.org/works/10.1108/eb026526" rel="noopener">https://api.crossref.org/works/10.1108/eb026526</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>PostgreSQL Global Development Group. Controlling Text Search, documentation (read December 2026). <a href="https://www.postgresql.org/docs/current/textsearch-controls.html" rel="noopener">https://www.postgresql.org/docs/current/textsearch-controls.html</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>ClickHouse. Text indexes general availability, 10 March 2026. <a href="https://clickhouse.com/blog/full-text-search-ga-release" rel="noopener">https://clickhouse.com/blog/full-text-search-ga-release</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Karpukhin, V. and others. Dense Passage Retrieval for Open-Domain Question Answering. EMNLP 2020. <a href="https://arxiv.org/abs/2004.04906" rel="noopener">https://arxiv.org/abs/2004.04906</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Thakur, N. and others. BEIR: A Heterogeneous Benchmark for Zero-shot Evaluation of Information Retrieval Models. NeurIPS 2021. <a href="https://arxiv.org/abs/2104.08663" rel="noopener">https://arxiv.org/abs/2104.08663</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Reimers, N. and Gurevych, I. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. EMNLP 2019. <a href="https://arxiv.org/abs/1908.10084" rel="noopener">https://arxiv.org/abs/1908.10084</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Formal, T., Piwowarski, B. and Clinchant, S. SPLADE: Sparse Lexical and Expansion Model for First Stage Ranking. SIGIR 2021. <a href="https://arxiv.org/abs/2107.05720" rel="noopener">https://arxiv.org/abs/2107.05720</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Khattab, O. and Zaharia, M. ColBERT: Efficient and Effective Passage Search via Contextualized Late Interaction over BERT. SIGIR 2020. <a href="https://arxiv.org/abs/2004.12832" rel="noopener">https://arxiv.org/abs/2004.12832</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Cormack, G. V., Clarke, C. L. A. and Buettcher, S. Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods. SIGIR 2009. <a href="https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf" rel="noopener">https://plg.uwaterloo.ca/~gvcormac/cormacksigir09-rrf.pdf</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Bruch, S., Gai, S. and Ingber, A. An Analysis of Fusion Functions for Hybrid Retrieval. ACM Transactions on Information Systems 42(1), 2023. <a href="https://arxiv.org/abs/2210.11934" rel="noopener">https://arxiv.org/abs/2210.11934</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Elastic. Reciprocal rank fusion and text similarity reranker, reference documentation (read December 2026). <a href="https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion" rel="noopener">https://www.elastic.co/docs/reference/elasticsearch/rest-apis/reciprocal-rank-fusion</a>; subscription tiers: <a href="https://www.elastic.co/subscriptions" rel="noopener">https://www.elastic.co/subscriptions</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>OpenSearch. Score ranker processor (reciprocal rank fusion), documentation (read December 2026). <a href="https://docs.opensearch.org/latest/search-plugins/search-pipelines/score-ranker-processor/" rel="noopener">https://docs.opensearch.org/latest/search-plugins/search-pipelines/score-ranker-processor/</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Vespa. Phased ranking, documentation (read December 2026). <a href="https://docs.vespa.ai/en/ranking/phased-ranking.html" rel="noopener">https://docs.vespa.ai/en/ranking/phased-ranking.html</a>; schema reference: <a href="https://docs.vespa.ai/en/reference/schema-reference.html" rel="noopener">https://docs.vespa.ai/en/reference/schema-reference.html</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Qdrant. Hybrid queries, documentation (read December 2026). <a href="https://qdrant.tech/documentation/search/hybrid-queries/" rel="noopener">https://qdrant.tech/documentation/search/hybrid-queries/</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Weaviate. Hybrid search, documentation (read December 2026). <a href="https://docs.weaviate.io/weaviate/concepts/search/hybrid-search" rel="noopener">https://docs.weaviate.io/weaviate/concepts/search/hybrid-search</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Microsoft. Hybrid search ranking in Azure AI Search, documentation (read December 2026). <a href="https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking" rel="noopener">https://learn.microsoft.com/en-us/azure/search/hybrid-search-ranking</a>; semantic ranker: <a href="https://learn.microsoft.com/en-us/azure/search/semantic-search-overview" rel="noopener">https://learn.microsoft.com/en-us/azure/search/semantic-search-overview</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Nogueira, R. and Cho, K. Passage Re-ranking with BERT. arXiv 1901.04085, 2019. <a href="https://arxiv.org/abs/1901.04085" rel="noopener">https://arxiv.org/abs/1901.04085</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Lin, J., Nogueira, R. and Yates, A. Pretrained Transformers for Text Ranking: BERT and Beyond. Morgan and Claypool, 2021. <a href="https://arxiv.org/abs/2010.06467" rel="noopener">https://arxiv.org/abs/2010.06467</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Strich, J. and others. T2-RAGBench: Text-and-Table Aware Retrieval-Augmented Generation. EACL 2026. <a href="https://aclanthology.org/2026.eacl-long.8/" rel="noopener">https://aclanthology.org/2026.eacl-long.8/</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Akarsu, M., Karaman, R. K. and Mierbach, C. From BM25 to Corrective RAG: benchmarking retrieval strategies for text-and-table documents. arXiv 2604.01733, 2026 (preprint). <a href="https://arxiv.org/abs/2604.01733" rel="noopener">https://arxiv.org/abs/2604.01733</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Manning, C. D., Raghavan, P. and Schuetze, H. Introduction to Information Retrieval. Cambridge University Press, 2008. <a href="https://nlp.stanford.edu/IR-book/information-retrieval-book.html" rel="noopener">https://nlp.stanford.edu/IR-book/information-retrieval-book.html</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>G4KMU. T2-RAGBench dataset card and files (CC BY 4.0). <a href="https://huggingface.co/datasets/G4KMU/t2-ragbench" rel="noopener">https://huggingface.co/datasets/G4KMU/t2-ragbench</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Allen Institute for AI. SciFact release and licence file (claims CC BY 4.0, abstracts ODC-By 1.0). <a href="https://github.com/allenai/scifact/blob/master/LICENSE.md" rel="noopener">https://github.com/allenai/scifact/blob/master/LICENSE.md</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>pgvector. Iterative index scans, version 0.8.5, documentation mirror by pgEdge (read December 2026). <a href="https://docs.pgedge.com/pgvector/v0-8-5/iterative-index-scans/" rel="noopener">https://docs.pgedge.com/pgvector/v0-8-5/iterative-index-scans/</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Elastic. Security limitations, documentation (read December 2026). <a href="https://www.elastic.co/docs/deploy-manage/security/limitations" rel="noopener">https://www.elastic.co/docs/deploy-manage/security/limitations</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Brasil. Lei 13.709/2018, Lei Geral de Protecao de Dados Pessoais, arts. 16, 18, 20 and 33. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>European Banking Authority. DORA implementing technical standards on the register of information. <a href="https://www.eba.europa.eu/activities/single-rulebook/regulatory-activities/operational-resilience/implementing-technical?version=2024" rel="noopener">https://www.eba.europa.eu/activities/single-rulebook/regulatory-activities/operational-resilience/implementing-technical?version=2024</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Bank of England, Prudential Regulation Authority. SS2/21: Outsourcing and third party risk management. <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2021/march/outsourcing-and-third-party-risk-management-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2021/march/outsourcing-and-third-party-risk-management-ss</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Financial Conduct Authority. PS26/2: Operational incident and third party reporting. <a href="https://www.fca.org.uk/publications/policy-statements/ps26-2-operational-incident-third-party-reporting" rel="noopener">https://www.fca.org.uk/publications/policy-statements/ps26-2-operational-incident-third-party-reporting</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Securities and Exchange Commission. Regulation S-P, small entity compliance guide, 2024. <a href="https://sec.gov/files/rules/final/2024/regulation-s-p-small-entity-compliance-guide.pdf" rel="noopener">https://sec.gov/files/rules/final/2024/regulation-s-p-small-entity-compliance-guide.pdf</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Federal Register. Proposed interagency guidance on third-party risk management, 15 September 2026. <a href="https://www.federalregister.gov/documents/full_text/text/2026/09/15/2026-18859.txt" rel="noopener">https://www.federalregister.gov/documents/full_text/text/2026/09/15/2026-18859.txt</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Comissao de Valores Mobiliarios. Resolucao CVM 35, 26 May 2021, consolidated text, on securities intermediation, arts. 33, 47 and 48. <a href="https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Conselho Monetario Nacional. Resolution 4.893, 2021, English version by the Banco Central do Brasil. <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Conselho Monetario Nacional. Resolucao CMN 5.274, 18 December 2025 (LegisWeb). <a href="https://www.legisweb.com.br/legislacao/?id=488277" rel="noopener">https://www.legisweb.com.br/legislacao/?id=488277</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>FINRA. 2027 Annual Regulatory Oversight Report: artificial intelligence, 7 December 2026. <a href="https://www.finra.org/rules-guidance/guidance/reports/2027-finra-annual-regulatory-oversight-report/ai" rel="noopener">https://www.finra.org/rules-guidance/guidance/reports/2027-finra-annual-regulatory-oversight-report/ai</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>WilmerHale. SEC proposes safe harbor, narrows adviser recordkeeping requirements and weighs in on AI, 14 December 2026. <a href="https://www.wilmerhale.com/en/insights/client-alerts/20261214-off-channel-off-the-hook-sec-proposes-safe-harbor-narrows-adviser-recordkeeping-requirements-and-weighs-in-on-ai" rel="noopener">https://www.wilmerhale.com/en/insights/client-alerts/20261214-off-channel-off-the-hook-sec-proposes-safe-harbor-narrows-adviser-recordkeeping-requirements-and-weighs-in-on-ai</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Board of Governors of the Federal Reserve System. SR 26-2: Revised Guidance on Model Risk Management, 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Office of the Comptroller of the Currency. Bulletin 2026-54, Super Intelligence: Supervisory Framework, 4 November 2026. <a href="https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-54.html" rel="noopener">https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-54.html</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>European Union. Regulation (EU) 2026/1744 amending the Artificial Intelligence Act (Digital Omnibus on AI), 2026. <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng/pdf" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng/pdf</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>ESMA. Public Statement on the use of artificial intelligence in the provision of retail investment services, 30 May 2024. <a href="https://www.esma.europa.eu/sites/default/files/2024-05/ESMA35-335435667-5924__Public_Statement_on_AI_and_investment_services.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2024-05/ESMA35-335435667-5924__Public_Statement_on_AI_and_investment_services.pdf</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Bank of England, Prudential Regulation Authority. SS1/23: Model risk management principles for banks. <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Monetary Authority of Singapore guidelines on AI risk management, 7 October 2026, summarised by Linklaters. <a href="https://www.linklaters.com/en/insights/publications/2026/november/mas-finalises-guidelines-on-ai-risk-management-for-financial-institutions" rel="noopener">https://www.linklaters.com/en/insights/publications/2026/november/mas-finalises-guidelines-on-ai-risk-management-for-financial-institutions</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Hong Kong Monetary Authority. Press release on the ART framework for responsible AI adoption, 15 October 2026. <a href="https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/" rel="noopener">https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>Reserve Bank of India. Guidance on responsible adoption of artificial intelligence, 10 December 2026. <a href="https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13782" rel="noopener">https://www.rbi.org.in/scripts/NotificationUser.aspx?Id=13782</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>Australian Prudential Regulation Authority. APRA letter to industry on artificial intelligence, April 2026. <a href="https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Comissao de Valores Mobiliarios. Highlights of July 2026: Resolution CVM 246 creating the Financial Technology Division. <a href="https://www.gov.br/cvm/pt-br/assuntos/noticias/2026/destaques-da-cvm-em-julho-de-2026" rel="noopener">https://www.gov.br/cvm/pt-br/assuntos/noticias/2026/destaques-da-cvm-em-julho-de-2026</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Finsiders Brasil. CVM creates a division dedicated to financial technology and AI, 2026. <a href="https://finsidersbrasil.com.br/inovacao/cvm-cria-divisao-dedicada-a-tecnologia-financeira-e-ia/" rel="noopener">https://finsidersbrasil.com.br/inovacao/cvm-cria-divisao-dedicada-a-tecnologia-financeira-e-ia/</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>BSM Supervisao de Mercados. Alert Guide 3.0, announcement, 6 August 2026. <a href="https://www.bsmsupervisao.com.br/w/bsm-lan%C3%A7a-guia-de-alertas-3.0-e-traz-novas-ferramentas-para-fortalecer-o-monitoramento-de-mercado" rel="noopener">https://www.bsmsupervisao.com.br/w/bsm-lan%C3%A7a-guia-de-alertas-3.0-e-traz-novas-ferramentas-para-fortalecer-o-monitoramento-de-mercado</a>; about BSM: <a href="https://www.bsmsupervisao.com.br/quem-somos" rel="noopener">https://www.bsmsupervisao.com.br/quem-somos</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Terra. BSM updates its alert guide and includes guidance on AI, 22 September 2026. <a href="https://www.terra.com.br/economia/bsm-atualiza-guia-de-alertas-para-mercado-financeiro-e-inclui-orientacao-sobre-ia,8cd7a72022b1eb26beede092c13957f1l0nutki5.html" rel="noopener">https://www.terra.com.br/economia/bsm-atualiza-guia-de-alertas-para-mercado-financeiro-e-inclui-orientacao-sobre-ia,8cd7a72022b1eb26beede092c13957f1l0nutki5.html</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>LetsMoney. Central bank sees concentration risk in AI suppliers, 2 September 2026. <a href="https://www.letsmoney.com.br/noticias/bc-risco-concentracao-fornecedores-ia/" rel="noopener">https://www.letsmoney.com.br/noticias/bc-risco-concentracao-fornecedores-ia/</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>Banco Central do Brasil survey on AI in the financial sector, reported by Finsiders, 8 December 2026. <a href="https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/" rel="noopener">https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>Brasil de Fato. Vote on the artificial intelligence framework postponed to 2027, 21 December 2026. <a href="https://www.brasildefato.com.br/2026/12/21/sob-pressao-de-setores-empresariais-camara-adia-votacao-de-marco-regulatorio-da-inteligencia-artificial-para-2027/" rel="noopener">https://www.brasildefato.com.br/2026/12/21/sob-pressao-de-setores-empresariais-camara-adia-votacao-de-marco-regulatorio-da-inteligencia-artificial-para-2027/</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>Microsoft. MS MARCO terms of use. <a href="https://microsoft.github.io/msmarco/Notice" rel="noopener">https://microsoft.github.io/msmarco/Notice</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · December 2026</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>
