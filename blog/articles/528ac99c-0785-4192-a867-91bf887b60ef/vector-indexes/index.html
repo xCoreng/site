@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vector Indexes: What Recall, Latency and Memory Really Cost</title>
+<meta name="description" content="Flat, IVF, product quantisation, RaBitQ and HNSW measured on one million embeddings: recall, latency, memory, filters and deletes, with a reproducible lab.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/528ac99c-0785-4192-a867-91bf887b60ef/vector-indexes/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Vector Indexes: What Recall, Latency and Memory Really Cost">
+<meta property="og:description" content="Flat, IVF, product quantisation, RaBitQ and HNSW measured on one million embeddings: recall, latency, memory, filters and deletes, with a reproducible lab.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/528ac99c-0785-4192-a867-91bf887b60ef/vector-indexes/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/528ac99c-0785-4192-a867-91bf887b60ef/vector-indexes/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/528ac99c-0785-4192-a867-91bf887b60ef/vector-indexes/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of Vector Indexes: a layered search graph above partitioned cells, with a query path descending to its nearest neighbours">
+<meta property="article:published_time" content="2026-12-31">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Vector Indexes: What Recall, Latency and Memory Really Cost">
+<meta name="twitter:description" content="Flat, IVF, product quantisation, RaBitQ and HNSW measured on one million embeddings: recall, latency, memory, filters and deletes, with a reproducible lab.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/528ac99c-0785-4192-a867-91bf887b60ef/vector-indexes/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of Vector Indexes: a layered search graph above partitioned cells, with a query path descending to its nearest neighbours" width="3200" height="1800"></div>
+<div class="head"><div><h1>Vector Indexes<span class="sub">What Recall, Latency and Memory Really Cost</span></h1><p>Flat, IVF, product quantisation, RaBitQ one-bit quantisation and HNSW measured on the same one million embeddings, with filters, deletes and the price of higher recall</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 34 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#measuring-an-index-without-fooling-yourself">Measures</a><a href="#ivf-search-only-the-neighbourhoods-that-matter">IVF</a><a href="#hnsw-walk-a-graph-from-far-to-near">HNSW</a><a href="#product-quantisation-compress-the-vectors-then-search">PQ</a><a href="#the-laboratory">Lab</a><a href="#results-the-frontier-at-one-million-vectors">Results</a><a href="#filters-where-default-settings-break">Filters</a><a href="#deletes-and-replacements">Deletes</a><a href="#vector-search-in-financial-markets">Finance</a><a href="#choosing-and-running-an-index">Guide</a><a href="#known-limits">Limits</a></div></nav>
+<main><article>
+<p class="lead">An embedding turns a paragraph, a headline or a filing into a list of numbers, so that texts with related meanings lie close together. A vector index is the data structure that finds those neighbours without reading every list. Every retrieval-augmented assistant, semantic search box and near-duplicate news filter contains one (Figure 1), and most of them run with parameters that nobody has measured.</p>
+<p>The choice matters because an approximate index is allowed to be wrong. It returns results quickly by not looking everywhere, and when it misses a passage it raises no error: the query succeeds, the ranking looks plausible and the missing document is simply absent. For a bank or an asset manager searching disclosures, policies or research, that is a risk which has to be measured before it can be accepted. We measured, for a collection of about one million vectors on one ordinary server, what each family of index costs in recall, in latency and in memory.</p>
+<p>Two earlier articles in this series cover what comes before the index: <a href="https://xcoreng.com/blog/articles/aaa9cd73-b999-4c15-b6d9-7c6f1c644cac/embeddings-geometry-filings/">Embeddings</a> on the geometry of the vectors and <a href="https://xcoreng.com/blog/articles/ee91b05e-2bec-42b8-9ace-c07a7c5511f5/chunking/">Chunking</a> on what each vector stands for. Here the vectors are given, and only the search is under test.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="Where the vector index sits in a retrieval system." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> Where the vector index sits in a retrieval system.</figcaption></figure>
+
+<h2 id="why-exact-search-stops-being-enough">Why exact search stops being enough</h2>
+<p>The simplest index is no index. Compare the query with every stored vector, keep the best ten, and the answer is exact by construction. The cost is one multiplication per dimension per vector, so it grows in a straight line with the collection and with the width of the embedding. A collection of one million vectors of 768 dimensions is 768 million multiplications for every question, and about 3.1 gigabytes of single-precision numbers that must be read from memory.</p>
+<p>That is often acceptable. A nightly reconciliation job can scan everything, and so can a desk tool with a few users over a few hundred thousand passages. It stops being acceptable when many users ask at once, when retrieval is one step inside an agent that calls it repeatedly, or when the collection grows each day with new filings and news. The practical cost is the number of machines an exact answer needs at the peak query rate, set against whether an approximate answer on fewer machines is good enough for the decision it supports.</p>
+<p>One might expect geometry to help: index the space, as a database indexes a date, and skip the empty regions. In high dimensions this largely fails. Beyer and colleagues showed that under broad conditions the distance to the nearest point and the distance to the farthest point converge as dimensionality grows, an effect they observed with as few as 10 to 15 dimensions <a class="cite" href="#ref-1">[1]</a>. Text embeddings are not uniform random points, and their structure is exactly what modern indexes exploit, but the exploitation is statistical. No structure discussed here guarantees the true neighbours at a useful speed-up.</p>
+<h2 id="measuring-an-index-without-fooling-yourself">Measuring an index without fooling yourself</h2>
+<p>An index is judged on recall, speed, memory and build time.</p>
+<p><strong>Recall@k</strong> is the share of the true k nearest neighbours that the index returned. If the exact search says that ten particular passages are closest and the index returns eight of them, recall@10 is 0.8. The truth is defined by exact search over the same vectors, not by human judgement. A recall of 1.0 therefore means that the index lost nothing, not that the embedding found the right answer to the question.</p>
+<p><strong>Latency</strong> is the time of one query, reported as a median and as a tail such as the 99th percentile, because a user or an agent experiences the slow queries too. <strong>Throughput</strong> is the number of queries a machine completes per second when they arrive together. The two are not inverses: batching and several processor cores can raise throughput without making any single query faster.</p>
+<p><strong>Memory</strong> largely determines the running cost. <strong>Build time</strong> matters because an index that takes hours to rebuild constrains how often data can be corrected or removed.</p>
+<p>A fair comparison fixes the data, the queries, the hardware and the metric, then sweeps each index's own search parameter and plots recall against speed. This is the method of ANN-Benchmarks <a class="cite" href="#ref-2">[2]</a>. A single point per index says little, because almost any index can be made to look fast by accepting low recall.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>write down the recall your use case needs before choosing an index. A recommendation panel may tolerate 0.9. A search that supports a compliance attestation may need exact results, and then the question is how to make exact search cheap enough, usually by narrowing the candidates with filters first.</p></aside>
+<h2 id="distance-normalisation-and-width">Distance, normalisation and width</h2>
+<p>An index is built for one notion of closeness, and it has to be the one the embedding model intends. Three are common. Euclidean distance measures the straight line between two points. The inner product multiplies the vectors dimension by dimension and adds the results. Cosine similarity is the inner product of the two vectors after each has been scaled to unit length, so it ignores length and compares direction only. For unit vectors the three produce the same ranking, which is why many systems normalise once at ingestion and then use the cheapest operation, the inner product.</p>
+<p>A wrong metric raises no error. An index created with Euclidean distance over vectors that were never normalised will answer, quickly and plausibly, a different question from the one asked. So will an index whose query vectors come from a different model, or a different version of the same model, from the stored ones: the numbers have the same shape and no shared meaning. A record of the model, its version, the width and the normalisation belongs with every index, and a check that rejects a mismatched query is cheap insurance.</p>
+<p>Width is a choice as well. Every byte of memory and every multiplication of an exact scan grows with the number of dimensions, so a shorter embedding is the simplest compression available. Some recent models are trained so that a prefix of the vector is usable on its own; OpenAI documents this for its text-embedding-3 family and notes that a shortened vector has to be scaled to unit length again <a class="cite" href="#ref-3">[3]</a>. We used a 768-dimension prefix for this laboratory. We did not measure how much retrieval quality that prefix gives up against the full vector, which is a property of the model rather than of the index, and it should be tested on the documents at hand before the saving is banked.</p>
+<h2 id="flat-the-baseline-everything-is-measured-against">Flat: the baseline everything is measured against</h2>
+<p>A flat index stores the vectors and scans them all. FAISS, the library from Meta used for most of this laboratory <a class="cite" href="#ref-4">[4]</a>, stores four bytes per dimension in a flat index <a class="cite" href="#ref-5">[5]</a>. Its variants compress each number without changing the search: half precision uses two bytes, and 8-bit scalar quantisation uses one, mapping each dimension's range onto 256 levels.</p>
+<p>Flat search also makes changes and filtering simple. Insertion needs no index maintenance, because there is nothing to organise. Deletion is exact. A filter is trivial and lossless: apply it first and scan what remains. For small collections, and for queries that a filter reduces to a few tens of thousands of candidates, a flat scan is often the right engineering answer.</p>
+<h2 id="ivf-search-only-the-neighbourhoods-that-matter">IVF: search only the neighbourhoods that matter</h2>
+<p>The inverted file index, IVF, borrows from text retrieval, where an inverted list maps each word to the documents that contain it. Sivic and Zisserman applied the idea to quantised visual descriptors in 2003 <a class="cite" href="#ref-6">[6]</a>. For vectors, a clustering step, usually k-means, divides the space into nlist cells around representative points called centroids. Each stored vector is appended to the list of its nearest centroid. A query is compared with the centroids first, and only the lists of the nprobe nearest cells are scanned (Figure 2). An index that stores the full vectors in those lists is called IVF-Flat; the same lists holding compressed codes give IVF-PQ and IVF-RaBitQ, described below.</p>
+<p>The two parameters do different work. nlist is fixed when the index is built and sets how finely the collection is cut. nprobe is chosen at query time and sets how much of it is read. Raising nprobe raises recall and latency together, and at nprobe equal to nlist the search is exact again.</p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="IVF reads only the cells nearest to the query." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> IVF reads only the cells nearest to the query.</figcaption></figure>
+
+<p>The weakness is at the borders. A true neighbour may sit just across a cell boundary, in a list that was not probed. IVF also depends on training: if the data drifts, for example when a new language, asset class or document type arrives, the centroids describe the old collection and lists grow unevenly.</p>
+<h2 id="hnsw-walk-a-graph-from-far-to-near">HNSW: walk a graph from far to near</h2>
+<p>The Hierarchical Navigable Small World graph, HNSW, by Malkov and Yashunin, connects every vector to a handful of its neighbours and searches by walking the connections <a class="cite" href="#ref-7">[7]</a>. Each element is also assigned at random to a highest layer, with higher layers exponentially rarer. The top layers form a sparse network with long links, the bottom layer contains every vector. A search enters at the top, moves greedily towards the query, drops a layer when it can get no closer, and finishes on the bottom layer while keeping a list of the best candidates found (Figure 3).</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="HNSW moves from a sparse top layer down to the full graph." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> HNSW moves from a sparse top layer down to the full graph.</figcaption></figure>
+
+<p>Three parameters control it. M is the number of links per element on the upper layers, with up to twice as many on the bottom layer, and it sets both memory and connectivity. efConstruction is the size of the candidate list while building. efSearch is the size of the candidate list while querying, the direct equivalent of nprobe: more candidates, higher recall, more time.</p>
+<p>HNSW is usually fast at high recall, and it needs no training. The price is memory and change. The full vectors are kept alongside the links, and removing a node from a graph is not simple, because other nodes route through it. The FAISS implementation does not support removal at all <a class="cite" href="#ref-5">[5]</a>. The hnswlib library marks deleted elements as hidden and can reuse their slots for new vectors <a class="cite" href="#ref-8">[8]</a>.</p>
+<h2 id="product-quantisation-compress-the-vectors-then-search">Product quantisation: compress the vectors, then search</h2>
+<p>Product quantisation, PQ, is often listed beside IVF and HNSW as if it were a third way to search. It is better understood as a way to store vectors in less space, which can then be combined with either. Jégou, Douze and Schmid split each vector into m short segments, learned a small codebook of typical segments for each position, and stored only the code numbers <a class="cite" href="#ref-9">[9]</a>. With 256 entries per codebook, each segment costs one byte. A 768-dimensional vector of 3,072 bytes becomes 96 bytes with m equal to 96, a 32-fold reduction (Figure 4).</p>
+<p>Distances are computed against the codes through a lookup table built once per query. The query itself is not compressed, which the authors call asymmetric distance and show to be more precise <a class="cite" href="#ref-9">[9]</a>. Optimised product quantisation, OPQ, first rotates the space so that the segments divide the information more evenly <a class="cite" href="#ref-10">[10]</a>.</p>
+<figure id="fig-4"><img src="img/step04.jpg" alt="Product quantisation replaces each segment by a one-byte code." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> Product quantisation replaces each segment by a one-byte code.</figcaption></figure>
+
+<p>Compression loses information, so the ranking among close candidates becomes noisy. The standard remedy is re-ranking: ask the compressed index for more candidates than needed, for example 40 or 160 for a top ten, then score those few again with the original vectors, which can live in slower memory or on disk.</p>
+<h2 id="scalar-binary-and-the-newer-quantisers">Scalar, binary and the newer quantisers</h2>
+<p>A quantiser is a rule for storing each vector in fewer bytes, at the price of some precision. Scalar quantisation reduces the precision of each number. Binary quantisation goes to the limit and keeps about one bit per dimension. RaBitQ, by Gao and Long, turns each vector into a bit string with a theoretical bound on the error of the estimated distance, which classic PQ does not offer <a class="cite" href="#ref-11">[11]</a>. An extension allows more bits per dimension with the same kind of guarantee. The field is moving quickly and not without argument: in 2026 the RaBitQ authors published a comparison disputing results reported for Google's TurboQuant <a class="cite" href="#ref-12">[12]</a>, a dispute we have not tested.</p>
+<p>Beyond memory, two designs from the literature are worth knowing, although this laboratory did not measure them. DiskANN builds a graph, called Vamana, designed to live on a solid-state drive; its authors report searching one billion vectors on a single machine with 64 gigabytes of memory at over 95 percent recall for the nearest neighbour <a class="cite" href="#ref-13">[13]</a>. SPANN keeps centroids in memory and posting lists on disk <a class="cite" href="#ref-14">[14]</a>. Google's ScaNN trains its compression to protect the part of the error that most affects inner-product ranking <a class="cite" href="#ref-15">[15]</a>. Their published figures come from the authors' own hardware and data and should not be set beside ours.</p>
+<h2 id="the-laboratory">The laboratory</h2>
+<p><strong>Data.</strong> We used a public set of one million embeddings of DBpedia entries, produced with OpenAI's text-embedding-3-large model and published by Qdrant <a class="cite" href="#ref-16">[16]</a>. The repository is tagged MIT, but the underlying text derives from Wikipedia through DBpedia. DBpedia distributes it under Creative Commons Attribution-ShareAlike 3.0 and the GNU Free Documentation License, and the BeIR collection from which the entries were taken is tagged CC BY-SA 4.0, so we treat the text as share-alike material and do not redistribute it. We kept the first 768 of the 1,536 dimensions and rescaled each vector to unit length, a shortening that OpenAI documents for this model family <a class="cite" href="#ref-3">[3]</a>. We then set aside 10,000 vectors as a pool of queries, never stored in any index, and used 2,000 of them. The queries are therefore held-out entries of the same kind as the stored ones, not short questions written by users, which may be harder for every index; near duplicates were rare (0.2 percent of queries had a neighbour with cosine above 0.95). The base collection has 990,000 vectors.</p>
+<p><strong>Software and hardware.</strong> FAISS 1.16.1 and hnswlib 0.8.0 ran in a Docker container without network access, on a virtual machine with four virtual processors (Intel Xeon at 2.6 GHz, with AVX-512) and 16 gigabytes of memory.</p>
+<p><strong>Measures.</strong> Ground truth is the exact top ten by inner product, which for unit vectors ranks the same as cosine similarity. Recall@10 is averaged over 2,000 queries. Latency is measured one query at a time on one processor thread, over 1,000 queries after a warm-up (200 for the flat indexes, 300 in the filter and deletion tests). Throughput is the median of three batch runs using all four threads. Memory is the size of the serialised index, which for every index that keeps vectors includes them. It is a lower bound on what a running service needs: we did not measure resident memory, or the higher peak while an index is being built. Methods that re-rank also need the original 3.04 gigabytes of vectors, which we report separately.</p>
+<p><strong>Sweeps.</strong> IVF used 994 and 3,979 lists, with nprobe from 1 to 256. IVF-PQ used 3,979 lists with 48, 96 and 192 bytes per vector, plus OPQ at 96, with and without re-ranking. HNSW used M of 16 and 32 with efConstruction of 200 and efSearch from 16 to 512. IVF-RaBitQ used 3,979 lists. IVF-PQ and IVF-RaBitQ were run with nprobe of 8, 32 and 128, with re-ranking factors (candidates fetched as a multiple of ten) of 4 and 16, plus 64 for RaBitQ. HNSW was also built over 8-bit scalar codes (M of 32), the "8-bit graph" below, and with hnswlib (M of 16). Trained indexes learned from a random sample of 200,000 vectors.</p>
+<h2 id="results-the-frontier-at-one-million-vectors">Results: the frontier at one million vectors</h2>
+<p>This section answers one question: how fast is each index once it finds at least 95 of every 100 true neighbours? Figure 5 shows the main configurations as curves of recall against single-query latency, each curve drawn by sweeping its search parameter; the flat indexes appear as points, and IVF with 994 lists, the other PQ variants and hnswlib are left out for legibility. A point higher and further left is better. The exact scan took a median of 258 milliseconds per query on one thread, and its two compressed variants 172 milliseconds in half precision and 119 milliseconds with 8-bit scalar quantisation, the latter at a recall of 0.993.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="Recall against latency for the main configurations at 990,000 vectors." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> Recall against latency for the main configurations at 990,000 vectors.</figcaption></figure>
+
+<p>Table 1 reads the same curves at one operating point, the fastest tested setting of each index that reached a recall of at least 0.95.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Index (setting)</th>
+<th>Recall@10</th>
+<th>Median ms</th>
+<th>99th pct. ms</th>
+<th>Queries per second</th>
+<th>Index size MB</th>
+<th>Build s</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Flat, float32 (exact)</td>
+<td>1.000</td>
+<td>258.0</td>
+<td>290.2</td>
+<td>48</td>
+<td>3,041</td>
+<td>1</td>
+</tr>
+<tr>
+<td>Flat, 8-bit scalar</td>
+<td>0.993</td>
+<td>118.9</td>
+<td>131.8</td>
+<td>32</td>
+<td>760</td>
+<td>1</td>
+</tr>
+<tr>
+<td>IVF, 994 lists (nprobe 64)</td>
+<td>0.971</td>
+<td>17.4</td>
+<td>21.3</td>
+<td>213</td>
+<td>3,052</td>
+<td>56</td>
+</tr>
+<tr>
+<td>IVF, 3,979 lists (nprobe 128)</td>
+<td>0.963</td>
+<td>9.4</td>
+<td>11.1</td>
+<td>438</td>
+<td>3,061</td>
+<td>213</td>
+</tr>
+<tr>
+<td>IVF-PQ96 with re-ranking (128, 16x)</td>
+<td>0.954</td>
+<td>3.6</td>
+<td>4.1</td>
+<td>1,323</td>
+<td>116</td>
+<td>228</td>
+</tr>
+<tr>
+<td>IVF-RaBitQ with re-ranking (128, 4x)</td>
+<td>0.951</td>
+<td>1.7</td>
+<td>2.2</td>
+<td>2,723</td>
+<td>123</td>
+<td>229</td>
+</tr>
+<tr>
+<td>HNSW M16 (efSearch 64)</td>
+<td>0.965</td>
+<td>0.56</td>
+<td>1.24</td>
+<td>6,908</td>
+<td>3,184</td>
+<td>473</td>
+</tr>
+<tr>
+<td>HNSW M32 (efSearch 32)</td>
+<td>0.953</td>
+<td>0.45</td>
+<td>0.67</td>
+<td>8,696</td>
+<td>3,311</td>
+<td>648</td>
+</tr>
+<tr>
+<td>HNSW M32, 8-bit (efSearch 64)</td>
+<td>0.976</td>
+<td>0.56</td>
+<td>0.79</td>
+<td>7,286</td>
+<td>1,030</td>
+<td>499</td>
+</tr>
+<tr>
+<td>hnswlib M16 (efSearch 64)</td>
+<td>0.956</td>
+<td>0.56</td>
+<td>0.80</td>
+<td>4,355</td>
+<td>3,188</td>
+<td>406</td>
+</tr>
+</tbody>
+</table></div>
+<p><em>Table 1. 990,000 vectors of 768 dimensions, four virtual processors. Latency is one query on one thread; throughput is a batch on four threads, except that the re-ranking pass of the compressed indexes ran as a single-threaded Python loop. Batch throughput of the flat indexes depends on how the library multiplies a whole batch at once and is not the rate for independent requests. Settings in brackets for the re-ranked indexes are lists probed and re-ranking factor. The two indexes with re-ranking also need the 3,041 MB of original vectors available for the second pass. Build times include training.</em></p>
+<p>Graph search was the fastest family by a wide margin at this size: HNSW answered in about half a millisecond, several hundred times faster than the exact scan and roughly seventeen times faster than the better IVF-Flat setting at similar recall. The compressed partition indexes reached 0.95 with a very small index: IVF-RaBitQ used 123 megabytes, about one twenty-sixth of the HNSW index, at under two milliseconds. That result also needs the 3,041 megabytes of original vectors for re-ranking. We held them in memory, so the total footprint in our test was no smaller than that of HNSW; the saving exists only if they can be read from disk fast enough, which we did not measure. The index alone reached 0.75. A graph over 8-bit vectors gave the best balance in this test: 1.03 gigabytes, a third of full-precision HNSW, with a recall of 0.976 at 0.56 milliseconds.</p>
+<p>Recall is not free at the top end. Moving HNSW M32 from 0.953 to 0.992 cost three times the latency (0.45 to 1.36 milliseconds), and reaching 0.998 cost ten times (4.7 milliseconds). The 8-bit graph levelled off near 0.992, because the quantised distances themselves decide the order among very close neighbours. IVF with 3,979 lists stopped at 0.981 with 256 lists probed; only the exact scan or a much larger probe reaches the last points.</p>
+<h2 id="what-re-ranking-buys-and-what-it-cannot-buy">What re-ranking buys, and what it cannot buy</h2>
+<p>A compressed index makes a rough shortlist; re-ranking checks that shortlist against the original vectors. Compressed codes alone ranked poorly. With 128 lists probed, IVF-PQ reached 0.50 with 48 bytes per vector, 0.67 with 96 bytes (0.76 with OPQ) and 0.84 with 192 bytes, and RaBitQ reached 0.75. Re-ranking with the original vectors, held in memory, recovered much of the gap: with PQ96, a factor of 16 (160 candidates) raised recall from 0.668 to 0.954 while median latency went from 3.3 to 3.6 milliseconds; with RaBitQ, a factor of 4 (40 candidates) raised it from 0.750 to 0.951 while latency went from 1.6 to 1.7 milliseconds (Figure 6). At 192 bytes, re-ranked recall reached 0.96, at 5.8 milliseconds against 3.6 for the 96-byte version, with an index of 211 megabytes.</p>
+<figure id="fig-6"><img src="img/step06.jpg" alt="Recall with compressed codes, with re-ranking and without compression." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> Recall with compressed codes, with re-ranking and without compression.</figcaption></figure>
+
+<p>With 8 lists probed, no re-ranked variant passed 0.786, which is the recall of the uncompressed IVF index with the same lists; PQ96 at a factor of 16, PQ192 and RaBitQ reached that ceiling or came within 0.003 of it, while PQ48 stayed below it. Once candidates are re-scored exactly, the unprobed cells become the limit. The order of tuning follows: raise nprobe until the uncompressed index would meet the target, and only then spend on the re-ranking factor. Factors above 4 added little for RaBitQ here. OPQ improved PQ96 before re-ranking (0.735 against 0.657 at 32 lists) and still helped at a factor of 4 (0.954 against 0.896 at 128 lists); at a factor of 16 most of the difference disappeared (0.962 against 0.954). OPQ roughly doubled the build time.</p>
+<h2 id="from-curves-to-capacity-and-memory">From curves to capacity and memory</h2>
+<p>A recall and latency curve becomes a budget when it is turned into a number of machines. Suppose a peak of 500 questions per second, a figure chosen only for the arithmetic, arriving one at a time on machines with four processors. Sent as one batch, the exact scan completed 48 queries a second, but with four independent queries running at once it managed only about 13, so it would need some 40 such machines to keep up, before any allowance for failures. The better IVF-Flat setting completed 438 in batch, so two. HNSW at 8 bits completed 7,286 in batch, so a single machine would have capacity to spare and the second one is there for resilience rather than for speed.</p>
+<p>The arithmetic is deliberately crude. It ignores the time to compute the query embedding, which is often far larger than half a millisecond, as well as network hops, filtering, re-ranking by a language model and the difference between a batch and a stream of independent requests. It also shows why the search itself is rarely the slowest step of a retrieval-augmented system once an approximate index is in place. The reason to tune an index is then less about the last tenth of a millisecond and more about how much memory the collection occupies, how it behaves under filters and how quickly it can be rebuilt.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="Index size by family." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> Index size by family.</figcaption></figure>
+
+<p>Memory is where the families differ most (Figure 7). The graph links of HNSW M16 cost about 145 bytes per vector on top of the 3,072 bytes of the vector itself, so at this width the vectors, not the graph, are the bill. That changes with shorter or quantised vectors: at 8 bits the same graph is a large share of the total. Vendors publish their own estimates for other sizes <a class="cite" href="#ref-17">[17]</a> <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>Memory turns into money in the same way. At 768 dimensions, each million full-precision vectors in an HNSW index occupied a little over 3 gigabytes in our test, and a second copy for availability doubles it. Ten million would be over 30 gigabytes for one copy, and a wider embedding scales the figure in proportion. At this scale, memory is the likelier reason to move from full precision to 8-bit codes or to a compressed index with re-ranking.</p>
+<h2 id="building-and-rebuilding">Building and rebuilding</h2>
+<p>Build time sets the rhythm of operations. In our laboratory the flat index was ready in a second, the 994-list IVF index in under a minute including training, the PQ and RaBitQ indexes in about four minutes (eight with OPQ) and the HNSW graphs in seven to eleven minutes on four processors. These times grow with the collection. From 100,000 to 990,000 vectors, 9.9 times the data, FAISS graph build time grew 10.0 times with M of 16 and 12.7 times with M of 32, so a further tenfold growth should be planned as a job of hours, an extrapolation we did not test. During a rebuild the old index usually keeps serving, which means that the memory for both copies has to exist at once.</p>
+<p>Some events force a rebuild whether the team planned one or not: a new embedding model, a change of width or metric, a change of the quantiser, a drift in the data that leaves IVF lists badly unbalanced, or a legal request to remove data from an index that only hides deleted entries. Rehearsing the rebuild shows how long it takes before one of these events makes it urgent.</p>
+<h2 id="growth-changes-the-answer">Growth changes the answer</h2>
+<p>The same indexes were built on 100,000, 300,000 and 990,000 vectors. The exact scan grew in proportion: 26, 81 and 258 milliseconds. HNSW M16 at a fixed efSearch of 64 took about the same time at all three sizes (0.58, 0.55 and 0.56 milliseconds), but its recall drifted down: 0.978, 0.970 and 0.965.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="Latency and recall as the collection grows." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> Latency and recall as the collection grows.</figcaption></figure>
+
+<p>That drift (Figure 8) is small at one setting and easy to miss. In this test an efSearch value tuned on the smaller collection kept its latency as the data grew, so a dashboard that watched only speed would have shown nothing. Recall has to be re-measured as the collection grows.</p>
+<h2 id="choosing-the-parameters">Choosing the parameters</h2>
+<p>Each index has a few settings, some fixed at build time and some adjustable on every query. For IVF, the FAISS guidance ties the number of lists to the size of the collection: for fewer than a million vectors it suggests between 4 and 16 times the square root of that number <a class="cite" href="#ref-5">[5]</a>; our 3,979 lists are at the low end, four times the square root of 990,000. The smaller setting, 994 lists, reached a higher recall for the same number of lists probed, because each list is larger, but it was slower at equal recall: at about 0.96 the larger configuration answered in 9.4 milliseconds and the smaller one needed between 9.3 milliseconds at 0.942 and 17.4 at 0.971. Both have to be compared at equal recall, never at equal nprobe.</p>
+<p>For HNSW, M decides the shape of the graph and is expensive to change, because it requires a rebuild. In this test M32 gave higher recall than M16 at every efSearch, for about 4 percent more memory and roughly 40 percent more build time. efSearch is free to change at any moment, per query if the product allows it, which makes it the natural control for offering a fast mode and a careful mode from the same index. efConstruction was fixed at 200 in all our graphs; we did not test other values.</p>
+<p>For product quantisation, the number of bytes per vector is the main lever. Going from 48 to 96 bytes raised recall without re-ranking from 0.50 to 0.67 at 128 lists, and the 96-byte version with re-ranking passed 0.95 where the 48-byte version stopped at 0.84. The extra 48 megabytes per million vectors are cheap compared with what they recover.</p>
+<h2 id="filters-where-default-settings-break">Filters: where default settings break</h2>
+<p>Production queries rarely search everything. They search the documents of one client, one legal entity, one language or one period, or those a user is entitled to read. We simulated such filters by allowing a random 50, 10, 1 or 0.1 percent of the collection, and compared four strategies: an exact scan of only the allowed vectors; HNSW (M of 32) with the filter applied during the graph walk, called in-filter below; HNSW that searches first and filters the efSearch candidates afterwards, called post-filter; and IVF with the filter applied to the probed lists.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="Recall under random filters of decreasing size." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> Recall under random filters of decreasing size.</figcaption></figure>
+
+<p>At 50 percent the graph methods reached at least 0.975 and IVF with 128 lists 0.955 (Figure 9). At 1 percent, HNSW with in-filtering returned a recall of 0.52 at efSearch 64 and 0.84 at 256; filtering afterwards returned 0.06 and 0.26. At 0.1 percent, in-filtering returned 0.13 and 0.33, post-filtering 0.006 and 0.024. IVF with 128 lists probed held up better, at 0.88 with 1 percent allowed, but fell to 0.65 at 0.1 percent. The exact scan of the allowed vectors, meanwhile, was perfect by construction and became cheaper as the filter became stricter: 125 milliseconds at 50 percent, 23 at 10 percent, 2 at 1 percent and 0.12 at 0.1 percent. Those times assume the permitted vectors had already been copied into their own flat index, as is possible for a fixed partition. For a filter known only at query time, gathering or testing the rows costs extra: in a check on 100,000 vectors, from almost nothing to about seventeen times as long, growing as the filter became stricter.</p>
+<p>These figures belong to the settings tested. In a follow-up on 100,000 vectors, raising efSearch to 4,096 in FAISS brought recall at a 1 percent filter to 0.999, at about ten times the latency of efSearch 256; hnswlib, whose filter keeps walking until it holds enough permitted results, returned 1.000, though at 28 to 66 milliseconds (against 0.11 for the exact scan of a prepared index), a time inflated by a Python callback on every node; and IVF probing every list was exact in under a millisecond. The practical rule is that a selective filter should not be handed to an approximate index at everyday settings and trusted. Estimate how many vectors survive the filter; below some tens of thousands, scan them exactly. Some products keep searching until enough rows survive, add links for filtered fields or fall back to an exact scan <a class="cite" href="#ref-19">[19]</a> <a class="cite" href="#ref-20">[20]</a> <a class="cite" href="#ref-21">[21]</a>, and research on filtered search, such as Filtered-DiskANN and ACORN, targets exactly this failure <a class="cite" href="#ref-22">[22]</a>. Our filters were random, which is the friendliest case. Real filters correlate with meaning (a period, an issuer, a language), and correlated filters can behave much worse or somewhat better; measure them with your own data.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>a filtered query that returns ten results is not proof that it returned the right ten. Test recall under each entitlement profile, not only on the unfiltered collection.</p></aside>
+<h2 id="measuring-recall-in-your-own-system">Measuring recall in your own system</h2>
+<p>The figures above apply to this collection only. The method for obtaining your own is short. Take real queries, compute their exact neighbours by scanning, ask the index for the same queries and count the overlap. The listing below is the core of it with FAISS.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>import faiss, numpy as np
+
+def recall_at_k(index, base, queries, k=10, allowed=None, ef_search=128):
+    """Recall of `index` against an exact scan. `base` and `queries` are unit
+    float32 vectors; `allowed` is an optional array of permitted row ids."""
+    rows = np.arange(len(base)) if allowed is None else allowed
+    exact = faiss.IndexFlatIP(base.shape[1])
+    exact.add(base[rows])
+    _, truth = exact.search(queries, k)
+    truth = rows[truth]
+
+    params = faiss.SearchParametersHNSW(efSearch=ef_search)
+    if allowed is not None:
+        selector = faiss.IDSelectorBatch(allowed)
+        params.sel = selector
+    _, found = index.search(queries, k, params=params)
+
+    hits = [len(set(t) &amp; set(f)) for t, f in zip(truth, found)]
+    return sum(hits) / (k * len(queries)), min(hits) / k</code></pre></div>
+<p>The function returns the mean recall and the worst query's recall. The mean recall can look healthy while some questions retrieve almost nothing, so the worst query is reported beside it. The sketch assumes that at least k vectors are allowed and that the index is an HNSW index; other index types take their own parameter object. Set ef_search to the value used in production. Run it for the whole collection and again for each filter that matters, each time the data, the model or the parameters change, and keep the results with the index record. A few hundred queries are enough to see a drop of a few points; detecting differences of a few thousandths needs many more.</p>
+<h2 id="deletes-and-replacements">Deletes and replacements</h2>
+<p>Documents are corrected, withdrawn and expire. We built an hnswlib graph over 495,000 vectors, then, in five steps, marked a random tenth as deleted and inserted the same number of new vectors into the freed slots, comparing each time with an exact search over the vectors then alive.</p>
+<figure id="fig-10"><img src="img/step10.jpg" alt="Recall while deleting and replacing vectors in an HNSW graph." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> Recall while deleting and replacing vectors in an HNSW graph.</figcaption></figure>
+
+<p>In this test recall did not degrade: at efSearch 64 it was 0.960 before and 0.965 after five such rounds, which together replaced as many vectors as half the collection (about 41 percent of the original ones, since later rounds also removed some newer arrivals; Figure 10). Replacement was, however, slow. Median latency at the same setting rose from 0.52 to about 0.60 milliseconds, and each step of 49,500 replacements took 84 to 111 seconds, roughly 450 to 590 vectors a second. For scale, the same library built its 990,000-vector graph at about 2,400 vectors a second; we did not time the initial build of the smaller graph. This is one benign case: the new vectors came from the same distribution as the old ones. Published work reports that long streams of deletions and insertions can degrade HNSW and even leave some points unreachable <a class="cite" href="#ref-23">[23]</a>, and designs such as FreshDiskANN and SPFresh exist precisely to keep large indexes fresh <a class="cite" href="#ref-24">[24]</a>. In the NeurIPS 2023 big-ann competition, the streaming track proved hard enough that results had to be recomputed after a measurement error <a class="cite" href="#ref-25">[25]</a>.</p>
+<h2 id="vector-search-in-financial-markets">Vector search in financial markets</h2>
+<p>The uses are ordinary: finding the passage of a prospectus or annual report that answers a question, grouping near-duplicate news so that one event is read once, matching a new client instruction or complaint to earlier cases, and retrieving policy text for an assistant used by operations or compliance staff. In each, the index is a small component with three obligations that generic benchmarks do not test.</p>
+<p><strong>Entitlements.</strong> Licensed research, restricted lists and information barriers mean that two users asking the same question must not see the same results. Treat permission as a security control that the server enforces from the authenticated identity, not as a ranking preference or as a filter chosen by the client. A filter passed to a search library is not by itself access control. PostgreSQL row-level security evaluates policy conditions before the conditions written by the user, leakproof functions excepted, but superusers and roles with BYPASSRLS skip it, and so does the table owner unless it is forced, so the search service should not connect as any of these <a class="cite" href="#ref-26">[26]</a>. A view applies the policies of its owner unless it is created with security_invoker set to true <a class="cite" href="#ref-27">[27]</a>. Policy order does not narrow an approximate index scan in advance: pgvector states that filtering is applied after the index is scanned <a class="cite" href="#ref-19">[19]</a>. A selective policy may therefore return fewer rows than requested. Before release, test each role for both leakage and recall, apply the same permissions to caches, logs, stored text and copies used for re-ranking, and check how quickly a revoked permission takes effect.</p>
+<p><strong>Point in time.</strong> A question asked about a past date must be answered with what was known then. A back-test or a suitability review that retrieves a restated filing published months later has introduced look-ahead bias through the search box. The time at which a document became available, not the reporting period, has to be a filter on every query. Corrected documents should be added as new versions, with earlier ones kept where retention, licence and erasure rules allow, and the query should return only the version that was current on the date asked about. A date filter does not remove every form of look-ahead: an embedding model trained after that date may carry later knowledge into the ranking, which a back-test should disclose or test. Range-filtered graph indexes are an active research topic <a class="cite" href="#ref-28">[28]</a>; a flat scan over the eligible partition remains the simplest exact option.</p>
+<p><strong>Reproducibility.</strong> A vector index is a derived structure, not the record. Rebuilding an HNSW graph can change which near neighbours are returned, and so can a new embedding model. A firm that must explain a past answer needs the source documents, the embedding model and version, the index type and parameters, the library version and a log of what was returned. Retrieval logs may themselves contain personal data, so set their retention and access rules. In the United States the amended SEC Rule 17a-4 lets broker-dealers that keep records electronically use a system with a complete time-stamped audit trail as an alternative to write-once storage <a class="cite" href="#ref-29">[29]</a>. The amendments concern how required records are preserved, not vector indexes; whether retrieval logs or assistant outputs are themselves required records is a question for the firm's compliance function.</p>
+<h3 id="the-regulatory-setting-at-the-end-of-2026">The regulatory setting at the end of 2026</h3>
+<p>We found no rule that regulates vector indexes by name. Obligations arrive through existing rules on model risk, operational resilience, cybersecurity, outsourcing, records and data protection, which apply whatever the technology. The summary below is selective, reflects what we could check on 31 December 2026 and is not legal advice. Among other gaps, we did not review United Kingdom record keeping rules or United States privacy rules.</p>
+<ul>
+<li><strong>United States.</strong> On 17 April 2026 the Federal Reserve, OCC and FDIC issued revised model risk guidance, which the Federal Reserve published as SR 26-2, superseding SR 11-7. It is expected to be most relevant to banking organisations with more than 30 billion dollars in assets. It places generative and agentic AI outside its scope, while leaving them to each firm's own risk management and governance <a class="cite" href="#ref-30">[30]</a>. Securities rules apply whatever the technology. FINRA Regulatory Notice 24-09 reminded member firms in 2024 that its rules, including supervision under Rule 3110, apply to the use of generative AI, including tools supplied by third parties <a class="cite" href="#ref-31">[31]</a>.</li>
+<li><strong>European Union.</strong> Regulation (EU) 2026/1744 moved the AI Act's high-risk obligations to 2 December 2027 for Annex III uses and 2 August 2028 for Annex I <a class="cite" href="#ref-32">[32]</a>. A search tool is not high-risk merely because it retrieves; the classification depends on the use. DORA, which has applied since 17 January 2025, governs the ICT risk of the financial entities in its scope, including their use of third-party ICT services such as a hosted vector database <a class="cite" href="#ref-33">[33]</a>. Investment firms also have record keeping duties under MiFID II, article 16; records of telephone and electronic communications covered by article 16(7) are kept for five years, or up to seven at the request of the authority <a class="cite" href="#ref-34">[34]</a>. The European Securities and Markets Authority stated in May 2024 that it expects firms using AI in retail investment services to keep records of that use, including data sources, algorithms and changes over time <a class="cite" href="#ref-35">[35]</a>.</li>
+<li><strong>United Kingdom and Canada.</strong> The PRA's SS1/23 sets model risk principles, vendor models included, for UK banks, building societies and PRA-designated investment firms with internal model approval. Canada's OSFI guideline E-23, effective 1 May 2027, defines models to include AI and machine learning methods <a class="cite" href="#ref-36">[36]</a>.</li>
+<li><strong>Asia and Oceania.</strong> Of the Asian authorities, we checked only Singapore and Hong Kong. The Monetary Authority of Singapore issued AI risk management guidelines in October 2026, which phase in from October 2027 to October 2028; the Hong Kong Monetary Authority announced a framework for responsible AI in banking in the same month. In Australia, APRA wrote to the industry on AI in April 2026, and its standard CPS 230 covers operational risk and service providers <a class="cite" href="#ref-37">[37]</a>.</li>
+<li><strong>Brazil: data protection and AI.</strong> The general data protection law, LGPD, sets when personal data must be deleted, with exceptions that include legal and regulatory duties, and gives a right to review of solely automated decisions <a class="cite" href="#ref-38">[38]</a>. The data protection authority, ANPD, requires notice of certain security incidents within three business days, unless a specific law sets another period (Resolution 15/2024). Its agenda for 2027 and 2028 (Resolution 37/2026) lists AI, automated decisions and anonymisation; these are planned actions, not rules in force <a class="cite" href="#ref-39">[39]</a>. The AI bill, PL 2338/2023, was still before the Chamber of Deputies at the end of December 2026 <a class="cite" href="#ref-38">[38]</a>.</li>
+<li><strong>Brazil: rules specific to AI.</strong> On 31 December 2026 we found no rule of the National Monetary Council (CMN), the Banco Central do Brasil or the securities commission, CVM, that places duties on supervised firms specifically for AI or vector search. We searched the Banco Central normative search service and the text of CVM Resolutions 1 to 254 as first published <a class="cite" href="#ref-40">[40]</a> <a class="cite" href="#ref-41">[41]</a>. CVM Resolution 246 mentions AI only for the CVM's own organisation. A CVM circular letter of September 2026 to independent auditors lists weaknesses in AI governance in audit work <a class="cite" href="#ref-40">[40]</a>. We did not search all circular letters or the rules of self-regulatory bodies. Among those bodies, APIMEC Brasil, which accredits securities analysts, recommends that analysts validate AI output and keep responsibility for their reports <a class="cite" href="#ref-42">[42]</a>.</li>
+<li><strong>Brazil: CVM conduct and records.</strong> Investment consultants and portfolio managers that use automated systems or algorithms remain subject to the ordinary rules, keep their responsibilities and must have the source code or algorithm available for CVM inspection (Resolution 19, art. 17; Resolution 21, art. 19). Those two resolutions and Resolution 35, for intermediaries, require records to be kept for at least five years. Consultants must record advice in a form protected against alteration and open to audit (Resolution 19, art. 22). Resolution 35 also requires an information security policy that covers cybersecurity and relevant third party services <a class="cite" href="#ref-43">[43]</a>.</li>
+<li><strong>Brazil: cybersecurity and cloud.</strong> CMN Resolution 4.893, amended by CMN Resolution 5.274 with adaptation due by 1 March 2026, governs cybersecurity and the contracting of data processing, storage and cloud services by institutions authorised by the Banco Central. Payment institutions, securities brokers and distributors and certain others follow Resolution BCB 85, as amended. A hosted vector database can fall within these rules when it is a relevant service, which brings prior assessment, contract clauses, notice to the Banco Central and conditions for processing abroad <a class="cite" href="#ref-44">[44]</a>.</li>
+</ul>
+<p>Data protection law has a direct technical consequence. The GDPR in the EU and the UK GDPR give a right to erasure on stated grounds, with exceptions that include a legal obligation under the law of the EU, a member state or the United Kingdom, as applicable, and the establishment, exercise or defence of legal claims <a class="cite" href="#ref-45">[45]</a>. The Brazilian LGPD requires deletion when processing ends and gives rights to deletion in defined cases, with its own exceptions <a class="cite" href="#ref-38">[38]</a>. A duty to retain certain records does not by itself justify keeping every copy. Where data must be erased, remove it from the source store, the stored text, the index, the vectors kept for re-ranking, caches, logs and replicas, and decide how backups and snapshots expire. Marking an element as deleted may leave its vector in memory and in saved files until the slot is overwritten or the index is rebuilt. Keep a record of what was erased and when. We recommend treating an embedding of personal text as personal data rather than as anonymous numbers; this is our recommendation, and we did not verify any legal ruling on the point.</p>
+<h2 id="choosing-and-running-an-index">Choosing and running an index</h2>
+<figure id="fig-11"><img src="img/step11.jpg" alt="A decision path that starts from the constraint that cannot move." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 11.</b> A decision path that starts from the constraint that cannot move.</figcaption></figure>
+
+<p>Start with the constraint that cannot move (Figure 11). If answers must be exact, keep a flat index and reduce the candidates with filters and partitions. If memory is comfortable and data is mostly added, HNSW is the natural default. If memory is the constraint, a compressed index with exact re-ranking buys most of the recall back, at the price of keeping the original vectors somewhere and reading some of them on every query, 40 to 160 in our tests. If the collection is rebuilt in batches, IVF variants are attractive for their short build and simple lists.</p>
+<p>Then make recall an operational measure rather than a launch test. Keep a few hundred real queries, compute their exact neighbours with a flat scan each time the data or the parameters change, and alert when recall falls below the agreed figure. Measure it again for each important filter and role. Record the index parameters next to the embedding model version, so that a change in either is visible. Plan the rebuild before it is needed: know how long it takes, how much extra memory it needs and how traffic moves to the new copy.</p>
+<p>The products in common use expose the same ideas under different names. pgvector 1.0, released in December 2026, offers HNSW and IVFFlat inside PostgreSQL and turns iterative scans on by default for HNSW so that filtered queries keep looking when too few rows survive <a class="cite" href="#ref-19">[19]</a>. Qdrant adds links to its graph for indexed fields and offers an optional mode for selective filters <a class="cite" href="#ref-20">[20]</a>. Milvus lists IVF, HNSW, DiskANN and ScaNN variants <a class="cite" href="#ref-17">[17]</a>. Elasticsearch offers scalar and binary quantised forms of HNSW <a class="cite" href="#ref-21">[21]</a>, and ClickHouse offers a vector similarity index with a choice of precision <a class="cite" href="#ref-18">[18]</a>. We did not benchmark any of these products, and their defaults change between releases.</p>
+<h2 id="known-limits">Known limits</h2>
+<p><strong>One dataset, one model, one machine.</strong> Every number comes from 990,000 embeddings of encyclopaedia entries, shortened to 768 dimensions, on one virtual machine with four processors. Financial documents, other embedding models, other widths and other hardware will produce different curves. Treat the ordering of families as a hypothesis to test, and the absolute figures as ours only.</p>
+<p><strong>Encyclopaedia text, not finance.</strong> We measured the index, not the usefulness of the answers. Recall is defined against exact search, so it says nothing about whether the embedding model ranked the right passage first.</p>
+<p><strong>Single runs.</strong> Each index was built once, latency was measured on 200 to 1,000 queries and throughput as the median of three batches. We report no confidence intervals, and small differences (a few percent of latency, a few thousandths of recall) should not be read as real. The virtual machine shares its host with others.</p>
+<p><strong>Library choices.</strong> FAISS and hnswlib defaults were used except where stated. Better tuning is possible for every index, including the ones that looked weaker here, and our re-ranking step was written in Python around FAISS. A check on 100,000 vectors against the native FAISS re-ranker found the same recall and median latency within about 0.15 milliseconds, but batch throughput between 3 and 18 percent higher for the native code. The single-thread limit was set for FAISS, not for the NumPy arithmetic in that step. We did not vary efConstruction, the number of lists for the compressed indexes or their training sample, nor test the FastScan or multi-bit variants. The re-ranking vectors were held in memory; reading them from disk would be slower.</p>
+<p><strong>Not measured.</strong> Disk-based indexes (DiskANN, SPANN), ScaNN, GPU search, sparse or hybrid retrieval, billion-scale collections, correlated filters, concurrent reads and writes, and the database products named above.</p>
+<p><strong>Review.</strong> The reviews of this article were carried out by AI agents, not by licensed lawyers or compliance professionals.</p>
+<h2 id="takeaway">Takeaway</h2>
+<p>A vector index trades exactness for speed, and the terms of that trade can be measured. In our laboratory, a graph index answered several hundred times faster than the exact scan while finding about 96 percent of the true neighbours, an 8-bit graph did so in a third of the memory, and compressed partition indexes reached similar recall from an index about one twenty-sixth the size, as long as the original vectors remained available for re-ranking. The same laboratory showed where the trade fails quietly: recall drifted down as the collection grew, and selective filters, at the search settings we swept, left the FAISS graph returning a fraction of the right documents. Keep an exact search at hand, measure recall as an operating figure, and choose the index according to the filters and the memory budget.</p>
+<p>The code of the laboratory, including the follow-up checks, and the raw results can be downloaded here: <a href="lab/vector-index-lab.zip">vector-index-lab.zip</a>. The vectors themselves are obtained from the public dataset <a class="cite" href="#ref-16">[16]</a>.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">21 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Vector index</strong>: A data structure that finds the stored vectors closest to a query without necessarily comparing all of them.</p><p><strong>Embedding</strong>: A vector that represents a text so that similar texts lie close together.</p><p><strong>Recall@k</strong>: The share of the true k nearest neighbours that the index returned.</p><p><strong>Flat index</strong>: An index that compares the query with every stored vector; its answer is exact.</p><p><strong>IVF</strong>: Inverted file index: vectors grouped by nearest centroid, with only some groups read per query.</p><p><strong>nlist and nprobe</strong>: The number of groups in an IVF index, and the number read per query.</p><p><strong>HNSW</strong>: Hierarchical Navigable Small World graph: a layered graph searched by moving towards the query.</p><p><strong>M and efSearch</strong>: The links per node of an HNSW graph, and the size of the candidate list at query time.</p><p><strong>Product quantisation</strong>: Compression that stores, for each segment of a vector, the number of its closest codebook entry.</p><p><strong>Scalar quantisation</strong>: Compression that stores each number with fewer bits.</p><p><strong>RaBitQ</strong>: A quantiser that stores about one bit per dimension with a theoretical error bound.</p><p><strong>Re-ranking</strong>: Scoring a short candidate list again with the original vectors.</p><p><strong>Pre-filtering, in-filtering and post-filtering</strong>: Applying a condition before the search, during it, or to the results after it.</p><p><strong>Approximate nearest neighbour search</strong>: Search that accepts missing some true neighbours in exchange for speed.</p><p><strong>Centroid</strong>: The representative point of a group of vectors.</p><p><strong>Inner product and cosine similarity</strong>: Two measures of closeness that rank unit-length vectors identically.</p><p><strong>efConstruction</strong>: The size of the candidate list while an HNSW graph is being built.</p><p><strong>OPQ</strong>: Product quantisation preceded by a learned rotation of the space.</p><p><strong>IVF-Flat, IVF-PQ and IVF-RaBitQ</strong>: IVF lists holding full vectors, PQ codes or RaBitQ codes.</p><p><strong>99th percentile latency</strong>: The time within which 99 of every 100 queries complete.</p><p><strong>Throughput</strong>: The number of queries completed per second.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">45 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>K. Beyer, J. Goldstein, R. Ramakrishnan, U. Shaft, "When Is 'Nearest Neighbor' Meaningful?", ICDT 1999, Springer LNCS 1540. <a href="https://link.springer.com/chapter/10.1007%2F3-540-49257-7_15" rel="noopener">https://link.springer.com/chapter/10.1007%2F3-540-49257-7_15</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>M. Aumüller, E. Bernhardsson, A. Faithfull, "ANN-Benchmarks", arXiv:1807.05614, 2018. <a href="https://arxiv.org/abs/1807.05614" rel="noopener">https://arxiv.org/abs/1807.05614</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>OpenAI, "Vector embeddings" guide, retrieved December 2026. <a href="https://developers.openai.com/api/docs/guides/embeddings.md" rel="noopener">https://developers.openai.com/api/docs/guides/embeddings.md</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>M. Douze et al., "The Faiss Library", arXiv:2401.08281, v4 2025. <a href="https://arxiv.org/abs/2401.08281" rel="noopener">https://arxiv.org/abs/2401.08281</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Meta, FAISS wiki "Faiss indexes" and "Guidelines to choose an index"; FAISS CHANGELOG, version 1.16.1, December 2026. <a href="https://www.github.com/facebookresearch/faiss/wiki/Faiss-indexes" rel="noopener">https://www.github.com/facebookresearch/faiss/wiki/Faiss-indexes</a> <a href="https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index" rel="noopener">https://github.com/facebookresearch/faiss/wiki/Guidelines-to-choose-an-index</a> <a href="https://raw.githubusercontent.com/facebookresearch/faiss/main/CHANGELOG.md" rel="noopener">https://raw.githubusercontent.com/facebookresearch/faiss/main/CHANGELOG.md</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>J. Sivic, A. Zisserman, "Video Google: A Text Retrieval Approach to Object Matching in Videos", ICCV 2003. <a href="https://ora.ox.ac.uk/objects/uuid:54efa1e8-8197-4194-9635-f51ab9427057" rel="noopener">https://ora.ox.ac.uk/objects/uuid:54efa1e8-8197-4194-9635-f51ab9427057</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Yu. Malkov, D. Yashunin, "Efficient and Robust Approximate Nearest Neighbor Search Using Hierarchical Navigable Small World Graphs", arXiv:1603.09320, 2018. <a href="https://arxiv.org/abs/1603.09320" rel="noopener">https://arxiv.org/abs/1603.09320</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>nmslib, hnswlib README. <a href="https://raw.githubusercontent.com/nmslib/hnswlib/master/README.md" rel="noopener">https://raw.githubusercontent.com/nmslib/hnswlib/master/README.md</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>H. Jégou, M. Douze, C. Schmid, "Product Quantization for Nearest Neighbor Search", IEEE TPAMI 33(1), 2011, pp. 117-128. <a href="https://jatin7gupta.github.io/Product-Quantization/PQ%20NN.pdf" rel="noopener">https://jatin7gupta.github.io/Product-Quantization/PQ%20NN.pdf</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>T. Ge, K. He, Q. Ke, J. Sun, "Optimized Product Quantization", IEEE TPAMI 36(4), 2014. <a href="https://www.microsoft.com/en-us/research/publication/optimized-product-quantization/" rel="noopener">https://www.microsoft.com/en-us/research/publication/optimized-product-quantization/</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>J. Gao, C. Long, "RaBitQ: Quantizing High-Dimensional Vectors with a Theoretical Error Bound for Approximate Nearest Neighbor Search", SIGMOD 2024. <a href="https://arxiv.org/abs/2405.12497" rel="noopener">https://arxiv.org/abs/2405.12497</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>J. Gao et al., "Revisiting RaBitQ and TurboQuant: A Symmetric Comparison", arXiv:2604.19528, 2026. <a href="https://arxiv.org/abs/2604.19528" rel="noopener">https://arxiv.org/abs/2604.19528</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>S. Jayaram Subramanya et al., "DiskANN: Fast Accurate Billion-point Nearest Neighbor Search on a Single Node", NeurIPS 2019. <a href="https://proceedings.neurips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html" rel="noopener">https://proceedings.neurips.cc/paper/2019/hash/09853c7fb1d3f8ee67a61b6bf4a7f8e6-Abstract.html</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Q. Chen et al., "SPANN: Highly-efficient Billion-scale Approximate Nearest Neighbor Search", NeurIPS 2021. <a href="https://arxiv.org/abs/2111.08566" rel="noopener">https://arxiv.org/abs/2111.08566</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>R. Guo et al., "Accelerating Large-Scale Inference with Anisotropic Vector Quantization", ICML 2020. <a href="https://arxiv.org/abs/1908.10396" rel="noopener">https://arxiv.org/abs/1908.10396</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Qdrant, dbpedia-entities-openai3-text-embedding-3-large-1536-1M, Hugging Face, 2024; text derived from Wikipedia through DBpedia (CC BY-SA 3.0 and GFDL; the BeIR/dbpedia-entity source card states CC BY-SA 4.0). <a href="https://huggingface.co/datasets/Qdrant/dbpedia-entities-openai3-text-embedding-3-large-1536-1M" rel="noopener">https://huggingface.co/datasets/Qdrant/dbpedia-entities-openai3-text-embedding-3-large-1536-1M</a> <a href="https://www.dbpedia.org/imprint/" rel="noopener">https://www.dbpedia.org/imprint/</a> <a href="https://huggingface.co/datasets/BeIR/dbpedia-entity" rel="noopener">https://huggingface.co/datasets/BeIR/dbpedia-entity</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Milvus documentation, "Index explained", 2026. <a href="https://milvus.io/docs/index-explained.md" rel="noopener">https://milvus.io/docs/index-explained.md</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>ClickHouse documentation, "Exact and approximate vector search", 2026. <a href="https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/annindexes.md" rel="noopener">https://clickhouse.com/docs/reference/engines/table-engines/mergetree-family/annindexes.md</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>pgvector, README and CHANGELOG, version 1.0.0, 8 December 2026. <a href="https://raw.githubusercontent.com/pgvector/pgvector/master/CHANGELOG.md" rel="noopener">https://raw.githubusercontent.com/pgvector/pgvector/master/CHANGELOG.md</a> <a href="https://github.com/pgvector/pgvector/blob/master/README.md" rel="noopener">https://github.com/pgvector/pgvector/blob/master/README.md</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Qdrant documentation, "Filtering" and search design, version 1.20, 2026. <a href="https://qdrant.tech/documentation/search-design/vector-search-filtering/" rel="noopener">https://qdrant.tech/documentation/search-design/vector-search-filtering/</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Elastic, "Dense vector field type" reference, 9.x, 2026. <a href="https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dense-vector" rel="noopener">https://www.elastic.co/docs/reference/elasticsearch/mapping-reference/dense-vector</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>L. Patel, P. Kraft, C. Guestrin, M. Zaharia, "ACORN", arXiv:2403.04871, 2024, and S. Gollapudi et al., "Filtered-DiskANN", WWW 2023. <a href="https://arxiv.org/abs/2403.04871v1" rel="noopener">https://arxiv.org/abs/2403.04871v1</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>W. Xiao et al., "Enhancing HNSW Index for Real-Time Updates", arXiv:2407.07871, 2024 (preprint). <a href="https://arxiv.org/abs/2407.07871v1" rel="noopener">https://arxiv.org/abs/2407.07871v1</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>A. Singh et al., "FreshDiskANN", arXiv:2105.09613, 2021, and Y. Xu et al., "SPFresh", SOSP 2023. <a href="https://arxiv.org/abs/2105.09613" rel="noopener">https://arxiv.org/abs/2105.09613</a> <a href="https://arxiv.org/abs/2410.14452" rel="noopener">https://arxiv.org/abs/2410.14452</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>H. V. Simhadri et al., "Results of the Big ANN: NeurIPS'23 Competition", arXiv:2409.17424, 2024. <a href="https://arxiv.org/html/2409.17424v1" rel="noopener">https://arxiv.org/html/2409.17424v1</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>PostgreSQL 18 documentation, "Row Security Policies". <a href="https://www.postgresql.org/docs/18/ddl-rowsecurity.html" rel="noopener">https://www.postgresql.org/docs/18/ddl-rowsecurity.html</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>PostgreSQL Global Development Group, "CREATE VIEW", PostgreSQL 18 documentation. <a href="https://www.postgresql.org/docs/18/sql-createview.html" rel="noopener">https://www.postgresql.org/docs/18/sql-createview.html</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Y. Xu et al., "iRangeGraph: Improvising Range-dedicated Graphs for Range-filtering Nearest Neighbor Search", arXiv:2409.02571, 2024. <a href="https://arxiv.org/abs/2409.02571v1" rel="noopener">https://arxiv.org/abs/2409.02571v1</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>US SEC, "Amendments to Electronic Recordkeeping Requirements for Broker-Dealers" (Rule 17a-4), 2022-2023. <a href="https://www.sec.gov/investment/amendments-electronic-recordkeeping-requirements-broker-dealers" rel="noopener">https://www.sec.gov/investment/amendments-electronic-recordkeeping-requirements-broker-dealers</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Board of Governors of the Federal Reserve System, SR 26-2, "Revised Guidance on Model Risk Management", 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>FINRA, Regulatory Notice 24-09, 27 June 2024. <a href="https://www.finra.org/rules-guidance/notices/24-09" rel="noopener">https://www.finra.org/rules-guidance/notices/24-09</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Regulation (EU) 2026/1744 (Digital Omnibus on AI), Official Journal, 24 July 2026. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202601744" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202601744</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>EIOPA, "Digital Operational Resilience Act (DORA)". <a href="https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en" rel="noopener">https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>European Union, Directive 2014/65/EU (MiFID II), article 16, consolidated text of 17 January 2025, EUR-Lex. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A02014L0065-20250117" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A02014L0065-20250117</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>ESMA, "Public Statement on the use of AI in the provision of retail investment services", 30 May 2024. <a href="https://www.esma.europa.eu/sites/default/files/2024-05/ESMA35-335435667-5924__Public_Statement_on_AI_and_investment_services.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2024-05/ESMA35-335435667-5924__Public_Statement_on_AI_and_investment_services.pdf</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Bank of England PRA, SS1/23 "Model risk management principles for banks"; OSFI Guideline E-23 (2025). <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a> <a href="https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027" rel="noopener">https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>MAS, Guidelines on AI Risk Management (media release, October 2026); HKMA press release, 15 October 2026; APRA letter to industry on AI, 30 April 2026; APRA Prudential Standard CPS 230, Operational Risk Management. <a href="https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions" rel="noopener">https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions</a> <a href="https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/" rel="noopener">https://www.hkma.gov.hk/eng/news-and-media/press-releases/2026/10/20261015-3/</a> <a href="https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai</a> <a href="https://www.apra.gov.au/standards/cps-230" rel="noopener">https://www.apra.gov.au/standards/cps-230</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Brazil, Law 13.709/2018 (LGPD); Agência Brasil, 21 December 2026, on PL 2338/2023. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm</a> <a href="https://agenciabrasil.ebc.com.br/politica/noticia/2026-12/regulamentacao-da-inteligencia-artificial-fica-para-fevereiro" rel="noopener">https://agenciabrasil.ebc.com.br/politica/noticia/2026-12/regulamentacao-da-inteligencia-artificial-fica-para-fevereiro</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>ANPD, security incident notification (Resolution CD/ANPD 15, 24 April 2024); Mattos Filho, "ANPD publica agenda regulatória 2027-2028" (on Resolution CD/ANPD 37, 21 December 2026), December 2026. <a href="https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis" rel="noopener">https://www.gov.br/anpd/pt-br/canais_atendimento/agente-de-tratamento/comunicado-de-incidente-de-seguranca-cis</a> <a href="https://www.mattosfilho.com.br/unico/anpd-agenda-regulatoria-2027-2028/" rel="noopener">https://www.mattosfilho.com.br/unico/anpd-agenda-regulatoria-2027-2028/</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>CVM, Resolution 246, 30 July 2026, and Ofício-Circular 1/2026/CVM/SNC/GNA, 2 September 2026. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/200/resol246.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/200/resol246.pdf</a> <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/oficios-circulares/snc/anexos/ocsncgna0126.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/oficios-circulares/snc/anexos/ocsncgna0126.pdf</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Banco Central do Brasil, normative search, queried 31 December 2026 (terms in Portuguese for artificial intelligence, machine learning, vector search, vector database, embeddings and language models). <a href="https://www.bcb.gov.br/estabilidadefinanceira/buscanormas" rel="noopener">https://www.bcb.gov.br/estabilidadefinanceira/buscanormas</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>APIMEC Brasil, Ofício 002/2025/SSA, guidance on AI in securities analysis, 5 March 2025. <a href="https://www.apimecbrasil.com.br/noticias_superintend/oficio-no-001-2025-ssa-apimec-brasil-2/" rel="noopener">https://www.apimecbrasil.com.br/noticias_superintend/oficio-no-001-2025-ssa-apimec-brasil-2/</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>CVM (Brazil), Resolutions 19 and 21 (25 February 2021) and 35 (26 May 2021), consolidated texts. <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol019consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol019consolid.pdf</a> <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol021consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol021consolid.pdf</a> <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>CMN Resolutions 4.893 (26 February 2021) and 5.274 (18 December 2025), and Banco Central do Brasil Resolution BCB 85 (8 April 2021), as amended; unofficial copies published by ANCORD and LegisWeb. <a href="https://www.ancord.org.br/wp-content/uploads/2021/03/Resolucao-CMN-n-4.893-de-26_2_2021.pdf" rel="noopener">https://www.ancord.org.br/wp-content/uploads/2021/03/Resolucao-CMN-n-4.893-de-26_2_2021.pdf</a> <a href="https://www.legisweb.com.br/legislacao/?id=488277" rel="noopener">https://www.legisweb.com.br/legislacao/?id=488277</a> <a href="https://www.legisweb.com.br/legislacao/?id=412501" rel="noopener">https://www.legisweb.com.br/legislacao/?id=412501</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Regulation (EU) 2016/679 (GDPR), Article 17, and the UK GDPR, Article 17. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32016R0679</a> <a href="https://www.legislation.gov.uk/eur/2016/679/article/17" rel="noopener">https://www.legislation.gov.uk/eur/2016/679/article/17</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · December 2026</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>
