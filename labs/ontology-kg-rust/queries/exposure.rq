@@ -1,0 +1,19 @@
+# Positions rolled up to the controller at the top of each issuer. A ring of cross-holdings
+# has no single top, so it becomes one group named after its first member.
+PREFIX : <https://xcoreng.com/kg/fin#>
+SELECT ?group (SUM(?amount) AS ?exposure)
+WHERE {
+  ?position a :Position ; :inInstrument ?i ; :amount ?amount .
+  ?i :issuedBy ?issuer .
+  OPTIONAL {
+    SELECT ?issuer (MIN(STR(?top)) AS ?first)
+    WHERE {
+      ?top :controls ?issuer .
+      FILTER NOT EXISTS { ?higher :controls ?top . FILTER NOT EXISTS { ?top :controls ?higher } }
+    }
+    GROUP BY ?issuer
+  }
+  BIND(COALESCE(IRI(?first), ?issuer) AS ?group)
+}
+GROUP BY ?group
+ORDER BY DESC(?exposure) ?group

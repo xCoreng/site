@@ -1,0 +1,62 @@
+@prefix :     <https://xcoreng.com/kg/air#> .
+@prefix rdf:  <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix owl:  <http://www.w3.org/2002/07/owl#> .
+@prefix xsd:  <http://www.w3.org/2001/XMLSchema#> .
+
+# ---- classes (the model, no real data) ----
+:Passenger        a owl:Class .
+:Flight           owl:disjointWith :Passenger .   # a mapping error must not pass silently
+:Flight           a owl:Class .
+:Booking          a owl:Class .
+:Airport          a owl:Class .
+:Status           a owl:Class .
+:CancelledFlight  a owl:Class ; rdfs:subClassOf :Flight .
+:ActiveAtNotice   a owl:Class ; rdfs:subClassOf :Booking .
+:AffectedBooking  a owl:Class ; rdfs:subClassOf :Booking .
+:AffectedPassenger a owl:Class ; rdfs:subClassOf :Passenger .
+:LoyaltyMember    a owl:Class ; rdfs:subClassOf :Passenger .
+:GoldMember       a owl:Class ; rdfs:subClassOf :LoyaltyMember .
+
+:Active    a :Status .
+:Voided    a :Status .
+:Reroute   a :Status .
+:Refund    a :Status .
+:Scheduled a :Status .
+:Cancelled a :Status .
+
+# ---- properties ----
+:hasPassenger a owl:ObjectProperty ; rdfs:domain :Booking ; rdfs:range :Passenger .
+:onFlight     a owl:ObjectProperty ; rdfs:domain :Booking ; rdfs:range :Flight .
+:holds        a owl:ObjectProperty ; owl:inverseOf :hasPassenger .
+:bookingStatus a owl:ObjectProperty , owl:FunctionalProperty ; rdfs:domain :Booking .
+# status when the disruption notice went out, then frozen: rebooking never rewrites history
+:statusAtNotice  a owl:ObjectProperty ; rdfs:domain :Booking .
+:passengerChoice a owl:ObjectProperty ; rdfs:domain :Booking .
+:acceptedFlight  a owl:ObjectProperty ; rdfs:domain :Booking ; rdfs:range :Flight .
+:rebookedOn      a owl:ObjectProperty ; rdfs:domain :Booking ; rdfs:range :Flight .
+:flightStatus  a owl:ObjectProperty ; rdfs:domain :Flight .
+:from         a owl:ObjectProperty ; rdfs:domain :Flight ; rdfs:range :Airport .
+:to           a owl:ObjectProperty ; rdfs:domain :Flight ; rdfs:range :Airport .
+:capacity        a owl:DatatypeProperty ; rdfs:domain :Flight .
+:departs         a owl:DatatypeProperty ; rdfs:domain :Flight .
+:arrives         a owl:DatatypeProperty ; rdfs:domain :Flight .
+:needsAssistance a owl:DatatypeProperty ; rdfs:domain :Passenger .
+:party           a owl:ObjectProperty ; rdfs:domain :Booking .
+:connectsTo      a owl:ObjectProperty ; rdfs:domain :Booking ; rdfs:range :Flight .
+:bookedOn     a owl:ObjectProperty ; owl:propertyChainAxiom ( :holds :onFlight ) .
+
+# ---- definitions (OWL 2 RL: intersection + hasValue + someValuesFrom) ----
+[] a owl:Restriction ; owl:onProperty :flightStatus ; owl:hasValue :Cancelled ;
+   rdfs:subClassOf :CancelledFlight .
+
+[] a owl:Restriction ; owl:onProperty :statusAtNotice ; owl:hasValue :Active ;
+   rdfs:subClassOf :ActiveAtNotice .
+
+[] a owl:Class ;
+   owl:intersectionOf ( :ActiveAtNotice
+       [ a owl:Restriction ; owl:onProperty :onFlight ; owl:someValuesFrom :CancelledFlight ] ) ;
+   rdfs:subClassOf :AffectedBooking .
+
+[] a owl:Restriction ; owl:onProperty :holds ; owl:someValuesFrom :AffectedBooking ;
+   rdfs:subClassOf :AffectedPassenger .

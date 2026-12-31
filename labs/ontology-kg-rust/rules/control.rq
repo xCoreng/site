@@ -1,0 +1,20 @@
+# Majority control: A controls B when the stakes in B held by A itself plus those held by
+# entities A already controls add up to more than 50% (5000 basis points).
+PREFIX : <https://xcoreng.com/kg/fin#>
+CONSTRUCT { ?a :controls ?b }
+WHERE {
+  SELECT ?a ?b
+  WHERE {
+    SELECT DISTINCT ?a ?b ?o ?bp
+    WHERE {
+      # one stake per owner and company: a record loaded twice is not counted twice
+      { SELECT ?o ?b (MAX(?x) AS ?bp)
+        WHERE { ?h a :Holding ; :owner ?o ; :owned ?b ; :basisPoints ?x }
+        GROUP BY ?o ?b }
+      { ?o a :LegalEntity . BIND(?o AS ?a) } UNION { ?a :controls ?o }
+      FILTER(?a != ?b)
+    }
+  }
+  GROUP BY ?a ?b
+  HAVING(SUM(?bp) > 5000)
+}
