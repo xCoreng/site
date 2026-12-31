@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Timing Matter Waves: Weld Stress from Neutron Events in Rust</title>
+<meta name="description" content="de Broglie, Bragg and Hooke in Rust: simulated time-of-flight neutron events turned into the residual stress of a steel weld, with measured precision, estimator bias and systematic errors.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="de Broglie, Bragg and Hooke in Rust: simulated time-of-flight neutron events turned into the residual stress of a steel weld, with measured precision, estimator bias and systematic errors. Includes 9 figures, 4 code listings (Shell, Rust), 5 tables,  45 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/1c305450-2f9d-440f-ab3f-4cf31e7b604c/timing-matter-waves-weld-stress-rust/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Timing Matter Waves: Weld Stress from Neutron Events in Rust">
+<meta property="og:description" content="de Broglie, Bragg and Hooke in Rust: simulated time-of-flight neutron events turned into the residual stress of a steel weld, with measured precision, estimator bias and systematic errors.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/1c305450-2f9d-440f-ab3f-4cf31e7b604c/timing-matter-waves-weld-stress-rust/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/1c305450-2f9d-440f-ab3f-4cf31e7b604c/timing-matter-waves-weld-stress-rust/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/1c305450-2f9d-440f-ab3f-4cf31e7b604c/timing-matter-waves-weld-stress-rust/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Timing Matter Waves: Weld Stress from Neutron Events in Rust">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Timing Matter Waves: Weld Stress from Neutron Events in Rust">
+<meta name="twitter:description" content="de Broglie, Bragg and Hooke in Rust: simulated time-of-flight neutron events turned into the residual stress of a steel weld, with measured precision, estimator bias and systematic errors.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/1c305450-2f9d-440f-ab3f-4cf31e7b604c/timing-matter-waves-weld-stress-rust/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+</style>
+
+<style>.katex{font-size:1.05em}.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="A neutron matter wave scattering from a welded steel plate into a detector, with the title Timing Matter Waves" width="3200" height="1800">
+    <p class="herocap"><b>Figure 1.</b> A simulated time-of-flight neutron measurement of a welded ferritic steel part, from arrival time to stress.</p>
+  </div>
+  <div class="head">
+    <div>
+      <h1>Timing Matter Waves: Weld Stress from Neutron Events in Rust<span class="sub"></span></h1>
+      <p>A simulated time-of-flight diffractometer shows how neutron arrival times become lattice spacing, strain and stress, and where the answer can go wrong.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>December 2026 · 26 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#why-weld-stress-is-worth-measuring">Why it matters</a><a href="#matter-waves-stated-correctly">Matter waves</a><a href="#a-simplified-time-of-flight-diffractometer">Instrument</a><a href="#from-events-to-strain">Pipeline</a><a href="#the-weld-scan-against-a-known-answer">Weld scan</a><a href="#how-many-events-and-which-estimator">Precision</a><a href="#errors-that-more-data-cannot-remove">Systematics</a><a href="#where-this-work-is-done">Facilities</a><a href="#a-parallel-with-market-data-events">Market data</a><a href="#known-limits">Limits</a><a href="#conclusion">Conclusion</a></div></nav>
+<main>
+<article>
+<p class="lead">A neutron that takes about 21.56 thousandths of a second to travel 51.53 metres has a wavelength of 1.65 ångström. That single conversion, which rests on an idea Louis de Broglie published in 1923, is the first link in a chain that ends with a stress in megapascals inside a welded steel part. This article builds the chain in Rust on simulated data, checks it against a known answer, and reports the places where it is weaker than one would like.</p>
+<h2 id="why-weld-stress-is-worth-measuring">Why weld stress is worth measuring</h2>
+<p>Residual stress is the stress that stays in a component when no external load acts on it. Welding is a common source of it: a narrow zone is heated and melted, then cools while colder material around it resists the contraction. The result matters because residual stress adds to, or subtracts from, the load that a part sees in service <a class="cite" href="#ref-1">[1]</a>. Its effect reaches fatigue life and structural integrity, and the techniques that measure it differ in the length scale and depth they can resolve <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>Neutron diffraction is one of those techniques. It reads the spacing between atomic planes inside the material, in a chosen small region, without cutting the part. Textbooks cover the method in detail <a class="cite" href="#ref-3">[3]</a> <a class="cite" href="#ref-4">[4]</a>, and there is an international test method for it, ISO 21432:2019, which was reviewed and confirmed in 2025 <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>The quantity measured is not stress. It is a distance between planes of atoms, roughly 1.17 ångström for the planes used here. Everything else is inference:</p>
+<ol>
+<li>a neutron's arrival time gives its wavelength (de Broglie);</li>
+<li>the wavelength and the scattering angle give a plane spacing (Bragg);</li>
+<li>the change of spacing against a stress-free reference gives a strain;</li>
+<li>three strains and two elastic constants give three stresses (Hooke).</li>
+</ol>
+<aside class="note exec"><span class="nl">For the executive</span><p>The output of such a measurement is a stress map used to judge whether a weld, a repair or a heat treatment behaves as the design assumed. Each step in the chain above adds its own uncertainty, and some errors do not shrink when more data are collected. Procurement and review questions should cover both.</p></aside>
+<p>The lab that accompanies this article, called matter-wave-strain, is a small Rust crate with no external dependencies. It generates neutron events for an illustrative butt weld in ferritic steel, processes them, and compares the recovered stress with the stress that was put in. <strong>All data in this article are simulated.</strong> No instrument was used, no specimen was measured, and nothing here replaces a measurement made under ISO 21432.</p>
+<h2 id="matter-waves-stated-correctly">Matter waves, stated correctly</h2>
+<p>In a note to Nature in 1923, de Broglie associated a wave with a moving particle and observed that the idea could explain diffraction <a class="cite" href="#ref-6">[6]</a>. The same year he set out the argument in three notes to the French Académie des sciences, and he defended his thesis, "Recherches sur la théorie des quanta", on 25 November 1924 <a class="cite" href="#ref-7">[7]</a>. In 1927 two experiments showed diffraction of electrons: Davisson and Germer with a nickel crystal <a class="cite" href="#ref-8">[8]</a>, and G. P. Thomson with Reid using a thin film <a class="cite" href="#ref-9">[9]</a> <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>The relation is usually written</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>λ</mi><mo>=</mo><mfrac><mi>h</mi><mi>p</mi></mfrac></mrow><annotation encoding="application/x-tex">\lambda = \frac{h}{p}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.2519em;vertical-align:-0.8804em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">p</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">h</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8804em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>where <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi></mrow><annotation encoding="application/x-tex">\lambda</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span></span></span></span> is the wavelength, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>p</mi></mrow><annotation encoding="application/x-tex">p</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span></span></span></span> the momentum and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi></mrow><annotation encoding="application/x-tex">h</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">h</span></span></span></span> the Planck constant. Since the 2019 revision of the SI, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi></mrow><annotation encoding="application/x-tex">h</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">h</span></span></span></span> has the exact value <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6.62607015</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>34</mn></mrow></msup></mrow><annotation encoding="application/x-tex">6.62607015 \times 10^{-34}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">6.62607015</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">34</span></span></span></span></span></span></span></span></span></span></span></span> J s, and it is the constant that defines the kilogram <a class="cite" href="#ref-11">[11]</a> <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>A shortcut found in many summaries is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mo>=</mo><mi>h</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mi>m</mi><mi>v</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\lambda = h/(mv)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">h</span><span class="mord">/</span><span class="mopen">(</span><span class="mord mathnormal">m</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mclose">)</span></span></span></span>, with <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi></mrow><annotation encoding="application/x-tex">m</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">m</span></span></span></span> the mass and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span> the speed. It is valid only when <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span> is much smaller than the speed of light. In general the momentum is relativistic, and in terms of kinetic energy <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi></mrow><annotation encoding="application/x-tex">T</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span></span></span></span> and rest energy <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">mc^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord mathnormal">m</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span> it is</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>p</mi><mi>c</mi><mo>=</mo><msqrt><mrow><mi>T</mi><mtext> </mtext><mo stretchy="false">(</mo><mi>T</mi><mo>+</mo><mn>2</mn><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup><mo stretchy="false">)</mo></mrow></msqrt></mrow><annotation encoding="application/x-tex">pc = \sqrt{T\,(T + 2mc^2)}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord mathnormal">p</span><span class="mord mathnormal">c</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.24em;vertical-align:-0.2561em;"></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9839em;"><span class="svg-align" style="top:-3.2em;"><span class="pstrut" style="height:3.2em;"></span><span class="mord" style="padding-left:1em;"><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">2</span><span class="mord mathnormal">m</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.7401em;"><span style="top:-2.989em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mclose">)</span></span></span><span style="top:-2.9439em;"><span class="pstrut" style="height:3.2em;"></span><span class="hide-tail" style="min-width:1.02em;height:1.28em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.28em" viewBox="0 0 400000 1296" preserveAspectRatio="xMinYMin slice"><path d="M263,681c0.7,0,18,39.7,52,119
+c34,79.3,68.167,158.7,102.5,238c34.3,79.3,51.8,119.3,52.5,120
+c340,-704.7,510.7,-1060.3,512,-1067
+l0 -0
+c4.7,-7.3,11,-11,19,-11
+H40000v40H1012.3
+s-271.3,567,-271.3,567c-38.7,80.7,-84,175,-136,283c-52,108,-89.167,185.3,-111.5,232
+c-22.3,46.7,-33.8,70.3,-34.5,71c-4.7,4.7,-12.3,7,-23,7s-12,-1,-12,-1
+s-109,-253,-109,-253c-72.7,-168,-109.3,-252,-110,-252c-10.7,8,-22,16.7,-34,26
+c-22,17.3,-33.3,26,-34,26s-26,-26,-26,-26s76,-59,76,-59s76,-60,76,-60z
+M1001 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.2561em;"><span></span></span></span></span></span></span></span></span></span></p>
+<p>For thermal neutrons the difference is negligible: at the speed used in this lab the relative correction is <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>3.2</mn><mo>×</mo><msup><mn>10</mn><mrow><mo>−</mo><mn>11</mn></mrow></msup></mrow><annotation encoding="application/x-tex">3.2 \times 10^{-11}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">3.2</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">×</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord">1</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">−</span><span class="mord mtight">11</span></span></span></span></span></span></span></span></span></span></span></span>. For the fast electrons of an electron microscope it is not negligible, which is a subject for a separate article; the lab's tests check that at 200 keV the fully classical calculation, with the speed taken from <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>T</mi><mo>=</mo><mi>m</mi><msup><mi>v</mi><mn>2</mn></msup><mi mathvariant="normal">/</mi><mn>2</mn></mrow><annotation encoding="application/x-tex">T = mv^2/2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1.0641em;vertical-align:-0.25em;"></span><span class="mord mathnormal">m</span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mord">/2</span></span></span></span>, gives a wavelength more than 9 percent too long.</p>
+<figure id="fig-broglie"><img src="img/broglie.jpg" alt="Wavelength against kinetic energy for the neutron and the electron, from lambda = h/p with relativistic momentum." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Wavelength against kinetic energy for the neutron and the electron, from lambda = h/p with relativistic momentum.</figcaption></figure>
+
+<p>Neutrons suit this job because their wavelength falls near the spacing of atomic planes. The lab prints a few reference values:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Particle and condition</th>
+<th>Wavelength (Å)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Neutron at 2200 m/s</td>
+<td>1.7982</td>
+</tr>
+<tr>
+<td>Neutron with kinetic energy <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mstyle scriptlevel="0" displaystyle="false"><mfrac><mn>3</mn><mn>2</mn></mfrac></mstyle><mi>k</mi><mi>T</mi></mrow><annotation encoding="application/x-tex">\tfrac{3}{2}kT</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.1901em;vertical-align:-0.345em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.8451em;"><span style="top:-2.655em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">2</span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.394em;"><span class="pstrut" style="height:3em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mtight">3</span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.345em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mord mathnormal" style="margin-right:0.0315em;">k</span><span class="mord mathnormal" style="margin-right:0.1389em;">T</span></span></span></span> at 293 K</td>
+<td>1.4697</td>
+</tr>
+<tr>
+<td>Electron of 54 eV (the Davisson and Germer energy)</td>
+<td>1.6689</td>
+</tr>
+<tr>
+<td>Neutron diffracted by Fe(211) planes at <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>θ</mi><mo>=</mo><msup><mn>90</mn><mo>∘</mo></msup></mrow><annotation encoding="application/x-tex">2\theta = 90^\circ</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6741em;"></span><span class="mord">9</span><span class="mord"><span class="mord">0</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.6741em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mbin mtight">∘</span></span></span></span></span></span></span></span></span></span></span></td>
+<td>1.6549</td>
+</tr>
+</tbody>
+</table></div>
+<p>The neutron mass used in the code is the CODATA 2022 value <a class="cite" href="#ref-12">[12]</a> <a class="cite" href="#ref-13">[13]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>For a neutron, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>h</mi><mi mathvariant="normal">/</mi><msub><mi>m</mi><mi>n</mi></msub><mo>≈</mo><mn>3956</mn></mrow><annotation encoding="application/x-tex">h/m_n \approx 3956</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">h</span><span class="mord">/</span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">3956</span></span></span></span> when lengths are in ångström and metres and time is in seconds. So <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>λ</mi><mtext> </mtext><mo stretchy="false">[</mo><mover accent="true"><mtext>A</mtext><mo>˚</mo></mover><mo stretchy="false">]</mo><mo>≈</mo><mn>3956</mn><mtext> </mtext><mi>t</mi><mi mathvariant="normal">/</mi><mi>L</mi></mrow><annotation encoding="application/x-tex">\lambda\,[\text{Å}] \approx 3956\, t/L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.1968em;vertical-align:-0.25em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mopen">[</span><span class="mord text"><span class="mord accent"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.9468em;"><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord">A</span></span><span style="top:-3.2523em;"><span class="pstrut" style="height:3em;"></span><span class="accent-body" style="left:-0.375em;"><span class="mord">˚</span></span></span></span></span></span></span></span><span class="mclose">]</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">≈</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">3956</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">t</span><span class="mord">/</span><span class="mord mathnormal">L</span></span></span></span>. With <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi><mo>=</mo><mn>0.0215564</mn></mrow><annotation encoding="application/x-tex">t = 0.0215564</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">0.0215564</span></span></span></span> s and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi><mo>=</mo><mn>51.53</mn></mrow><annotation encoding="application/x-tex">L = 51.53</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">51.53</span></span></span></span> m this gives 1.655 Å.</p></aside>
+<p>Wavelength is half of the reason for using neutrons. The other half is depth. Thermal neutrons are weakly absorbed by most engineering materials and can penetrate from several millimetres to centimetres <a class="cite" href="#ref-14">[14]</a>. That is what lets a measurement reach inside a welded plate without cutting it.</p>
+<h2 id="a-simplified-time-of-flight-diffractometer">A simplified time-of-flight diffractometer</h2>
+<p>At a pulsed neutron source, a burst of neutrons with a spread of speeds leaves a moderator at a known instant. Each neutron that scatters from the sample into a detector is stamped with its arrival time. Fast neutrons, with short wavelengths, arrive first. The time of flight <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> over the total path <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi></mrow><annotation encoding="application/x-tex">L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> therefore fixes the wavelength:</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>λ</mi><mo>=</mo><mfrac><mrow><mi>h</mi><mtext> </mtext><mi>t</mi></mrow><mrow><msub><mi>m</mi><mi>n</mi></msub><mi>L</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">\lambda = \frac{h\,t}{m_n L}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">λ</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.2074em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord mathnormal">L</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">h</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">t</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>Note that <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi></mrow><annotation encoding="application/x-tex">L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> is the whole path from moderator to detector, not only the long first leg.</p>
+<p>Engineering diffractometers built on this principle include ENGIN-X at the ISIS source in the United Kingdom, which has a primary flight path of 50 m and detectors about 1.5 m from the sample <a class="cite" href="#ref-15">[15]</a> <a class="cite" href="#ref-16">[16]</a>. The lab borrows those proportions: 50 m from moderator to sample and 1.53 m from sample to detector. It is not a model of ENGIN-X or of any other instrument. The detector is a single bank of 1024 pixels spanning scattering angles from 83 to 97 degrees, and the peak shape is a choice made for this study.</p>
+<figure id="fig-instrument"><img src="img/instrument.jpg" alt="The simulated time-of-flight diffractometer: moderator, 50 m flight path, weld sample and a detector bank at 90 degrees, 1.53 m from the sample. The geometry is a modelling choice and describes no real instrument." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> The simulated time-of-flight diffractometer: moderator, 50 m flight path, weld sample and a detector bank at 90 degrees, 1.53 m from the sample. The geometry is a modelling choice and describes no real instrument.</figcaption></figure>
+
+<p>Bragg's law, at first order, links the wavelength to the plane spacing <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span>:</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>d</mi><mo>=</mo><mfrac><mi>λ</mi><mrow><mn>2</mn><mi>sin</mi><mo>⁡</mo><mi>θ</mi></mrow></mfrac></mrow><annotation encoding="application/x-tex">d = \frac{\lambda}{2 \sin\theta}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.0574em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">2</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">sin</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">λ</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>with <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>2</mn><mi>θ</mi></mrow><annotation encoding="application/x-tex">2\theta</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0278em;">θ</span></span></span></span> the scattering angle. The reflection used here is Fe(211). It is a frequent choice for ferritic steel because it accumulates only small intergranular stresses, meaning stresses that arise between differently oriented grains and would otherwise be mistaken for the stress of the whole part <a class="cite" href="#ref-17">[17]</a>.</p>
+<h3 id="what-an-event-looks-like">What an event looks like</h3>
+<p>Each event in the lab is 10 bytes: the pixel number (2 bytes), the pulse number (4 bytes) and the time of flight in ticks of 100 ns (4 bytes). Real facilities record richer structures. The NeXus format, for example, defines an event data class with a time offset, a pixel identifier and a pulse reference time <a class="cite" href="#ref-18">[18]</a>, and Mantid is a widely used framework for reducing such data <a class="cite" href="#ref-19">[19]</a>. Event-mode recording is a stated feature of VULCAN in the United States <a class="cite" href="#ref-20">[20]</a> and TAKUMI in Japan <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>The tick is small compared with the flight time: 100 ns in 21.56 ms is about 4.6 microstrain (one microstrain is a relative change of one part in a million). The simulator truncates each time to the tick, and the decoder adds back half a tick.</p>
+<h3 id="the-simulated-peak">The simulated peak</h3>
+<p>Real time-of-flight peaks are not symmetric. Neutrons leave the moderator over a short interval with a longer tail toward late times, which appears as a tail toward larger <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span>. Several functions are used to describe this, among them back-to-back exponentials convolved with a Gaussian, and the Ikeda-Carpenter function <a class="cite" href="#ref-22">[22]</a> <a class="cite" href="#ref-23">[23]</a>. The ENGIN-X design paper fitted single peaks with a truncated exponential convolved with a Voigt function <a class="cite" href="#ref-15">[15]</a>.</p>
+<p>The lab uses something simpler: a Gaussian convolved with one exponential tail, plus a flat background. In relative units of <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span>, the Gaussian standard deviation is 0.0018, the tail constant is 0.0015, and 20 percent of events are background. These numbers are modelling choices. The same functional form is later used to fit the data, a point that shapes how the results should be read.</p>
+<h2 id="from-events-to-strain">From events to strain</h2>
+<p>The processing path has three stages: decode and bin, fit, convert.</p>
+<figure id="fig-chain"><img src="img/chain.jpg" alt="From event to stress, with the numbers of one nominal simulated event. A single event gives a wavelength and a candidate spacing; the strain comes from a fit to many events." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> From event to stress, with the numbers of one nominal simulated event. A single event gives a wavelength and a candidate spacing; the strain comes from a fit to many events.</figcaption></figure>
+
+<p>One event carries very little. A neutron arriving after 21.5564 ms has a wavelength of 1.6549 Å and, at 90 degrees, corresponds to a spacing of 1.1702 Å. But that neutron could belong to the centre of the peak, to its tail or to the background. A spacing with a useful uncertainty comes only from the distribution of many events.</p>
+<h3 id="calibrate-once-then-multiply">Calibrate once, then multiply</h3>
+<p>Because <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> is proportional to time of flight for a given pixel, the constants of the chain can be folded into one factor per pixel, computed once:</p>
+<div class="code" role="group" aria-label="src/instrument.rs listing"><div class="codebar"><span class="cl"><b>src/instrument.rs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/instrument.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/instrument.rs (excerpt)</span>
+<span class="c">/// Per-pixel factor k such that d[angstrom] = k * ticks. Computed once, so decoding needs no division or trigonometry.</span>
+<span class="k">pub</span> <span class="k">fn</span> <span class="f">calibration</span>(l1: <span class="t">f64</span>, l2: <span class="t">f64</span>, t_offset_s: <span class="t">f64</span>) -&gt; (<span class="t">Vec</span>&lt;<span class="t">f64</span>&gt;, <span class="t">f64</span>) {
+    <span class="k">let</span> k = (<span class="n">0</span>..PIXELS)
+        .<span class="f">map</span>(|p| H * TICK / (M_NEUTRON * (l1 + l2) * <span class="n">2.0</span> * (<span class="f">two_theta</span>(p) / <span class="n">2.0</span>).<span class="f">sin</span>()) * <span class="n">1e10</span>)
+        .<span class="f">collect</span>();
+    (k, t_offset_s / TICK)
+}</code></pre></div>
+<p>The hot loop then performs one table lookup and a few arithmetic operations per event, with no division or trigonometry. It decodes a record, computes <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span>, and increments a bin in a histogram of 250 bins between 1.145 and 1.195 Å. The histogram for one gauge point (the small region of material being measured) has a fixed size, whatever the number of events.</p>
+<div class="code" role="group" aria-label="src/pipeline.rs listing"><div class="codebar"><span class="cl"><b>src/pipeline.rs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/pipeline.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/pipeline.rs (excerpt)</span>
+        <span class="k">let</span> inv = <span class="n">1.0</span> / <span class="k">Self</span>::<span class="f">bin_width</span>();
+        <span class="k">for</span> r <span class="k">in</span> records {
+            <span class="k">let</span> pixel = <span class="t">u16</span>::<span class="f">from_le_bytes</span>([r[<span class="n">0</span>], r[<span class="n">1</span>]]) <span class="k">as</span> <span class="t">usize</span>;
+            <span class="k">let</span> ticks = <span class="t">u32</span>::<span class="f">from_le_bytes</span>([r[<span class="n">6</span>], r[<span class="n">7</span>], r[<span class="n">8</span>], r[<span class="n">9</span>]]);
+            <span class="k">let</span> <span class="t">Some</span>(&amp;kp) = k.<span class="f">get</span>(pixel) <span class="k">else</span> {
+                <span class="k">self</span>.rejected += <span class="n">1</span>;
+                <span class="k">continue</span>;
+            };
+            <span class="k">let</span> d = kp * (ticks <span class="k">as</span> <span class="t">f64</span> + <span class="n">0.5</span> - t0);
+            <span class="k">let</span> x = (d - D_MIN) * inv;
+            <span class="k">if</span> x &gt;= <span class="n">0.0</span> &amp;&amp; x &lt; BINS <span class="k">as</span> <span class="t">f64</span> {
+                <span class="k">self</span>.counts[x <span class="k">as</span> <span class="t">usize</span>] += <span class="n">1</span>;
+            } <span class="k">else</span> {
+                <span class="k">self</span>.rejected += <span class="n">1</span>;
+            }
+        }</code></pre></div>
+<p>Three kinds of damage are counted: an unknown pixel, a spacing outside the window and a truncated trailing record all increment a rejection counter, and a test checks this. The records carry no checksum, so a corrupted time that still falls inside the window is binned and cannot be detected.</p>
+<p>The angle of each pixel matters. If the whole bank is treated as if it sat at 90 degrees, the peak smears across the histogram. In a run of 200,000 events, the tallest bin held 5219 counts with per-pixel angles and 325 with a single angle, and 130,223 events fell outside the window in the second case.</p>
+<h3 id="fitting-the-peak-by-likelihood">Fitting the peak by likelihood</h3>
+<p>Histogram counts are Poisson distributed, so the lab maximises the Poisson likelihood</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>ln</mi><mo>⁡</mo><mi mathvariant="script">L</mi><mo>=</mo><munder><mo>∑</mo><mi>i</mi></munder><mrow><mo fence="true">(</mo><msub><mi>n</mi><mi>i</mi></msub><mi>ln</mi><mo>⁡</mo><msub><mi>m</mi><mi>i</mi></msub><mo>−</mo><msub><mi>m</mi><mi>i</mi></msub><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\ln \mathcal{L} = \sum_i \left( n_i \ln m_i - m_i \right)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathcal">L</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.3277em;vertical-align:-1.2777em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;">(</span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop">ln</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose delimcenter" style="top:0em;">)</span></span></span></span></span></span></p>
+<p>where <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>n</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">n_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">n</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> is the count in bin <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>i</mi></mrow><annotation encoding="application/x-tex">i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6595em;"></span><span class="mord mathnormal">i</span></span></span></span> and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>m</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">m_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">m</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> the count the model expects. The optimiser is Fisher scoring with damping, and the uncertainty of the peak position comes from the inverse of the Fisher information matrix. The position reported is the centre of the Gaussian component, not the highest point of the tailed curve.</p>
+<figure id="fig-peak"><img src="img/peak.jpg" alt="Simulated histogram of d-spacing at one gauge point (40,000 events) with the fitted tailed Gaussian on a flat background." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Simulated histogram of d-spacing at one gauge point (40,000 events) with the fitted tailed Gaussian on a flat background.</figcaption></figure>
+
+<p>An optimiser will return a position even when there is no peak. The lab therefore requires the fitted model to beat a flat line by a wide margin before it returns anything:</p>
+<div class="code" role="group" aria-label="src/fit.rs listing"><div class="codebar"><span class="cl"><b>src/fit.rs</b><span class="cf"> · excerpt</span></span><span class="cr"><i>Rust</i><button type="button" class="copy" aria-label="Copy src/fit.rs code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// src/fit.rs (excerpt)</span>
+    <span class="c">// A peak must beat a flat line by a wide margin, otherwise noise gets a position and an error bar.</span>
+    <span class="k">let</span> flat = <span class="f">vec!</span>[total / BINS <span class="k">as</span> <span class="t">f64</span>; BINS];
+    <span class="k">if</span> ll - <span class="f">log_likelihood</span>(&amp;h.counts, &amp;flat) &lt; MIN_LOG_LIKELIHOOD_GAIN {
+        <span class="k">return</span> <span class="t">None</span>;
+    }</code></pre></div>
+<p>The threshold, a gain of 25 in log-likelihood, is a practical choice. A test feeds the fitter pure background, 40 seeds at three sizes and two models, and requires that it decline every time.</p>
+<p>The gate only rejects a result that is no better than a flat line. It does not detect a second peak, a structured background, a wrong peak shape or a peak cut off by the edge of the window, and any of these can return a normal-looking error bar. The fitter also declines when the uncertainty of the position exceeds the fitted peak width.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Look at the residuals as well. An error bar from a fit is only meaningful if the fit found something real. Make "no answer" a normal return value and test that pure noise produces it.</p></aside>
+<h3 id="strain-and-stress">Strain and stress</h3>
+<p>With a fitted spacing <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> and a stress-free reference <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">d_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>, the lattice strain along the measured direction is</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>ε</mi><mo>=</mo><mfrac><mrow><mi>d</mi><mo>−</mo><msub><mi>d</mi><mn>0</mn></msub></mrow><msub><mi>d</mi><mn>0</mn></msub></mfrac></mrow><annotation encoding="application/x-tex">\varepsilon = \frac{d - d_0}{d_0}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal">ε</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.2074em;vertical-align:-0.836em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3714em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.836em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>The direction is set by how the specimen is placed relative to the beam, so three orientations give three strains: longitudinal (along the weld), transverse and through thickness. For an isotropic solid, Hooke's law gives the normal stress in each of three mutually perpendicular directions from the three normal strains measured along them, whether or not those directions are principal:</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><msub><mi>σ</mi><mi>i</mi></msub><mo>=</mo><mfrac><mi>E</mi><mrow><mn>1</mn><mo>+</mo><mi>ν</mi></mrow></mfrac><mrow><mo fence="true">(</mo><msub><mi>ε</mi><mi>i</mi></msub><mo>+</mo><mfrac><mi>ν</mi><mrow><mn>1</mn><mo>−</mo><mn>2</mn><mi>ν</mi></mrow></mfrac><mtext> </mtext><mo stretchy="false">(</mo><msub><mi>ε</mi><mn>1</mn></msub><mo>+</mo><msub><mi>ε</mi><mn>2</mn></msub><mo>+</mo><msub><mi>ε</mi><mn>3</mn></msub><mo stretchy="false">)</mo><mo fence="true">)</mo></mrow></mrow><annotation encoding="application/x-tex">\sigma_i = \frac{E}{1+\nu}\left(\varepsilon_i + \frac{\nu}{1-2\nu}\,(\varepsilon_1+\varepsilon_2+\varepsilon_3)\right)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:2.4em;vertical-align:-0.95em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.3603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal" style="margin-right:0.0637em;">ν</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0576em;">E</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="minner"><span class="mopen delimcenter" style="top:0em;"><span class="delimsizing size3">(</span></span><span class="mord"><span class="mord mathnormal">ε</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.1076em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0637em;">ν</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0637em;">ν</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.7693em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">ε</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">1</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">ε</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord"><span class="mord mathnormal">ε</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">3</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mclose delimcenter" style="top:0em;"><span class="delimsizing size3">)</span></span></span></span></span></span></span></p>
+<p>These three values are principal stresses only if there is no shear stress on these axes. That is usually assumed for the longitudinal, transverse and through-thickness directions of a weld, and three strain measurements cannot test it.</p>
+<p>Here <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi></mrow><annotation encoding="application/x-tex">E</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span></span></span></span> is Young's modulus and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ν</mi></mrow><annotation encoding="application/x-tex">\nu</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0637em;">ν</span></span></span></span> Poisson's ratio for the reflection used. These diffraction elastic constants are not the same as the bulk values, and published numbers for Fe(211) differ. A presentation on the subject lists 217 GPa and 0.26 from neutron work <a class="cite" href="#ref-24">[24]</a>, originating in a study by Daymond and Priesmeyer <a class="cite" href="#ref-25">[25]</a>. A study of X-ray stress measurement gives 216 GPa for the modulus <a class="cite" href="#ref-26">[26]</a>, and a welding study uses 220 GPa and 0.28, citing X-ray work <a class="cite" href="#ref-17">[17]</a>. The lab adopts 220 GPa and 0.28 as a rounded working choice. Switching to 217 and 0.26 leaves <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mn>1</mn><mo>+</mo><mi>ν</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">E/(1+\nu)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mord">/</span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0637em;">ν</span><span class="mclose">)</span></span></span></span> almost unchanged but moves the factor <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>ν</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>ν</mi><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">\nu/(1-2\nu)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0637em;">ν</span><span class="mord">/</span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0637em;">ν</span><span class="mclose">)</span></span></span></span> from 0.64 to 0.54, so the answer shifts. At the weld centre of this lab's profile, the same strains read with 217 GPa and 0.26 give about 335, 105 and -15 MPa instead of 350, 120 and 0: about 4 percent less longitudinally, about 13 percent less transversely, and a through-thickness stress that is not there. The quoted uncertainties do not include this.</p>
+<p>With the adopted constants, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mi mathvariant="normal">/</mi><mo stretchy="false">(</mo><mn>1</mn><mo>−</mo><mn>2</mn><mi>ν</mi><mo stretchy="false">)</mo><mo>=</mo><mn>500</mn></mrow><annotation encoding="application/x-tex">E/(1-2\nu) = 500</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mord">/</span><span class="mopen">(</span><span class="mord">1</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="base"><span class="strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord mathnormal" style="margin-right:0.0637em;">ν</span><span class="mclose">)</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.6444em;"></span><span class="mord">500</span></span></span></span> GPa. A strain error of 100 microstrain that is equal in all three directions therefore moves each stress by 50 MPa.</p>
+<h3 id="running-the-lab">Running the lab</h3>
+<div class="code" role="group" aria-label="Shell listing"><div class="codebar"><span class="cl"><b>Shell</b><span class="cf"> · 5 lines</span></span><span class="cr"><i>Shell</i><button type="button" class="copy" aria-label="Copy Shell code">Copy</button></span></div><pre tabindex="0"><code class="language-bash"><span class="c"># README.md (commands)</span>
+<span class="t">cargo</span> test <span class="p">--release</span>
+<span class="t">cargo</span> run <span class="p">--release</span>              <span class="c"># every experiment in the article</span>
+<span class="t">cargo</span> run <span class="p">--release</span> <span class="p">--</span> scan      <span class="c"># one experiment: broglie, scan, counting, estimators,</span>
+                                 <span class="c"># systematics, geometry, throughput, export</span></code></pre></div>
+<p>The complete lab (source, tests and the recorded output) is a single download: <a href="matter-wave-strain.zip">matter-wave-strain.zip</a>.</p>
+<p>The lab needs Rust 1.88 or later, and its 13 tests pass. Seeds are fixed, so the numerical results repeat; only the timing figures depend on the machine. In one run on a machine with 4 logical cores, decoding, converting and binning 20 million synthetic events (200 MB held in memory) reached 238.0 million events per second on one thread, 470.8 million on two and 936.7 million on four (best of 7 runs). The parallel histogram was checked to be identical to the serial one. One tailed-Gaussian fit took 1.3 ms and 9 iterations. These figures exclude file reading, networking and every correction a real reduction applies, so they say little about a production system beyond the fact that this arithmetic is cheap.</p>
+<h2 id="the-weld-scan-against-a-known-answer">The weld scan against a known answer</h2>
+<p>A synthetic weld supplies the ground truth. The longitudinal stress peaks at 350 MPa in tension at the weld centre and turns compressive beside it. The transverse stress peaks at 120 MPa. The through-thickness stress is zero everywhere. The profile is illustrative and does not come from a welding simulation. It was not checked for mechanical equilibrium as a complete stress field. Setting the through-thickness stress to zero is a plane-stress-like choice that makes the answer easy to check. It is not a property of welds: in a real joint, especially a thick one, that stress can be significant, and it should be measured or justified, not assumed.</p>
+<p>The scan visits 33 positions from 40 mm on one side of the weld line to 40 mm on the other, in steps of 2.5 mm. At each position and in each of three directions, 40,000 events are generated, binned and fitted. The reference <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">d_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> comes from a separate stress-free run of 160,000 events. The whole scan uses one random seed.</p>
+<figure id="fig-scan"><img src="img/scan.jpg" alt="True and recovered stress across the simulated weld in three directions (40,000 events per direction, one seed)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> True and recovered stress across the simulated weld in three directions (40,000 events per direction, one seed).</figcaption></figure>
+
+<p>A selection of rows (all values in MPa, longitudinal L, transverse T, through thickness N):</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Position (mm)</th>
+<th>L true</th>
+<th>L recovered</th>
+<th>T true</th>
+<th>T recovered</th>
+<th>N true</th>
+<th>N recovered</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>-20</td>
+<td>-155.2</td>
+<td>-151.0</td>
+<td>49.3</td>
+<td>46.7</td>
+<td>0.0</td>
+<td>12.2</td>
+</tr>
+<tr>
+<td>-10</td>
+<td>75.6</td>
+<td>94.3</td>
+<td>96.1</td>
+<td>106.8</td>
+<td>0.0</td>
+<td>10.3</td>
+</tr>
+<tr>
+<td>0</td>
+<td>350.0</td>
+<td>364.0</td>
+<td>120.0</td>
+<td>145.1</td>
+<td>0.0</td>
+<td>17.6</td>
+</tr>
+<tr>
+<td>10</td>
+<td>75.6</td>
+<td>70.1</td>
+<td>96.1</td>
+<td>93.5</td>
+<td>0.0</td>
+<td>-0.8</td>
+</tr>
+<tr>
+<td>20</td>
+<td>-155.2</td>
+<td>-150.6</td>
+<td>49.3</td>
+<td>57.2</td>
+<td>0.0</td>
+<td>3.1</td>
+</tr>
+</tbody>
+</table></div>
+<p>The reported uncertainty of each stress is about 13 MPa (one standard deviation). It covers counting statistics in the sample and reference fits only. It excludes elastic constants, reference suitability, positioning, gauge volume, microstructure and instrument calibration, so it is not the accuracy to expect from a measurement, and neither is the root mean square error below. The root mean square error over all 99 recovered values is 15.0 MPa, and the true value lies inside the 95 percent interval in 93 of 99 cases. Those 99 values are not independent, since they share one reference and each stress mixes three strains, so 93 of 99 is a sanity check rather than a calibration of the intervals.</p>
+<h3 id="the-offset-that-comes-from-the-reference">The offset that comes from the reference</h3>
+<p>The through-thickness stress should be zero, yet most recovered values are positive. Averaged over all 33 positions of the scan, the error is close to +11 MPa in all three directions. The main cause is the reference: the fitted <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">d_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> was 1.170181 Å against a true 1.170202 Å, about 18 microstrain low. That is within its own reported uncertainty of 0.000019 Å, about 16 microstrain, at 1.1 standard deviations. A low reference makes every strain look more tensile, and by the rule above 18 microstrain in all three directions is about 9 MPa.</p>
+<p>More events at the weld would not remove this offset. It is shared by all points, so it looks like a real feature of the stress field. The error bars do include the reference term, but an error bar does not tell a reader that neighbouring points err together.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>A smooth, consistent stress map can carry a constant offset from a noisy or unsuitable reference. Count the reference run as a measurement in its own right, and give it at least as much attention as the gauge points.</p></aside>
+<p>In real welds the problem is harder than in this simulation. Welding changes the local solute content, so the true stress-free spacing can vary across the weld, and comb specimens cut to serve as references can retain intergranular and macroscopic stress <a class="cite" href="#ref-27">[27]</a>. Several methods exist for obtaining the reference <a class="cite" href="#ref-28">[28]</a>. The lab assumes one constant and known material <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">d_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>, measured with noise.</p>
+<h2 id="how-many-events-and-which-estimator">How many events, and which estimator</h2>
+<h3 id="precision-against-events">Precision against events</h3>
+<p>The counting experiment fits 200 independent replicates at each of five sample sizes and compares the observed scatter of <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>d</mi></mrow><annotation encoding="application/x-tex">d</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6944em;"></span><span class="mord mathnormal">d</span></span></span></span> with the uncertainty the fit reports.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Events</th>
+<th>Observed scatter (microstrain)</th>
+<th>Median reported (microstrain)</th>
+<th>Bias (microstrain)</th>
+<th>Inside 95% interval</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1,000</td>
+<td>223.5</td>
+<td>201.2</td>
+<td>-11.0</td>
+<td>190/199</td>
+</tr>
+<tr>
+<td>4,000</td>
+<td>100.7</td>
+<td>102.4</td>
+<td>9.8</td>
+<td>192/200</td>
+</tr>
+<tr>
+<td>16,000</td>
+<td>48.8</td>
+<td>51.1</td>
+<td>4.6</td>
+<td>195/200</td>
+</tr>
+<tr>
+<td>64,000</td>
+<td>25.9</td>
+<td>25.5</td>
+<td>-1.9</td>
+<td>191/200</td>
+</tr>
+<tr>
+<td>256,000</td>
+<td>11.7</td>
+<td>12.7</td>
+<td>1.0</td>
+<td>190/200</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-precision"><img src="img/precision.jpg" alt="Scatter and median reported uncertainty of the spacing, in microstrain, against the number of simulated events, log-log scale (200 replicates per point)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Scatter and median reported uncertainty of the spacing, in microstrain, against the number of simulated events, log-log scale (200 replicates per point).</figcaption></figure>
+
+<p>From 4,000 events upward, the scatter falls close to the inverse square root of the number of events, and the reported uncertainty tracks the observed one. At 1,000 events the agreement is weaker. One of the 200 replicates was declined by the fitter, and over the other 199 the median reported value, 201 microstrain, understates the observed 224. The coverage count of 190 out of 199 looks healthy, but it cannot rescue an error bar that is poorly estimated from one fit to the next.</p>
+<p>For this peak shape and background, the scatter of one spacing is roughly <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mn>6200</mn><mi mathvariant="normal">/</mi><msqrt><mi>N</mi></msqrt></mrow><annotation encoding="application/x-tex">6200/\sqrt{N}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:1.1767em;vertical-align:-0.25em;"></span><span class="mord">6200/</span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9267em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord mathnormal" style="margin-right:0.109em;">N</span></span></span><span style="top:-2.8867em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
+c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
+c0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54
+c44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10
+s173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429
+c69,-144,104.5,-217.7,106.5,-221
+l0 -0
+c5.3,-9.3,12,-14,20,-14
+H400000v40H845.2724
+s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
+c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
+M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1133em;"><span></span></span></span></span></span></span></span></span> microstrain. Halving it takes four times the events. A strain is a difference of two spacings, so the reference adds its own term.</p>
+<p>These are event counts, not beam time. The lab does not model counting rates, so no number here should be converted into hours.</p>
+<h3 id="four-estimators-two-peak-widths">Four estimators, two peak widths</h3>
+<p>The second experiment asks how to locate the peak. It compares the mean of all events in the window (window centroid), the position of the tallest bin, a symmetric Gaussian fit and the tailed-Gaussian fit. Each of 100 replicates has 40,000 events in a reference run and 40,000 in a sample strained by 500 microstrain. All four estimators see the same events. In a second round, the Gaussian width of the sample peak alone is broadened by a factor of 1.5, as a stand-in for a specimen whose peaks are wider than those of the reference.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Peak width of sample</th>
+<th>Estimator</th>
+<th>Bias of <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">d_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span></th>
+<th>Strain bias</th>
+<th>Strain scatter</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>as reference</td>
+<td>window centroid</td>
+<td>1166</td>
+<td>-100</td>
+<td>38</td>
+</tr>
+<tr>
+<td>as reference</td>
+<td>Gaussian ML</td>
+<td>1386</td>
+<td>2</td>
+<td>18</td>
+</tr>
+<tr>
+<td>as reference</td>
+<td>tailed Gaussian ML</td>
+<td>-3</td>
+<td>5</td>
+<td>47</td>
+</tr>
+<tr>
+<td>as reference</td>
+<td>tallest bin</td>
+<td>1162</td>
+<td>-30</td>
+<td>454</td>
+</tr>
+<tr>
+<td>broadened 1.5x</td>
+<td>window centroid</td>
+<td>1166</td>
+<td>-101</td>
+<td>39</td>
+</tr>
+<tr>
+<td>broadened 1.5x</td>
+<td>Gaussian ML</td>
+<td>1386</td>
+<td>44</td>
+<td>22</td>
+</tr>
+<tr>
+<td>broadened 1.5x</td>
+<td>tailed Gaussian ML</td>
+<td>-3</td>
+<td>9</td>
+<td>68</td>
+</tr>
+<tr>
+<td>broadened 1.5x</td>
+<td>tallest bin</td>
+<td>1162</td>
+<td>87</td>
+<td>516</td>
+</tr>
+</tbody>
+</table></div>
+<p>All values are in microstrain. ML stands for maximum likelihood.</p>
+<figure id="fig-estimators"><img src="img/estimators.jpg" alt="Strain bias and scatter of four estimators for matched and broadened sample peaks (simulated, 100 replicates, 40,000 events, true strain 500 microstrain)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Strain bias and scatter of four estimators for matched and broadened sample peaks (simulated, 100 replicates, 40,000 events, true strain 500 microstrain).</figcaption></figure>
+
+<p>The symmetric Gaussian is the less noisy estimator. It ignores the tail, so its <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">d_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> is wrong by 1386 microstrain. But it is wrong by the same amount in reference and sample, so the error cancels in the strain. When the peak shape matches, its strain bias is 2 microstrain and its scatter is 18, against 47 for the tailed model. The tailed model has an extra parameter that is strongly tied to the peak position, and it pays for that in variance.</p>
+<p>The cancellation depends on the shape staying the same. With the sample peak broadened, the Gaussian fit shows a strain bias of 44 microstrain. The tailed model stays at 9, a value that 100 replicates with a scatter of 68 cannot distinguish from zero. If a bias of 44 microstrain appeared equally in all three directions, it would be worth about 22 MPa, and no amount of counting would reduce it.</p>
+<p>The low bias of the tailed model is partly by construction. The data were generated with the same functional form that fits them. A real instrument peak will not match any simple function exactly, so the lab says nothing about how small the bias of a tailed model would be on measured data.</p>
+<p>The window centroid shrinks strain. It recovers about 400 of the 500 microstrain. The shortfall of about 20 percent matches the background fraction: flat background events have the same average position in both runs and dilute the shift.</p>
+<p>The tallest bin is not a serious estimator. Its scatter of several hundred microstrain is as large as the strain being measured.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Choose the estimator by testing it against the changes expected between reference and sample, not only on a matched pair. A lower-variance method with a shape-dependent bias can be the right choice or the wrong one, and the data from a single matched run will not tell which.</p></aside>
+<h2 id="errors-that-more-data-cannot-remove">Errors that more data cannot remove</h2>
+<p>The systematics experiment raises the count to 4,000,000 events per run so that random noise almost vanishes, then introduces one fault at a time at the weld centre. It uses one seed, and every case reuses the same events.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Case</th>
+<th>L error</th>
+<th>T error</th>
+<th>N error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>none</td>
+<td>2.0</td>
+<td>2.9</td>
+<td>2.0</td>
+</tr>
+<tr>
+<td><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>d</mi><mn>0</mn></msub></mrow><annotation encoding="application/x-tex">d_0</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.8444em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">d</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> too high by 100 microstrain</td>
+<td>-48.0</td>
+<td>-47.1</td>
+<td>-48.0</td>
+</tr>
+<tr>
+<td>clock offset of 1 µs in sample run only</td>
+<td>-21.6</td>
+<td>-20.7</td>
+<td>-21.7</td>
+</tr>
+<tr>
+<td>clock offset of 1 µs in both runs</td>
+<td>2.1</td>
+<td>2.9</td>
+<td>1.9</td>
+</tr>
+<tr>
+<td>path wrong by 1 mm in sample run only</td>
+<td>-7.9</td>
+<td>-7.0</td>
+<td>-7.9</td>
+</tr>
+<tr>
+<td>path wrong by 1 mm in both runs</td>
+<td>2.1</td>
+<td>3.0</td>
+<td>2.0</td>
+</tr>
+</tbody>
+</table></div>
+<p>All values are stress errors in MPa. The first row is the residual noise of this run, so the effect of each fault is the difference from it.</p>
+<figure id="fig-systematics"><img src="img/systematics.jpg" alt="Longitudinal stress error at the weld centre for each systematic cause, simulated with 4,000,000 events per run (one seed)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Longitudinal stress error at the weld centre for each systematic cause, simulated with 4,000,000 events per run (one seed).</figcaption></figure>
+
+<p>A reference that is 100 microstrain too high moves each stress down by about 50 MPa (the table shows about -48 because the baseline sits near +2). That is one seventh of the peak stress in this weld, produced by a change in the fifth significant figure of a spacing.</p>
+<p>A clock offset of 1 µs is a relative error of about 46 microstrain in a flight time of 21.56 ms. If it affects only the sample run, stresses move by more than 20 MPa. A path length that is wrong by 1 mm in 51.53 m, about 19 microstrain, costs about 10 MPa relative to the baseline.</p>
+<p>The same clock or path error applied to both runs nearly disappears. Strain is a ratio of two spacings, so a common multiplicative error cancels, and a small common time offset cancels almost entirely when the two flight times are close. This is the strongest argument for measuring sample and reference on the same instrument, with the same setup. It is also a warning: what cancels is only what is truly common. A change of electronics, a remounted detector or a recalibration between the two runs breaks the assumption.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>Ask what the reference was, when it was measured, and what changed on the instrument between it and the sample. Those three answers can matter more than the number of events.</p></aside>
+<h2 id="where-this-work-is-done">Where this work is done</h2>
+<p>Time-of-flight engineering diffractometers operate, or have been built, at pulsed sources in several countries: ENGIN-X in the United Kingdom <a class="cite" href="#ref-16">[16]</a>, VULCAN at the Spallation Neutron Source in the United States <a class="cite" href="#ref-20">[20]</a>, TAKUMI at J-PARC in Japan <a class="cite" href="#ref-21">[21]</a>, and an engineering materials diffractometer at the China Spallation Neutron Source, described in a 2022 design paper <a class="cite" href="#ref-29">[29]</a>. The current user-operation status of the last one was not verified for this article.</p>
+<p>Reactor sources offer a different route. SALSA at the Institut Laue-Langevin in France <a class="cite" href="#ref-30">[30]</a> and Kowari at ANSTO in Australia <a class="cite" href="#ref-31">[31]</a> are strain scanners that work at constant wavelength. They select one wavelength and measure the scattering angle, so Bragg's law still applies but the timing chain of this article does not.</p>
+<h3 id="brazil">Brazil</h3>
+<p>Brazil's IEA-R1 research reactor, at IPEN in São Paulo, hosts neutron instruments, among them Aurora, a high-resolution powder diffractometer <a class="cite" href="#ref-32">[32]</a>. Aurora works at constant wavelength and is not documented in the cited paper as a stress scanner. The reactor has been shut down since late 2025 because of swollen and cracked graphite reflectors. A control-room fire followed on 23 March 2026. As of December 2026, the reactor was expected to stay down until August 2027 <a class="cite" href="#ref-33">[33]</a> <a class="cite" href="#ref-34">[34]</a>.</p>
+<p>The planned Brazilian Multipurpose Reactor (RMB) includes a neutron beam laboratory <a class="cite" href="#ref-35">[35]</a>. Site infrastructure works began in February 2025, development of beam systems started the same year, and IPEN reported an expectation that civil construction would finish in 2030 <a class="cite" href="#ref-36">[36]</a>. The investment reported in December 2026 is 926 million reais <a class="cite" href="#ref-37">[37]</a>. Those are plans and expectations, not operating capacity. The sources consulted here do not document an operating neutron stress scanner in Brazil, and with IEA-R1 shut down, near-term work of this kind would probably depend on facilities abroad.</p>
+<h3 id="benchmarks-codes-and-responsibility">Benchmarks, codes and responsibility</h3>
+<p>An established way to test a weld stress method is against a shared specimen. Task Group 1 of the European NeT network ran a round robin on a single weld bead laid on an austenitic AISI 316L steel plate, with 14 sets of measurements from five techniques, to build best-estimate stress profiles for checking simulations <a class="cite" href="#ref-38">[38]</a>. The lab in this article has not been run against that benchmark or any other measured data. Its specimen is a synthetic ferritic weld, so its error figures cannot be compared with that study.</p>
+<p>A measured or computed stress becomes an engineering decision inside an integrity assessment. In the United Kingdom, BS 7910:2019 is the guide for assessing flaws in metallic structures <a class="cite" href="#ref-39">[39]</a>. In the United States, API 579-1/ASME FFS-1 covers fitness-for-service of equipment in service. The latest edition found for this article is from 2021, and the 2016 edition before it rewrote the annex on weld residual stress solutions used to assess crack-like flaws <a class="cite" href="#ref-40">[40]</a>. The clauses of both documents were not read for this article. In Brazil, Federal Law 5,194 of 1966, which regulates the engineering professions supervised by the Confea and Crea system, lists studies, analyses, inspections, expert reports and opinions among the activities of engineers <a class="cite" href="#ref-41">[41]</a>. The searches made for this article found no legal or council rule specific to diffraction stress results, in Brazil or elsewhere. In the European Union, the design and manufacture of pressure equipment fall under Directive 2014/68/EU, whose essential safety requirements cover permanent joining, non-destructive testing of permanent joints and heat treatment <a class="cite" href="#ref-42">[42]</a>. A text search of the directive found no mention of residual stress. These searches were not exhaustive.</p>
+<h2 id="a-parallel-with-market-data-events">A parallel with market data events</h2>
+<p>xCoreng works with technology and financial markets, and the lab's pipeline has a familiar outline: a stream of small timestamped records, decoded and aggregated in one pass, from which an estimate and its uncertainty are produced. The parallel is an analogy about engineering practice. It is not a claim that neutrons and orders behave alike, and it is not trading advice.</p>
+<p>Timestamps are part of the measurement. In the lab, the time of flight is the measurement itself. In markets, rules set how accurate clocks must be. Delegated Regulation (EU) 2025/1155 requires high-frequency trading members of venues to stay within 100 microseconds of UTC, with a granularity of 0.1 microsecond, and sets 100 microseconds or 1 millisecond for venues depending on gateway latency <a class="cite" href="#ref-43">[43]</a>. In the United States, FINRA Rule 6820 requires broker-dealers that report to the Consolidated Audit Trail to keep their business clocks within 50 milliseconds of NIST time, or 1 second for clocks used only for manual order events or allocation times; the CAT plan holds exchanges to 100 microseconds, with a 1 second tolerance for manual events <a class="cite" href="#ref-44">[44]</a>. In Brazil, B3's access manual requires trading participants to synchronise to Brazilian legal time and to store UTC; the circular that states the tolerances was not found for this article <a class="cite" href="#ref-45">[45]</a>.</p>
+<p>Offsets cancel only when they are common. A time of flight is a difference of two times on one timing system, and a strain compares two such measurements. In market data, the difference between two events stamped by the same clock at the same capture point also removes that clock's constant offset, though not drift or a step correction between them. A one-way latency measured between two hosts has no such protection: there are two clocks, and the offset between them goes straight into the result, much as a clock fault in the sample run alone goes into the stress.</p>
+<p>Streaming can keep memory flat. A fixed histogram per gauge point, merged across threads, resembles a cumulative histogram kept per instrument over a fixed interval: its size depends on the number of bins and instruments, not on the number of events. The resemblance has limits. Neutron counts can be added in any order, while rebuilding an order book depends on message sequence and gap handling, and a sliding window must also remove old data. The neutron histogram further assumes a stable distribution for the duration of a run, an assumption that market data often do not grant.</p>
+<p>A number needs a test before it is used. The fitter refuses to report a peak that does not beat a flat line. A pattern in a price series deserves at least the same question: would noise alone produce it? The lab's gate is a single fixed threshold on one kind of signal. It does not address the multiple testing and changing conditions that dominate that question in finance.</p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li><strong>The data are simulated.</strong> No instrument, specimen or weld was measured.</li>
+<li><strong>One seed per experiment.</strong> The scan is a single realisation. The counting experiment uses 200 replicates per size and the estimator comparison 100 per case, each from a fixed seed. The systematics experiment uses one set of events.</li>
+<li><strong>Geometry and peak shape are modelling choices.</strong> They describe no real instrument. The choppers, the frame structure, the wavelength dependence of the pulse shape and the detector efficiency are absent.</li>
+<li><strong>The tailed fit matches its own data generator.</strong> Its low bias is partly a consequence of that.</li>
+<li><strong>Elastic constants are a working choice</strong>, 220 GPa and 0.28, applied uniformly across the weld.</li>
+<li><strong>The three directions are assumed to be principal.</strong> The normal stresses do not depend on this, but shear stresses are not measured, so if the axes are not principal the largest tensile stress can exceed the largest of the three values reported.</li>
+<li><strong>Material and sampling effects are omitted.</strong> There is no texture, intergranular strain, plasticity-related peak shift or attenuation of the beam. There is no gauge volume: each point is treated as a mathematical point, with no averaging over steep gradients, no positioning error and no pseudo-strain (an apparent peak shift unrelated to stress, caused for example by a gauge volume partly outside the part or by large grains). These can bias a real measurement by amounts that more counting does not remove, and beam penetration limits how thick a part can be measured. The stress-free spacing is the same everywhere and in every direction.</li>
+<li><strong>The peak gate is narrow.</strong> It rejects only results no better than a flat line or with an error wider than the peak.</li>
+<li><strong>Counting rates and beam time are not modelled.</strong> Event counts cannot be turned into hours.</li>
+<li><strong>The standard was not audited.</strong> ISO 21432:2019 is cited for its existence and status; its clauses were not read, and the lab makes no claim of conformity <a class="cite" href="#ref-5">[5]</a>.</li>
+<li><strong>Review.</strong> The review of this work was carried out by AI agents, not by licensed professionals. An engineering decision about a real component needs a qualified person and a measurement.</li>
+</ul>
+<h2 id="conclusion">Conclusion</h2>
+<p>De Broglie's relation turns a flight time into a wavelength, and the rest of the chain is short: divide by twice a sine to get a spacing, compare it with a reference, apply Hooke's law. In simulation, with 40,000 events per direction, that chain recovered a weld stress profile with a root mean square error of 15.0 MPa, and the core arithmetic, timed on events held in memory and without the corrections of a real reduction, was cheap.</p>
+<p>The difficulties lie elsewhere. A reference 18 microstrain low shifted the whole map by about 11 MPa, and an error of 100 microstrain in the reference is worth about 50 MPa. The estimator with the least scatter carried a bias that appeared only when the peak width changed. At 1,000 events the reported uncertainty understated the scatter. Errors common to sample and reference cancelled, and errors present in one run alone did not.</p>
+<p>For an engineer, the next step is to test the chain against measured peak shapes and a reference strategy suited to the actual weld. For a manager, the useful question about any stress map is which of its errors would shrink with more beam time and which would not.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is provided for information and education. The data are simulated, the software is a study tool, and nothing in it is engineering, legal, financial or trading advice, nor a substitute for measurement, inspection or assessment by qualified professionals under the applicable standards. Do not use any stress value, uncertainty or event count from this article or its code for a safety, repair or fitness-for-service decision. Names of institutions, instruments and standards are used for identification only and imply no endorsement.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies and works with technology and financial markets. The subject of this article, turning streams of timestamped events into estimates with stated uncertainty, sits where scientific computing and market data engineering meet.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">13 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Residual stress</strong>: stress that remains in a component with no external load applied.</p><p><strong>Time of flight</strong>: the time a neutron takes to travel from the moderator to the detector.</p><p><strong>Moderator</strong>: the material at a neutron source that slows neutrons to useful speeds.</p><p><strong>Lattice spacing (d)</strong>: the distance between parallel planes of atoms in a crystal.</p><p><strong>Bragg&#x27;s law</strong>: the condition relating wavelength, plane spacing and scattering angle for diffraction.</p><p><strong>Fe(211)</strong>: a particular family of planes in ferritic (body-centred cubic) iron.</p><p><strong>Microstrain</strong>: a strain of one part in a million.</p><p><strong>Reference spacing (d0)</strong>: the plane spacing of the material in a stress-free state.</p><p><strong>Gauge point</strong>: the small region of material probed by one measurement.</p><p><strong>Diffraction elastic constants</strong>: the modulus and Poisson's ratio that apply to strain measured on one family of planes.</p><p><strong>Maximum likelihood</strong>: choosing the model parameters that make the observed counts most probable.</p><p><strong>Principal directions</strong>: the three perpendicular directions in which there is no shear stress.</p><p><strong>Intergranular stress</strong>: stress that arises between grains of different orientation.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">45 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>P. J. Withers, "Residual stress and its role in failure", Reports on Progress in Physics 70(12), 2007. <a href="https://research.manchester.ac.uk/en/publications/residual-stress-and-its-role-in-failure/" rel="noopener">https://research.manchester.ac.uk/en/publications/residual-stress-and-its-role-in-failure/</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>P. J. Withers and H. K. D. H. Bhadeshia, "Residual stress. Part 1: measurement techniques", Materials Science and Technology 17, 355-365, 2001. <a href="https://www.phase-trans.msm.cam.ac.uk/2001/stress1.html" rel="noopener">https://www.phase-trans.msm.cam.ac.uk/2001/stress1.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>M. T. Hutchings, P. J. Withers, T. M. Holden and T. Lorentzen, Introduction to the Characterization of Residual Stress by Neutron Diffraction, CRC Press, 2005. <a href="https://www.routledge.com/Introduction-to-the-Characterization-of-Residual-Stress-by-Neutron-Diffraction/Hutchings-Withers-Holden-Lorentzen/p/book/9780367393267" rel="noopener">https://www.routledge.com/Introduction-to-the-Characterization-of-Residual-Stress-by-Neutron-Diffraction/Hutchings-Withers-Holden-Lorentzen/p/book/9780367393267</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>M. E. Fitzpatrick and A. Lodini (eds.), Analysis of Residual Stress by Diffraction using Neutron and Synchrotron Radiation, Taylor &amp; Francis, 2003. <a href="https://oro.open.ac.uk/4723" rel="noopener">https://oro.open.ac.uk/4723</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>ISO 21432:2019, Non-destructive testing: standard test method for determining residual stresses by neutron diffraction. <a href="https://www.iso.org/standard/75266.html" rel="noopener">https://www.iso.org/standard/75266.html</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>L. de Broglie, "Waves and Quanta", Nature 112, 540, 1923. <a href="https://www.nature.com/nature/journal/v112/n2815/abs/112540a0.html" rel="noopener">https://www.nature.com/nature/journal/v112/n2815/abs/112540a0.html</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Académie des sciences (France), list of the works of L. de Broglie. <a href="https://www.academie-sciences.fr/pdf/dossiers/Broglie/Broglie_pdf/Broglie_oeuvre.pdf" rel="noopener">https://www.academie-sciences.fr/pdf/dossiers/Broglie/Broglie_pdf/Broglie_oeuvre.pdf</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>C. Davisson and L. H. Germer, "The Scattering of Electrons by a Single Crystal of Nickel", Nature 119, 558-560, 1927. <a href="https://www.nature.com/articles/119558a0.pdf" rel="noopener">https://www.nature.com/articles/119558a0.pdf</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>G. P. Thomson and A. Reid, "Diffraction of Cathode Rays by a Thin Film", Nature 119, 890, 1927 (citation record). <a href="https://bibbase.org/network/publication/thomson-reid-diffractionofcathoderaysbyathinfilm-1927" rel="noopener">https://bibbase.org/network/publication/thomson-reid-diffractionofcathoderaysbyathinfilm-1927</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>G. P. Thomson, Proceedings of the Royal Society A 117, 600, 1928. <a href="https://web.pdx.edu/~pmoeck/pdf/Thomson%201928.pdf" rel="noopener">https://web.pdx.edu/~pmoeck/pdf/Thomson%201928.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>NIST Special Publication 330 (US edition of the BIPM SI Brochure), section 2. <a href="https://www.nist.gov/pml/special-publication-330/sp-330-section-2" rel="noopener">https://www.nist.gov/pml/special-publication-330/sp-330-section-2</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>NIST, CODATA 2022 recommended values of the fundamental physical constants (wall chart). <a href="https://physics.nist.gov/cuu/pdf/wall_2022.pdf" rel="noopener">https://physics.nist.gov/cuu/pdf/wall_2022.pdf</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>P. J. Mohr, D. B. Newell, B. N. Taylor and E. Tiesinga, CODATA recommended values of the fundamental physical constants: 2022. <a href="https://arxiv.org/pdf/2409.03787" rel="noopener">https://arxiv.org/pdf/2409.03787</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>NIST Center for Neutron Research, Principles of neutron stress measurements. <a href="https://www.nist.gov/ncnr/principles-neutron-stress-measurements" rel="noopener">https://www.nist.gov/ncnr/principles-neutron-stress-measurements</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>J. R. Santisteban, M. R. Daymond, J. A. James and L. Edwards, "ENGIN-X: a third-generation neutron strain scanner", Journal of Applied Crystallography 39, 2006. <a href="https://journals.iucr.org/j/issues/2006/06/00/ks5105/" rel="noopener">https://journals.iucr.org/j/issues/2006/06/00/ks5105/</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>ISIS Neutron and Muon Source (STFC, United Kingdom), Engin-X instrument page. <a href="https://www.isis.stfc.ac.uk/instruments/engin-x/" rel="noopener">https://www.isis.stfc.ac.uk/instruments/engin-x/</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>T. I. Ramjaun, H. J. Stone, L. Karlsson, M. Gharghouri, K. Dalaei, R. Moat and H. K. D. H. Bhadeshia, "Surface residual stresses in multipass welds produced using low transformation temperature filler alloys", Science and Technology of Welding and Joining 19(7), 623-630, 2014. <a href="https://www.phase-trans.msm.cam.ac.uk/2015/surface_Ramjaun_STWJ_2014.pdf" rel="noopener">https://www.phase-trans.msm.cam.ac.uk/2015/surface_Ramjaun_STWJ_2014.pdf</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>NeXus manual, NXevent_data base class. <a href="https://manual.nexusformat.org/classes/base_classes/NXevent_data.html" rel="noopener">https://manual.nexusformat.org/classes/base_classes/NXevent_data.html</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>O. Arnold et al., "Mantid: data analysis and visualization package for neutron scattering and muSR experiments", doi:10.1016/j.nima.2014.07.029. <a href="https://arxiv.org/abs/1407.5860v1" rel="noopener">https://arxiv.org/abs/1407.5860v1</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Oak Ridge National Laboratory (United States), VULCAN, SNS beamline 7. <a href="https://neutrons-user-facilities.ornl.gov/instruments/vulcan/" rel="noopener">https://neutrons-user-facilities.ornl.gov/instruments/vulcan/</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>K. Aizawa, S. Harjo and T. Ito, "The Engineering Materials Diffractometer TAKUMI", Hamon 20(1), 62-65, 2010. <a href="https://www.jstage.jst.go.jp/article/hamon/20/1/20_62/_article/-char/en" rel="noopener">https://www.jstage.jst.go.jp/article/hamon/20/1/20_62/_article/-char/en</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Mantid Project documentation, BackToBackExponential fit function. <a href="https://mantidproject.github.io/docs-nightly/fitting/fitfunctions/BackToBackExponential.html" rel="noopener">https://mantidproject.github.io/docs-nightly/fitting/fitfunctions/BackToBackExponential.html</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Mantid Project documentation, IkedaCarpenterPV fit function. <a href="https://mantidproject.github.io/docs-nightly/fitting/fitfunctions/IkedaCarpenterPV.html" rel="noopener">https://mantidproject.github.io/docs-nightly/fitting/fitfunctions/IkedaCarpenterPV.html</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>J. Kelleher, elastic constants and their significance in residual stress measurement (BSSM/NPL presentation). <a href="https://www.bssm.org/media/retpshjo/kelleher-npl-elastic-constants.pdf" rel="noopener">https://www.bssm.org/media/retpshjo/kelleher-npl-elastic-constants.pdf</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>M. R. Daymond and H. G. Priesmeyer, "Elastoplastic deformation of ferritic steel and cementite studied by neutron diffraction and self-consistent modelling", Acta Materialia 50, 2002, doi:10.1016/S1359-6454(02)00026-5. <a href="https://epubs.stfc.ac.uk/work/7974" rel="noopener">https://epubs.stfc.ac.uk/work/7974</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>S.-Y. Lee, J. Ling, S. Wang and J. Ramirez-Rico, "Precision and accuracy of stress measurement with a portable X-ray machine using an area detector", Journal of Applied Crystallography 50, 131-144, 2017. <a href="https://digital.csic.es/bitstream/10261/148649/1/kc5048.pdf" rel="noopener">https://digital.csic.es/bitstream/10261/148649/1/kc5048.pdf</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>S. Ganguly, L. Edwards and M. E. Fitzpatrick, "Problems in using a comb sample as a stress-free reference for the determination of welding residual stress by diffraction", Materials Science and Engineering A 528, 1226-1232, 2011. <a href="https://research.monash.edu/en/publications/problems-in-using-a-comb-sample-as-a-stress-free-reference-for-th/" rel="noopener">https://research.monash.edu/en/publications/problems-in-using-a-comb-sample-as-a-stress-free-reference-for-th/</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>J. W. L. Pang, A. Steuwer, M. Preuss and P. J. Withers, "Methods for obtaining the strain-free lattice parameter when using diffraction to determine residual stress", Journal of Applied Crystallography 40, 891-904, 2007. <a href="https://epubs.stfc.ac.uk/work/57954" rel="noopener">https://epubs.stfc.ac.uk/work/57954</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>J. Gao, S. Y. Zhang, L. Zhou et al., "Novel engineering materials diffractometer fabricated at the China Spallation Neutron Source", Nuclear Instruments and Methods A 1034, 166817, 2022. <a href="https://www.sciencedirect.com/science/article/abs/pii/S0168900222003060" rel="noopener">https://www.sciencedirect.com/science/article/abs/pii/S0168900222003060</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Institut Laue-Langevin (France), SALSA instrument description. <a href="https://www.ill.eu/en/for-ill-users/instruments/instruments-list/salsa/description/" rel="noopener">https://www.ill.eu/en/for-ill-users/instruments/instruments-list/salsa/description/</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>ANSTO (Australia), Kowari strain scanner. <a href="https://ansto.gov.au/kowari" rel="noopener">https://ansto.gov.au/kowari</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>C. B. R. Parente, V. L. Mazzocchi, J. Mestnik-Filho, Y. P. Mascarenhas and R. Berliner, "Aurora: a high-resolution powder diffractometer installed on the IEA-R1 research reactor at IPEN-CNEN/SP", Nuclear Instruments and Methods A 622, 678-684, 2010. <a href="https://bv.fapesp.br/en/publicacao/31367/aurora-a-high-resolution-powder-diffractometer-installed-on" rel="noopener">https://bv.fapesp.br/en/publicacao/31367/aurora-a-high-resolution-powder-diffractometer-installed-on</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Jornal do Campus (USP), report on the IEA-R1 reactor, 13 December 2026 (in Portuguese). <a href="https://jornaldocampus.usp.br/index.php/2026/12/reator-nuclear-nao-reage-e-atrasa-pesquisas-no-ipen/" rel="noopener">https://jornaldocampus.usp.br/index.php/2026/12/reator-nuclear-nao-reage-e-atrasa-pesquisas-no-ipen/</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>IRD/CNEN news on the return of the IEA-R1 reactor, 21 January 2026 (in Portuguese). <a href="https://www.gov.br/ird/pt-br/assuntos/noticias/noticias-2026/ansn-avalia-readequacoes-de-seguranca-para-autorizar-retorno-do-reator-iea-r1" rel="noopener">https://www.gov.br/ird/pt-br/assuntos/noticias/noticias-2026/ansn-avalia-readequacoes-de-seguranca-para-autorizar-retorno-do-reator-iea-r1</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>CNEN, overview of the Brazilian Multipurpose Reactor (in Portuguese). <a href="https://www.gov.br/cnen/pt-br/rmb/o-que-e-o-rmb-reator-multiproposito-brasileiro" rel="noopener">https://www.gov.br/cnen/pt-br/rmb/o-que-e-o-rmb-reator-multiproposito-brasileiro</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>IPEN news on the RMB project, 21 December 2025 (in Portuguese). <a href="https://www.gov.br/ipen/pt-br/assuntos/clipping-de-noticias/projeto-do-reator-rmb-para-combater-o-cancer-avanca-em-2026-com-obras-em-andamento" rel="noopener">https://www.gov.br/ipen/pt-br/assuntos/clipping-de-noticias/projeto-do-reator-rmb-para-combater-o-cancer-avanca-em-2026-com-obras-em-andamento</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Agência Gov, news on large Brazilian science projects, December 2026 (in Portuguese). <a href="https://agenciagov.ebc.com.br/noticias/202612/tres-gigantes-para-garantir-o-futuro-da-ciencia-brasileira" rel="noopener">https://agenciagov.ebc.com.br/noticias/202612/tres-gigantes-para-garantir-o-futuro-da-ciencia-brasileira</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>M. C. Smith, A. Smith, R. C. Wimpory and C. Ohms, "A review of the NeT Task Group 1 residual stress measurement and analysis round robin on a single weld bead-on-plate specimen", International Journal of Pressure Vessels and Piping, 2014. <a href="https://publications.jrc.ec.europa.eu/repository/handle/JRC91654" rel="noopener">https://publications.jrc.ec.europa.eu/repository/handle/JRC91654</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>BSI, BS 7910:2019, Guide to methods for assessing the acceptability of flaws in metallic structures. <a href="https://knowledge.bsigroup.com/products/guide-to-methods-for-assessing-the-acceptability-of-flaws-in-metallic-structures" rel="noopener">https://knowledge.bsigroup.com/products/guide-to-methods-for-assessing-the-acceptability-of-flaws-in-metallic-structures</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>ANSI, Fitness-For-Service: API 579-1/ASME FFS-1-2021. <a href="https://blog.ansi.org/ansi/fitness-for-service-api-579-asme-ffs-1-2021/" rel="noopener">https://blog.ansi.org/ansi/fitness-for-service-api-579-asme-ffs-1-2021/</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Brazil, Federal Law 5,194 of 24 December 1966, article 7. <a href="https://www.planalto.gov.br/ccivil_03/leis/l5194.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/leis/l5194.htm</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>European Parliament and Council, Directive 2014/68/EU on pressure equipment, Annex I. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32014L0068" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32014L0068</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Commission Delegated Regulation (EU) 2025/1155. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501155" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ%3AL_202501155</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>FINRA Rule 6820, clock synchronisation. <a href="https://www.finra.org/rules-guidance/rulebooks/finra-rules/6820" rel="noopener">https://www.finra.org/rules-guidance/rulebooks/finra-rules/6820</a> and CAT NMS Plan, FAQ on clock synchronisation <a href="https://www.catnmsplan.com/faq/r1" rel="noopener">https://www.catnmsplan.com/faq/r1</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>B3, Manual de Acesso (access manual, in Portuguese). <a href="https://sistemasweb.b3.com.br/normativos/MANUALDEACESSO20260223.pdf" rel="noopener">https://sistemasweb.b3.com.br/normativos/MANUALDEACESSO20260223.pdf</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Timing Matter Waves · figures by xCoreng Technologies. All neutron data are simulated.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
