@@ -26,3 +26,4 @@ Replace every `REPLACE_ME` value before use.
   gateway endpoint, list the CIDRs of the S3 managed prefix list of your Region.
 - The endpoint picker labels, ports and API server range are assumptions. A gateway
   proxy also needs egress to its control plane, which is not listed.
+- The DNS rule carries a placeholder address for Auto Mode node DNS; replace it.
