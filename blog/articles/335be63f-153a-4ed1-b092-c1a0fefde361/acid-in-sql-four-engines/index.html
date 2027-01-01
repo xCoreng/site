@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ACID in SQL: Four Promises, Tested in Four Engines</title>
+<meta name="description" content="What ACID guarantees in PostgreSQL, MySQL, SQL Server and Oracle, tested with 225 isolation trials and 27 server kills, and what it leaves to the application: retries, idempotency and reconciliation.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="What ACID guarantees in PostgreSQL, MySQL, SQL Server and Oracle, tested with 225 isolation trials and 27 server kills, and what it leaves to the application: retries, idempotency and reconciliation. Includes 10 figures, one SQL listing, 6 tables,  51 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/335be63f-153a-4ed1-b092-c1a0fefde361/acid-in-sql-four-engines/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="ACID in SQL: Four Promises, Tested in Four Engines">
+<meta property="og:description" content="What ACID guarantees in PostgreSQL, MySQL, SQL Server and Oracle, tested with 225 isolation trials and 27 server kills, and what it leaves to the application: retries, idempotency and reconciliation.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/335be63f-153a-4ed1-b092-c1a0fefde361/acid-in-sql-four-engines/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/335be63f-153a-4ed1-b092-c1a0fefde361/acid-in-sql-four-engines/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/335be63f-153a-4ed1-b092-c1a0fefde361/acid-in-sql-four-engines/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="ACID in SQL: Four Promises, Tested in Four Engines">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="ACID in SQL: Four Promises, Tested in Four Engines">
+<meta name="twitter:description" content="What ACID guarantees in PostgreSQL, MySQL, SQL Server and Oracle, tested with 225 isolation trials and 27 server kills, and what it leaves to the application: retries, idempotency and reconciliation.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/335be63f-153a-4ed1-b092-c1a0fefde361/acid-in-sql-four-engines/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric scene of a ledger resting on four pillars marked A, C, I and D, the third one broken, linked to four database engines, with the title ACID in SQL" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>ACID in SQL<span class="sub">Four Promises, Tested in Four Engines</span></h1>
+      <p>What atomicity, consistency, isolation and durability guarantee in PostgreSQL, MySQL, SQL Server and Oracle, and what they leave to the application.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 35 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-a-transfer-that-must-not-half-happen">Transfer</a><a href="#2-atomicity-all-or-nothing-if-the-client-agrees">Atomicity</a><a href="#3-consistency-the-engine-enforces-what-you-declared">Consistency</a><a href="#4-isolation-the-setting-nobody-remembers-choosing">Isolation</a><a href="#5-why-a-snapshot-is-not-enough">Snapshots</a><a href="#6-durability-what-the-word-committed-waits-for">Durability</a><a href="#7-recovery-how-the-log-puts-the-house-back-in-order">Recovery</a><a href="#8-what-the-guarantees-cost">Cost</a><a href="#9-beyond-one-database">Beyond</a><a href="#10-ledgers-orders-and-receivables">Finance</a><a href="#11-known-limits-and-when-less-is-enough">Limits</a></div></nav>
+<main>
+<article>
+<p class="lead">Every SQL database on the market is described as ACID, and most teams stop reading there. We ran the same small financial transactions on four engines, interrupted them, raced them against each other and killed the servers in the middle of a commit. At default settings no engine lost a commit it had acknowledged. At those same defaults, all four of them let two transactions overwrite each other's balance without a word. Both results are correct behaviour according to the manuals, and the distance between them is the subject of this article.</p>
+<h2 id="1-a-transfer-that-must-not-half-happen">1. A transfer that must not half happen</h2>
+<p>Take the smallest useful transaction in finance. Account A pays 50 to account B. Two rows change, and a journal records why. If the debit is saved and the credit is not, money has disappeared. If a retry repeats both, money has been paid twice. If another process reads between the two writes, a report shows a total that never existed. And if the server loses power one second after telling the client that the payment went through, somebody has to explain to the client why it did not.</p>
+<p>Theo Haerder and Andreas Reuter gave these four worries a name in 1983. Their survey of recovery techniques listed "atomicity, consistency, isolation, and durability (ACID)" as the major highlights of the transaction paradigm <a class="cite" href="#ref-1">[1]</a>. Two years earlier Jim Gray had described a transaction with three properties, atomicity, durability and consistency, and had not put isolation on the list <a class="cite" href="#ref-2">[2]</a>. The fourth letter concerns what happens when several users share a database, and in our view it has caused most of the trouble since.</p>
+<figure id="fig-promises"><img src="img/promises.jpg" alt="Where each promise acts in one transfer, from BEGIN to a crash after COMMIT." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> Where each promise acts in one transfer, from BEGIN to a crash after COMMIT.</figcaption></figure>
+
+<p>The four letters differ in kind. Atomicity and durability are mechanisms: the engine either undoes an unfinished transaction and keeps a finished one, or it is broken. Isolation is a dial with several positions, and the vendor chose the factory setting for you. Consistency is mostly a contract, in which the engine enforces the rules you declared and knows nothing about the ones you did not.</p>
+<p>To see where each promise ends, we built a small laboratory. Four engines ran in Docker containers on one four-core Linux machine: PostgreSQL 19.0, MySQL 9.7.4 with InnoDB, SQL Server 2025 (build 17.0.5075.4, developer edition) and Oracle AI Database 26ai Free (23.26.4). The scripts are short, they are public, and every result quoted below as ours comes from them <a class="cite" href="#ref-3">[3]</a>. Where we rely on a manual or a paper instead, the text says so.</p>
+<h2 id="2-atomicity-all-or-nothing-if-the-client-agrees">2. Atomicity: all or nothing, if the client agrees</h2>
+<p>The textbook example has two statements. The first inserts a user. The second inserts that user's profile and fails. The transaction is rolled back, and the users table returns to zero rows. All four engines do exactly that, provided that somebody asks for the rollback.</p>
+<p>The more interesting question is what happens when nobody does. An error arrives, the application logs it, swallows it, and the code path reaches COMMIT anyway. A careless exception handler does this, and so does a migration script that carries on after an error. We made the second statement violate a foreign key and then sent COMMIT.</p>
+<figure id="fig-atomicity"><img src="img/atomicity.jpg" alt="Rows left after one insert succeeds, the next fails and the client commits anyway. Measured on the four engines [3]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Rows left after one insert succeeds, the next fails and the client commits anyway. Measured on the four engines <a class="cite" href="#ref-3">[3]</a>.</figcaption></figure>
+
+<p>PostgreSQL refuses to go along. After the first error the transaction enters an aborted state, every later statement fails with SQLSTATE 25P02, and the COMMIT is answered with the word ROLLBACK. The table held zero rows. MySQL, Oracle and SQL Server at its default setting each kept one row: the failed statement had been undone, the transaction was still open, and COMMIT did what it was told.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Engine and setting</th>
+<th>Failing statement</th>
+<th>What COMMIT did</th>
+<th>Rows in users</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PostgreSQL 19</td>
+<td>SQLSTATE 23503</td>
+<td>Answered ROLLBACK</td>
+<td>0</td>
+</tr>
+<tr>
+<td>MySQL 9.7, InnoDB</td>
+<td>ERROR 1452</td>
+<td>Committed the first insert</td>
+<td>1</td>
+</tr>
+<tr>
+<td>SQL Server 2025, XACT_ABORT OFF (default)</td>
+<td>Msg 547</td>
+<td>Committed the first insert</td>
+<td>1</td>
+</tr>
+<tr>
+<td>SQL Server 2025, XACT_ABORT ON</td>
+<td>Msg 547</td>
+<td>Failed with Msg 3902, nothing left to commit</td>
+<td>0</td>
+</tr>
+<tr>
+<td>Oracle 26ai</td>
+<td>ORA-02291</td>
+<td>Committed the first insert</td>
+<td>1</td>
+</tr>
+</tbody>
+</table></div>
+<p>None of this is a defect. Oracle documents statement-level rollback, in which a failed statement has its own effects removed and the work before it stays pending <a class="cite" href="#ref-4">[4]</a>. InnoDB documents, error by error, whether it undoes the statement or the whole transaction <a class="cite" href="#ref-5">[5]</a>. SQL Server documents that with XACT_ABORT OFF "in some cases only the Transact-SQL statement that raised the error is rolled back", and that OFF is the default outside triggers <a class="cite" href="#ref-6">[6]</a>. The words "in some cases" deserve respect. When we replaced the foreign key violation with a failed conversion of the letter x to an integer, SQL Server rolled back the whole transaction with XACT_ABORT still OFF.</p>
+<p>Each engine therefore keeps its promise at two levels. A statement is always all or nothing. A transaction is all or nothing with respect to crashes and to an explicit ROLLBACK, and what an ordinary error does to it depends on the product. Code that has to run on more than one engine should assume the least helpful behaviour: on any error, roll back explicitly and let the caller decide whether to start again. In Transact-SQL, set XACT_ABORT ON at the top of every procedure that opens a transaction.</p>
+<p>Savepoints are the tool for the case where part of the work may fail legitimately. A savepoint marks a position inside the transaction, and ROLLBACK TO returns to it without losing what came before. In PostgreSQL it is also the only way to regain control of an aborted transaction short of rolling it all back <a class="cite" href="#ref-7">[7]</a>. With a savepoint before the failing insert, all four engines committed the first row and only that row, the same outcome as the accident above, except that this time it was a decision. SQL Server did so with XACT_ABORT OFF. With it ON, the same error caught in a TRY/CATCH block left the whole transaction uncommittable, and the return to the savepoint failed with Msg 3931. Without the block, the transaction had already been rolled back and the savepoint no longer existed (Msg 3903). A Transact-SQL procedure has to choose one of the two techniques.</p>
+<p>Behind the promise stands the undo information. Before a row changes, the engine makes sure it can restore the previous version, from an undo segment in Oracle and InnoDB, from the transaction log in SQL Server, and in PostgreSQL by leaving the old row version in the table until no one needs it. The design has a practical consequence. In SQL Server without accelerated database recovery, recovering from a crash takes time roughly proportional to the longest active transaction <a class="cite" href="#ref-8">[8]</a>, so an overnight job that runs as one enormous transaction is also an enormous commitment to waiting if it fails at 05:50.</p>
+<h2 id="3-consistency-the-engine-enforces-what-you-declared">3. Consistency: the engine enforces what you declared</h2>
+<p>An order arrives for user 99, who does not exist. All four engines rejected it through the foreign key and accepted the same order for user 1, which left one row in the table. That is consistency in its most visible form, and it is worth having. A rule declared in the schema holds for every program that will ever connect, including the one written in a hurry during an incident.</p>
+<p>Haerder and Reuter's definition is more modest than the popular one. A transaction that reaches its normal end "preserves the consistency of the database", because "each successful transaction by definition commits only legal results" <a class="cite" href="#ref-1">[1]</a>. Gray put the burden in the same place: "the transaction must obey legal protocols" <a class="cite" href="#ref-2">[2]</a>. The engine supplies the other three properties so that a correct program stays correct in the presence of failures and neighbours. It cannot know whether the program is correct.</p>
+<p>What can be declared should be. Primary and unique keys, foreign keys, CHECK and NOT NULL constraints cost little and do not depend on anyone's discipline. The alternative has been measured. Peter Bailis and colleagues examined open source Rails applications and found application-level invariants used more than 37 times as often as transactions. Uniqueness checks written in the application, 12.7% of the built-in validations they counted, are not safe under concurrency without support from the database <a class="cite" href="#ref-9">[9]</a>. Two requests check, both find nothing, both insert.</p>
+<p>Some rules resist declaration. "The entries of every transfer add up to zero" spans several rows. "The joint balance of two accounts may not fall below zero" spans rows that different transactions update. "A receivable may not be pledged beyond its value" may span two companies. For these the application must do the checking, and the check is only as good as the isolation under which it runs. The next two sections are about that dependency.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>The C in ACID and the C in the CAP theorem are different ideas that share a letter. In CAP, consistency is a property of reads and writes on replicated data: every response must be correct with respect to the operations before it <a class="cite" href="#ref-10">[10]</a>. It says nothing about foreign keys or balances. A single-node database can satisfy one and have no opinion about the other.</p></aside>
+<h2 id="4-isolation-the-setting-nobody-remembers-choosing">4. Isolation: the setting nobody remembers choosing</h2>
+<p>The usual illustration goes like this. Transaction T1 changes a balance from 100 to 50 and has not committed. Transaction T2 reads the balance and sees 100, so isolation works.</p>
+<p>What the example shows is the absence of a dirty read, which is one anomaly of several and the easiest to prevent. It also hides a difference in mechanism that matters in production. At READ COMMITTED in PostgreSQL, MySQL and Oracle, T2 read 100 straight away, because the engine kept the previous version of the row and served it. In SQL Server at its default, T2 did not read anything. It waited for T1 to finish and then read whatever was true. Both behaviours carry the name READ COMMITTED, and they are paid for differently, one in old row versions and the other in waiting.</p>
+<p>Five anomalies are worth knowing by name. A <strong>dirty read</strong> sees data that was never committed. In a <strong>non-repeatable read</strong>, the same row read twice gives two answers. A <strong>phantom</strong> is a row that appears in a repeated search. A <strong>lost update</strong> happens when two transactions read a value, both compute from it, and the second write erases the first. <strong>Write skew</strong> is subtler: two transactions read the same data, each writes a different row, and the combination breaks a rule that each of them had checked.</p>
+<p>The SQL standard defined its levels by the first three. In 1995 Hal Berenson, Phil Bernstein, Jim Gray and others showed that this was not enough. The definitions were ambiguous, they missed real anomalies, and they had no place for snapshot isolation, the method several vendors were adopting <a class="cite" href="#ref-11">[11]</a>. The standard names survived in every product, attached to behaviours that differ. So we measured. Two scripted sessions ran each of the five anomalies at every distinct read-write level each engine offers, three times per combination, 225 trials in all.</p>
+<figure id="fig-matrix"><img src="img/matrix.jpg" alt="Five anomalies at every distinct read-write isolation level of the four engines: 75 combinations, three trials each [3]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Five anomalies at every distinct read-write isolation level of the four engines: 75 combinations, three trials each <a class="cite" href="#ref-3">[3]</a>.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Engine</th>
+<th>Level</th>
+<th>Dirty read</th>
+<th>Non-repeatable read</th>
+<th>Phantom</th>
+<th>Lost update</th>
+<th>Write skew</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PostgreSQL 19</td>
+<td>READ COMMITTED (default)</td>
+<td>prevented</td>
+<td>occurs</td>
+<td>occurs</td>
+<td><strong>occurs</strong></td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>PostgreSQL 19</td>
+<td>REPEATABLE READ</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>PostgreSQL 19</td>
+<td>SERIALIZABLE</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+</tr>
+<tr>
+<td>MySQL 9.7</td>
+<td>READ UNCOMMITTED</td>
+<td>occurs</td>
+<td>occurs</td>
+<td>occurs</td>
+<td><strong>occurs</strong></td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>MySQL 9.7</td>
+<td>READ COMMITTED</td>
+<td>prevented</td>
+<td>occurs</td>
+<td>occurs</td>
+<td><strong>occurs</strong></td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>MySQL 9.7</td>
+<td>REPEATABLE READ (default)</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td><strong>occurs</strong></td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>MySQL 9.7</td>
+<td>SERIALIZABLE</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+</tr>
+<tr>
+<td>SQL Server 2025</td>
+<td>READ UNCOMMITTED</td>
+<td>occurs</td>
+<td>occurs</td>
+<td>occurs</td>
+<td><strong>occurs</strong></td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>SQL Server 2025</td>
+<td>READ COMMITTED (default)</td>
+<td>prevented</td>
+<td>occurs</td>
+<td>occurs</td>
+<td><strong>occurs</strong></td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>SQL Server 2025</td>
+<td>READ COMMITTED with row versions</td>
+<td>prevented</td>
+<td>occurs</td>
+<td>occurs</td>
+<td><strong>occurs</strong></td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>SQL Server 2025</td>
+<td>REPEATABLE READ</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>occurs</td>
+<td>prevented</td>
+<td>prevented</td>
+</tr>
+<tr>
+<td>SQL Server 2025</td>
+<td>SNAPSHOT</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>SQL Server 2025</td>
+<td>SERIALIZABLE</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+</tr>
+<tr>
+<td>Oracle 26ai</td>
+<td>READ COMMITTED (default)</td>
+<td>prevented</td>
+<td>occurs</td>
+<td>occurs</td>
+<td><strong>occurs</strong></td>
+<td><strong>occurs</strong></td>
+</tr>
+<tr>
+<td>Oracle 26ai</td>
+<td>SERIALIZABLE</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td>prevented</td>
+<td><strong>occurs</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>Every cell came out the same way in all three repetitions. "Prevented" means that this particular script did not produce the anomaly. It tests one interleaving and proves nothing about the others. PostgreSQL also accepts READ UNCOMMITTED and treats it as READ COMMITTED, so it has no row of its own <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>Read the default rows first. PostgreSQL, SQL Server and Oracle start at READ COMMITTED, and InnoDB starts at REPEATABLE READ <a class="cite" href="#ref-12">[12]</a> <a class="cite" href="#ref-13">[13]</a> <a class="cite" href="#ref-14">[14]</a> <a class="cite" href="#ref-15">[15]</a>. At all four defaults, the lost update and the write skew went through with both transactions reporting success, and neither session received an error. Weak defaults have been documented for years. A 2013 survey of 18 databases sold as ACID or "NewSQL" found only three that were serializable by default, and eight that did not offer serializability at all <a class="cite" href="#ref-16">[16]</a>.</p>
+<p>Then read the same name across engines. REPEATABLE READ stopped the lost update in PostgreSQL and SQL Server and let it through in MySQL. The Jepsen group had reported this for MySQL 8.0.34 in 2023, in plain words: "MySQL Repeatable Read transactions cannot safely read a value and then write it" <a class="cite" href="#ref-17">[17]</a>. Version 9.7.4 behaved the same way in our test. Oracle's SERIALIZABLE allowed write skew, which a serializable execution by definition cannot. Dan Ports and Kevin Grittner, who built true serializability into PostgreSQL, had said as much in 2012: Oracle users who ask for that level receive snapshot isolation <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>There is also a trap in the cloud. SQL Server ships with READ_COMMITTED_SNAPSHOT off, so readers take shared locks, and Azure SQL Database ships with it on, so they read versions <a class="cite" href="#ref-13">[13]</a>. Azure SQL Managed Instance follows the boxed product <a class="cite" href="#ref-19">[19]</a>. The same code, moved from a data centre to Azure SQL Database, changes its concurrency behaviour without one line being edited.</p>
+<h2 id="5-why-a-snapshot-is-not-enough">5. Why a snapshot is not enough</h2>
+<p>Snapshot isolation is a good bargain. Each transaction works on a picture of the database as it stood at one moment, readers never wait for writers, and if two transactions write the same row one of them is refused. The picture is assembled from row versions, a technique known as multiversion concurrency control (MVCC).</p>
+<figure id="fig-mvcc"><img src="img/mvcc.jpg" alt="Row versions over time. Each snapshot reads the newest version committed before it was taken." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Row versions over time. Each snapshot reads the newest version committed before it was taken.</figcaption></figure>
+
+<p>What the bargain leaves out is a conflict in which the two transactions never touch the same row. Two accounts belong to the same customer, each with 100, and the bank allows one account to go negative as long as the sum does not. Berenson and colleagues used this very example <a class="cite" href="#ref-11">[11]</a>. Two withdrawals of 150 arrive together, one against each account. Each transaction adds up 200, finds that 150 is allowed, and writes to its own row. No row was written twice, so there is no conflict to detect. Both commit, and the customer's joint balance is minus 100.</p>
+<figure id="fig-skew"><img src="img/skew.jpg" alt="Write skew: two withdrawals that are valid alone and break the joint rule together, after the example in [11]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Write skew: two withdrawals that are valid alone and break the joint rule together, after the example in <a class="cite" href="#ref-11">[11]</a>.</figcaption></figure>
+
+<p>In a margin system the two rows are two positions against one limit. In a receivables platform they are two pledges against one schedule. The pattern is always the same: a decision based on a set of rows, followed by a write that does not touch the rows the decision depended on.</p>
+<p>We tested three ways out.</p>
+<p>The first is to ask for real serializability. PostgreSQL watches for dangerous patterns of reads and writes and aborts one of the participants with SQLSTATE 40001 <a class="cite" href="#ref-12">[12]</a>. MySQL and SQL Server use locks, and in our runs the same conflict ended as a deadlock with one victim, ERROR 1213 and Msg 1205. In Oracle the level of that name does not solve this problem.</p>
+<p>The second is to lock what the decision reads. SELECT ... FOR UPDATE on both accounts, or the UPDLOCK and HOLDLOCK hints in SQL Server, made the second withdrawal wait, re-read, and be refused by its own rule. This worked on all four engines at their default levels when the lock was taken before anything was read, and it depends on every code path remembering to take it.</p>
+<p>The order matters in MySQL. At REPEATABLE READ an earlier plain SELECT fixes the snapshot, and a plain SELECT after the lock still returns the old values. When we ran the script in that order, the second withdrawal went through in all three trials. In MySQL the decision has to use the values returned by the locking read itself. With that change, the second withdrawal was refused in all three trials. Row locks also cover only rows that exist, so a rule that a new row can break needs a parent row that everyone locks.</p>
+<p>The third applies to lost updates alone, and it is the simplest. Instead of reading the balance, subtracting in the application and writing the result, write "balance = balance - 50" and let the engine do the arithmetic on the current row. At the default level of all four engines, this turned a lost 30 into the correct total. It does not check that the money is there, which still needs a constraint or a condition on the balance.</p>
+<h3 id="deadlocks-and-retries-are-part-of-the-contract">Deadlocks and retries are part of the contract</h3>
+<p>Any approach that prevents anomalies will sometimes refuse a transaction. Two transfers in opposite directions that lock accounts in opposite order will deadlock, and the engine will choose a victim. Locking accounts in a fixed order, for example by account number, removes that cause. Serialization failures cannot be designed away completely, so the code around a transaction needs a retry loop.</p>
+<p>The loop has to retry the right thing. PostgreSQL's manual asks for the complete transaction, "including all logic that decides which SQL to issue and/or which values to use" <a class="cite" href="#ref-20">[20]</a>. Re-sending the last statement repeats a decision made on stale data. The engines also differ in what they leave behind. InnoDB rolls back the whole transaction on a deadlock, but on a lock wait timeout it rolls back only the statement, unless configured otherwise <a class="cite" href="#ref-5">[5]</a>. Oracle reports ORA-00060 and undoes one statement, leaving the rest of the transaction open for the application to roll back <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>The table combines codes seen in our runs with those in the manuals; we did not provoke the Oracle deadlock.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>PostgreSQL</th>
+<th>MySQL</th>
+<th>SQL Server</th>
+<th>Oracle</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Deadlock victim</td>
+<td>40P01</td>
+<td>1213</td>
+<td>1205</td>
+<td>ORA-00060</td>
+</tr>
+<tr>
+<td>Refused to protect a snapshot or serial order</td>
+<td>40001</td>
+<td>1213 (as a deadlock)</td>
+<td>3960 (SNAPSHOT), 1205 (locks)</td>
+<td>ORA-08177</td>
+</tr>
+<tr>
+<td>What is left after a deadlock</td>
+<td>Aborted transaction</td>
+<td>Nothing, fully rolled back</td>
+<td>Nothing, fully rolled back</td>
+<td>One statement undone, transaction still open</td>
+</tr>
+</tbody>
+</table></div>
+<p>A higher level is not a cure for code that never opened a transaction in the first place. Todd Warszawski and Peter Bailis examined self-hosted shopping applications behind about two million websites and verified 22 critical attacks based on concurrency. Of these, 17 worked even at the strongest level the database offered, because the application had grouped its statements wrongly <a class="cite" href="#ref-21">[21]</a>. The same paper recounts the end of Flexcoin in March 2014. An attacker sent thousands of simultaneous transfer requests, and balances were moved "until the sending account was overdrawn, before balances were updated". By the paper's account, the bitcoins stored in the exchange were stolen and it was forced to close.</p>
+<h2 id="6-durability-what-the-word-committed-waits-for">6. Durability: what the word committed waits for</h2>
+<p>A new user is inserted into an empty table, the transaction commits, and the server dies. After the restart the table has one row. A diagram that shows zero rows at that point is wrong, or the commit never finished.</p>
+<p>The engine does not achieve this by saving the table. It saves a description of the change in a sequential write-ahead log (WAL), forces that log to storage, and only then reports success. The data pages can follow at leisure, because the log is enough to rebuild them. PostgreSQL's manual states the rule in one line: data files are changed only after the changes have been logged and the log records flushed to permanent storage <a class="cite" href="#ref-22">[22]</a>. All four engines follow the same principle under different names, and all four offer a way to relax it.</p>
+<figure id="fig-commitpath"><img src="img/commitpath.jpg" alt="The path of a commit, from memory to log, storage and replica, and the point at which each setting answers the client." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> The path of a commit, from memory to log, storage and replica, and the point at which each setting answers the client.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Engine</th>
+<th>Default</th>
+<th>Relaxed setting</th>
+<th>What may be lost in a crash</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PostgreSQL</td>
+<td>synchronous_commit = on</td>
+<td>off, also per transaction</td>
+<td>Recent commits, up to three times wal_writer_delay, about 600 ms at the default of 200 ms <a class="cite" href="#ref-23">[23]</a></td>
+</tr>
+<tr>
+<td>MySQL InnoDB</td>
+<td>innodb_flush_log_at_trx_commit = 1</td>
+<td>0 or 2</td>
+<td>About a second of commits (with 2, only if the operating system or the machine fails), and the manual warns that the once-per-second flush is not guaranteed <a class="cite" href="#ref-24">[24]</a></td>
+</tr>
+<tr>
+<td>SQL Server</td>
+<td>Fully durable</td>
+<td>DELAYED_DURABILITY</td>
+<td>Commits whose log records had not reached disk; "you should plan for data loss" <a class="cite" href="#ref-25">[25]</a></td>
+</tr>
+<tr>
+<td>Oracle</td>
+<td>COMMIT WRITE WAIT IMMEDIATE</td>
+<td>WRITE BATCH NOWAIT</td>
+<td>Commits whose redo had not been written <a class="cite" href="#ref-26">[26]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>We tested the promise by force. A client inserted numbered rows, one transaction each, and remembered the last number the server had acknowledged. After two seconds we sent SIGKILL, which ends a process with no chance to clean up, to the entire container, restarted it and compared. Each setting was killed three times.</p>
+<figure id="fig-lost"><img src="img/lost.jpg" alt="Acknowledged commits missing after SIGKILL and restart, three kills per setting [3]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Acknowledged commits missing after SIGKILL and restart, three kills per setting <a class="cite" href="#ref-3">[3]</a>.</figcaption></figure>
+
+<p>At default settings there were 12 kills and no acknowledged commit was missing. A transaction left open on purpose was gone every time. With the relaxed settings, every run but those of MySQL at setting 2 lost acknowledged commits, from 3 in one SQL Server run to 1,601 in one MySQL run. MySQL at setting 2 lost nothing, which illustrates the limit of the test rather than the safety of the setting. Setting 2 hands the log to the operating system at every commit, and killing a process does not kill the operating system. A power cut would.</p>
+<p>The most useful observation was an accident. In 3 of the 12 default runs, the restarted database contained one row more than the client had been told about. The commit had reached the log, and the server died before the answer reached the client. Oracle's manual describes the case without embarrassment: "the client cannot tell whether or not the transaction committed" <a class="cite" href="#ref-26">[26]</a>. Even with full durability, the doubt remains on the network between client and server. The remedy is an idempotency key, which section 9 takes up.</p>
+<p>Storage has its own fine print. In 2018 the PostgreSQL community learned that on many Linux file systems a failed fsync, the call that forces data to storage, marks the affected pages as clean, so a second fsync succeeds without having written anything. PostgreSQL had been retrying. A later study put it bluntly: it "had been using fsync incorrectly for 20 years", and none of the five systems examined handled such failures perfectly <a class="cite" href="#ref-27">[27]</a>. MySQL's manual adds that some disks and operating systems report a flush that has not happened <a class="cite" href="#ref-24">[24]</a>. A machine whose disks lie cannot be made durable by its database.</p>
+<p>Replication extends the promise beyond one machine, and weakens it if used carelessly. PostgreSQL can make a commit wait until a standby has received, flushed or applied the log <a class="cite" href="#ref-23">[23]</a>. Without that wait, a failover promotes a copy that may be missing the last acknowledged payments. In MySQL the binary log that feeds the replicas is a second file to be flushed, and the manual recommends sync_binlog = 1 together with the InnoDB setting of 1 for replicated servers <a class="cite" href="#ref-28">[28]</a>. We did not test replication.</p>
+<h2 id="7-recovery-how-the-log-puts-the-house-back-in-order">7. Recovery: how the log puts the house back in order</h2>
+<p>When a crashed engine starts again, its data files are in a state no transaction ever produced. Some pages contain changes from transactions that never committed, because the engine was free to write them out early. Others lack changes from transactions that did commit, because it was free to write them late. This freedom is deliberate, since it keeps commits short and memory available, and it is paid for with two kinds of log record: redo, which repeats what was done, and undo, which reverses what should not remain.</p>
+<p>The reference design is ARIES, published by C. Mohan and colleagues at IBM in 1992 <a class="cite" href="#ref-29">[29]</a>. Recovery passes over the log three times. An analysis pass works out which transactions were alive and which pages may be stale. A redo pass then repeats history, including the work of transactions that will be discarded, until the database is exactly where it was at the instant of the crash. An undo pass finally rolls back the losers. Every page carries the sequence number of the last log record applied to it, so the same record is never applied twice, and a crash during recovery is simply followed by another recovery.</p>
+<figure id="fig-recovery"><img src="img/recovery.jpg" alt="The three passes of ARIES recovery over the log, and the fate of three transactions [29]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> The three passes of ARIES recovery over the log, and the fate of three transactions <a class="cite" href="#ref-29">[29]</a>.</figcaption></figure>
+
+<p>The engines vary the theme. Oracle rolls forward with redo and opens the database before it has finished rolling back, leaving the remainder to a background process <a class="cite" href="#ref-4">[4]</a>. PostgreSQL has no undo pass, because old row versions stay in the table and an uncommitted transaction is just one whose versions nobody will ever see. Vacuum pays for that later. SQL Server's accelerated recovery keeps versions as well, so that rollback becomes nearly immediate regardless of the age of the transaction <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>A checkpoint limits how far back the redo pass must go, by making sure that changes older than a given point are in the data files. PostgreSQL takes one at least every five minutes by default when there is activity <a class="cite" href="#ref-23">[23]</a>. Less frequent checkpoints mean less writing in normal operation and a longer restart. There is also the problem of a page half written when the power failed, which a log record describing a small change cannot repair. PostgreSQL logs the full page the first time it changes after a checkpoint <a class="cite" href="#ref-23">[23]</a>, and InnoDB writes pages to a separate doublewrite area first <a class="cite" href="#ref-30">[30]</a>.</p>
+<p>In our kills the engines were answering queries again within 0.5 to 7.6 seconds, measured in steps of half a second. Those databases were nearly empty, so the figure says nothing about yours. The recovery time that matters is the one measured on a copy of production, with the longest transaction that production really runs.</p>
+<h2 id="8-what-the-guarantees-cost">8. What the guarantees cost</h2>
+<p>Guarantees are paid for in waiting and in repeated work. How much depends so heavily on hardware and on contention that published percentages travel badly. Ours are offered as an example of how to look.</p>
+<p>We ran pgbench, PostgreSQL's bundled bank-like workload, with eight clients, five seconds per run and three rounds. Only 20 branch rows are shared by all clients, so conflicts are frequent by design.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>PostgreSQL 19 setting</th>
+<th>Transactions per second, three rounds</th>
+<th>Transactions retried</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>READ COMMITTED, synchronous commit on</td>
+<td>12,143 / 14,701 / 13,844</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>REPEATABLE READ, synchronous commit on</td>
+<td>8,777 / 9,955 / 7,800</td>
+<td>about 24%</td>
+</tr>
+<tr>
+<td>SERIALIZABLE, synchronous commit on</td>
+<td>1,414 / 1,652 / 9,506</td>
+<td>24% to 62%</td>
+</tr>
+<tr>
+<td>READ COMMITTED, synchronous commit off</td>
+<td>14,774 / 14,055 / 14,704</td>
+<td>0%</td>
+</tr>
+<tr>
+<td>SERIALIZABLE, synchronous commit off</td>
+<td>2,071 / 13,929 / 14,040</td>
+<td>23% to 50%</td>
+</tr>
+</tbody>
+</table></div>
+<p>Two lessons stand out. The first is that strong isolation under contention makes the engine do some work twice, and that the cost depends on details that are easy to miss. The SERIALIZABLE runs differ from each other by a factor of more than six although no setting changed between them. We went looking for the reason in a separate set of runs, and the query plan explains it. PostgreSQL records what each serializable transaction has read. On the small table of branches, freshly loaded, the planner chose a sequential scan, which counts as reading the whole table, and many harmless transactions looked like conflicts.</p>
+<p>In that set we ran SERIALIZABLE six times, each on fresh tables. With the sequential scan it reached 1,520, 1,699 and 1,573 transactions per second and retried more than 60% of them. With that scan disabled, so that an index was used, it reached 9,473, 10,442 and 10,753 and retried about 24%. The same guarantee cost about six times more because of an access path.</p>
+<p>Ports and Grittner measured less than 7% overhead relative to snapshot isolation on their own workloads <a class="cite" href="#ref-18">[18]</a>. Both can be true, because the price is set by how often transactions collide, or appear to, and a hot row is where they collide most.</p>
+<p>The second lesson concerns the disk. At READ COMMITTED, turning off synchronous commit raised the average by about 7%, which is less than the spread between rounds. The virtual disk acknowledged a flush in 38 microseconds, so there was little waiting to remove. A flush that fast is suspicious, and it may be a cache answering on behalf of the disk. The SERIALIZABLE runs varied too much to compare on this point.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>One session that waits for one flush per commit cannot exceed one commit per flush time. At 38 microseconds the ceiling is about 26,000 commits per second. At 1 millisecond, an illustrative figure for slower storage, it is 1,000. Engines soften this by flushing many commits together, which helps when many sessions commit at once and does nothing for a single batch that commits row by row.</p></aside>
+<p>The practical order of work follows. Shorten transactions, and never hold one open across a network call to another company. Group rows in a batch into reasonable commits. Read the plan of every statement that runs at SERIALIZABLE. Spread hot rows, for instance by appending entries to a journal and summing them later, but only for accounts with no limit to enforce, such as a fee income account. A sum taken later cannot refuse an overdraft now. Only after that, consider whether a particular table deserves a weaker setting.</p>
+<h2 id="9-beyond-one-database">9. Beyond one database</h2>
+<p>A bank transfer that stays inside one database is the easy case. As soon as the credit happens in another bank, a clearing house or another service with its own storage, no single COMMIT covers both sides.</p>
+<p><strong>Two-phase commit</strong> is the classical answer. A coordinator asks every participant to prepare, which means to promise that it can commit whatever happens, and then tells all of them to commit or to abort. The XA specification standardised the conversation in 1991 <a class="cite" href="#ref-31">[31]</a>. The weakness lies between the two phases. A participant that has promised must keep its locks until it hears the verdict. We prepared a transaction in PostgreSQL, killed the server and restarted it. The transaction was still prepared, its row was still locked, and another writer timed out waiting. That is the guarantee working as designed, and it is also why PostgreSQL's manual says the command is not intended for applications and advises leaving it disabled unless an external transaction manager is in charge <a class="cite" href="#ref-32">[32]</a>.</p>
+<p><strong>Sagas</strong> take the opposite view. Hector Garcia-Molina and Kenneth Salem proposed in 1987 to split a long transaction into a sequence of short ones, each with a compensating transaction that amends its effect if a later step fails <a class="cite" href="#ref-33">[33]</a>. Gray had already described the idea with a cancelled reservation <a class="cite" href="#ref-2">[2]</a>. Each step commits and is visible at once, so a saga gives up isolation. Somebody can see, and act on, a state that will later be compensated. In finance this is familiar territory, because a reversal is a new entry that erases nothing. A compensation can also fail, for instance when the payee has already spent the money.</p>
+<figure id="fig-outbox"><img src="img/outbox.jpg" alt="Three ways to cross a system boundary: two-phase commit, saga and transactional outbox." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Three ways to cross a system boundary: two-phase commit, saga and transactional outbox.</figcaption></figure>
+
+<p><strong>The transactional outbox</strong> solves the most common practical problem, which is updating a database and notifying the outside world without doing only one of the two. The message is written to a table in the same local transaction as the business change, and a separate relay publishes it afterwards. If the relay crashes at the wrong moment it may publish twice, so "a message consumer must be idempotent" <a class="cite" href="#ref-34">[34]</a>. Pat Helland had drawn the same conclusion for large systems in 2007: messages are retried, so processing them again must do no further harm <a class="cite" href="#ref-35">[35]</a>.</p>
+<p>Outside the transaction, then, correctness rests on idempotency. The client attaches a unique key to the request. The server stores the key in the same transaction as the effect, with a unique constraint, and answers a repeated key with the original outcome. The IETF has been drafting a standard HTTP header for this, still a draft in November 2026 <a class="cite" href="#ref-36">[36]</a>. Version 1 of Stripe's API works this way, and may remove keys once they are at least 24 hours old <a class="cite" href="#ref-37">[37]</a>, which is a reminder that an expiry date on the key is an expiry date on the protection.</p>
+<p>Here is the whole argument in one piece of SQL. It is the transfer we used in the laboratory.</p>
+<div class="code" role="group" aria-label="ledger.sql listing"><div class="codebar"><span class="cl"><b>ledger.sql</b><span class="cf"> · one transfer, all four guarantees (PostgreSQL 19)</span></span><span class="cr"><i>SQL</i><button type="button" class="copy" aria-label="Copy ledger.sql code">Copy</button></span></div><pre tabindex="0"><code class="language-sql"><span class="c">-- ledger.sql: one transfer, all four guarantees (PostgreSQL 19)</span>
+<span class="k">CREATE</span> <span class="k">TABLE</span> account (
+  id      int <span class="k">PRIMARY</span> <span class="k">KEY</span>,
+  balance numeric(<span class="n">18</span>,<span class="n">2</span>) <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">CHECK</span> (balance &gt;= <span class="n">0</span>)      <span class="c">-- consistency: a declared rule</span>
+);
+<span class="k">CREATE</span> <span class="k">TABLE</span> transfer (
+  idem_key uuid <span class="k">PRIMARY</span> <span class="k">KEY</span>,                               <span class="c">-- one request, one transfer</span>
+  debit    int <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">REFERENCES</span> account,
+  credit   int <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">REFERENCES</span> account,
+  amount   numeric(<span class="n">18</span>,<span class="n">2</span>) <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">CHECK</span> (amount &gt; <span class="n">0</span>),
+  <span class="k">CHECK</span> (debit &lt;&gt; credit)
+);
+<span class="k">CREATE</span> <span class="k">TABLE</span> entry (                                       <span class="c">-- append-only journal</span>
+  idem_key uuid <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">REFERENCES</span> transfer,
+  account  int  <span class="k">NOT</span> <span class="k">NULL</span> <span class="k">REFERENCES</span> account,
+  amount   numeric(<span class="n">18</span>,<span class="n">2</span>) <span class="k">NOT</span> <span class="k">NULL</span>,                         <span class="c">-- negative = debit (customer accounts)</span>
+  <span class="k">PRIMARY</span> <span class="k">KEY</span> (idem_key, account)
+);
+
+<span class="k">CREATE</span> <span class="k">FUNCTION</span> post_transfer(k uuid, d int, c int, amt numeric) <span class="k">RETURNS</span> text
+<span class="k">LANGUAGE</span> plpgsql <span class="k">AS</span> $$
+<span class="k">BEGIN</span>
+  <span class="k">IF</span> amt = <span class="s">'NaN'</span> <span class="k">OR</span> amt &lt;&gt; round(amt, <span class="n">2</span>) <span class="k">THEN</span>              <span class="c">-- never let a column round money</span>
+    <span class="k">RAISE</span> <span class="k">EXCEPTION</span> <span class="s">'amount % is not valid'</span>, amt; <span class="k">END</span> <span class="k">IF</span>;
+  <span class="k">INSERT</span> <span class="k">INTO</span> transfer <span class="k">VALUES</span> (k, d, c, amt) <span class="k">ON</span> <span class="k">CONFLICT</span> (idem_key) <span class="k">DO</span> <span class="k">NOTHING</span>;
+  <span class="k">IF</span> <span class="k">NOT</span> <span class="k">FOUND</span> <span class="k">THEN</span>                                        <span class="c">-- a retry: no new money</span>
+    <span class="k">PERFORM</span> <span class="n">1</span> <span class="k">FROM</span> transfer <span class="k">WHERE</span> idem_key = k <span class="k">AND</span> debit = d <span class="k">AND</span> credit = c <span class="k">AND</span> amount = amt;
+    <span class="k">IF</span> <span class="k">NOT</span> <span class="k">FOUND</span> <span class="k">THEN</span> <span class="k">RAISE</span> <span class="k">EXCEPTION</span> <span class="s">'key % reused with different data'</span>, k; <span class="k">END</span> <span class="k">IF</span>;
+    <span class="k">RETURN</span> <span class="s">'already posted'</span>;
+  <span class="k">END</span> <span class="k">IF</span>;
+  <span class="k">PERFORM</span> <span class="n">1</span> <span class="k">FROM</span> account <span class="k">WHERE</span> id <span class="k">IN</span> (d, c) <span class="k">ORDER</span> <span class="k">BY</span> id <span class="k">FOR</span> <span class="k">NO</span> <span class="k">KEY</span> <span class="k">UPDATE</span>;  <span class="c">-- fixed order</span>
+  <span class="k">UPDATE</span> account <span class="k">SET</span> balance = balance - amt <span class="k">WHERE</span> id = d;
+  <span class="k">UPDATE</span> account <span class="k">SET</span> balance = balance + amt <span class="k">WHERE</span> id = c;
+  <span class="k">INSERT</span> <span class="k">INTO</span> entry <span class="k">VALUES</span> (k, d, -amt), (k, c, amt);
+  <span class="k">RETURN</span> <span class="s">'posted'</span>;
+<span class="k">END</span> $$;</code></pre></div>
+<p>The unique key makes a retry of a posted transfer harmless. The CHECK constraint makes an overdraft impossible to commit. Both account rows are locked in a fixed order, and the arithmetic happens in the database. When 16 sessions sent the same key at the same moment, one answered "posted" and 15 answered "already posted", and 50 moved once. A production service would store the first response and return it unchanged. The same key with a different amount raised an error. So did an amount with a fraction of a cent, which the columns would otherwise have rounded differently on each side of the transfer.</p>
+<p>An attempted overdraft failed with SQLSTATE 23514 and left neither a transfer nor an entry behind. It left no key either. When we funded the account and sent the same request again, it was posted. A client that was told "refused" and paid by another route could therefore pay twice, so a production service should record the refusal under the key and return it on every repeat.</p>
+<p>Three rules are still missing from the schema. Nothing but the function guarantees that the two entries add up to zero, that the balances agree with the entries, or that an entry is never edited. Permissions should therefore allow the function and refuse direct writes to the tables. In PostgreSQL this requires two steps: declaring the function SECURITY DEFINER with a fixed search_path, because by default it runs with the rights of the caller, and revoking EXECUTE from PUBLIC. We checked both halves: as printed, the function failed for a role that could not write to the tables, and with that declaration it posted while a direct UPDATE was refused.</p>
+<figure id="fig-load"><img src="img/load.jpg" alt="The same 800 transfers written four ways: money created from nothing and retries paid, three runs each [3]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> The same 800 transfers written four ways: money created from nothing and retries paid, three runs each <a class="cite" href="#ref-3">[3]</a>.</figcaption></figure>
+
+<p>Under load the alternatives separate. Eight sessions made 800 transfers among ten accounts holding 10,000 in total. The version that reads balances and writes back results computed in the client, at READ COMMITTED, finished with 794, 625 and 846 too much in three runs. Every one of those transfers ended by reporting success, some of them after a deadlock and a retry (30, 33 and 25 retries), and the retries did nothing for the total. The same code at SERIALIZABLE kept the total exact and paid with 865, 856 and 814 retries. Locking first, or calling the function above, kept the total exact with no retries at all.</p>
+<p>The function did not work that well the first time. Our first version locked the accounts with FOR UPDATE, and it nearly stopped. Only 8 transfers completed in 20 seconds, with 66 deadlocks, despite the fixed lock order. Inserting the transfer row checks its foreign keys, which takes a shared key lock on both accounts. FOR UPDATE conflicts with that lock, so two sessions could each hold the shared lock and wait for the other. FOR NO KEY UPDATE, which does not conflict with it <a class="cite" href="#ref-38">[38]</a>, removed every deadlock in our runs. A transaction design is not finished until it has been run with neighbours.</p>
+<p>Even then, reconciliation stays. We added 7 to a balance by hand, outside the function, and a query comparing each balance with its opening balance plus the sum of its entries found the account at once. No isolation level would have, because the update was perfectly atomic, isolated and durable. It was also wrong.</p>
+<h2 id="10-ledgers-orders-and-receivables">10. Ledgers, orders and receivables</h2>
+<p>In Brazil's instant payments system, part of the advice in the previous section has the force of regulation. Resolution BCB 195 of 2022, which governs that system (SPI), defines idempotency and obliges participants to answer a duplicate request by repeating the earlier response. Settlement in the SPI takes place one payment at a time in accounts at the Central Bank, and once performed it is irrevocable and unconditional <a class="cite" href="#ref-39">[39]</a>. Most readers will know the system through Pix, although Pix payments between participants that share a settlement participant are an exception to settlement in the SPI <a class="cite" href="#ref-40">[40]</a>. Pix reached 331.3 million transactions in one day, on 18 December 2026, according to a press report that attributes the figure to the Central Bank <a class="cite" href="#ref-41">[41]</a>.</p>
+<p>Since settlement cannot be undone, money comes back through a new operation. The Pix rules provide a special return mechanism for cases that include well-founded suspicion of fraud and operational failure in a participant's systems <a class="cite" href="#ref-40">[40]</a>. Separately, a return requested through the Pix API carries an identifier generated by the client and refers to the original payment by its 32-character EndToEndId <a class="cite" href="#ref-42">[42]</a>. In database terms, the API return is compensation with an idempotency key.</p>
+<p>India reached a similar place from the customer's side. According to a press report, directions issued by the Reserve Bank in December 2026 set deadlines for reversing failed digital payments, one day for a person-to-person UPI transfer that did not arrive, with compensation of 100 rupees for each day of delay <a class="cite" href="#ref-43">[43]</a>. We did not read the directions themselves and did not confirm the date on which they take effect. A bank that cannot tell a failed payment from an unknown one is exposed to that compensation.</p>
+<p>The United Kingdom supplied the cautionary example. On Christmas Day 2021, according to press reports, Santander UK paid 130 million pounds across 75,000 transactions that had already been made once. The bank attributed it to a scheduling issue <a class="cite" href="#ref-44">[44]</a>. We do not know the technical cause or what controls were in place. If that account is complete, the duplication began above the database, where every individual transaction may have been impeccable. A key generated afresh by each run of a job would not stop such an event. The key has to come from the payment instruction itself.</p>
+<p>A trading desk is exposed to the write skew of section 5. Two orders are checked against one exposure limit by two processes, each finds room, and both are accepted. The durable record of orders and executions belongs in a serializable or explicitly locked transaction, with one row per account and limit that every check must lock, and the exposure it holds must count open orders as well as executions. The decision itself, on venues where microseconds matter, is usually made in memory by a single writer, which obtains serial order by having only one thread. The database then receives the result as a journal. If an order leaves before the journal is durable, a crash can leave live orders at the exchange that the firm has no record of, and limits that look emptier than they are. Either the journal is made durable first, or the system must rebuild its orders and positions from the exchange's record before it accepts a new order.</p>
+<p>Brazil's rules on card receivables contain a uniqueness problem. A receivables unit is identified by four attributes: who will finally receive it, the payment arrangement, the acquirer or sub-acquirer, and the settlement date <a class="cite" href="#ref-45">[45]</a>. A database designer recognises a composite natural key. Within one registrar, a unique constraint on that key prevents the same unit from being registered twice. It does not prevent the same value from being pledged twice, because that is a rule about the sum of the claims on a unit, and it needs a lock on the unit or a truly serializable transaction. This is our reading in database terms and not the wording of the resolution.</p>
+<p>Across registrars there is no shared constraint, and Resolution BCB 264 requires registration systems to reconcile contract parameters and schedule values with each other through interoperability <a class="cite" href="#ref-45">[45]</a>. Here the reconciliation of section 9 is part of the rule.</p>
+<p>The electronic trade bill, the <em>duplicata escritural</em>, is following the same road now. The framework is Law 13.775 of 2018 and Resolution BCB 339 of 2023 <a class="cite" href="#ref-46">[46]</a>. Under Resolution BCB 622 of 15 December 2026, until 30 April 2027 these bills may be issued only against drawees registered beforehand, and from 5 July 2027 they must be presented within ten calendar days <a class="cite" href="#ref-47">[47]</a>. The Central Bank's vote on that rule scheduled full interoperability between bookkeeping, registration and trading for 15 January 2027, two weeks after this article was checked <a class="cite" href="#ref-46">[46]</a>. These are not the dates on which use becomes mandatory for each company, which must be confirmed in the rules in force. Teams building for it should assume that the other side of every message will, at some point, send it twice.</p>
+<p>Supervisors elsewhere ask related questions in other words. The European Union's DORA regulation requires financial entities recovering from an incident to "perform necessary checks, including any multiple checks and reconciliations", so that the highest level of data integrity is maintained <a class="cite" href="#ref-48">[48]</a>. In the United States, Regulation SCI applies to a defined group of market infrastructures, called SCI entities. Their plans must be "reasonably designed to achieve next business day resumption of trading and two-hour resumption of critical SCI systems following a wide-scale disruption" <a class="cite" href="#ref-49">[49]</a>. That is a limit on recovery time, which section 7 showed to depend on checkpoints and long transactions.</p>
+<p>Australia's CPS 230 makes each entity it covers, among those regulated by APRA, set for every critical operation the maximum extent of data loss it would accept <a class="cite" href="#ref-50">[50]</a>. That is a durability setting expressed as a policy decision. If the answer is zero, a relaxed commit on the payments table contradicts the policy, and so does a failover to a copy that receives the log with a delay.</p>
+<h2 id="11-known-limits-and-when-less-is-enough">11. Known limits, and when less is enough</h2>
+<p>These tests were narrow on purpose, and anyone reusing the scripts should know what they do not show.</p>
+<ul>
+<li>Each anomaly was tried in one scripted order, three times. A "prevented" cell covers that script and no other, and serializable implementations have had bugs: in 2020 Jepsen found one in PostgreSQL that had existed since 2011 and was then corrected <a class="cite" href="#ref-51">[51]</a>.</li>
+<li>SIGKILL simulates a process crash. Memory held by the operating system survived. Power failure, disk failure, lying caches and replication failover were not tested.</li>
+<li>The load and cost figures come from containers on one shared virtual machine with four cores and a virtual disk. There are three runs per case, except the FOR UPDATE version of the function, which ran once, and no statistical analysis. The ledger variants ran side by side, so their speeds were recorded and are not compared here. Do not use any of it to choose a product.</li>
+<li>The ledger function is a teaching example for one currency. It has no authorisation, holds, limits, value dates, posting times, link from a reversal to its original or key retention policy. It was tested at READ COMMITTED; at higher levels a concurrent duplicate can fail with 40001 and must be retried. A retry that carries a new key is, to it, a new payment.</li>
+<li>Version numbers matter. Results belong to the builds named in section 1, with the settings they ship with in these container images.</li>
+<li>Regulation was checked on 1 January 2027, and only for the points quoted. The Brazilian and Australian texts were read at the regulators' own sites, DORA and Regulation SCI in reproductions by third parties, and the Indian directions only through the press. Items that rest on press reports are identified in the text. The rules mentioned are examples and not a list of obligations: scope, exemptions, commencement dates and later amendments must be confirmed in the official texts.</li>
+<li>The specialist reviews of this article were carried out by AI agents, not by lawyers, auditors or licensed professionals, and nothing here is legal advice.</li>
+</ul>
+<p>Weaker guarantees are often the right choice, as long as somebody makes the choice and writes it down.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Data</th>
+<th>Reasonable choice</th>
+<th>When it is acceptable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ledger entries, orders, pledges, idempotency keys</td>
+<td>Full durability, and a synchronous replica where a failover must lose nothing; explicit locks, or SERIALIZABLE on engines other than Oracle, for decisions over sets of rows</td>
+<td>No weaker setting: the record is the asset</td>
+</tr>
+<tr>
+<td>Balances shown on a screen</td>
+<td>READ COMMITTED or a snapshot, labelled with a time</td>
+<td>Every payment or order checks the balance again inside its own transaction</td>
+</tr>
+<tr>
+<td>End-of-day reports</td>
+<td>One snapshot for the whole report (REPEATABLE READ in PostgreSQL and MySQL, SNAPSHOT in SQL Server, read only in Oracle)</td>
+<td>The day is already closed and no open transaction can still post to it; a snapshot alone does not guarantee that</td>
+</tr>
+<tr>
+<td>Market data ticks, telemetry, page views</td>
+<td>Relaxed commit, batches</td>
+<td>The data can be replayed from the source, or a small gap is tolerable; not for prices that feed margin, valuation, audit or regulatory records</td>
+</tr>
+<tr>
+<td>Caches and session state</td>
+<td>Relaxed commit, or no database</td>
+<td>The content can be rebuilt</td>
+</tr>
+<tr>
+<td>Rough counts read without waiting</td>
+<td>Dirty reads</td>
+<td>Nobody acts on the number, which may describe something that never happened</td>
+</tr>
+</tbody>
+</table></div>
+<p>PostgreSQL allows relaxed commit for a single transaction <a class="cite" href="#ref-23">[23]</a>, and SQL Server allows it per transaction once the database permits it <a class="cite" href="#ref-25">[25]</a>, so one database can hold both kinds of data. In both, a transaction that needs the full promise can still have it.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>ACID was a statement about what a programmer may take for granted. Forty-three years later the engines keep the mechanical half of it very well. In our tests nothing acknowledged at default settings was lost, and nothing unfinished survived. The other half was always shared. The engine will protect the rules it has been told, at the level it has been set to, for as long as the client reacts properly to its errors.</p>
+<p>Five questions turn that into work for next week. Which isolation level is production really running, on each engine? Where does the code read a value, compute and write it back? What happens, in each service, when a statement fails and the next line is COMMIT? Which tables run with relaxed durability, and who agreed to it? And if the answer to a payment request never arrives, can the client ask again without paying twice? A team that cannot answer all five has a database that is ACID, and a system that may not be.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is the Founder and CEO/CTO of xCoreng Technologies. The work covers software architecture for payments, trading systems and financial data platforms, with a focus on ledgers, settlement and the behaviour of databases under failure and concurrency. Recognised as a Microsoft MVP for seven consecutive years (2019-2026).</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">18 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Checkpoint</strong>: A point up to which logged changes are known to be in the data files, so recovery can start there.</p><p><strong>Compensation</strong>: A new transaction that amends the effect of an earlier committed one.</p><p><strong>Deadlock</strong>: Two or more transactions each waiting for a lock the other holds; the engine breaks the cycle by undoing one transaction or, in Oracle, one statement.</p><p><strong>fsync</strong>: The operating system call that asks for data to be forced to storage.</p><p><strong>Idempotency</strong>: Repeating an operation has the same effect as performing it once.</p><p><strong>Isolation level</strong>: The setting that decides which effects of concurrent transactions may be observed.</p><p><strong>Lost update</strong>: A write that erases another transaction's write because both started from the same value.</p><p><strong>MVCC</strong>: Multiversion concurrency control: keeping several versions of a row so readers need not wait for writers.</p><p><strong>Outbox</strong>: A table of pending messages written in the same transaction as the business change.</p><p><strong>Phantom</strong>: A row that appears when the same search is repeated within a transaction.</p><p><strong>Redo and undo</strong>: Log or version information used to repeat logged changes and to reverse uncommitted ones.</p><p><strong>Saga</strong>: A sequence of local transactions with compensations instead of one global transaction.</p><p><strong>Savepoint</strong>: A marked position inside a transaction to which it can be partly rolled back.</p><p><strong>Serializable</strong>: The outcome equals some order in which the transactions ran one at a time.</p><p><strong>Snapshot isolation</strong>: Each transaction reads one moment's committed data; two writers of the same row cannot both commit.</p><p><strong>Two-phase commit</strong>: A protocol in which all participants promise before any of them commits.</p><p><strong>WAL</strong>: Write-ahead log: changes are logged and flushed before data files are updated.</p><p><strong>Write skew</strong>: Two transactions read the same data, write different rows, and together break a rule.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">51 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>T. Haerder and A. Reuter. <i>Principles of Transaction-Oriented Database Recovery.</i> ACM Computing Surveys 15(4), December 1983. <a href="https://cs-people.bu.edu/mathan/reading-groups/papers-classics/recovery.pdf" rel="noopener">https://cs-people.bu.edu/mathan/reading-groups/papers-classics/recovery.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>J. Gray. <i>The Transaction Concept: Virtues and Limitations.</i> Tandem Computers, 1981. <a href="https://jimgray.azurewebsites.net/papers/thetransactionconcept.pdf" rel="noopener">https://jimgray.azurewebsites.net/papers/thetransactionconcept.pdf</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>xCoreng Technologies. <i>Laboratory scripts and raw results for this article.</i> January 2027. <a href="https://github.com/xCoreng/site/tree/main/labs/acid-sql" rel="noopener">https://github.com/xCoreng/site/tree/main/labs/acid-sql</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Oracle. <i>Database Concepts 23: Transactions.</i> <a href="https://docs.oracle.com/en/database/oracle/oracle-database/23/cncpt/transactions.html" rel="noopener">https://docs.oracle.com/en/database/oracle/oracle-database/23/cncpt/transactions.html</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Oracle. <i>MySQL 9.7 Reference Manual: InnoDB Error Handling.</i> <a href="https://dev.mysql.com/doc/refman/9.7/en/innodb-error-handling.html" rel="noopener">https://dev.mysql.com/doc/refman/9.7/en/innodb-error-handling.html</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Microsoft Learn. <i>SET XACT_ABORT (Transact-SQL).</i> <a href="https://learn.microsoft.com/en-us/sql/t-sql/statements/set-xact-abort-transact-sql?view=sql-server-ver17" rel="noopener">https://learn.microsoft.com/en-us/sql/t-sql/statements/set-xact-abort-transact-sql?view=sql-server-ver17</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>PostgreSQL Global Development Group. <i>PostgreSQL 18: Transactions (tutorial).</i> <a href="https://www.postgresql.org/docs/18/tutorial-transactions.html" rel="noopener">https://www.postgresql.org/docs/18/tutorial-transactions.html</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Microsoft Learn. <i>Accelerated database recovery.</i> <a href="https://learn.microsoft.com/en-us/sql/relational-databases/accelerated-database-recovery-concepts?view=sql-server-ver16" rel="noopener">https://learn.microsoft.com/en-us/sql/relational-databases/accelerated-database-recovery-concepts?view=sql-server-ver16</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>P. Bailis et al. <i>Feral Concurrency Control: An Empirical Investigation of Modern Application Integrity.</i> SIGMOD 2015. <a href="http://www.bailis.org/papers/feral-sigmod2015.pdf" rel="noopener">http://www.bailis.org/papers/feral-sigmod2015.pdf</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>S. Gilbert and N. Lynch. <i>Perspectives on the CAP Theorem.</i> 2012. <a href="https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf" rel="noopener">https://groups.csail.mit.edu/tds/papers/Gilbert/Brewer2.pdf</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>H. Berenson, P. Bernstein, J. Gray, J. Melton, E. O'Neil and P. O'Neil. <i>A Critique of ANSI SQL Isolation Levels.</i> SIGMOD 1995. <a href="https://arxiv.org/pdf/cs/0701157" rel="noopener">https://arxiv.org/pdf/cs/0701157</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>PostgreSQL Global Development Group. <i>PostgreSQL 19: Transaction Isolation.</i> <a href="https://www.postgresql.org/docs/19/transaction-iso.html" rel="noopener">https://www.postgresql.org/docs/19/transaction-iso.html</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Microsoft Learn. <i>SET TRANSACTION ISOLATION LEVEL (Transact-SQL).</i> <a href="https://learn.microsoft.com/en-us/sql/t-sql/statements/set-transaction-isolation-level-transact-sql?view=sql-server-ver17" rel="noopener">https://learn.microsoft.com/en-us/sql/t-sql/statements/set-transaction-isolation-level-transact-sql?view=sql-server-ver17</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Oracle. <i>Database Concepts 23: Data Concurrency and Consistency.</i> <a href="https://docs.oracle.com/en/database/oracle/oracle-database/23/cncpt/data-concurrency-and-consistency.html" rel="noopener">https://docs.oracle.com/en/database/oracle/oracle-database/23/cncpt/data-concurrency-and-consistency.html</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Oracle. <i>MySQL 9.7 Reference Manual: Transaction Isolation Levels.</i> <a href="https://dev.mysql.com/doc/refman/9.7/en/innodb-transaction-isolation-levels.html" rel="noopener">https://dev.mysql.com/doc/refman/9.7/en/innodb-transaction-isolation-levels.html</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>P. Bailis et al. <i>Highly Available Transactions: Virtues and Limitations.</i> 2013. <a href="https://arxiv.org/pdf/1302.0309" rel="noopener">https://arxiv.org/pdf/1302.0309</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>P. Alvaro and K. Kingsbury. <i>Jepsen: MySQL 8.0.34.</i> 19 December 2023. <a href="https://jepsen.io/analyses/mysql-8.0.34" rel="noopener">https://jepsen.io/analyses/mysql-8.0.34</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>D. Ports and K. Grittner. <i>Serializable Snapshot Isolation in PostgreSQL.</i> PVLDB, 2012. <a href="https://arxiv.org/pdf/1208.4179" rel="noopener">https://arxiv.org/pdf/1208.4179</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Microsoft Learn. <i>Transaction locking and row versioning guide.</i> <a href="https://learn.microsoft.com/en-us/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide?view=sql-server-ver16" rel="noopener">https://learn.microsoft.com/en-us/sql/relational-databases/sql-server-transaction-locking-and-row-versioning-guide?view=sql-server-ver16</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>PostgreSQL Global Development Group. <i>PostgreSQL 19: Serialization Failure Handling.</i> <a href="https://www.postgresql.org/docs/19/mvcc-serialization-failure-handling.html" rel="noopener">https://www.postgresql.org/docs/19/mvcc-serialization-failure-handling.html</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>T. Warszawski and P. Bailis. <i>ACIDRain: Concurrency-Related Attacks on Database-Backed Web Applications.</i> SIGMOD 2017. <a href="http://www.bailis.org/papers/acidrain-sigmod2017.pdf" rel="noopener">http://www.bailis.org/papers/acidrain-sigmod2017.pdf</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>PostgreSQL Global Development Group. <i>PostgreSQL 18: Write-Ahead Logging.</i> <a href="https://www.postgresql.org/docs/18/wal-intro.html" rel="noopener">https://www.postgresql.org/docs/18/wal-intro.html</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>PostgreSQL Global Development Group. <i>PostgreSQL 19: Write Ahead Log settings.</i> <a href="https://www.postgresql.org/docs/19/runtime-config-wal.html" rel="noopener">https://www.postgresql.org/docs/19/runtime-config-wal.html</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Oracle. <i>MySQL 9.7 Reference Manual: InnoDB Startup Options and System Variables.</i> <a href="https://dev.mysql.com/doc/refman/9.7/en/innodb-parameters.html" rel="noopener">https://dev.mysql.com/doc/refman/9.7/en/innodb-parameters.html</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Microsoft Learn. <i>Control Transaction Durability.</i> <a href="https://learn.microsoft.com/en-us/sql/relational-databases/logs/control-transaction-durability?view=sql-server-ver16" rel="noopener">https://learn.microsoft.com/en-us/sql/relational-databases/logs/control-transaction-durability?view=sql-server-ver16</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Oracle. <i>SQL Language Reference 23: COMMIT.</i> <a href="https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/COMMIT.html" rel="noopener">https://docs.oracle.com/en/database/oracle/oracle-database/23/sqlrf/COMMIT.html</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>A. Rebello et al. <i>Can Applications Recover from fsync Failures?</i> USENIX ATC 2020. <a href="https://www.usenix.org/system/files/atc20-rebello.pdf" rel="noopener">https://www.usenix.org/system/files/atc20-rebello.pdf</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Oracle. <i>MySQL 8.4 Reference Manual: Binary Logging Options and Variables.</i> <a href="https://dev.mysql.com/doc/refman/8.4/en/replication-options-binary-log.html" rel="noopener">https://dev.mysql.com/doc/refman/8.4/en/replication-options-binary-log.html</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>C. Mohan et al. <i>ARIES: A Transaction Recovery Method Supporting Fine-Granularity Locking and Partial Rollbacks Using Write-Ahead Logging.</i> ACM TODS 17(1), 1992. <a href="https://web.stanford.edu/class/cs345d-01/rl/aries.pdf" rel="noopener">https://web.stanford.edu/class/cs345d-01/rl/aries.pdf</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Oracle. <i>MySQL 8.4 Reference Manual: Doublewrite Buffer.</i> <a href="https://dev.mysql.com/doc/refman/8.4/en/innodb-doublewrite-buffer.html" rel="noopener">https://dev.mysql.com/doc/refman/8.4/en/innodb-doublewrite-buffer.html</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>X/Open Company. <i>Distributed Transaction Processing: The XA Specification.</i> December 1991. <a href="https://pubs.opengroup.org/onlinepubs/009680699/toc.pdf" rel="noopener">https://pubs.opengroup.org/onlinepubs/009680699/toc.pdf</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>PostgreSQL Global Development Group. <i>PostgreSQL 19: PREPARE TRANSACTION.</i> <a href="https://www.postgresql.org/docs/19/sql-prepare-transaction.html" rel="noopener">https://www.postgresql.org/docs/19/sql-prepare-transaction.html</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>H. Garcia-Molina and K. Salem. <i>Sagas.</i> SIGMOD 1987. <a href="https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf" rel="noopener">https://www.cs.cornell.edu/andru/cs711/2002fa/reading/sagas.pdf</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>C. Richardson. <i>Pattern: Transactional outbox.</i> <a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">https://microservices.io/patterns/data/transactional-outbox.html</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>P. Helland. <i>Life beyond Distributed Transactions: an Apostate's Opinion.</i> CIDR 2007. <a href="https://www.cidrdb.org/cidr2007/papers/cidr07p15.pdf" rel="noopener">https://www.cidrdb.org/cidr2007/papers/cidr07p15.pdf</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>J. Jena, S. Dalal and D. Tishkin. <i>The Idempotency-Key HTTP Header Field.</i> IETF draft 09, November 2026. <a href="https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/" rel="noopener">https://datatracker.ietf.org/doc/draft-ietf-httpapi-idempotency-key-header/</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Stripe. <i>Idempotent requests (API v1).</i> <a href="https://docs.stripe.com/api/idempotent_requests" rel="noopener">https://docs.stripe.com/api/idempotent_requests</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>PostgreSQL Global Development Group. <i>PostgreSQL 19: Explicit Locking.</i> <a href="https://www.postgresql.org/docs/19/explicit-locking.html" rel="noopener">https://www.postgresql.org/docs/19/explicit-locking.html</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Banco Central do Brasil. <i>Resolução BCB 195, 3 March 2022 (SPI regulation, as amended).</i> <a href="https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&amp;numero=195" rel="noopener">https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&amp;numero=195</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Banco Central do Brasil. <i>Resolução BCB 1, 12 August 2020 (Pix regulation, as amended).</i> <a href="https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&amp;numero=1" rel="noopener">https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&amp;numero=1</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>A. P. Lobo, Convergência Digital. <i>Pix sets a new record with 331.3 million transactions in a single day (in Portuguese).</i> 21 December 2026. <a href="https://convergenciadigital.com.br/mercado/pix-bate-novo-recorde-com-3313-milhoes-de-transacoes-em-um-unico-dia/" rel="noopener">https://convergenciadigital.com.br/mercado/pix-bate-novo-recorde-com-3313-milhoes-de-transacoes-em-um-unico-dia/</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Banco Central do Brasil. <i>Pix API, OpenAPI specification.</i> <a href="https://raw.githubusercontent.com/bacen/pix-api/master/openapi.yaml" rel="noopener">https://raw.githubusercontent.com/bacen/pix-api/master/openapi.yaml</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Outlook Money. <i>RBI mandates Rs 100 a day compensation for delayed reversal of failed digital payments.</i> 26 December 2026. <a href="https://www.outlookmoney.com/banking/rbi-mandates-rs-100-a-day-compensation-for-delayed-reversal-of-failed-digital-payments" rel="noopener">https://www.outlookmoney.com/banking/rbi-mandates-rs-100-a-day-compensation-for-delayed-reversal-of-failed-digital-payments</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>NBC News and CNBC. <i>Bank accidentally deposits $176 million into people's accounts on Christmas Day.</i> December 2021. <a href="https://www.nbcnews.com/business/business-news/bank-accidentally-deposits-176-million-peoples-accounts-christmas-day-rcna10538" rel="noopener">https://www.nbcnews.com/business/business-news/bank-accidentally-deposits-176-million-peoples-accounts-christmas-day-rcna10538</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Banco Central do Brasil. <i>Resolução BCB 264, 25 November 2022 (registration of card receivables, as amended).</i> <a href="https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&amp;numero=264" rel="noopener">https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&amp;numero=264</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Banco Central do Brasil. <i>Voto 179/2026-BCB, 15 December 2026.</i> <a href="https://normativos.bcb.gov.br/Votos/BCB/2026179/Voto_do_BC_179_2026.pdf" rel="noopener">https://normativos.bcb.gov.br/Votos/BCB/2026179/Voto_do_BC_179_2026.pdf</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Banco Central do Brasil. <i>Resolução BCB 622, 15 December 2026.</i> <a href="https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&amp;numero=622" rel="noopener">https://www.bcb.gov.br/estabilidadefinanceira/exibenormativo?tipo=Resolu%C3%A7%C3%A3o%20BCB&amp;numero=622</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>European Union. <i>Regulation (EU) 2022/2554 (DORA), Article 12</i> (text reproduced by a third party). <a href="https://www.digital-operational-resilience-act.com/Article_12.html" rel="noopener">https://www.digital-operational-resilience-act.com/Article_12.html</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>US Securities and Exchange Commission. <i>Regulation SCI, 17 CFR 242.1001.</i> Cornell Legal Information Institute. <a href="https://www.law.cornell.edu/cfr/text/17/242.1001" rel="noopener">https://www.law.cornell.edu/cfr/text/17/242.1001</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Australian Prudential Regulation Authority. <i>Prudential Standard CPS 230 Operational Risk Management,</i> version commencing 1 July 2026. <a href="https://handbook.apra.gov.au/standard/cps-230" rel="noopener">https://handbook.apra.gov.au/standard/cps-230</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>K. Kingsbury. <i>Jepsen: PostgreSQL 12.3.</i> 12 June 2020. <a href="https://jepsen.io/analyses/postgresql-12.3" rel="noopener">https://jepsen.io/analyses/postgresql-12.3</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2027 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>ACID in SQL · figures by xCoreng Technologies. Sample data are synthetic.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
