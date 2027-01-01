@@ -1,0 +1,9 @@
+add_executable(average_speed src/main.cpp)
+target_include_directories(average_speed PRIVATE include)
+target_link_libraries(average_speed PRIVATE Boost::headers)
+
+add_executable(test_average_speed tests/test_average_speed.cpp)
+target_include_directories(test_average_speed PRIVATE include)
+target_compile_definitions(test_average_speed PRIVATE BOOST_TEST_DYN_LINK)
+target_link_libraries(test_average_speed PRIVATE Boost::headers Boost::unit_test_framework)
+add_test(NAME average_speed COMMAND test_average_speed)
