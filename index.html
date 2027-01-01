@@ -205,12 +205,12 @@
                 <p class="section-lead">Sources converge in one translation stage. Each instrument gets a deterministic engine: sequence guard, book, series processors in their own threads, indicators, consolidator and the order manager with inline risk. A neutral gateway picks the route. Journals, analytics and AI run beside it and never slow it down.</p>
 
                 <div class="panel">
-                    <div class="panel-h"><b>HFT signal path</b><span>Hover or tap a block. Illustrative flow and speeds.</span></div>
-                    <div class="hft-scroll">
+                    <div class="panel-h"><b>HFT signal path</b><span>Hover or tap a block. Illustrative flow and speeds.</span><button type="button" class="fl-btn" id="hft-btn" aria-pressed="false">Pause</button></div>
+                    <div class="hft-stage">
                         <canvas id="hft" role="img" aria-label="Detailed HFT platform diagram. Sources (B3 through PUMA, Profit DLL and Cedro, and Binance) and external signals feed data receive, an SPSC queue, process and translate, and the book builder. The instrument engine runs a sequence guard, series processors, indicators, the book, the consolidator and positions, with models voting and AI agents on the cold path. The order manager applies inline risk and a three-layer kill switch, then the order gateway sends to the active route, the Exchange SIM. A journal, reconciliation, Renko data, positions and reports run off the critical path, with an audit trail underneath."></canvas>
                     </div>
                     <p class="info" id="hftinfo">Hover or tap a block to see what it does.</p>
-                    <ol class="pipe" aria-label="Processing pipeline">
+                    <ol class="pipe pipe-fast" aria-label="Processing pipeline">
                         <li style="--i:0"><b>Receive</b><span>t0</span></li>
                         <li style="--i:1"><b>Translate</b><span>t1</span></li>
                         <li style="--i:2"><b>Series</b><span>t2</span></li>
@@ -1152,164 +1152,6 @@
                 requestAnimationFrame(loop);
             }
         }
-
-        /* ---------- detailed HFT signal path ---------- */
-        {
-            const cv4 = $('#hft'), info = $('#hftinfo'), W0 = 1200, H0 = 720;
-            const K = { cyan: [79, 216, 255], blue: [141, 182, 242], amber: [255, 200, 87], green: [61, 220, 151], red: [255, 138, 138], silver: [169, 190, 232] };
-            const GR = [
-                { t: 'Sources', x: 20, y: 60, w: 170, h: 300, c: K.cyan },
-                { t: 'External signals', x: 20, y: 385, w: 170, h: 85, c: K.silver },
-                { t: 'Exchange SIM · active route', x: 20, y: 490, w: 170, h: 170, c: K.blue },
-                { t: 'Acquisition', x: 250, y: 60, w: 190, h: 300, c: K.cyan },
-                { t: 'Models and AI · cold path', x: 480, y: 40, w: 340, h: 170, c: K.blue },
-                { t: 'Instrument engine · thread per series', x: 480, y: 250, w: 340, h: 230, c: K.green },
-                { t: 'Order manager', x: 865, y: 250, w: 170, h: 230, c: K.amber },
-                { t: 'Gateway', x: 1075, y: 250, w: 105, h: 230, c: K.green },
-                { t: 'Journal and replay · off the critical path', x: 235, y: 540, w: 945, h: 120, c: K.green }
-            ];
-            const ND = {}, NL = [];
-            const nd = (id, x, y, w, h, n, sub, c, d, o) => { const q = Object.assign({ id, x, y, w, h, n, sub, c, d, f: 0 }, o || {}); ND[id] = q; NL.push(q); };
-            nd('ex1', 105, 110, 130, 36, 'B3 · PUMA', 'Binary UMDF', K.cyan, 'B3 production feed: market by order, snapshot and incremental, with the aggressor side.');
-            nd('ex2', 105, 165, 130, 36, 'B3 · Profit DLL', 'Windows bridge', K.cyan, 'Book and times and trades through a bridge process outside the container.');
-            nd('ex3', 105, 220, 130, 36, 'B3 · Cedro', 'data feed', K.cyan, 'Authorized B3 market data distributor with book and trades.');
-            nd('ex4', 105, 275, 130, 36, 'Binance', 'open API', K.cyan, 'Public book snapshot plus incremental updates and the trade stream.');
-            nd('news', 105, 435, 130, 36, 'News gateway', 'NDJSON · TCP 7400', K.silver, 'News without duplicates, five impact levels, and external signals over NDJSON. Never sends orders.');
-            nd('pix', 105, 535, 130, 36, 'Replay', 'shadow book', K.blue, 'Recorded sessions; own orders sit in a shadow book with an estimated queue.');
-            nd('visa', 105, 585, 130, 36, 'Matching', 'price-time', K.blue, 'A real price-time book with synthetic flow, to test protocol, states and rejections.');
-            nd('mc', 105, 635, 130, 36, 'Chaos', 'gaps · drops', K.blue, 'Packet gaps, session drops and restarts mid-session, on a seeded simulated clock.');
-            nd('feed', 345, 115, 150, 40, 'Data receive', 'one per source', K.cyan, 'One adapter per source: reconnection, gap and snapshot stay in the adapter.');
-            nd('queue', 345, 175, 150, 40, 'SPSC queue', 'lock-free', K.cyan, 'Single-producer single-consumer queue. Back-pressure, never silent drops.');
-            nd('norm', 345, 235, 150, 40, 'Translate', 'fixed point', K.cyan, 'Validates and converts to fixed point with the exchange tick, keyed by (exchange, asset).');
-            nd('book', 345, 295, 150, 40, 'MarketEvent', 'one contract', K.cyan, 'Every source becomes the same fixed-size event: trade, book update, snapshot, status.');
-            nd('fs', 535, 95, 90, 38, 'Lab', 'backtest', K.blue, 'Backtest and optimization in batch on the Exchange SIM.');
-            nd('mli', 650, 95, 90, 38, 'Models', 'votes with TTL', K.blue, 'Signal models vote into the consolidator; each vote expires.');
-            nd('rl', 765, 95, 90, 38, 'xCTL', 'WASM sandbox', K.blue, 'Custom indicators and strategies compiled to WebAssembly, with a fuel limit per bar.');
-            nd('llm', 535, 150, 90, 38, 'AI agents', 'cold path', K.blue, 'Agents summarize news, draft xCTL and review sessions. They never send orders or change risk.');
-            nd('anom', 650, 150, 90, 38, 'Data quality', 'gaps · drift', K.blue, 'Finds feed gaps, candles diverging from Profit and late sources.');
-            nd('drift', 765, 150, 90, 38, 'Session review', 'real vs SIM', K.blue, 'Explains results per series and compares real with the Exchange SIM.');
-            nd('tsu', 535, 315, 90, 38, 'Sequence guard', 'stale · gap', K.green, 'With a gap, the instrument stops until the book is recovered.');
-            nd('arb', 650, 315, 90, 38, 'Series', 'Renko + candles', K.green, 'One processor per (exchange, asset, timeframe), each in its own thread, identical to Profit.');
-            nd('mm', 765, 315, 90, 38, 'Indicators', 'O(1) per event', K.green, '84 indicators updated incrementally in the thread of their series.');
-            nd('cache', 535, 410, 90, 38, 'Book', 'MBO / L1', K.green, 'Market-by-order book with queue position; price levels are a derived view.');
-            nd('dec', 650, 410, 100, 46, 'Consolidator', 'signal', K.green, 'Consolidates indicator and model votes with hysteresis into one deterministic signal.');
-            nd('posn', 765, 410, 90, 38, 'Positions', 'per account', K.green, 'Positions per (account, portfolio, instrument), as on B3.');
-            nd('pre', 950, 310, 130, 38, 'Risk inline', 'every order', K.amber, 'Size, position, price band, rate, open orders and daily loss, before every send.');
-            nd('pol', 950, 370, 130, 38, 'Kill switch', '3 layers', K.amber, 'Manual, automatic in the gateway, and at the venue. Any one stops trading alone.');
-            nd('hum', 950, 430, 130, 38, 'Human release', 'manual layer', K.amber, 'Only a person releases the manual kill switch. Reconciliation divergence stops and waits for a human.');
-            nd('ort', 1127, 335, 85, 56, 'Order gateway', 'routes · ids', K.green, 'One active route per instrument: client ids, canonical states, filters, throttle.');
-            nd('fix', 1127, 415, 85, 40, 'Route adapter', 'Exchange SIM', K.green, 'Translates protocol only. Today the Exchange SIM; B3, Binance and Nasdaq later.');
-            nd('hl', 330, 615, 110, 40, 'Journal', 'append-only', K.green, 'Data Consolidated: every input event, ordered, one file per session. Source of replay.');
-            nd('rec', 500, 615, 110, 40, 'Reconciliation', 'continuous', K.green, 'Fills deduplicated by exec id; on divergence the platform stops.');
-            nd('set', 670, 615, 110, 40, 'Renko Data', 'bricks', K.green, 'Bricks stored per series; rebuilt from the journal when the mapping changes.');
-            nd('pos2', 840, 615, 110, 40, 'Order journal', 'commands · fills', K.green, 'Every OrderCommand and ExecutionEvent with timestamps: base of real vs SIM.');
-            nd('rep', 1010, 615, 110, 40, 'ClickHouse', 'query · Grafana', K.green, 'History, projections, backtests and logs; dashboards in Grafana.');
-            nd('aud', 707, 691, 945, 24, 'Audit trail', '', K.silver, 'Merkle-chained audit batches; the day root goes to the journal.', { left: 1 });
-
-            const RT = [];
-            const rt = (p, s, r, c, from, to, o) => { const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1])); RT.push(Object.assign({ p, L, len: L[L.length - 1], s, r, c, from, to, acc: 0 }, o || {})); };
-            [['ex1', 110, 7], ['ex2', 165, 7], ['ex3', 220, 6], ['ex4', 275, 4]].forEach(v => rt([[170, v[1]], [200, v[1]], [200, 115], [270, 115]], .6, v[2], K.cyan, v[0], 'feed'));
-            rt([[345, 135], [345, 275]], .3, 14, K.cyan, 'feed', 'book');
-            rt([[420, 295], [458, 295], [458, 315], [490, 315]], .6, 12, K.cyan, 'book', 'tsu');
-            rt([[420, 295], [458, 295], [458, 95], [490, 95]], .35, 6, K.blue, 'book', 'fs');
-            rt([[170, 435], [458, 435], [458, 150], [490, 150]], .07, 1, K.silver, 'news', 'llm');
-            rt([[695, 95], [707, 95], [707, 410], [700, 410]], .25, 5, K.blue, 'mli', 'dec');
-            
-            rt([[535, 334], [535, 410], [600, 410]], .5, 10, K.green, 'tsu', 'dec');
-            rt([[650, 334], [650, 387]], .25, 8, K.green, 'arb', 'dec');
-            rt([[765, 334], [765, 365], [650, 365], [650, 387]], .35, 8, K.green, 'mm', 'dec');
-            rt([[650, 433], [650, 455], [840, 455], [840, 310], [885, 310]], .3, 9, K.amber, 'dec', 'pre');
-            rt([[950, 329], [950, 351]], .15, 8, K.amber, 'pre', 'pol');
-            rt([[950, 389], [950, 411]], .03, .8, K.amber, 'pol', 'hum');
-            rt([[1015, 370], [1050, 370], [1050, 335], [1084, 335]], .3, 7, K.amber, 'pol', 'ort');
-            rt([[1127, 307], [1127, 18], [105, 18], [105, 60]], .9, 9, K.green, 'ort', null, { orders: 1 });
-            rt([[1127, 363], [1127, 395]], .25, 7, K.green, 'ort', 'fix');
-            rt([[1127, 435], [1127, 520], [840, 520], [840, 595]], .3, 6, K.green, 'fix', 'pos2');
-            [['pix', 535, 3], ['visa', 585, 2], ['mc', 635, 2]].forEach(v => rt([[170, v[1]], [212, v[1]], [212, 615], [275, 615]], .15, v[2], K.blue, v[0], 'hl'));
-            rt([[385, 615], [1065, 615]], .09, 2.5, K.silver, 'hl', 'rep');
-            rt([[250, 691], [1170, 691]], .14, 2, K.silver, 'aud', 'aud');
-
-            const TAGS = [[200, 95, 'ns'], [372, 268, 'ns'], [458, 220, 'µs'], [650, 455, 'µs'], [1050, 355, 'ms'], [620, 18, 'µs'], [212, 560, 'ms'], [840, 570, 'µs'], [757, 597, 'batch']];
-            const SG = [];
-            let hov = null, lastT = 0, vis4 = true, T4 = 0;
-            const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
-            const pt = (r, d) => { const L = r.L; let i = 1; while (i < L.length - 1 && L[i] < d) i++; const f = (d - L[i - 1]) / ((L[i] - L[i - 1]) || 1); return [r.p[i - 1][0] + (r.p[i][0] - r.p[i - 1][0]) * f, r.p[i - 1][1] + (r.p[i][1] - r.p[i - 1][1]) * f]; };
-            const rr = (x, a, b, w, h, r) => { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
-
-            const draw = dt => {
-                const [x, w, h] = fit(cv4), s = w / W0;
-                x.scale(s, s); x.clearRect(0, 0, W0, H0);
-                if (!rm) {
-                    T4 += dt;
-                    for (const r of RT) { r.acc += r.r * dt / 1000; while (r.acc >= 1) { r.acc--; if (SG.length < 500) { SG.push({ r, t: 0, col: r.orders ? (Math.random() < .5 ? K.green : K.red) : r.c }); if (r.from && ND[r.from]) ND[r.from].f = Math.max(ND[r.from].f, .5); } } }
-                    for (let i = SG.length - 1; i >= 0; i--) { const g = SG[i]; g.t += g.r.s * dt / g.r.len; if (g.t >= 1) { if (g.r.to && ND[g.r.to]) ND[g.r.to].f = 1; SG.splice(i, 1); } }
-                    const dec = Math.exp(-dt / 300); for (const q of NL) q.f *= dec;
-                }
-                /* groups */
-                x.textBaseline = 'middle';
-                for (const g of GR) {
-                    rr(x, g.x, g.y, g.w, g.h, 8); x.fillStyle = rgba(g.c, .045); x.fill(); x.strokeStyle = rgba(g.c, .5); x.lineWidth = 1; x.stroke();
-                    x.font = '500 11px "JetBrains Mono", monospace'; x.textAlign = 'left'; x.fillStyle = rgba(g.c, .95); x.fillText(g.t, g.x + 12, g.y + 17);
-                }
-                /* route guides */
-                for (const r of RT) {
-                    const hot = hov && (r.from === hov || r.to === hov);
-                    x.strokeStyle = rgba(r.c, hot ? .6 : .17); x.lineWidth = hot ? 1.6 : 1; x.beginPath(); r.p.forEach((q, i) => i ? x.lineTo(q[0], q[1]) : x.moveTo(q[0], q[1])); x.stroke();
-                }
-                /* signals */
-                for (const g of SG) {
-                    const r = g.r, d = g.t * r.len, tail = Math.min(r.len * .6, 20 + r.s * 140);
-                    for (let k = 0; k < 8; k++) {
-                        const d0 = Math.max(0, d - tail * (k + 1) / 8), d1 = Math.max(0, d - tail * k / 8);
-                        if (d1 <= 0) break;
-                        const a = pt(r, d0), b = pt(r, d1);
-                        x.strokeStyle = rgba(g.col, .95 * (1 - k / 8)); x.lineWidth = 2; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke();
-                    }
-                    const hd = pt(r, d);
-                    x.fillStyle = rgba(g.col, .22); x.beginPath(); x.arc(hd[0], hd[1], 5.5, 0, 6.283); x.fill();
-                    x.fillStyle = rgba(g.col, 1); x.beginPath(); x.arc(hd[0], hd[1], 2.4, 0, 6.283); x.fill();
-                }
-                /* nodes */
-                for (const q of NL) {
-                    const L = q.x - q.w / 2, Tp = q.y - q.h / 2, on = hov === q.id;
-                    rr(x, L, Tp, q.w, q.h, 5);
-                    x.fillStyle = '#0B1640'; x.fill();
-                    if (q.f > .02) { x.fillStyle = rgba(q.c, q.f * .28); x.fill(); }
-                    x.strokeStyle = rgba(q.c, on ? 1 : .55 + q.f * .4); x.lineWidth = on ? 2 : 1.2; x.stroke();
-                    if (q.left) { x.textAlign = 'left'; x.font = '500 11px "JetBrains Mono", monospace'; x.fillStyle = rgba(q.c, .95); x.fillText('Audit trail', L + 12, q.y); x.textAlign = 'right'; x.font = '10px "JetBrains Mono", monospace'; x.fillStyle = '#8FA3CF'; x.fillText('every decision timestamped and sealed', L + q.w - 12, q.y); continue; }
-                    x.textAlign = 'center'; x.font = (q.w < 100 ? '500 10px' : '500 11px') + ' "JetBrains Mono", monospace'; x.fillStyle = '#E4ECFF';
-                    x.fillText(q.n, q.x, q.y - (q.sub ? 6 : 0));
-                    if (q.sub) { x.font = '9px "JetBrains Mono", monospace'; x.fillStyle = '#8FA3CF'; x.fillText(q.sub, q.x, q.y + 8); }
-                }
-                /* latency tags and labels */
-                x.font = '9.5px "JetBrains Mono", monospace'; x.textAlign = 'center';
-                for (const t of TAGS) { const tw = x.measureText(t[2]).width + 10; rr(x, t[0] - tw / 2, t[1] - 8, tw, 16, 3); x.fillStyle = '#070D24'; x.fill(); x.strokeStyle = 'rgba(79,216,255,.8)'; x.lineWidth = 1; x.stroke(); x.fillStyle = '#4FD8FF'; x.fillText(t[2], t[0], t[1] + .5); }
-                x.fillStyle = '#8FA3CF'; x.font = '10px "JetBrains Mono", monospace';
-                x.fillText('submitted orders', 880, 10); x.fillText('market data', 200, 305 + 62); x.fillText('fills', 1150, 500);
-            };
-
-            const loc = e => { const b = cv4.getBoundingClientRect(), s = W0 / b.width; return [(e.clientX - b.left) * s, (e.clientY - b.top) * s]; };
-            const pick = e => {
-                const [px, py] = loc(e); let f = null;
-                for (const q of NL) if (px >= q.x - q.w / 2 && px <= q.x + q.w / 2 && py >= q.y - q.h / 2 && py <= q.y + q.h / 2) f = q;
-                hov = f ? f.id : null; cv4.style.cursor = f ? 'pointer' : 'default';
-                info.textContent = f ? f.n + ': ' + f.d : 'Hover or tap a block to see what it does.';
-                if (rm) draw(0);
-            };
-            cv4.addEventListener('pointermove', pick); cv4.addEventListener('pointerdown', pick);
-            cv4.addEventListener('pointerleave', () => { hov = null; info.textContent = 'Hover or tap a block to see what it does.'; if (rm) draw(0); });
-
-            const loop = ts => { const dt = Math.min(50, ts - lastT || 16); lastT = ts; if (vis4 && !document.hidden) draw(dt); requestAnimationFrame(loop); };
-            if (rm) {
-                for (const r of RT) for (let i = 0; i < 2; i++) SG.push({ r, t: rnd(.1, .9), col: r.c });
-                const once = () => draw(0);
-                new ResizeObserver(once).observe(cv4);
-                if (document.fonts) document.fonts.ready.then(once);
-            } else {
-                new IntersectionObserver(e => { vis4 = e[0].isIntersecting; }, { threshold: 0 }).observe(cv4);
-                requestAnimationFrame(loop);
-            }
-        }
     }
     </script>
     <script>
@@ -1349,6 +1191,7 @@
         }, 3500);
     }
     </script>
+    <script src="js/hft.js"></script>
     <script src="js/universe.js"></script>
 </body>
 </html>
