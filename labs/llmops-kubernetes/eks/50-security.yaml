@@ -1,0 +1,96 @@
+# NOT EXECUTED. Reference only.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: default-deny, namespace: llm}
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: vllm, namespace: llm}
+spec:
+  podSelector: {matchLabels: {app: vllm}}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: gateway}}
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: monitoring}}
+        # gateway proxy and endpoint picker when they run in this namespace
+        - podSelector: {matchLabels: {gateway.networking.k8s.io/gateway-name: llm}}
+        - podSelector: {matchLabels: {app: assistant-epp}}
+      ports: [{port: 8000, protocol: TCP}]
+  egress:
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+        # Auto Mode runs CoreDNS on the node, which no selector matches. Replace
+        # with the .10 address of the service CIDR, e.g. 10.100.0.10/32.
+        - ipBlock: {cidr: 192.0.2.10/32}   # REPLACE_ME
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to: [{ipBlock: {cidr: 10.0.0.0/16}}]      # VPC interface endpoints (STS and others)
+      ports: [{port: 443, protocol: TCP}]
+    # An S3 GATEWAY endpoint keeps S3 public addresses. Replace this documentation
+    # range with every CIDR of the S3 managed prefix list of the Region.
+    - to: [{ipBlock: {cidr: 192.0.2.0/24}}]     # REPLACE_ME
+      ports: [{port: 443, protocol: TCP}]
+    - to: [{ipBlock: {cidr: 169.254.170.23/32}}]  # EKS Pod Identity agent
+      ports: [{port: 80, protocol: TCP}]
+---
+# Endpoint picker. The label, port numbers and API server range depend on how
+# llm-d-router is installed: check them before use.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: assistant-epp, namespace: llm}
+spec:
+  podSelector: {matchLabels: {app: assistant-epp}}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: gateway}}
+        - podSelector: {matchLabels: {gateway.networking.k8s.io/gateway-name: llm}}
+      ports: [{port: 9002, protocol: TCP}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: vllm}}}]
+      ports: [{port: 8000, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+        # Auto Mode runs CoreDNS on the node, which no selector matches. Replace
+        # with the .10 address of the service CIDR, e.g. 10.100.0.10/32.
+        - ipBlock: {cidr: 192.0.2.10/32}   # REPLACE_ME
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+    - to: [{ipBlock: {cidr: 10.0.0.0/16}}, {ipBlock: {cidr: 172.20.0.0/16}}]  # API server
+      ports: [{port: 443, protocol: TCP}]
+---
+# Gateway proxy, only if the implementation runs it in this namespace. Its egress to
+# its own control plane is implementation specific and NOT listed here.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata: {name: gateway-proxy, namespace: llm}
+spec:
+  podSelector: {matchLabels: {gateway.networking.k8s.io/gateway-name: llm}}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - from: [{ipBlock: {cidr: 10.0.0.0/16}}]    # load balancer in the VPC
+      ports: [{port: 443, protocol: TCP}]
+  egress:
+    - to: [{podSelector: {matchLabels: {app: vllm}}}]
+      ports: [{port: 8000, protocol: TCP}]
+    - to: [{podSelector: {matchLabels: {app: assistant-epp}}}]
+      ports: [{port: 9002, protocol: TCP}]
+    - to:
+        - namespaceSelector: {matchLabels: {kubernetes.io/metadata.name: kube-system}}
+        # Auto Mode runs CoreDNS on the node, which no selector matches. Replace
+        # with the .10 address of the service CIDR, e.g. 10.100.0.10/32.
+        - ipBlock: {cidr: 192.0.2.10/32}   # REPLACE_ME
+      ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+---
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata: {name: llm-api, namespace: llm}
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: aws-secrets-manager}
+  target: {name: llm-api}
+  data:
+    - secretKey: api-key
+      remoteRef: {key: llm/prod/api-key}
