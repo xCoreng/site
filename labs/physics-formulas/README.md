@@ -1,13 +1,15 @@
 # 38 physics and engineering formulas in C++
 
 Companion lab of the xCoreng Technologies series. One folder per formula. C++20 and Boost 1.83.0 (pinned).
-All data in this lab are simulated with fixed seeds. It is teaching code, not a navigation or safety system.
+Labs 01 to 03 use data simulated with fixed seeds. Lab 04 uses real AIS files that you download yourself.
+It is teaching code, not a navigation or safety system.
 
 | Folder | Formula | Use case |
 | --- | --- | --- |
 | `01-displacement` | displacement, dx = xf - xi | odometry of a differential drive warehouse robot |
 | `02-position` | position, dx = x2 - x1 on one axis | absolute position of a lift car, levelling |
 | `03-average-speed` | average speed, S = d/t | enforcement between two gantries, with bounds on d and t |
+| `04-linear-speed` | linear speed, v = dS/dT | speed of ships over short windows from AIS positions |
 
 ## Build, test, run (Ubuntu 24.04)
 
@@ -56,3 +58,29 @@ The creep, rope and frame values are teaching values, not measurements of any pr
 It is not a type approved speed meter and must not be used to fine anybody. One section, one direction, and passages
 fed in time order. Durations come from UTC labels, which do not count leap seconds. Records are not signed or encrypted.
 Clock, survey and plate reader error sizes are teaching values.
+
+## 04-linear-speed
+
+| File | Content |
+| --- | --- |
+| `include/linear_speed.hpp` | units, geodesic distance on WGS 84, chord, polyline and least squares speeds, turning hull |
+| `include/window.hpp` | centred and trailing windows with coverage and gap rules, live monitor on a circular buffer |
+| `include/tracks.hpp` | reader of the Danish Maritime Authority CSV and the cleaning rules, including track cuts |
+| `src/main.cpp` | the experiments; every number in the article is in `results/<day>/output.txt` |
+| `tests/` | Boost.Test cases |
+
+The results of this lab contain data from the Danish Maritime Authority that is used in accordance with the conditions
+for the use of Danish public data. The AIS files themselves are not redistributed here. Download and unzip:
+
+| File | SHA-256 of the zip |
+| --- | --- |
+| <http://aisdata.ais.dk/2024/aisdk-2024-06-15.zip> | `0ac579c87d1d115ce9886ecf3b4b8ccc85bd943d6d1ad7af4877ea0d651df29b` |
+| <http://aisdata.ais.dk/2025/aisdk-2025-01-15.zip> | `1898732bd26cbe99d842cb071c81186b0c0a037b96b1daee0477377ca6d67ab0` |
+
+```sh
+mkdir -p results/mine
+./build/04-linear-speed/linear_speed aisdk-2024-06-15.csv results/mine
+```
+
+The program prints no vessel identities. The coverage, gap, jump and steadiness thresholds are choices of this lab.
+It is not a navigation or safety system.
