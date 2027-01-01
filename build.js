@@ -63,6 +63,12 @@ if (fs.existsSync('./css')) {
     console.log(`${colors.green}✓${colors.reset} css/ (padrão de design) copiado`);
 }
 
+// Copiar scripts da home (js/)
+if (fs.existsSync('./js')) {
+    fs.cpSync('./js', path.join(distDir, 'js'), { recursive: true });
+    console.log(`${colors.green}✓${colors.reset} js/ copiado`);
+}
+
 // Copiar e otimizar HTML
 let htmlContent = require('./tools/lab').renderHome(fs.readFileSync('./index.html', 'utf8'));
 // Remove espaços extras entre tags
