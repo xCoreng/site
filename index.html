@@ -186,7 +186,18 @@
                                 <button type="button" data-tf="15" aria-pressed="false">15m</button>
                                 <button type="button" data-tf="60" aria-pressed="false">1h</button>
                             </div>
-                            <canvas id="candles" role="img" aria-label="BTC/USDT candlestick chart with volume bars, from public exchange data."></canvas>
+                            <p class="ohlc" id="ohlc" aria-hidden="true"></p>
+                            <p class="key" aria-hidden="true"><span class="k-buy">Buy</span><span class="k-sell">Sell</span><span class="k-vwap">VWAP</span></p>
+                            <canvas id="candles" role="img" aria-label="BTC/USDT candlestick chart with volume bars and VWAP, from public exchange data. Rising candles are Tiffany blue, falling candles are white."></canvas>
+                        </div>
+                        <div class="tt">
+                            <div class="tp-h"><span>Time</span><span>Trade</span><span>Size</span></div>
+                            <ol id="tape-trades" aria-label="Latest trades"><li class="tp-none">Waiting for trades</li></ol>
+                        </div>
+                        <div class="press">
+                            <span class="pr-buy">Bids <b id="pr-b">50%</b></span>
+                            <span class="pr-bar" aria-hidden="true"><i id="pr-fill"></i></span>
+                            <span class="pr-sell"><b id="pr-a">50%</b> Asks</span>
                         </div>
                         <div class="stats">
                             <div class="stat"><span>Order-to-ack p99 · SIM</span><b id="v1">184 µs</b><small>simulated venue latency</small><canvas id="s1" aria-hidden="true"></canvas></div>
@@ -351,7 +362,7 @@
         /* Resolve a design token (may use light-dark()) to a concrete rgb() string for canvas. */
         const probe = document.createElement('i'); probe.style.display = 'none'; document.body.appendChild(probe);
         const css = n => { probe.style.color = 'var(' + n + ')'; return getComputedStyle(probe).color; };
-        const C = { bid: css('--bid'), ask: css('--ask'), amber: css('--accent'), cyan: css('--cyan'), line: css('--line'), dim: css('--dim'), onAcc: css('--on-acc') };
+        const C = { bid: css('--buy'), ask: css('--sell'), vwap: css('--amber'), line2: css('--acc2'), amber: css('--accent'), cyan: css('--cyan'), line: css('--line'), dim: css('--dim'), onAcc: css('--on-acc') };
 
         /* ---------- clock ---------- */
         const clk = $('#clk');
@@ -454,6 +465,9 @@
             const cum = d => { let t = 0; const o = []; for (let k = 0; k < LV; k++) { if (d[k]) { t += d[k][1]; o.push([d[k][0], d[k][1], t]); } else o.push([null, 0, t]); } return [o, t]; };
             const [a2, ta] = cum(as), [b2, tb] = cum(bs), mx = Math.max(ta, tb) || 1;
             fill(asksR, a2.reverse(), mx, false); fill(bidsR, b2, mx, true);
+            const share = Math.round(tb / ((ta + tb) || 1) * 100);
+            $('#pr-b').textContent = share + '%'; $('#pr-a').textContent = (100 - share) + '%';
+            $('#pr-fill').style.width = share + '%';
             drawDepth();
         };
 
@@ -472,14 +486,14 @@
             }
             /* pass 1: tops and left faces (behind), pass 2: front faces */
             for (const b of blocks) {
-                const a = .62 - b.k * .045;
+                const a = (.62 - b.k * .045) * (b.col === C.ask ? .55 : 1);
                 x.fillStyle = tone(b.col, .35, a * .7);
                 x.beginPath(); x.moveTo(b.x0, b.y); x.lineTo(b.x0 - DX, b.y - DY); x.lineTo(w, b.y - DY); x.lineTo(w, b.y); x.fill();
                 x.fillStyle = tone(b.col, -.45, a * .9);
                 x.beginPath(); x.moveTo(b.x0, b.y); x.lineTo(b.x0 - DX, b.y - DY); x.lineTo(b.x0 - DX, b.y + b.h - DY); x.lineTo(b.x0, b.y + b.h); x.fill();
             }
             for (const b of blocks) {
-                const a = .5 - b.k * .04, g = x.createLinearGradient(b.x0, 0, w, 0);
+                const a = (.5 - b.k * .04) * (b.col === C.ask ? .55 : 1), g = x.createLinearGradient(b.x0, 0, w, 0);
                 g.addColorStop(0, tone(b.col, .1, a * .55)); g.addColorStop(1, tone(b.col, -.2, a * .25));
                 x.fillStyle = g; x.fillRect(b.x0, b.y, w - b.x0, b.h);
                 x.fillStyle = tone(b.col, .5, a); x.fillRect(b.x0, b.y, w - b.x0, 1);
@@ -519,7 +533,37 @@
             if (mid !== prevMid) { flashEl(tbLast, mid > prevMid); flashEl(midEl.parentNode, mid > prevMid); }
         };
 
-        const cv = $('#candles');
+        const cv = $('#candles'), ohlc = $('#ohlc');
+        let hover = null, shown = '';
+        const readout = k => {
+            const ch = (k.c - k.o) / k.o * 100, key = [k.o, k.h, k.l, k.c, DP].join();
+            if (key === shown) return;
+            shown = key; ohlc.textContent = '';
+            for (const [l, v] of [['O', fmtP(k.o)], ['H', fmtP(k.h)], ['L', fmtP(k.l)], ['C', fmtP(k.c)]]) {
+                const e = document.createElement('span'); e.textContent = l + ' '; const b = document.createElement('b'); b.textContent = v; e.append(b); ohlc.append(e);
+            }
+            const d = document.createElement('em'); d.className = ch >= 0 ? 'up' : 'dn'; d.textContent = (ch >= 0 ? '▲ +' : '▼ ') + ch.toFixed(2) + '%'; ohlc.append(d);
+        };
+        const point = e => { const r = cv.getBoundingClientRect(); hover = { x: (e.clientX - r.left) * cv.clientWidth / r.width, y: (e.clientY - r.top) * cv.clientHeight / r.height }; if (rm) drawC(); };
+        cv.addEventListener('pointermove', point); cv.addEventListener('pointerdown', point);
+        cv.addEventListener('pointerleave', () => { hover = null; if (rm) drawC(); });
+
+        /* ---------- latest trades (Tiffany = buyer hit the ask, white = seller hit the bid) ---------- */
+        const tapeEl = $('#tape-trades');
+        let lastTrade = 0;
+        const note = t => { const li = document.createElement('li'); li.className = 'tp-none'; li.textContent = t; tapeEl.replaceChildren(li); lastTrade = 0; };
+        /* list: newest first, { t, p, q, buy } */
+        const renderTrades = list => {
+            const max = Math.max(...list.map(r => r.q)) || 1;
+            tapeEl.replaceChildren(...list.map((r, i) => {
+                const li = document.createElement('li'); li.className = (r.buy ? 'up' : 'dn') + (r.t > lastTrade ? ' new' : '');
+                li.style.setProperty('--i', i); li.style.setProperty('--q', (r.q / max * 100).toFixed(1) + '%');
+                const d = new Date(r.t);
+                for (const v of [pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()), fmtUsd(r.p), r.q < 1 ? r.q.toFixed(4) : r.q.toFixed(2)]) { const e = document.createElement('span'); e.textContent = v; li.append(e); }
+                return li;
+            }));
+            lastTrade = list.length ? list[0].t : 0;
+        };
         /* extruded box: front face with vertical gradient, lighter top, darker right side */
         const prism = (x, l, t, bw, bh, col, d, a = 1) => {
             const dy = d * .6;
@@ -540,7 +584,7 @@
             let hi = -1e9, lo = 1e9, vmx = .05;
             for (const k of vc) { hi = Math.max(hi, k.h); lo = Math.min(lo, k.l); vmx = Math.max(vmx, k.v); }
             const rg0 = (hi - lo) || 1e-3; hi += rg0 * .06; lo -= rg0 * .04;
-            const AXB = 18, padT = 44, volH = h * .16, ph = h - padT - volH - AXB - 14, rg = hi - lo;
+            const AXB = 18, padT = 58, volH = h * .16, ph = h - padT - volH - AXB - 14, rg = hi - lo;
             const Y = v => padT + (1 - (v - lo) / rg) * ph;
             const AX = DP > 2 ? 60 : 72, pw = w - AX, cw = pw / NV, vb = h - AXB;
             /* floor: perspective grid that fades into the distance */
@@ -570,7 +614,7 @@
             }
             x.textAlign = 'start';
             x.strokeStyle = tone(C.cyan, 0, .18); x.beginPath(); x.moveTo(0, vb + .5); x.lineTo(pw, vb + .5); x.stroke();
-            const bw = Math.max(2, cw * .52), dz = Math.min(7, Math.max(2, cw * .3));
+            const bw = Math.max(2, cw * .58), dz = Math.min(7, Math.max(2, cw * .28));
             vc.forEach((k, i) => {
                 const up = k.c >= k.o, col = up ? C.bid : C.ask, l = Math.round(i * cw + (cw - bw - dz) / 2);
                 const live = i === NV - 1, cx = l + bw / 2 + dz / 2, cy = -dz * .3;
@@ -581,14 +625,24 @@
                 x.strokeStyle = tone(col, .2, .9); x.lineWidth = 1;
                 x.beginPath(); x.moveTo(Math.round(cx) + .5, Y(k.h) + cy); x.lineTo(Math.round(cx) + .5, Y(k.l) + cy); x.stroke();
                 const t = Y(Math.max(k.o, k.c)), b = Y(Math.min(k.o, k.c));
-                if (live) { x.shadowColor = C.cyan; x.shadowBlur = 16; }
+                if (live) { x.shadowColor = col; x.shadowBlur = 18; }
                 prism(x, l, t, bw, Math.max(2, b - t), col, dz);
                 x.shadowBlur = 0;
-                if (live) { x.strokeStyle = tone(C.cyan, .3, .85); x.strokeRect(l - 1.5, t - 1.5, bw + 3, Math.max(2, b - t) + 3); }
             });
-            /* live price line: cyan beam with glow; flashes mint/coral for 450 ms after a tick */
+            /* VWAP over the candles on screen */
+            let pv = 0, vv = 0;
+            x.save(); x.beginPath(); x.rect(0, padT - 12, pw, ph + 24); x.clip();
+            x.beginPath();
+            vc.forEach((k, i) => {
+                pv += (k.h + k.l + k.c) / 3 * k.v; vv += k.v;
+                const px = i * cw + cw / 2, py = Y(vv ? pv / vv : k.c);
+                i ? x.lineTo(px, py) : x.moveTo(px, py);
+            });
+            x.strokeStyle = tone(C.vwap, 0, .85); x.lineWidth = 1.5; x.setLineDash([5, 4]); x.stroke(); x.setLineDash([]); x.lineWidth = 1;
+            x.restore();
+            /* live price line: soft blue beam with glow; flashes Tiffany/white for 450 ms after a tick */
             const lc = cs[cs.length - 1].c, ly = Math.round(Y(lc)) + .5, fresh = performance.now() - flashT < 450;
-            const lcol = fresh ? (lastDir > 0 ? C.bid : C.ask) : C.cyan;
+            const lcol = fresh ? (lastDir > 0 ? C.bid : C.ask) : C.line2;
             const beam = x.createLinearGradient(0, 0, pw, 0);
             beam.addColorStop(0, tone(lcol, 0, 0)); beam.addColorStop(1, tone(lcol, 0, .95));
             x.strokeStyle = beam; x.lineWidth = 1.5; x.shadowColor = lcol; x.shadowBlur = 8;
@@ -608,6 +662,18 @@
                 const ph2 = (performance.now() % 1200) / 1200, cx = (NV - 1) * cw + cw / 2;
                 x.strokeStyle = lcol; x.globalAlpha = 1 - ph2; x.beginPath(); x.arc(cx, ly, 3 + ph2 * 9, 0, Math.PI * 2); x.stroke(); x.globalAlpha = 1;
             }
+            /* crosshair and candle read-out */
+            const at = hover && hover.x < pw ? Math.min(NV - 1, Math.max(0, Math.floor(hover.x / cw))) : -1;
+            if (at >= 0) {
+                const hx = Math.round(at * cw + cw / 2) + .5, hy = Math.round(hover.y) + .5;
+                x.strokeStyle = tone(C.line2, 0, .7); x.setLineDash([3, 3]); x.beginPath(); x.moveTo(hx, padT - 10); x.lineTo(hx, vb);
+                x.moveTo(0, hy); x.lineTo(pw, hy); x.stroke(); x.setLineDash([]);
+                if (hover.y >= padT && hover.y <= padT + ph) {
+                    x.fillStyle = C.line2; x.fillRect(pw + 2, hy - 9, AX - 4, 18);
+                    x.fillStyle = C.onAcc; x.fillText(fmtP(lo + (1 - (hover.y - padT) / ph) * rg), pw + 7, hy);
+                }
+            }
+            readout(vc[at >= 0 ? at : NV - 1]);
         };
 
         document.querySelectorAll('.tf button').forEach(btn => btn.addEventListener('click', () => {
@@ -626,13 +692,16 @@
                 name: 'Binance',
                 kl: async () => (await getJ(BN + 'klines?symbol=BTCUSDT&limit=' + NC + '&interval=' + IV[tf])).map(k => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], v: +k[5] })),
                 book: async () => { const d = await getJ(BN + 'depth?symbol=BTCUSDT&limit=500'); return { a: d.asks.map(q => [+q[0], +q[1]]), b: d.bids.map(q => [+q[0], +q[1]]) }; },
-                tick: async () => { const t = await getJ(BN + 'ticker/24hr?symbol=BTCUSDT'); return { last: +t.lastPrice, chg: +t.priceChangePercent, h: +t.highPrice, l: +t.lowPrice, qv: +t.quoteVolume }; }
+                tick: async () => { const t = await getJ(BN + 'ticker/24hr?symbol=BTCUSDT'); return { last: +t.lastPrice, chg: +t.priceChangePercent, h: +t.highPrice, l: +t.lowPrice, qv: +t.quoteVolume }; },
+                trades: async () => (await getJ(BN + 'trades?symbol=BTCUSDT&limit=24')).reverse().map(t => ({ t: t.time, p: +t.price, q: +t.qty, buy: !t.isBuyerMaker }))
             },
             {
                 name: 'Coinbase',
                 kl: async () => (await getJ(CB + 'candles?granularity=' + tf * 60)).slice(0, NC).reverse().map(k => ({ t: k[0] * 1e3, l: k[1], h: k[2], o: k[3], c: k[4], v: k[5] })),
                 book: async () => { const d = await getJ(CB + 'book?level=2'); return { a: d.asks.map(q => [+q[0], +q[1]]), b: d.bids.map(q => [+q[0], +q[1]]) }; },
-                tick: async () => { const t = await getJ(CB + 'stats'); return { last: +t.last, chg: (t.last - t.open) / t.open * 100, h: +t.high, l: +t.low, qv: t.volume * t.last }; }
+                tick: async () => { const t = await getJ(CB + 'stats'); return { last: +t.last, chg: (t.last - t.open) / t.open * 100, h: +t.high, l: +t.low, qv: t.volume * t.last }; },
+                /* Coinbase reports the maker side: 'sell' means the buyer was the aggressor */
+                trades: async () => (await getJ(CB + 'trades?limit=24')).map(t => ({ t: Date.parse(t.time), p: +t.price, q: +t.size, buy: t.side === 'sell' }))
             }
         ];
         const loadKlines = async () => { const k = await SRC[src].kl(); if (k.length < 10) throw new Error('few candles'); cs = k; };
@@ -664,6 +733,8 @@
                     midDir.textContent = lastDir > 0 ? '▲' : '▼'; midDir.className = lastDir > 0 ? 'up' : 'dn';
                     if (bk.a.length && bk.b.length) $('#spr').textContent = 'spread ' + (bk.a[0][0] - bk.b[0][0]).toFixed(2);
                     renderBook(group(bk.a, 1), group(bk.b, -1));
+                    /* the tape is extra: if only this request fails, the rest of the panel stays live */
+                    S.trades().then(renderTrades, e => { console.warn('market feed: trades failed', String(e)); note('Trades unavailable'); });
                     lastOk = Date.now();
                     const at = new Date(lastOk).toISOString().slice(11, 19) + ' UTC';
                     setFeed('live', 'LIVE', 'Live BTC/USDT spot data from ' + S.name + ', updated every 30 s. Last update ' + at + '. Platform metrics below are simulated.');
@@ -677,6 +748,7 @@
             if (mode === 'live') setFeed('stale', 'DELAYED', 'Exchange feed unavailable. Showing data from ' + new Date(lastOk).toISOString().slice(11, 19) + ' UTC, retrying every 30 s.');
             else {
                 mode = 'sim'; DP = 4; BDP = 4; fmtS = fmtK; mid = BASE;
+                note('No live trades');
                 setFeed('', 'SIM', 'Exchange feed unavailable, showing simulated USDC/BRL data. Retrying every 30 s. Not xCoreng production metrics.');
                 $('#spr').textContent = 'spread 0.0005';
                 genHist(); book(false); head(); drawC();
