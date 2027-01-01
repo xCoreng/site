@@ -232,17 +232,39 @@
                 <h2>Deterministic engine. AI where it helps.</h2>
                 <p class="section-lead">Orders come from a deterministic engine: the same session replayed gives the same orders. AI agents work on the cold path, summarizing news, preparing the pre-open bulletin, drafting xCTL strategies and reviewing each session, and they never send an order or change a risk limit.</p>
 
-                <div class="panel">
-                    <div class="panel-h"><b>Layered architecture</b><span>Drag to rotate. Signal speeds are illustrative.</span></div>
-                    <div class="stack-wrap">
-                        <canvas id="stack" role="img" aria-label="Animated 3D stack of seven layers: sources, order book, series and signals, order manager with inline risk and kill switch, order gateway, routes (SIM, PUMA, Profit, Binance) and journal, with events moving between layers at different speeds and an audit trail running alongside."></canvas>
+                <div class="panel flow" id="flow">
+                    <div class="panel-h"><b>AI proposes. The engine decides.</b><button type="button" class="fl-btn" id="fl-btn" aria-pressed="false">Pause</button></div>
+                    <div class="fl-wrap">
+                        <div class="fl-lane fl-cold">
+                            <div class="fl-h"><h3>Cold path · AI agents propose</h3><p>never sends an order</p></div>
+                            <ol class="fl-agents">
+                            <li data-s="0"><a href="/blog/articles/?q=news" title="Lab articles: news"><b>News &amp; pre-open</b><span>summary, 5 impact levels</span></a></li>
+                            <li data-s="1"><a href="/blog/articles/?q=agent" title="Lab articles: agent"><b>Strategy research</b><span>drafts xCTL from text</span></a></li>
+                            <li data-s="2"><a href="/blog/articles/?q=backtest" title="Lab articles: backtest"><b>Backtest lab</b><span>replays recorded sessions</span></a></li>
+                            <li data-s="11"><a href="/blog/articles/?q=observability" title="Lab articles: observability"><b>Session review</b><span>slippage, anomalies</span></a></li>
+                            </ol>
+                        </div>
+                        <div class="fl-gate" data-s="3"><div><b>Human approval gate</b><span>the only way down</span></div></div>
+                        <div class="fl-lane fl-hot">
+                            <div class="fl-h"><h3>Hot path · deterministic engine decides</h3><p>same input, same orders</p></div>
+                            <ol class="fl-steps">
+                            <li data-s="4"><a href="/blog/articles/?q=market+data" title="Lab articles: market data"><i>1</i><b>Market data</b><span>B3 · Binance</span></a></li>
+                            <li data-s="5"><a href="/blog/articles/?q=order+book" title="Lab articles: order book"><i>2</i><b>Book &amp; series</b><span>one thread each</span></a></li>
+                            <li data-s="6"><a href="/blog/articles/?q=signal" title="Lab articles: signal"><i>3</i><b>Signal</b><span>indicators · xCTL</span></a></li>
+                            <li class="risk" data-s="7"><a href="/blog/articles/?q=risk" title="Lab articles: risk"><i>4</i><b>Risk inline</b><span>limits · kill switch</span></a></li>
+                            <li class="ord" data-s="8"><a href="/blog/articles/?q=latency" title="Lab articles: latency"><i>5</i><b>Gateway</b><span>route · order id</span></a></li>
+                            <li class="ord" data-s="9"><a href="/blog/articles/?q=exchange" title="Lab articles: exchange"><i>6</i><b>Exchange SIM</b><span>ack · fill</span></a></li>
+                            </ol>
+                        </div>
+                        <div class="fl-journal" data-s="10"><a href="/blog/articles/?q=audit" title="Lab articles: audit"><b>Journal · append-only audit trail</b><span>every event, decision and order, replayable · read-only feedback to the agents</span></a></div>
+                        <p class="fl-cap" id="fl-cap">Follow one order: each step lights up in turn. Select a block to read the Lab articles on it.</p>
                     </div>
                     <ul class="legend" aria-label="Signal types">
-                        <li><i style="--c:#4FD8FF"></i>Market events and series</li>
-                            <li><i style="--c:#8DB6F2"></i>Gateway and routes</li>
-                            <li><i style="--c:#FFC857"></i>Inline risk decisions</li>
-                            <li><i style="--c:#3DDC97"></i>Bids and asks: microseconds</li>
-                            <li><i style="--c:#A9BEE8"></i>Journal and audit</li>
+                        <li><i style="--c:#4FD8FF"></i>Market events</li>
+                        <li><i style="--c:#3DDC97"></i>Orders</li>
+                        <li><i style="--c:#FFC857"></i>Risk and human control</li>
+                        <li><i style="--c:#8DB6F2"></i>AI proposals</li>
+                        <li><i style="--c:#A9BEE8"></i>Audit</li>
                     </ul>
                 </div>
 
@@ -750,192 +772,42 @@
         }
         if (document.fonts) document.fonts.ready.then(all);
 
-        /* ---------- 3D layered stack ---------- */
-        const sc = $('#stack');
-        const SP = 1.0, ZZ = .62, PITCH = -.5, DIST = 7;
-        let XX = 2.5, PX = 2.9;
-        const cp = Math.cos(PITCH), spt = Math.sin(PITCH);
-        const LAY = [
-            { n: 'Sources', t: 'any feed', c: [79, 216, 255], nodes: [-1.7, -1.02, -.34, .34, 1.02, 1.7].map((x, i) => ({ x, z: i % 2 ? .35 : -.35 })) },
-            { n: 'Order book', t: 'microseconds', c: [61, 220, 151], grid: 1, nodes: [] },
-            { n: 'Series and signals', t: 'thread per series', c: [79, 216, 255], nodes: [-1.6, -.8, 0, .8, 1.6].map(x => ({ x, z: 0 })) },
-            { n: 'Order manager', t: 'risk inline', c: [255, 200, 87], gate: 1, nodes: [{ x: -.7, z: 0 }, { x: 0, z: 0, big: 1 }, { x: .7, z: 0 }, { x: 1.75, z: .4, human: 1 }] },
-            { n: 'Order gateway', t: 'routes · ids', c: [141, 182, 242], nodes: [{ x: -.8, z: 0 }, { x: 0, z: 0, big: 1 }, { x: .8, z: 0 }] },
-            { n: 'Routes', t: 'SIM active', c: [141, 182, 242], nodes: [-1.5, -.5, .5, 1.5].map((x, i) => ({ x, z: 0, label: ['SIM', 'PUMA', 'Profit', 'Binance'][i] })) },
-            { n: 'Journal', t: 'append-only', c: [169, 190, 232], nodes: [{ x: -.9, z: 0 }, { x: 0, z: 0 }, { x: .9, z: 0 }] }
-        ];
-        for (const x of [-1.6, -.8, 0, .8, 1.6]) for (const z of [-.5, 0, .5]) LAY[1].nodes.push({ x, z });
-        const wyOf = k => (k - 3) * SP;
-        const near = (a, B, n) => B.map((b, i) => [Math.hypot(a.x - b.x, (a.z - b.z) * 1.2), i]).sort((p, q) => p[0] - q[0]).slice(0, n).map(p => p[1]);
-        const EDG = [];
-        for (let i = 0; i < 6; i++) {
-            const e = [], cnt = i === 3 ? 3 : 2;
-            LAY[i].nodes.forEach((a, ai) => { if (a.human) return; near(a, LAY[i + 1].nodes, cnt).forEach(bi => e.push([ai, bi])); });
-            EDG.push(e);
-        }
-        const LED = [];
-        LAY[4].nodes.forEach((a, i) => LAY[4].nodes.forEach((b, j) => { if (a.z === b.z && Math.abs(a.x - b.x - .8) < .01) LED.push([j, i]); }));
-        /* pair settings: signals per second and travel speed (fraction of path per ms) */
-        const PAIR = [
-            { r: 2.2, s: .00028, col: [79, 216, 255] },
-            { r: 3, s: .0004, col: [79, 216, 255] },
-            { r: 5, s: .0009, col: [141, 182, 242] },
-            { r: 9, s: .0016, col: [255, 200, 87] },
-            { r: 12, s: .0026, col: [61, 220, 151] },
-            { r: 3.5, s: .0006, col: [169, 190, 232] }
-        ];
-        const sig = [], pulses = [], acc = [0, 0, 0, 0, 0, 0, 0, 0];
-        const act = LAY.map(l => l.nodes.map(() => 0));
-        const nodeXYZ = (k, i) => { const n = LAY[k].nodes[i]; return [n.x, wyOf(k), n.z]; };
-        const spawn = (kind, pair) => {
-            if (kind === 'p') {
-                const e = EDG[pair][(Math.random() * EDG[pair].length) | 0];
-                sig.push({ k: 'p', pair, a: nodeXYZ(pair, e[0]), b: nodeXYZ(pair + 1, e[1]), t: 0, s: PAIR[pair].s * rnd(.8, 1.25), col: PAIR[pair].col, to: e[1] });
-                act[pair][e[0]] += .12;
-            } else if (kind === 'l') {
-                const e = LED[(Math.random() * LED.length) | 0], rev = Math.random() < .5, bid = Math.random() < .5;
-                sig.push({ k: 'l', a: nodeXYZ(4, rev ? e[1] : e[0]), b: nodeXYZ(4, rev ? e[0] : e[1]), t: 0, s: rnd(.006, .011), col: bid ? [61, 220, 151] : [255, 138, 138], to: rev ? e[0] : e[1] });
-            } else {
-                const k = (Math.random() * 7) | 0;
-                sig.push({ k: 'a', a: [PX, wyOf(k), 0], b: [PX, wyOf(0), 0], t: 0, s: rnd(.0004, .0007), col: [169, 190, 232] });
-            }
-        };
-        let yawOff = 0, drag = false, lx = 0, last = 0, vis = true;
-        sc.addEventListener('pointerdown', e => { drag = true; lx = e.clientX; sc.setPointerCapture(e.pointerId); });
-        sc.addEventListener('pointermove', e => { if (drag) { yawOff = Math.max(-1.1, Math.min(1.1, yawOff + (e.clientX - lx) * .006)); lx = e.clientX; } });
-        const up = () => { drag = false; };
-        sc.addEventListener('pointerup', up); sc.addEventListener('pointercancel', up);
-
-        const drawStack = (t, dt) => {
-            const [x, w, h] = fit(sc);
-            x.clearRect(0, 0, w, h);
-            const nar = w < 600; XX = nar ? 2 : 2.5; PX = nar ? 2.3 : 2.9;
-            const R = Math.min(w / (2 * (PX + (nar ? .55 : .4))), h / 7.8), cx = w / 2, cy = h * .5;
-            const yaw = (rm ? .25 : Math.sin(t * .00025) * .3) + yawOff, cyw = Math.cos(yaw), syw = Math.sin(yaw);
-            const P = (X, Y, Z) => {
-                const a = X * cyw + Z * syw, b = -X * syw + Z * cyw;
-                const y2 = Y * cp - b * spt, z2 = Y * spt + b * cp, s = DIST / (DIST - z2);
-                return [cx + a * R * s, cy + y2 * R * s, s];
+        /* ---------- two paths: follow one order ---------- */
+        {
+            const root = $('#flow'), btn = $('#fl-btn'), cap = $('#fl-cap');
+            const SAY = [
+                'An agent summarizes the news and prepares the pre-open bulletin.',
+                'An agent drafts a strategy in xCTL from a description.',
+                'The lab backtests the draft on recorded sessions.',
+                'A person approves. Nothing reaches the engine without this step.',
+                '1. A market event arrives.',
+                '2. The book and the series update in their own threads.',
+                '3. The approved strategy raises a signal.',
+                '4. Risk checks the order inline. The kill switch can stop it here.',
+                '5. The gateway assigns an order id and picks the route.',
+                '6. The Exchange SIM acknowledges and fills.',
+                'The journal records every event, decision and order.',
+                'Agents review the session from the journal, read-only.'
+            ];
+            let k = 0, timer = 0, vis = false, held = false, paused = rm;
+            const show = () => {
+                root.querySelectorAll('[data-s]').forEach(e => e.classList.toggle('on', +e.dataset.s === k));
+                cap.textContent = SAY[k];
             };
-            const rgba = (c, a) => 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')';
-            const at = (a, b, f) => P(a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f);
-
-            if (!rm) {
-                for (let i = 0; i < 6; i++) { acc[i] += PAIR[i].r * dt / 1000; while (acc[i] >= 1) { acc[i]--; spawn('p', i); } }
-                acc[6] += 40 * dt / 1000; while (acc[6] >= 1) { acc[6]--; spawn('l'); }
-                acc[7] += 3 * dt / 1000; while (acc[7] >= 1) { acc[7]--; spawn('a'); }
-            }
-            for (const s of sig) s.t += s.s * dt;
-            for (let i = sig.length - 1; i >= 0; i--) {
-                const s = sig[i];
-                if (s.t >= 1) {
-                    if (s.k === 'p') act[s.pair + 1][s.to] += .35; else if (s.k === 'l') act[4][s.to] += .25;
-                    if (s.k === 'p' && s.pair === 2) { const r = Math.random(); pulses.push({ p: nodeXYZ(3, s.to), t: 0, col: r < .12 ? [255, 200, 87] : r < .15 ? [255, 138, 138] : [79, 216, 255] }); }
-                    sig.splice(i, 1);
-                }
-            }
-            const ad = Math.exp(-dt / 450); act.forEach(a => a.forEach((v, i) => { a[i] = v * ad; }));
-            for (let i = pulses.length - 1; i >= 0; i--) { pulses[i].t += dt / 700; if (pulses[i].t >= 1) pulses.splice(i, 1); }
-
-            const dot = (p, r, col, a) => { x.fillStyle = rgba(col, a); x.beginPath(); x.arc(p[0], p[1], r, 0, 6.283); x.fill(); };
-            const drawSig = list => {
-                for (const s of list) {
-                    const tail = s.k === 'l' ? .5 : .16, p1 = at(s.a, s.b, s.t), p0 = at(s.a, s.b, Math.max(0, s.t - tail));
-                    const g = x.createLinearGradient(p0[0], p0[1], p1[0], p1[1]);
-                    g.addColorStop(0, rgba(s.col, 0)); g.addColorStop(1, rgba(s.col, .95));
-                    x.strokeStyle = g; x.lineWidth = 1.6 * p1[2]; x.beginPath(); x.moveTo(p0[0], p0[1]); x.lineTo(p1[0], p1[1]); x.stroke();
-                    dot(p1, 2.2 * p1[2], s.col, 1);
-                }
+            const run = () => {
+                clearInterval(timer);
+                btn.textContent = paused ? 'Follow one order' : 'Pause';
+                btn.setAttribute('aria-pressed', String(paused));
+                if (!paused && vis && !held) timer = setInterval(() => { if (!document.hidden) { k = (k + 1) % SAY.length; show(); } }, 1500);
             };
-
-            x.font = '500 11px "JetBrains Mono", monospace'; x.textBaseline = 'alphabetic';
-            for (let k = 6; k >= 0; k--) {
-                const L = LAY[k], wy = wyOf(k), col = L.c;
-                const c1 = P(-XX, wy, -ZZ), c2 = P(XX, wy, -ZZ), c3 = P(XX, wy, ZZ), c4 = P(-XX, wy, ZZ);
-                x.beginPath(); x.moveTo(c1[0], c1[1]); x.lineTo(c2[0], c2[1]); x.lineTo(c3[0], c3[1]); x.lineTo(c4[0], c4[1]); x.closePath();
-                x.fillStyle = rgba(col, L.grid ? .1 : .055); x.fill();
-                x.strokeStyle = rgba(col, L.grid ? .75 : .45); x.lineWidth = 1; x.stroke();
-                /* slab thickness */
-                { const th = .07, d2 = P(XX, wy + th, -ZZ), d3 = P(XX, wy + th, ZZ), d4 = P(-XX, wy + th, ZZ);
-                  x.fillStyle = rgba(col, .17); x.strokeStyle = rgba(col, .5); x.lineWidth = 1;
-                  x.beginPath(); x.moveTo(c4[0], c4[1]); x.lineTo(c3[0], c3[1]); x.lineTo(d3[0], d3[1]); x.lineTo(d4[0], d4[1]); x.closePath(); x.fill(); x.stroke();
-                  x.beginPath(); x.moveTo(c3[0], c3[1]); x.lineTo(c2[0], c2[1]); x.lineTo(d2[0], d2[1]); x.lineTo(d3[0], d3[1]); x.closePath(); x.fill(); x.stroke(); }
-                /* floor grid */
-                x.strokeStyle = rgba(col, L.grid ? .22 : .09); x.beginPath();
-                const nx = L.grid ? 10 : 6;
-                for (let i = 1; i < nx; i++) { const gx = -XX + 2 * XX * i / nx, a = P(gx, wy, -ZZ), b = P(gx, wy, ZZ); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); }
-                for (let i = 1; i < 4; i++) { const gz = -ZZ + 2 * ZZ * i / 4, a = P(-XX, wy, gz), b = P(XX, wy, gz); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); }
-                x.stroke();
-                /* ledger flows */
-                if (L.grid) {
-                    x.strokeStyle = rgba(col, .35); x.beginPath();
-                    for (const e of LED) { const a = P(...nodeXYZ(4, e[0])), b = P(...nodeXYZ(4, e[1])); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); }
-                    x.stroke();
-                    drawSig(sig.filter(s => s.k === 'l'));
-                }
-                if (L.gate) {
-                    const a = P(-1.15, wy, 0), b = P(1.15, wy, 0);
-                    x.strokeStyle = rgba(col, .55); x.lineWidth = 7 * a[2]; x.lineCap = 'round'; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); x.lineCap = 'butt';
-                    const w3 = P(1.15, wy - .36, 0), w4 = P(-1.15, wy - .36, 0);
-                    x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.lineTo(w3[0], w3[1]); x.lineTo(w4[0], w4[1]); x.closePath();
-                    x.fillStyle = rgba(col, .1 + .05 * Math.sin(t * .004)); x.fill(); x.strokeStyle = rgba(col, .6); x.lineWidth = 1; x.stroke();
-                    const hu = P(1.75, wy, .4), g0 = P(.7, wy, 0);
-                    x.setLineDash([3, 4]); x.strokeStyle = rgba(col, .6); x.lineWidth = 1; x.beginPath(); x.moveTo(g0[0], g0[1]); x.lineTo(hu[0], hu[1]); x.stroke(); x.setLineDash([]);
-                }
-                /* nodes as towers whose height follows activity */
-                L.nodes.map((n, i) => ({ n, i, p: P(n.x, wy, n.z) })).sort((u, v) => u.p[3] - v.p[3]).forEach(({ n, i, p }) => {
-                    const a = Math.min(.5, act[k][i] || 0), tm = t * .003 + i * 1.7;
-                    let hgt = [.1, .13, .16, .3, 0, .09, .08][k] + a * .55 + Math.sin(tm) * .015, tc = col;
-                    if (L.grid) { hgt = .08 + .22 * Math.abs(n.x) / 1.6 + a * .6 + Math.sin(tm) * .035; tc = n.x < -.1 ? [61, 220, 151] : n.x > .1 ? [255, 138, 138] : [169, 190, 232]; }
-                    if (n.human) { hgt = .12; tc = [255, 200, 87]; }
-                    const top = P(n.x, wy - hgt, n.z), wd = (n.big ? 10 : L.grid ? 6 : 7) * p[2];
-                    const gr = x.createLinearGradient(p[0], p[1], top[0], top[1]);
-                    gr.addColorStop(0, rgba(tc, .12)); gr.addColorStop(1, rgba(tc, .9));
-                    x.strokeStyle = gr; x.lineWidth = wd; x.beginPath(); x.moveTo(p[0], p[1]); x.lineTo(top[0], top[1]); x.stroke();
-                    x.strokeStyle = rgba(tc, .8); x.lineWidth = 1.2; x.beginPath(); x.ellipse(p[0], p[1], wd * .75, wd * .38, 0, 0, 6.283); x.stroke();
-                    x.fillStyle = rgba(tc, 1); x.beginPath(); x.ellipse(top[0], top[1], wd * .55, wd * .28, 0, 0, 6.283); x.fill();
-                    if (a > .06) { x.fillStyle = rgba(tc, a * .5); x.beginPath(); x.arc(top[0], top[1], (7 + a * 14) * p[2], 0, 6.283); x.fill(); }
-                    if (n.label) { x.fillStyle = rgba(col, .9); x.textAlign = 'center'; x.fillText(n.label, p[0], p[1] + 20 * p[2]); }
-                    if (n.human) { x.fillStyle = rgba([255, 200, 87], .9); x.textAlign = 'center'; x.fillText('Kill switch', top[0], top[1] - 12 * p[2]); }
-                });
-                /* labels on the front edge */
-                x.textAlign = 'left'; x.fillStyle = rgba(col, .95);
-                x.fillText(L.n, c4[0] + 8 * c4[2], c4[1] - 7);
-                if (!nar) { x.textAlign = 'right'; x.fillStyle = rgba(col, .6); x.fillText(L.t, c3[0] - 8 * c3[2], c3[1] - 7); }
-                /* signals between this layer and the one below */
-                if (k < 6) {
-                    x.strokeStyle = rgba(col, .16); x.lineWidth = 1; x.beginPath();
-                    for (const e of EDG[k]) { const a = P(...nodeXYZ(k, e[0])), b = P(...nodeXYZ(k + 1, e[1])); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); }
-                    x.stroke();
-                    drawSig(sig.filter(s => s.k === 'p' && s.pair === k));
-                }
-            }
-            /* audit pillar */
-            const top = P(PX, wyOf(0), 0), bot = P(PX, wyOf(6), 0);
-            x.setLineDash([2, 4]); x.strokeStyle = 'rgba(169,190,232,.45)'; x.lineWidth = 1; x.beginPath(); x.moveTo(bot[0], bot[1]); x.lineTo(top[0], top[1]); x.stroke(); x.setLineDash([]);
-            for (let k = 0; k < 7; k++) { const a = P(XX, wyOf(k), 0), b = P(PX, wyOf(k), 0); x.strokeStyle = 'rgba(169,190,232,.3)'; x.beginPath(); x.moveTo(a[0], a[1]); x.lineTo(b[0], b[1]); x.stroke(); }
-            drawSig(sig.filter(s => s.k === 'a'));
-            x.fillStyle = 'rgba(169,190,232,.8)'; x.textAlign = 'center'; x.fillText('Audit trail', top[0], top[1] - 12);
-            /* gate pulses */
-            for (const q of pulses) {
-                const p = P(...q.p); x.strokeStyle = rgba(q.col, 1 - q.t); x.lineWidth = 1.4;
-                x.beginPath(); x.arc(p[0], p[1], (6 + q.t * 22) * p[2], 0, 6.283); x.stroke();
-            }
-        };
-
-        const frame = ts => {
-            const dt = Math.min(50, ts - last || 16); last = ts;
-            if (vis && !document.hidden) drawStack(ts, dt);
-            requestAnimationFrame(frame);
-        };
-        if (rm) {
-            for (let i = 0; i < 6; i++) for (let j = 0; j < 3; j++) { spawn('p', i); sig[sig.length - 1].t = rnd(.1, .9); }
-            for (let j = 0; j < 10; j++) { spawn('l'); sig[sig.length - 1].t = rnd(.1, .9); }
-            new ResizeObserver(() => drawStack(0, 0)).observe(sc);
-            if (document.fonts) document.fonts.ready.then(() => drawStack(0, 0));
-        } else {
-            new IntersectionObserver(e => { vis = e[0].isIntersecting; }, { threshold: 0 }).observe(sc);
-            requestAnimationFrame(frame);
+            btn.addEventListener('click', () => { paused = !paused; if (!paused) { k = 4; show(); } run(); });
+            const hold = v => () => { held = v; run(); };
+            const wrap = root.querySelector('.fl-wrap');
+            wrap.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hold(true)(); });
+            wrap.addEventListener('pointerleave', hold(false));
+            wrap.addEventListener('focusin', hold(true)); wrap.addEventListener('focusout', hold(false));
+            new IntersectionObserver(e => { vis = e[0].isIntersecting; if (vis && !paused) show(); run(); }, { threshold: .15 }).observe(root);
+            run();
         }
 
         /* ---------- hero: animated logo cube with signals in and out ---------- */
