@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ollama: A Model Is a Package</title>
+<meta name="description" content="Ollama as a package: manifests and digests, Modelfiles, prompt templates, the native and OpenAI-compatible APIs, and reproducibility, measured on CPU.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="Ollama as a package: manifests and digests, Modelfiles, prompt templates, the native and OpenAI-compatible APIs, and reproducibility, measured on CPU. Includes 8 figures, 3 code listings (Text), 5 tables,  37 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/b8fe9ca6-2e6b-4e3b-a878-12442cca110b/local-ai-ollama/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Ollama: A Model Is a Package">
+<meta property="og:description" content="Ollama as a package: manifests and digests, Modelfiles, prompt templates, the native and OpenAI-compatible APIs, and reproducibility, measured on CPU.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/b8fe9ca6-2e6b-4e3b-a878-12442cca110b/local-ai-ollama/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/b8fe9ca6-2e6b-4e3b-a878-12442cca110b/local-ai-ollama/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/b8fe9ca6-2e6b-4e3b-a878-12442cca110b/local-ai-ollama/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Ollama: A Model Is a Package">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Ollama: A Model Is a Package">
+<meta name="twitter:description" content="Ollama as a package: manifests and digests, Modelfiles, prompt templates, the native and OpenAI-compatible APIs, and reproducibility, measured on CPU.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/b8fe9ca6-2e6b-4e3b-a878-12442cca110b/local-ai-ollama/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+</style>
+
+<style>.katex{font-size:1.05em}.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric stack of model layers (template, weights, parameters, license) under a manifest card, with the title Ollama: A Model Is a Package" width="3200" height="1800">
+    <p class="herocap"><b>Figure 1.</b> Ollama: a model is a package behind one hash. Highlights: an 858-byte manifest with four layers; a 4096-token context after asking for 2048 on the OpenAI surface; 78 of 80 answers distinct at model defaults; with seed 7, one distinct answer per prompt in 20 runs.</p>
+  </div>
+  <div class="head">
+    <div>
+      <h1>Ollama: A Model Is a Package<span class="sub"></span></h1>
+      <p>Typing `ollama run` starts far more than a chat with a model: it resolves a name, fetches a package described by a manifest, turns your words into a prompt through code you may never have read, and answers through an API whose contract is looser than it looks, and we examined manifests, Modelfiles and the API contract by reading code and by measuring on one small model and one CPU machine.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 29 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-what-you-start-when-you-type-ollama-run-and-what-is-no-longer-local">Local</a><a href="#2-the-package-a-manifest-and-a-stack-of-blobs">Package</a><a href="#3-the-modelfile-configuration-that-becomes-identity">Modelfile</a><a href="#4-from-messages-to-a-prompt-the-layer-most-people-never-read">Prompt</a><a href="#5-the-api-and-its-two-other-surfaces">API</a><a href="#6-reproducibility-what-the-seed-did-and-what-it-cannot-promise">Repeatability</a><a href="#7-use-in-financial-institutions">Finance</a><a href="#8-when-ollama-is-not-the-right-tool-and-what-we-did-not-measure">Limits</a><a href="#9-conclusion">Conclusion</a></div></nav>
+<main>
+<article>
+<h2 id="1-what-you-start-when-you-type-ollama-run-and-what-is-no-longer-local">1. What you start when you type <code>ollama run</code>, and what is no longer local</h2>
+<p>This is the first article of a 12-part series on running AI locally, and it starts with the most common command. A developer types <code>ollama run qwen3:0.6b</code>, waits for a download, and a prompt appears. It feels like starting a program. It is closer to installing a package and then calling a service, and the difference matters to anyone who has to say afterwards which model produced which answer.</p>
+<p>Ollama is an open-source server and command-line client, released under the MIT license, that stores models, loads them and serves them over HTTP on the local machine. The command line is one client of that server. When the name is incomplete, the code fills in a default registry host, <code>registry.ollama.ai</code>, a default namespace, <code>library</code>, and a default tag, <code>latest</code>, so the short name you type stands for a longer address <a class="cite" href="#ref-1">[1]</a>. If the model is absent, the server downloads it. It then loads the weights into a runner process, builds a prompt from your message, samples tokens and streams them back.</p>
+<p>The weights are only one part of what arrives. A template, a set of sampling parameters and a license travel with them, and each of these changes what you see. The sections that follow take them one at a time.</p>
+<p>Ollama is also no longer only a local tool. It offers cloud models, which are selected by a name such as <code>gemma4:cloud</code> and run on Ollama's service rather than on your hardware <a class="cite" href="#ref-2">[2]</a>. Prompts sent to them leave the machine. The vendor states that it does not see prompts when you run locally, and that for cloud models it processes prompts and responses without storing or logging them and without training on them <a class="cite" href="#ref-3">[3]</a>. Its pricing page says that models and compute are hosted primarily in the United States, with possible routing to Europe for extra capacity <a class="cite" href="#ref-4">[4]</a>. Cloud models are also retired on a schedule, which does not affect local models <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>We fetched one cloud tag's manifest on 1 January 2027 to see what such a model is on disk. The manifest for <code>gemma4:cloud</code> listed no layers at all. Its configuration named <code>https://ollama.com</code> as the remote host and <code>gemma4:31b</code> as the remote model <a class="cite" href="#ref-6">[6]</a>.</p>
+<p>The documentation describes settings that turn cloud features off <a class="cite" href="#ref-3">[3]</a>. We treat them as good configuration hygiene and nothing more. The control we recommend for data that must stay inside is network-level egress denial, enforced outside the process that you are trying to contain. Our lab shows that local inference works under that condition. We started a second server on the already downloaded models with no network interface except loopback: it listed <code>lo</code> as its only interface, <code>qwen3:0.6b</code> answered a one-word request, and an attempt to pull another model failed with "network is unreachable". That is one model on one machine, and it demonstrates that inference does not depend on the network, not that every feature will.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>A model name is a routing instruction. If your policy says that prompts stay on your own hardware, the policy has to be enforced by the network, and the names your applications are allowed to send should be an explicit list.</p></aside>
+<p>This article does not repeat two earlier pieces. <a href="https://xcoreng.com/blog/articles/ffba8f34-f5c7-48b7-8a05-6c197ee22db6/how-llms-run-locally/">How LLMs Run Locally</a> follows a request through the file format, loading, tokenizing and the decode loop, and <a href="https://xcoreng.com/blog/articles/5b98806a-8a7e-42f7-9b92-bf6470d49d11/ollama-under-load/">Ollama Under Load</a> covers queues, memory per slot and long prompts. Here the subject is narrower: the package and the contract.</p>
+<p>A note on evidence. The lab ran Ollama release 0.40.26 in Docker on a virtual machine with four vCPUs (Intel Xeon at 2.30 GHz), no GPU, with two models, <code>qwen3:0.6b</code> and the embedding model <code>all-minilm</code>, on 1 January 2027. The source code we read is the main branch at commit <code>be38911</code> (tag 0.41.0-rc3), which is newer than the release we ran. Where a statement comes from reading code and no lab result confirms it, we say so. There are no GPU numbers anywhere in this article.</p>
+<h2 id="2-the-package-a-manifest-and-a-stack-of-blobs">2. The package: a manifest and a stack of blobs</h2>
+<p>Every model in the local store is described by a manifest, a small JSON document that lists the pieces of the model and gives each one a SHA-256 digest and a size. The weights are one of those pieces. They commonly come as GGUF, the single-file format of the llama.cpp inference engine, or as safetensors, a format that stores named numerical arrays (tensors) and no executable code. If you want to know what you are running, the manifest is where to look, because the name at the top can move while the digests cannot.</p>
+<figure id="fig-package"><img src="img/package.jpg" alt="The qwen3:0.6b package: one manifest committing by digest to four layers." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The qwen3:0.6b package: one manifest committing by digest to four layers.</figcaption></figure>
+
+<p>The structure will look familiar to anyone who has worked with container images. The manifest has a schema version, a media type, a configuration object and an ordered list of layers, each referenced by digest. It uses Docker's version 2 manifest media type, not the Open Container Initiative types, and the multi-variant list form is an Ollama-specific type <a class="cite" href="#ref-7">[7]</a>. We would not call it an OCI image. The idea it shares with the OCI specification is content addressing: a blob is named by the hash of its bytes, so a consumer can check that what it received is what was described <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>For <code>qwen3:0.6b</code>, the manifest was 858 bytes long and listed four layers <a class="cite" href="#ref-6">[6]</a>.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Layer type</th>
+<th>Size in bytes</th>
+<th>Digest prefix</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>model</td>
+<td>522,640,096</td>
+<td>7f4030143c1c</td>
+<td>The weights, in GGUF, quantized Q4_K_M</td>
+</tr>
+<tr>
+<td>template</td>
+<td>1,723</td>
+<td>ae370d884f10</td>
+<td>The text that turns messages into a prompt</td>
+</tr>
+<tr>
+<td>license</td>
+<td>11,338</td>
+<td>d18a5cc71b84</td>
+<td>Terms that apply to the weights</td>
+</tr>
+<tr>
+<td>params</td>
+<td>120</td>
+<td>cff3f395ef37</td>
+<td>Default sampling settings</td>
+</tr>
+</tbody>
+</table></div>
+<p>The embedding model <code>all-minilm</code> had a 707-byte manifest with three layers: weights of 45,949,216 bytes, a license of 11,357 bytes and 16 bytes of parameters. It has no template, because an embedding model is not asked to hold a conversation.</p>
+<p>The code recognises more layer types than these two models use, among them a draft model for speculative decoding, a projector for images, adapters, a system prompt, stored messages and, for some formats, individual tensors <a class="cite" href="#ref-9">[9]</a>. The license layer deserves a remark. Ollama's own license says nothing about the weights, which carry their own terms, so a legal review has to read the layer for each model.</p>
+<h3 id="why-the-digest-in-ollama-list-is-the-one-to-record">Why the digest in <code>ollama list</code> is the one to record</h3>
+<p>In our lab, the digest that the server's model list reported for each of the two models, the value that <code>ollama list</code> abbreviates, equalled the SHA-256 of the manifest bytes that the registry served, in full, for both <code>qwen3:0.6b</code> (<code>7df6b6e09427...</code>) and <code>all-minilm:latest</code> (<code>1b226e2802db...</code>). One hash therefore commits to every layer, because the manifest contains the layer digests. A change in the weights, the template, the license or the default parameters produces a different manifest and a different identity.</p>
+<p>The pull path checks the SHA-256 of blobs that it downloads before it writes the manifest <a class="cite" href="#ref-9">[9]</a>. That is a code reading. It concerns integrity of transfer, and it says nothing about whether the publisher is who you think, because a hash proves that bytes match a description and does not prove who wrote the description. A firm that needs the second property has to obtain it elsewhere, by mirroring approved packages into a store that it controls.</p>
+<h3 id="tags-move-and-the-same-name-can-mean-different-files">Tags move, and the same name can mean different files</h3>
+<p>A tag is a pointer. On 1 January 2027, <code>qwen3:latest</code> and <code>qwen3:8b</code> were byte-identical manifests, with the digest prefix <code>500a1f067a9f</code>, and that manifest is a model ten times larger than <code>qwen3:0.6b</code>: its weights layer was 5,225,374,496 bytes <a class="cite" href="#ref-6">[6]</a>. The template, license and parameter layers of the two sizes were the same blobs. Nothing obliges <code>latest</code> to point where it pointed yesterday.</p>
+<p>Asking the registry for a version by digest gave a split answer. The manifests route, given a <code>sha256:</code> reference in place of a tag, returned a not-found error. The blobs route, given the same digest of the <code>qwen3:0.6b</code> manifest, returned bytes whose SHA-256 was that digest, and it did the same for both children of the list described below <a class="cite" href="#ref-6">[6]</a>. We did not find this second route documented, and we did not test pulling by digest with the Ollama client. Our advice for a fixed version stays the same: keep your own copy of the manifest and blobs and verify the digest you recorded.</p>
+<p>A single tag can also describe more than one artifact. <code>gemma4:latest</code> is a manifest list with two children <a class="cite" href="#ref-6">[6]</a>. One is built for the llama.cpp runner, with weights in GGUF and a total of 6,583,656,264 bytes across its layers. The other is built for Apple's MLX runner, in safetensors, with 2,180 tensor layers and a total of 9,461,575,918 bytes. The code prefers MLX on Apple silicon and llama.cpp elsewhere <a class="cite" href="#ref-7">[7]</a>. Two engineers who run the same name on different hardware therefore load different bytes.</p>
+<p>The registry also answers differently according to what the client says it accepts. With a request header that accepts manifest lists, as the Ollama client sends <a class="cite" href="#ref-9">[9]</a>, we received the list. Without that header, the same URL returned a plain manifest equal to the llama.cpp child <a class="cite" href="#ref-6">[6]</a>. An auditor who checks a digest with a generic HTTP tool can therefore arrive at a hash that does not match the one recorded on a server.</p>
+<p>One more observation for people who build inventories. The configuration blob of <code>qwen3:0.6b</code> carries its own list of layer digests, and the entry in the template position did not match the digest of the template layer in the manifest <a class="cite" href="#ref-6">[6]</a>. We draw no conclusion about why. Build inventory records from the manifest digest and the manifest's layer digests.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Record the full manifest digest next to every output that may be questioned later, and for manifest lists record the digest of the child that was selected.</p></aside>
+<h2 id="3-the-modelfile-configuration-that-becomes-identity">3. The Modelfile: configuration that becomes identity</h2>
+<p>A Modelfile is a short text file that says how to derive a new model from an existing one. The documentation calls it the blueprint for creating and sharing customized models <a class="cite" href="#ref-10">[10]</a>. It is where a team writes down the system prompt and the sampling settings that it has decided on, and building it produces a new name with its own digest.</p>
+<p>The documented instructions are <code>FROM</code>, <code>PARAMETER</code>, <code>TEMPLATE</code>, <code>SYSTEM</code>, <code>LICENSE</code>, <code>MESSAGE</code>, <code>REQUIRES</code> and <code>CAPABILITY</code> <a class="cite" href="#ref-10">[10]</a>. The parser in the code we read also accepts <code>ADAPTER</code>, <code>DRAFT</code>, <code>RENDERER</code> and <code>PARSER</code>, which the documentation's instruction table does not list <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>Our lab built a small variant of <code>qwen3:0.6b</code> through the create endpoint. The file below is the Modelfile equivalent of that request.</p>
+<div class="code" role="group" aria-label="Code listing"><div class="codebar"><span class="cl"><b>Code</b><span class="cf"> · 5 lines</span></span><span class="cr"><i>Code</i><button type="button" class="copy" aria-label="Copy Code code">Copy</button></span></div><pre tabindex="0"><code class="language-text"># Modelfile equivalent of desk:v1 in labs/local-ai/01-ollama/lab.py
+FROM qwen3:0.6b
+SYSTEM You are a trade desk assistant. Answer in one sentence.
+PARAMETER temperature 0
+PARAMETER num_ctx 2048</code></pre></div>
+<p>The result is instructive in what it reuses and what it changes. The variant's weights were the same blob as the base model, <code>7f4030143c1c</code>, and so was the template, <code>ae370d884f10</code>. Creating a variant did not copy half a gigabyte of weights. It wrote a new small manifest that points at existing blobs and adds new ones for the system prompt and parameters.</p>
+<figure id="fig-modelfile"><img src="img/modelfile.jpg" alt="What a Modelfile variant adds and what it inherits from the base model." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> What a Modelfile variant adds and what it inherits from the base model.</figcaption></figure>
+
+<p>The parameters were merged, not replaced. <code>desk:v1</code> reported a temperature of 0 and a context size of 2048, which we had set, together with <code>top_k</code> 20, <code>top_p</code> 0.95, <code>repeat_penalty</code> 1 and the two stop strings inherited from the base model. A reader of the Modelfile alone would not see those inherited values, so the reviewable record of a variant is the output of the show endpoint, not the source file.</p>
+<p>Then we tested identity. Building <code>desk:v1</code> a second time with the same inputs produced the same digest in our run. Changing one sentence of the system prompt, by adding "Never give advice.", produced <code>desk:v2</code> with a different digest (<code>cbadae0b7c3d</code> against <code>deb3f886e7aa</code>) while weights and template stayed identical. A prompt change is a model change as far as the store is concerned, and we think that is the right way to treat it. One small trap: the show output listed the same parameters in a different order for the two variants, so hash the digest and not the printed text.</p>
+<p>An inventory committee should see what a copy does. The copy command, exposed in the API as <code>/api/copy</code>, writes the manifest of a single-variant model unchanged under another name <a class="cite" href="#ref-9">[9]</a>. A manifest list can differ: if any child is not held locally, the code drops it and rewrites the document, so the digest of the copy changes <a class="cite" href="#ref-9">[9]</a>. We read that in the code and did not test it. We copied <code>qwen3:0.6b</code> to <code>gpt-4o:latest</code>. The new entry had the digest <code>7df6b6e09427</code>, identical to the original, the same weights, and it appeared under that name in the model list of the OpenAI-compatible endpoint. The documentation itself suggests this trick for tools that expect a particular model name <a class="cite" href="#ref-12">[12]</a>.</p>
+<figure id="fig-identity"><img src="img/identity.jpg" alt="Names are aliases: a copy keeps the digest, a changed system prompt does not, and all variants share one weights blob." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Names are aliases: a copy keeps the digest, a changed system prompt does not, and all variants share one weights blob.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Name in the store</th>
+<th>Manifest digest</th>
+<th>Weights blob</th>
+<th>What differs from the base</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>qwen3:0.6b</td>
+<td>7df6b6e09427</td>
+<td>7f4030143c1c</td>
+<td>Nothing</td>
+</tr>
+<tr>
+<td>gpt-4o:latest</td>
+<td>7df6b6e09427</td>
+<td>7f4030143c1c</td>
+<td>The name only</td>
+</tr>
+<tr>
+<td>desk:v1</td>
+<td>deb3f886e7aa</td>
+<td>7f4030143c1c</td>
+<td>System prompt, temperature, context size</td>
+</tr>
+<tr>
+<td>desk:v2</td>
+<td>cbadae0b7c3d</td>
+<td>7f4030143c1c</td>
+<td>One more sentence in the system prompt</td>
+</tr>
+</tbody>
+</table></div>
+<p>A log that says <code>gpt-4o</code> may therefore describe a 751-million-parameter local model. The copy is a legitimate convenience for compatibility. It becomes a problem when names are treated as evidence, and the remedy is the same as before: record the digest.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>Ask your teams whether the model inventory is keyed by name or by digest. An inventory keyed by name can be correct on the day it is written and wrong the next morning without anyone editing it.</p></aside>
+<h2 id="4-from-messages-to-a-prompt-the-layer-most-people-never-read">4. From messages to a prompt: the layer most people never read</h2>
+<p>A chat model does not receive a list of messages. It receives one string of text, marked with the special delimiters it was trained on, and something has to build that string. Whatever builds it decides what the model actually reads.</p>
+<p>In the simplest case that something is the template layer, written in Go's text template language <a class="cite" href="#ref-13">[13]</a>. For <code>qwen3:0.6b</code>, the 1,723-byte template does several things. It wraps each turn in <code>&lt;|im_start|&gt;</code> and <code>&lt;|im_end|&gt;</code> markers. It writes a system block only when there is a system message or a list of tools. When tools are present it inserts an instruction block that describes the functions and the format of a call. And when the request says whether to think, it appends <code>/think</code> or <code>/no_think</code> to the last user message <a class="cite" href="#ref-6">[6]</a>.</p>
+<p>The lab captured the rendered prompt through an option called <code>_debug_render_only</code>, which returns the string without running inference. It exists in the code <a class="cite" href="#ref-14">[14]</a> and worked on release 0.40.26, but we did not find it in the documentation, so treat it as a debugging aid that may change. For the system-prompted variant, this is what the model received.</p>
+<div class="code" role="group" aria-label="Code listing"><div class="codebar"><span class="cl"><b>Code</b><span class="cf"> · 10 lines</span></span><span class="cr"><i>Code</i><button type="button" class="copy" aria-label="Copy Code code">Copy</button></span></div><pre tabindex="0"><code class="language-text"># labs/local-ai/01-ollama/results/parity.json, rendered_prompt.desk_v1
+&lt;|im_start|&gt;system
+
+You are a trade desk assistant. Answer in one sentence.&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+In two sentences, what is a limit order? /no_think&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+&lt;think&gt;
+
+&lt;/think&gt;</code></pre></div>
+<p>Two things in that string were written by nobody in the conversation. The user did not type <code>/no_think</code>, and no one wrote the empty pair of thinking tags at the end. The template added both because the request set thinking off. The user's question and the system prompt also ask for different lengths, two sentences and one, and the template has no opinion about that. It concatenates.</p>
+<p>The template layer is not always the source of the prompt. In the code we read, a renderer compiled into Ollama and named in the model's configuration builds the prompt when there is one <a class="cite" href="#ref-15">[15]</a>. Otherwise a template does it: the Go template layer, or the chat template embedded in the GGUF file, which the server can prefer in some cases even when a Go template exists. The environment variable <code>OLLAMA_GO_TEMPLATE</code> also changes that choice <a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-14">[14]</a>. A parser is a different component: it reads the model's output and does not build the prompt. The <code>qwen3</code> model in our lab reported <code>go_template</code>, with no renderer and no parser. Both variants of the <code>gemma4</code> configuration name a renderer and a parser called <code>gemma4</code> <a class="cite" href="#ref-6">[6]</a>.</p>
+<p>This has a consequence that is easy to miss. When the renderer is compiled into the server, a server upgrade can change the prompt while the weights and the manifest stay the same. We have not measured such a change, and we state it as an inference from the code. The remedy is cheap: record the server version with the model digest, and ask <code>/api/show</code> for <code>template_source</code>, <code>renderer</code> and <code>parser</code>, which it returns <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>Time can also enter a prompt without anyone writing it. The template language offers functions for the current and previous date, and at least one compiled renderer inserts the current date into the system text <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-16">[16]</a>. A replay of yesterday's request against a model that does this is not the same request. We saw no date in our <code>qwen3</code> renders.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>For any model that feeds a decision, keep a golden set of inputs with the expected rendered prompt and compare the rendered string after each server upgrade. It takes no inference time and catches a class of change that output sampling can hide.</p></aside>
+<p>Imported models are the extreme case. The documentation says that models imported into Ollama receive a default template that passes the prompt through unchanged <a class="cite" href="#ref-13">[13]</a>. A chat model that receives a bare string, without the delimiters it expects, will usually behave badly, and the cause will not be visible in the weights.</p>
+<h2 id="5-the-api-and-its-two-other-surfaces">5. The API, and its two other surfaces</h2>
+<p>Applications talk to Ollama over HTTP. There is a native API and there are compatibility surfaces that imitate other vendors, so that existing client libraries work after a change of address. A compatible shape, however, does not mean a compatible behaviour.</p>
+<p>The native interface covers generation (<code>/api/generate</code>), chat (<code>/api/chat</code>), embeddings (<code>/api/embed</code>) and management calls to show, list, pull, create, copy and delete models <a class="cite" href="#ref-14">[14]</a>. It is the only one of the surfaces that exposes the full set of options, including the context size, how long a model stays loaded, and the choice of runner. Options are resolved in layers: server defaults, then defaults carried by the model's metadata, then the Modelfile parameters, then the options in the request <a class="cite" href="#ref-14">[14]</a>. The last writer wins.</p>
+<p>Read the defaults from the running system. The code at the commit we read sets temperature 0.8, <code>top_k</code> 40, <code>top_p</code> 0.9 and a seed of -1, and chooses the context size from available video memory: 4096 tokens below 23 GiB, 32,768 from 23 GiB and 262,144 from 47 GiB <a class="cite" href="#ref-14">[14]</a>. The Modelfile reference says the default context is 2048 and the default seed is 0 <a class="cite" href="#ref-10">[10]</a>. The FAQ says 4096 <a class="cite" href="#ref-3">[3]</a>. Our CPU-only machine used 4096. The <code>qwen3</code> parameter layer overrides the server defaults in any case, with temperature 0.6, <code>top_k</code> 20 and <code>top_p</code> 0.95.</p>
+<h3 id="what-the-openai-compatible-surface-accepts-and-what-it-ignores">What the OpenAI-compatible surface accepts and what it ignores</h3>
+<p>The documentation says plainly that Ollama supports a subset of the OpenAI API, and it lists <code>tool_choice</code>, <code>logit_bias</code>, <code>user</code> and <code>n</code> among the unsupported fields of chat completions <a class="cite" href="#ref-12">[12]</a>. The question we wanted answered is what happens when a client sends one anyway.</p>
+<p>We sent each of <code>n</code>, <code>logit_bias</code>, <code>tool_choice</code>, <code>user</code> and a field we invented, one at a time, to <code>/v1/chat/completions</code> on release 0.40.26. All five requests succeeded with HTTP 200, and <code>tool_choice</code> was sent without any tools. We checked the status and the number of choices, and nothing else: the request with <code>n</code> set to 3 returned one choice, and we did not test whether <code>logit_bias</code> affected the text. The status gave the client no sign that a field had been ignored.</p>
+<p>The context size matters most, because a client that believes it has configured the window will behave as though it has. The documentation says there is no way to set the context size through this surface and recommends creating a Modelfile variant <a class="cite" href="#ref-12">[12]</a>. We loaded the model four ways and read the context length from the running process.</p>
+<figure id="fig-surfaces"><img src="img/surfaces.jpg" alt="The same context setting through two API surfaces on release 0.40.26, and the fields the compatible surface accepted without error." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The same context setting through two API surfaces on release 0.40.26, and the fields the compatible surface accepted without error.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>How the model was loaded</th>
+<th>Context length reported</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Native API with <code>options.num_ctx</code> 2048</td>
+<td>2048</td>
+</tr>
+<tr>
+<td>OpenAI surface, nothing set</td>
+<td>4096</td>
+</tr>
+<tr>
+<td>OpenAI surface, <code>options.num_ctx</code> 2048</td>
+<td>4096</td>
+</tr>
+<tr>
+<td>OpenAI surface, top-level <code>num_ctx</code> 2048</td>
+<td>4096</td>
+</tr>
+</tbody>
+</table></div>
+<p>In both attempts to set it through the compatible surface, the request succeeded and the window stayed at 4096. A prompt longer than the window is then handled by the server's own rules, which <a href="https://xcoreng.com/blog/articles/5b98806a-8a7e-42f7-9b92-bf6470d49d11/ollama-under-load/">Ollama Under Load</a> examines.</p>
+<p>The native API is not strict either. We misspelled the option as <code>num_ctxx</code> and the request was accepted. The code we read logs a server-side warning for an unknown option name and continues <a class="cite" href="#ref-14">[14]</a>. A typing error in a configuration file can therefore run for months with the default in its place.</p>
+<p>Where the two surfaces overlap, they agreed in our test. With the same question, temperature 0 and seed 7, the native and OpenAI-compatible calls returned identical text, the same 26 prompt tokens and the same 26 completion tokens, and rendered byte-identical prompts. That is one prompt on one model, so it shows that the two paths can be equivalent, and it does not show that they always are.</p>
+<p>According to the code, the server-wide default can also be set with the environment variable <code>OLLAMA_CONTEXT_LENGTH</code>, which then replaces the memory-based tiers and applies to any request, on either surface, whose model and options do not set a size <a class="cite" href="#ref-14">[14]</a>. We did not test it.</p>
+<p>Our recommendation is to validate requests in your own gateway, against an allow-list of fields and values, and to set the context size in a Modelfile variant whose digest you record. Then confirm it after deployment by reading the loaded context length from <code>/api/ps</code>.</p>
+<p>There is also an Anthropic-compatible surface, with <code>/v1/messages</code> and a token counting call. Its documentation likewise describes a subset, and says that tool-choice controls, among other features, are not fully supported <a class="cite" href="#ref-17">[17]</a>. We did not test it.</p>
+<h3 id="structured-output-where-the-constraint-earns-its-place">Structured output: where the constraint earns its place</h3>
+<p>Both main surfaces can constrain the shape of an answer. The native call takes a <code>format</code> field with either the word <code>json</code> or a JSON Schema, and the code maps the OpenAI <code>response_format</code> to the same mechanism <a class="cite" href="#ref-18">[18]</a><a class="cite" href="#ref-14">[14]</a>. With the llama.cpp runner, a schema becomes a grammar that restricts which tokens can be produced <a class="cite" href="#ref-14">[14]</a>. The documentation advises putting the schema in the prompt too and validating the answer on the client, and says cloud models do not support structured output <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>We tested extraction of synthetic orders, one hundred cases produced by a template generator from five sentence forms, with <code>qwen3:0.6b</code>, temperature 0, seed 7 and thinking off. The prompt named the four required keys in every case. The generator's wording is regular and clean, so these results say nothing about real order text.</p>
+<figure id="fig-structured"><img src="img/structured.jpg" alt="One hundred synthetic orders: prompt-only answers arrived in Markdown fences, constrained modes returned bare JSON." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> One hundred synthetic orders: prompt-only answers arrived in Markdown fences, constrained modes returned bare JSON.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Request style (100 synthetic cases, one model)</th>
+<th>Parsed by a JSON parser</th>
+<th>Passed type checks</th>
+<th>All four fields correct</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Instruction in the prompt only</td>
+<td>0</td>
+<td>0</td>
+<td>0</td>
+</tr>
+<tr>
+<td><code>format: "json"</code></td>
+<td>100</td>
+<td>100</td>
+<td>100</td>
+</tr>
+<tr>
+<td><code>format:</code> JSON Schema</td>
+<td>100</td>
+<td>100</td>
+<td>100</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first row looks alarming until you read the answers. In a second pass over the same cases, all 100 prompt-only answers were wrapped in a Markdown code fence. After stripping the fence, all 100 parsed and all 100 carried the correct values. The model had understood the task and failed the interface. A parser that tolerates fences would hide this, and one that does not would reject every answer.</p>
+<p>The two constrained modes removed the fence and gave identical scores, so this test cannot separate them. We would still use the schema, because it states the contract where it can be reviewed. Neither mode checks meaning. A schema also constrains generation without guaranteeing a complete answer. With the same kind of schema and a limit of 6 tokens (<code>num_predict</code>), our request returned an unterminated fragment that no JSON parser accepts, with <code>done_reason</code> set to <code>length</code>. The client therefore has to check <code>done_reason</code> and validate what it received. The constraint also has no view on whether the quantity is the one the client asked for, so range checks, instrument lookup and human confirmation remain the application's job.</p>
+<h3 id="tools-and-embeddings">Tools and embeddings</h3>
+<p>Tool calling follows the usual loop. The request describes functions, the model may answer with a structured call, your application runs it and sends back the result with the role <code>tool</code> <a class="cite" href="#ref-18">[18]</a>. Ollama does not execute anything. Whether a model can do this depends on its template or parser, and <code>/api/show</code> reports the capabilities; ours listed completion, tools and thinking.</p>
+<p>The embedding endpoint returns unit-length vectors <a class="cite" href="#ref-18">[18]</a>. With <code>all-minilm</code> we obtained 384 dimensions, norms of 1.0 for the three test sentences, identical vectors on a repeated call, and no difference at all between the native and OpenAI-compatible endpoints. Cosine similarity was 0.9507 between two paraphrases of a purchase order and -0.0362 between one of them and a sentence about the weather. Three sentences are an illustration, not a retrieval evaluation. The operational point is that a vector index is tied to the model that built it, so store the manifest digest with the index and rebuild when it changes.</p>
+<h2 id="6-reproducibility-what-the-seed-did-and-what-it-cannot-promise">6. Reproducibility: what the seed did, and what it cannot promise</h2>
+<p>A regulator, an auditor or a colleague will eventually ask for the same answer again. Language models sample from a probability distribution, so the default behaviour is variation, and getting repetition requires deliberate settings.</p>
+<p>Our test used four prompts of different kinds, a limit order question, a request to list three risks, a short explanation of settlement and a request for an invented bank name, each limited to 80 tokens, with requests sent one after another on the same machine.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Setting (qwen3:0.6b, CPU, sequential)</th>
+<th>Runs per prompt</th>
+<th>Distinct outputs per prompt</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model defaults (temperature 0.6, no fixed seed)</td>
+<td>20</td>
+<td>18, 20, 20, 20</td>
+</tr>
+<tr>
+<td>Seed 7, model default temperature</td>
+<td>20</td>
+<td>1, 1, 1, 1</td>
+</tr>
+<tr>
+<td>Temperature 0</td>
+<td>20</td>
+<td>1, 1, 1, 1</td>
+</tr>
+<tr>
+<td>Temperature 0 and seed 7</td>
+<td>20</td>
+<td>1, 1, 1, 1</td>
+</tr>
+<tr>
+<td>Temperature 0, seed 7, one thread</td>
+<td>5</td>
+<td>1, 1, 1, 1</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-repeat"><img src="img/repeat.jpg" alt="Distinct outputs per prompt under five sampling settings, one small model on one CPU machine, sequential requests." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Distinct outputs per prompt under five sampling settings, one small model on one CPU machine, sequential requests.</figcaption></figure>
+
+<p>With model defaults, the 80 runs produced 78 distinct answers: 18, 20, 20 and 20 for the four prompts. Fixing either the seed or the temperature at zero gave one answer per prompt in 20 runs. Restricting the runner to one thread gave the same text as the default thread count for all four prompts. After unloading the model and loading it again, three times for each prompt, every answer matched the one from the warm model.</p>
+<p>These results cover one small model, one CPU, one server version and one request at a time. They do not test concurrent requests, a GPU, a different processor, a different build or a longer answer.</p>
+<p>The literature gives reasons to be careful. Researchers at Thinking Machines Lab ran 1,000 completions at temperature 0 with a 235-billion-parameter Qwen model and obtained 80 distinct outputs, traced the main cause to kernels whose results depend on the batch size, and obtained identical outputs once the kernels were made batch-invariant <a class="cite" href="#ref-19">[19]</a>. Their setup was not Ollama. Atil and colleagues reported accuracy variations of up to 15% across runs of models configured to be deterministic <a class="cite" href="#ref-20">[20]</a>. A study of financial workflows found 100% identical output at temperature 0 for Qwen2.5 7B served through Ollama and for Granite 3 8B, against 12.5% for a 120-billion-parameter model, with only 16 runs per condition <a class="cite" href="#ref-21">[21]</a>. OpenAI describes its own seed parameter as giving mostly deterministic results <a class="cite" href="#ref-22">[22]</a>.</p>
+<p>Our reading is that a fixed seed with temperature 0 is necessary for repetition and not sufficient to guarantee it. The conditions that produced an output are part of the output's record. At a minimum we would store the manifest digest (and the child digest for a manifest list), the server version, the runner, the template source, the effective options including seed and context size, and a hash of the rendered prompt. With those, a failure to reproduce becomes a finding that can be investigated, and without them it becomes an argument.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>Do not write "deterministic" into a model's documentation on the strength of a test like ours. Write what was repeated, how many times, on which hardware and with which load.</p></aside>
+<h2 id="7-use-in-financial-institutions">7. Use in financial institutions</h2>
+<p>A bank or a broker that runs a model on its own servers keeps the prompts inside, if the network enforces it. It also takes on the obligations that come with operating a model: knowing which one runs, showing how it was configured, and explaining what it produced. The package format helps with the first two more than most people expect.</p>
+<figure id="fig-audit"><img src="img/audit.jpg" alt="The record to keep with each output, and where each field comes from." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> The record to keep with each output, and where each field comes from.</figcaption></figure>
+
+<h3 id="the-supervisory-picture">The supervisory picture</h3>
+<p>In the United States, the Federal Reserve replaced its long-standing model risk guidance, SR 11-7, with SR 26-2 on 17 April 2026, expected to be most relevant to banking organizations with more than 30 billion dollars in assets <a class="cite" href="#ref-23">[23]</a>. The new guidance states that generative and agentic AI models are outside its scope, while saying that a bank's risk management and governance practices should still determine appropriate controls <a class="cite" href="#ref-23">[23]</a>. The Office of the Comptroller of the Currency published the same revision with the same exclusion <a class="cite" href="#ref-24">[24]</a>. A generative model served by Ollama therefore sits outside the letter of that guidance, while non-generative models remain within its principles, and a validator who cites SR 11-7 as current is out of date.</p>
+<p>The United Kingdom's supervisory statement SS1/23, effective since 17 May 2024 and reissued in April 2026, asks UK banks, building societies and investment firms with internal model approval for a comprehensive model inventory with information on purpose, use, assumptions and limitations <a class="cite" href="#ref-25">[25]</a>. In the European Union, Regulation (EU) 2026/1744 amended the AI Act in July 2026 <a class="cite" href="#ref-26">[26]</a>, and the obligations for high-risk systems now apply from 2 December 2027 for the stand-alone uses listed in Annex III and from 2 August 2028 for those tied to product legislation in Annex I, while most transparency duties were not deferred <a class="cite" href="#ref-27">[27]</a>.</p>
+<p>In Asia and Oceania the direction is similar. The Monetary Authority of Singapore issued guidelines on AI risk management on 7 October 2026, taking effect from 7 October 2027, with some sections phased to 7 October 2028 <a class="cite" href="#ref-28">[28]</a>. The Hong Kong Monetary Authority's guidance on responsible AI adoption asks for an up-to-date inventory of approved use cases, including provider and model, and says that auditable records may include model versions, configurations and inputs for higher-risk or material outputs <a class="cite" href="#ref-29">[29]</a>. Australia's prudential regulator wrote to industry on 30 April 2026 expecting an inventory of AI tooling and use cases and visibility across the AI supply chain <a class="cite" href="#ref-30">[30]</a>. The US National Institute of Standards and Technology recommends tracking the provenance of AI models, their components and their derivatives <a class="cite" href="#ref-31">[31]</a>.</p>
+<h3 id="brazil">Brazil</h3>
+<p>In Brazil, the cybersecurity and cloud contracting rule depends on the type of institution: banks work under CMN Resolution 4,893, while payment institutions, securities brokers and distributors and foreign exchange brokers work under BCB Resolution 85 <a class="cite" href="#ref-32">[32]</a><a class="cite" href="#ref-33">[33]</a>. The points below refer to CMN 4,893. For relevant contracts abroad it requires the countries and regions of storage and processing to be defined, notification to the central bank, and prior authorisation where there is no information exchange agreement between the supervisors <a class="cite" href="#ref-34">[34]</a>. A cloud model tag sends data to a provider that says it processes primarily in the United States, so using one is a contracting decision and not a developer's convenience. We found no documented way to choose a region. Resolution CMN 5,274 of 18 December 2025 amended the rule, with adaptation due by 1 March 2026, and among other things requires end-to-end audit trails of data processing <a class="cite" href="#ref-35">[35]</a>.</p>
+<p>Where a model's output drives a decision about a person, article 20 of the General Data Protection Law (LGPD) gives the data subject the right to request review of decisions taken solely by automated processing, including credit profiling, and requires the controller to explain the criteria and procedures on request, subject to commercial and industrial secrecy <a class="cite" href="#ref-36">[36]</a>. A record of digest, prompt and options is the raw material for that explanation, though it is not the explanation itself. A general AI law was still a bill at the time of writing: the Chamber of Deputies postponed the vote on PL 2338/2023 to February 2027 <a class="cite" href="#ref-37">[37]</a>.</p>
+<h3 id="what-we-would-ask-a-team-to-show">What we would ask a team to show</h3>
+<p>An inventory entry for a locally served model can be built from facts the system already holds. It should carry the manifest digest, the layer digests, the license layer as reviewed by counsel, the Modelfile source and the effective parameters as the server reports them, the server version and the template source. It should record whether the model is local or remote, which <code>/api/show</code> indicates through a remote host field <a class="cite" href="#ref-14">[14]</a>. Names appear as aliases and never as keys.</p>
+<p>The supply chain deserves its own line. Pull from an internal mirror, allow only approved digests, and deny egress from the inference hosts so that a pull or a cloud request cannot happen by accident. Put a gateway in front of the server that rejects unknown fields, since the server will not, as section 5 showed. And keep the rendered-prompt comparison from section 4 in the release pipeline, so that a server upgrade is treated as a model change until shown otherwise.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>The useful question is short. For an answer given to a client three months ago, can we name the exact package, the configuration and the server that produced it? If the reply is a model name, the answer is no.</p></aside>
+<h2 id="8-when-ollama-is-not-the-right-tool-and-what-we-did-not-measure">8. When Ollama is not the right tool, and what we did not measure</h2>
+<p>Ollama is a good answer to the problem of getting a model running with a sensible package around it. It is a weaker answer to several neighbouring problems, and it is better to know which before a project depends on it.</p>
+<p>If many users call one model at once, the scheduling and memory behaviour need study before capacity is promised, and a server designed for high-throughput GPU serving may fit better. We refer to the earlier article on load for what we measured there. If the application needs strict request validation, signed provenance, role-based access or an audit log of prompts, expect to build them around the server, because nothing we exercised in the lab provided them. If it must pin to an exact published version, mirror the package yourself and do not rely on the undocumented digest route of the public registry. And if nobody will maintain a host, a managed service with a contract may be the more responsible choice, provided the data is allowed to go there.</p>
+<p>The limits of our evidence are plain. We ran one generative model of 751 million parameters and one embedding model, on one virtual CPU machine, with sequential requests. We measured no GPU, no Apple silicon, no throughput and no quality beyond a synthetic extraction test. We did not test the Anthropic-compatible surface, tool calling, the MLX variant of <code>gemma4</code>, or a cloud model request. The registry observations describe the tags we fetched on 1 January 2027 and may already be different. The code readings refer to a commit newer than the release we ran. We did not compare Ollama with alternative servers, so nothing here ranks it.</p>
+<h3 id="reproduce-the-lab">Reproduce the lab</h3>
+<p>The scripts and the result files are also in <a href="ollama-lab.zip">ollama-lab.zip</a>.</p>
+<p>The lab is in <code>labs/local-ai/01-ollama</code>. It needs Docker, Python 3 and network access for the first pull and for the registry check. The offline script uses the volume that Compose created; its name depends on the project directory, and <code>docker volume ls</code> shows it.</p>
+<div class="code" role="group" aria-label="Code listing"><div class="codebar"><span class="cl"><b>Code</b><span class="cf"> · 6 lines</span></span><span class="cr"><i>Code</i><button type="button" class="copy" aria-label="Copy Code code">Copy</button></span></div><pre tabindex="0"><code class="language-text"># labs/local-ai/01-ollama (shell commands, run from this directory)
+docker compose up -d
+docker compose exec ollama ollama pull qwen3:0.6b
+docker compose exec ollama ollama pull all-minilm
+python3 lab.py all
+VOL=01-ollama_models ./offline.sh</code></pre></div>
+<p>Results are written to <code>results/</code>. The <code>registry</code> step records the registry observations of sections 2 and 4, the <code>shape</code> step produces the fence analysis of the structured-output test, and the <code>truncate</code> step the cut-off answer. The processor description was recorded separately in <code>results/environment.json</code>. Your digests will match ours only while the tags still point to the same manifests, and your text outputs may differ on other hardware.</p>
+<h2 id="9-conclusion">9. Conclusion</h2>
+<p>What runs when you type <code>ollama run</code> is a package and a contract. The package is a manifest that commits by hash to weights, template, license and parameters. The contract is the set of requests the server will accept, the way it turns them into a prompt, and what it does with the parts it does not understand.</p>
+<p>The package is the better of the two. Its digest is a solid identity, variants share weights at almost no cost, and a change of one sentence in a system prompt produces a new identity that can be reviewed. The weak points sit around it: names and tags move, one tag can hold different bytes for different machines, and a copy can give a small local model the name of a famous hosted one.</p>
+<p>The contract calls for more suspicion. In our tests the compatible surface accepted fields it does not support and left the context window unchanged while reporting success, and the native surface accepted a misspelled option. Nothing failed loudly. The remedy is ordinary engineering: validate at a gateway, set parameters in a variant or in the server default, record digests and rendered prompts, verify the effective state after deployment, and let the network decide what can leave.</p>
+<p>If I had to keep one habit from this exercise, it would be to stop writing model names into records and to write digests.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is technical information, not legal, regulatory, security or investment advice. The measurements describe specific software versions, models and one machine on 1 January 2027, and may not hold elsewhere. The synthetic order test says nothing about performance on real orders. Regulatory summaries are brief, partly based on secondary sources (a law firm summary and unofficial copies of three resolutions), and should be checked against the official texts by qualified counsel. Product names belong to their owners, and no affiliation or endorsement is implied.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies. He works on software and AI systems, trading technology and the regulatory requirements that surround them, and writes about running models where their behaviour can be inspected, measured and explained.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">17 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Manifest</strong>: the JSON document that lists a model's layers by digest and size.</p><p><strong>Layer (blob)</strong>: one file in the package, such as weights, template, parameters or license, stored under its SHA-256 digest.</p><p><strong>Digest</strong>: a cryptographic hash of content; here SHA-256, used as identity.</p><p><strong>Tag</strong>: a movable label after the colon in a model name, such as <code>latest</code>.</p><p><strong>Manifest list</strong>: a manifest that points to several variants of a model for different runners.</p><p><strong>Runner</strong>: the inference engine that executes the model, such as llama.cpp or MLX.</p><p><strong>GGUF</strong>: the single-file model format used by llama.cpp.</p><p><strong>Safetensors</strong>: a file format that stores named tensors, the numerical arrays of a model, and no executable code.</p><p><strong>Quantization</strong>: storing weights with fewer bits to save memory; Q4_K_M is a roughly four-bit scheme.</p><p><strong>Modelfile</strong>: the text file that describes how to derive a model.</p><p><strong>Template</strong>: the program that turns a list of messages into the string the model reads.</p><p><strong>Renderer and parser</strong>: code compiled into the server that builds prompts and reads outputs for particular models.</p><p><strong>Context window</strong>: the number of tokens the model can take into account at once.</p><p><strong>Temperature</strong>: a sampling setting; 0 selects the most likely token at each step.</p><p><strong>Seed</strong>: the starting value of the random number generator used in sampling.</p><p><strong>Egress denial</strong>: a network rule that blocks outbound connections from a host.</p><p><strong>Embedding</strong>: a vector that represents the meaning of a text for similarity search.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">37 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Ollama source code, types/model/name.go (default host, namespace and tag), commit be38911. <a href="https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/types/model/name.go" rel="noopener">https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/types/model/name.go</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Ollama documentation, Cloud. <a href="https://github.com/ollama/ollama/blob/main/docs/cloud.mdx" rel="noopener">https://github.com/ollama/ollama/blob/main/docs/cloud.mdx</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Ollama documentation, FAQ. <a href="https://github.com/ollama/ollama/blob/main/docs/faq.mdx" rel="noopener">https://github.com/ollama/ollama/blob/main/docs/faq.mdx</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Ollama, Pricing (read 1 January 2027). <a href="https://ollama.com/pricing" rel="noopener">https://ollama.com/pricing</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Ollama documentation, Cloud model lifecycle. <a href="https://github.com/ollama/ollama/blob/main/docs/cloud/model-lifecycle.mdx" rel="noopener">https://github.com/ollama/ollama/blob/main/docs/cloud/model-lifecycle.mdx</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Ollama registry, manifests and blobs for qwen3, all-minilm and gemma4, retrieved 1 January 2027. <a href="https://registry.ollama.ai/v2/library/qwen3/manifests/0.6b" rel="noopener">https://registry.ollama.ai/v2/library/qwen3/manifests/0.6b</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Ollama source code, manifest/manifest.go, commit be38911. <a href="https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/manifest/manifest.go" rel="noopener">https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/manifest/manifest.go</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Open Container Initiative, Image Specification: Content Descriptors. <a href="https://github.com/opencontainers/image-spec/blob/main/descriptor.md" rel="noopener">https://github.com/opencontainers/image-spec/blob/main/descriptor.md</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Ollama source code, server/images.go, commit be38911. <a href="https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/server/images.go" rel="noopener">https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/server/images.go</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Ollama documentation, Modelfile Reference. <a href="https://github.com/ollama/ollama/blob/main/docs/modelfile.mdx" rel="noopener">https://github.com/ollama/ollama/blob/main/docs/modelfile.mdx</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Ollama source code, parser/parser.go, commit be38911. <a href="https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/parser/parser.go" rel="noopener">https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/parser/parser.go</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Ollama documentation, OpenAI compatibility. <a href="https://docs.ollama.com/api/openai-compatibility" rel="noopener">https://docs.ollama.com/api/openai-compatibility</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Ollama documentation, Template, and source file template/template.go at commit be38911. <a href="https://github.com/ollama/ollama/blob/main/docs/template.mdx" rel="noopener">https://github.com/ollama/ollama/blob/main/docs/template.mdx</a> and <a href="https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/template/template.go" rel="noopener">https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/template/template.go</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Ollama source code, server/routes.go, api/types.go, openai/openai.go and llm/llama_server.go, commit be38911. <a href="https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/server/routes.go" rel="noopener">https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/server/routes.go</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Ollama source code, server/prompt.go (prompt rendering), commit be38911. <a href="https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/server/prompt.go" rel="noopener">https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/server/prompt.go</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Ollama source code, model/renderers/glimmer.go (current date in a compiled renderer), commit be38911. <a href="https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/model/renderers/glimmer.go" rel="noopener">https://github.com/ollama/ollama/blob/be38911b99a0b56b94728463d3b5e36dc92f11e8/model/renderers/glimmer.go</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Ollama documentation, Anthropic compatibility. <a href="https://docs.ollama.com/api/anthropic-compatibility" rel="noopener">https://docs.ollama.com/api/anthropic-compatibility</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Ollama documentation, Structured Outputs, Tool calling and Embeddings. <a href="https://github.com/ollama/ollama/tree/main/docs/capabilities" rel="noopener">https://github.com/ollama/ollama/tree/main/docs/capabilities</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Horace He and others, Thinking Machines Lab, Defeating Nondeterminism in LLM Inference, 10 September 2025. <a href="https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/" rel="noopener">https://thinkingmachines.ai/blog/defeating-nondeterminism-in-llm-inference/</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Atil and others, Non-Determinism of "Deterministic" LLM Settings, arXiv 2408.04667v5. <a href="https://arxiv.org/abs/2408.04667v5" rel="noopener">https://arxiv.org/abs/2408.04667v5</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Khatchadourian and Franco, LLM Output Drift: Cross-Provider Validation and Mitigation for Financial Workflows, arXiv 2511.07585. <a href="https://arxiv.org/html/2511.07585" rel="noopener">https://arxiv.org/html/2511.07585</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>OpenAI, Advanced usage: reproducible outputs. <a href="https://developers.openai.com/api/docs/guides/advanced-usage" rel="noopener">https://developers.openai.com/api/docs/guides/advanced-usage</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Board of Governors of the Federal Reserve System, SR 26-2, Revised Guidance on Model Risk Management, 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a> (the exclusion is footnote 3 of the attachment, <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.pdf)" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.pdf)</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Office of the Comptroller of the Currency, Bulletin 2026-13, Model Risk Management: Revised Guidance, 17 April 2026. <a href="https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html" rel="noopener">https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Bank of England, Prudential Regulation Authority, SS1/23 Model risk management principles for banks. <a href="https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/supervisory-statement/2026/liaf0126app5.pdf" rel="noopener">https://www.bankofengland.co.uk/-/media/boe/files/prudential-regulation/supervisory-statement/2026/liaf0126app5.pdf</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Regulation (EU) 2026/1744 of 8 July 2026 (Digital Omnibus on AI). <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>White &amp; Case, EU AI Omnibus enters into force, amending the AI Act, 2026. <a href="https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act" rel="noopener">https://www.whitecase.com/insight-alert/eu-ai-omnibus-enters-force-amending-ai-act</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Monetary Authority of Singapore, MAS sets out supervisory expectations on responsible AI adoption by financial institutions, 7 October 2026. <a href="https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions" rel="noopener">https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Hong Kong Monetary Authority, Supervisory Guidance for Responsible Adoption of Artificial Intelligence, 2026. <a href="https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20261015-2-EN/20261015-2-EN.pdf" rel="noopener">https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20261015-2-EN/20261015-2-EN.pdf</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Australian Prudential Regulation Authority, Letter to industry on artificial intelligence, 30 April 2026. <a href="https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>NIST SP 800-218A, Secure Software Development Practices for Generative AI and Dual-Use Foundation Models, July 2024. <a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218A.pdf" rel="noopener">https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.800-218A.pdf</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Banco Central do Brasil, Resolution BCB 85 of 8 April 2021, consolidated text (unofficial copy, in Portuguese). <a href="https://www.legisweb.com.br/legislacao/?id=412501" rel="noopener">https://www.legisweb.com.br/legislacao/?id=412501</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Banco Central do Brasil, Resolution BCB 368 of 25 January 2024 (unofficial copy, in Portuguese). <a href="https://www.normasbrasil.com.br/norma/resolucao-368-2024_455213.html" rel="noopener">https://www.normasbrasil.com.br/norma/resolucao-368-2024_455213.html</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Banco Central do Brasil, CMN Resolution 4,893/2021 (English text of the original, before later amendments). <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>Resolution CMN 5,274 of 18 December 2025 (unofficial copy, in Portuguese). <a href="https://www.legisweb.com.br/legislacao/?id=488277" rel="noopener">https://www.legisweb.com.br/legislacao/?id=488277</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Brazil, Law 13,709/2018 (General Data Protection Law), consolidated text in Portuguese. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>Câmara dos Deputados, deputies postpone the regulation of artificial intelligence to February (in Portuguese), 21 December 2026. <a href="https://www.camara.leg.br/radio/programas/a-voz-do-brasil/1332068-deputados-adiam-regulamentacao-da-inteligencia-artificial-para-fevereiro" rel="noopener">https://www.camara.leg.br/radio/programas/a-voz-do-brasil/1332068-deputados-adiam-regulamentacao-da-inteligencia-artificial-para-fevereiro</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Ollama · figures by xCoreng Technologies. Lab measured on CPU on 1 January 2027.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
