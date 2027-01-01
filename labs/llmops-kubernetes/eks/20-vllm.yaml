@@ -1,0 +1,119 @@
+# NOT EXECUTED. Reference only.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: llm
+  labels: {pod-security.kubernetes.io/enforce: restricted}
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: vllm          # bound to a read-only S3 role with an EKS Pod Identity association
+  namespace: llm
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vllm
+  namespace: llm
+  labels: {app: vllm}
+spec:
+  # no "replicas": the autoscaler owns the count
+  strategy:
+    type: RollingUpdate
+    # maxSurge 1 needs a spare GPU. Without one, use maxSurge 0 / maxUnavailable 1
+    # and keep enough replicas to lose one.
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  minReadySeconds: 30
+  progressDeadlineSeconds: 1800
+  selector:
+    matchLabels: {app: vllm}
+  template:
+    metadata:
+      labels: {app: vllm, inference-pool: llm}
+    spec:
+      serviceAccountName: vllm
+      terminationGracePeriodSeconds: 360
+      nodeSelector: {workload: llm}
+      tolerations:
+        - {key: nvidia.com/gpu, operator: Exists, effect: NoSchedule}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app: vllm}}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: vllm
+          # Mirror into your own ECR and deploy by digest.
+          image: REPLACE_ME.dkr.ecr.us-east-1.amazonaws.com/vllm-openai:v0.36.0
+          args:
+            - s3://REPLACE_ME-models/REPLACE_ME-model/REPLACE_ME-revision/
+            - --load-format=runai_streamer
+            - --served-model-name=assistant
+            - --gpu-memory-utilization=0.90
+            - --max-model-len=8192
+            # Cap on requests in flight (waiting PLUS running) for this server; beyond it
+            # the server answers 503. Size it above the KEDA target of 32 per replica.
+            - --max-num-queued-reqs=64
+            - --shutdown-timeout=300           # default 0 aborts open requests on SIGTERM
+          env:
+            - {name: HOME, value: /tmp}
+            - name: VLLM_API_KEY
+              valueFrom: {secretKeyRef: {name: llm-api, key: api-key}}
+          ports: [{name: http, containerPort: 8000}]
+          resources:
+            # Sized to fit a 4 vCPU, 32 GiB node (g6e.xlarge) with room for daemonsets.
+            # Not measured: load the real model and adjust.
+            requests: {cpu: "3", memory: 24Gi, nvidia.com/gpu: "1"}
+            limits: {memory: 24Gi, nvidia.com/gpu: "1"}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            failureThreshold: 120              # 20 minutes; set from a measured cold start
+          # Readiness runs a real generation; /health alone does not show that the
+          # engine can run the model. timeoutSeconds must exceed timeout_s.
+          readinessProbe:
+            httpGet: {path: "/health_generate?timeout_s=20", port: http}
+            periodSeconds: 10
+            timeoutSeconds: 30
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 10
+            failureThreshold: 4
+            terminationGracePeriodSeconds: 30  # do not make a hung server wait the pod's 360 s
+          lifecycle:
+            preStop:
+              sleep: {seconds: 15}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          volumeMounts:
+            - {name: shm, mountPath: /dev/shm}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 8Gi}
+        - name: tmp
+          emptyDir: {sizeLimit: 20Gi}
+---
+apiVersion: v1
+kind: Service
+metadata: {name: vllm, namespace: llm}
+spec:
+  selector: {app: vllm}
+  ports: [{name: http, port: 8000, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata: {name: vllm, namespace: llm}
+spec:
+  maxUnavailable: 1
+  unhealthyPodEvictionPolicy: AlwaysAllow
+  selector: {matchLabels: {app: vllm}}

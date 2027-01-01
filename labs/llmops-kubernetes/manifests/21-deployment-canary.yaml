@@ -1,0 +1,105 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: llm-canary
+  namespace: llm
+  labels: {app: llm, track: canary}
+spec:
+  replicas: 0
+  revisionHistoryLimit: 5
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: llm, track: canary}
+  template:
+    metadata:
+      labels: {app: llm, track: canary}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 90
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {app: llm}
+      initContainers:
+        # Copies the model artifact into the pod and refuses to start on a bad checksum.
+        - name: fetch-model
+          image: llm-model:qwen2.5-0.5b-q8
+          imagePullPolicy: Never
+          command: ["sh", "-c", "cp /model/model.gguf /models/ && sed 's#/model/#/models/#' /model/model.sha256 | sha256sum -c -"]
+          volumeMounts: [{name: models, mountPath: /models}]
+          resources:
+            requests: {cpu: 250m, memory: 64Mi}
+            limits: {cpu: "1", memory: 1Gi}
+          securityContext: &sc
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+      containers:
+        - name: llama
+          image: ghcr.io/ggml-org/llama.cpp:server
+          imagePullPolicy: Never
+          args:
+            - --model
+            - "/models/model.gguf"
+            - --alias
+            - "qwen2.5-0.5b-q8"
+            - --host
+            - "0.0.0.0"
+            - --port
+            - "8080"
+            - --metrics
+            - --parallel
+            - "$(PARALLEL)"
+            - --threads
+            - "$(THREADS)"
+            - --ctx-size
+            - "$(CTX_SIZE)"
+          envFrom:
+            - configMapRef: {name: llm-config}
+          env:
+            - name: LLAMA_API_KEY
+              valueFrom:
+                secretKeyRef: {name: llm-api, key: api-key}
+          ports: [{name: http, containerPort: 8080}]
+          resources:
+            requests: {cpu: "1", memory: 1200Mi}
+            limits: {cpu: "1", memory: 1600Mi}
+          # /health returns 503 while the model loads and 200 once it can serve.
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 2
+            failureThreshold: 90
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 3
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+            # A frozen process ignores SIGTERM; without this, the restart would also
+            # wait for the pod's whole terminationGracePeriodSeconds.
+            terminationGracePeriodSeconds: 10
+          lifecycle:
+            preStop:
+              sleep: {seconds: 10}   # let endpoints and the gateway drop the pod first
+          securityContext: *sc
+          volumeMounts:
+            - {name: models, mountPath: /models, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - name: models
+          emptyDir: {sizeLimit: 2Gi}
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}

@@ -1,0 +1,25 @@
+# Scaling signal B: requests in flight plus requests waiting, from Prometheus.
+# KEDA creates and owns the HPA "llm-queue". Target: one pod per PARALLEL requests.
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: llm-queue
+  namespace: llm
+spec:
+  scaleTargetRef: {name: llm}
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  pollingInterval: 5
+  advanced:
+    horizontalPodAutoscalerConfig:
+      name: llm-queue
+      behavior:
+        scaleUp: {stabilizationWindowSeconds: 0}
+        scaleDown: {stabilizationWindowSeconds: 60}
+  triggers:
+    - type: prometheus
+      metricType: AverageValue
+      metadata:
+        serverAddress: http://prometheus.monitoring.svc:9090
+        query: sum(llamacpp:requests_processing{track="stable"}) + sum(llamacpp:requests_deferred{track="stable"})
+        threshold: "2"

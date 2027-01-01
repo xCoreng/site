@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vLLM Under Load: Blocks, Budgets, Preemption and the Price of a Shared GPU</title>
+<meta name="description" content="How vLLM 0.36.0 shares one processor among many users: memory blocks, step budget, preemption, admission, prefix cache and API security, measured in a laboratory and read in the source code.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="How vLLM 0.36.0 shares one processor among many users: memory blocks, step budget, preemption, admission, prefix cache and API security, measured in a laboratory and read in the source code. Includes 12 figures, one Python listing, 3 tables,  56 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/46e93775-ac76-4d8a-9b7f-b10c0312cfe9/vllm-under-load/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="vLLM Under Load: Blocks, Budgets, Preemption and the Price of a Shared GPU">
+<meta property="og:description" content="How vLLM 0.36.0 shares one processor among many users: memory blocks, step budget, preemption, admission, prefix cache and API security, measured in a laboratory and read in the source code.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/46e93775-ac76-4d8a-9b7f-b10c0312cfe9/vllm-under-load/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/46e93775-ac76-4d8a-9b7f-b10c0312cfe9/vllm-under-load/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/46e93775-ac76-4d8a-9b7f-b10c0312cfe9/vllm-under-load/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="vLLM Under Load: Blocks, Budgets, Preemption and the Price of a Shared GPU">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="vLLM Under Load: Blocks, Budgets, Preemption and the Price of a Shared GPU">
+<meta name="twitter:description" content="How vLLM 0.36.0 shares one processor among many users: memory blocks, step budget, preemption, admission, prefix cache and API security, measured in a laboratory and read in the source code.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/46e93775-ac76-4d8a-9b7f-b10c0312cfe9/vllm-under-load/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric scene of a conveyor that carries small cubes and pieces of a long prompt through a gate marked GPU, with the title vLLM Under Load" width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>vLLM Under Load<span class="sub">Blocks, Budgets, Preemption and the Price of a Shared GPU</span></h1>
+      <p>How a widely used open inference server divides one processor among many users, measured in a laboratory, and what it leaves to the team that runs it.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 35 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-one-processor-many-people-waiting">Overview</a><a href="#2-memory-in-blocks-and-the-famous-four-percent">Blocks</a><a href="#3-the-budget-of-a-step">Step budget</a><a href="#4-when-the-bet-is-lost-preemption">Preemption</a><a href="#5-the-queue-with-no-end">Queue</a><a href="#6-remembering-the-beginning">Prefix cache</a><a href="#7-beyond-one-gpu-and-other-ways-to-go-faster">Scaling</a><a href="#8-how-much-hardware-and-how-to-know">Capacity</a><a href="#9-security-what-the-key-does-not-protect">Security</a><a href="#10-in-a-financial-institution">Finance</a><a href="#11-when-vllm-is-the-wrong-choice">Limits</a></div></nav>
+<main>
+<article>
+<p class="lead">An inference server for language models has one job that matters: to keep an expensive processor busy while many people wait for words. vLLM does it by handing out memory in small blocks and by deciding, at every step, whose tokens are computed next. Those two decisions explain its speed. They also explain why a server at its defaults accepts every request it receives, why an answer can freeze in the middle and still finish with status 200, the code for success, and why the same question can receive two different answers even at temperature zero, the setting that always picks the most probable token. We ran version 0.36.0 on a small machine without a GPU and produced all three. In one test, with a cache made too small on purpose, the freeze lasted more than 22 seconds.</p>
+<h2 id="1-one-processor-many-people-waiting">1. One processor, many people waiting</h2>
+<p>Picture the internal assistant of a mid-sized bank at ten in the morning. Forty analysts have sent a question within the same minute. Some pasted one sentence, others a contract of sixty pages. Each expects the first words quickly and the rest at reading speed, and behind all of them there is one graphics processor that somebody had to justify to the finance department.</p>
+<p>The previous article in this series looked at Ollama, which solves this with a fixed number of slots, each holding a full context <a class="cite" href="#ref-1">[1]</a>. vLLM starts from the opposite premise. It assumes that the processor is shared, that requests have unknown lengths, and that memory is the scarce resource. It began as a research project at the University of California, Berkeley, described in a paper of 2023 <a class="cite" href="#ref-2">[2]</a>, and it is now an Apache 2.0 project under the technical governance rules of the Linux Foundation, with project leads from several organizations <a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-4">[4]</a>.</p>
+<p>The mechanics behind that premise are simple. A language model works in two phases. In <em>prefill</em> it reads the whole prompt at once and produces the first token. In <em>decode</em> it produces the remaining tokens one at a time, and for each of them it needs the keys and values, two sets of numbers, computed for every earlier token. Keeping them in memory is called the KV cache. We covered its arithmetic in an earlier paper <a class="cite" href="#ref-5">[5]</a>, so here we only need its consequence: a live conversation occupies memory in proportion to its length, and nobody knows that length in advance.</p>
+<p>To see what the server does with that uncertainty we built a small laboratory <a class="cite" href="#ref-6">[6]</a>. It runs the official CPU build of vLLM 0.36.0, released on 24 December 2026 <a class="cite" href="#ref-4">[4]</a>, with the model Qwen3-0.6B on three processor cores. There was no GPU, so the seconds reported here are useless as a forecast of production speed. What they do show is how the scheduler, the block manager, the admission control and the HTTP layer behave, because that Python code is shared by the CPU and GPU builds.</p>
+<figure id="fig-journey"><img src="img/journey.jpg" alt="The path of a request through the three kinds of process of a vLLM server, and the loop that the engine repeats at every step [4][7]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 1.</b> The path of a request through the three kinds of process of a vLLM server, and the loop that the engine repeats at every step <a class="cite" href="#ref-4">[4]</a><a class="cite" href="#ref-7">[7]</a>.</figcaption></figure>
+
+<p>Inside the server, the work is divided among three kinds of process. An API process receives the HTTP call, applies the chat template and turns text into tokens. An engine process runs the scheduler, which owns the queue and the map of memory blocks. One worker per accelerator executes the model, in a process of its own when there is more than one. The scheduler repeats a single loop: choose the tokens for this step, run the model once, hand out the new tokens, release what has finished. The next three sections describe rules inside that loop, and Section 5 is about the door in front of it.</p>
+<h2 id="2-memory-in-blocks-and-the-famous-four-percent">2. Memory in blocks, and the famous four percent</h2>
+<p>Before vLLM, servers reserved for each request a contiguous region sized for the longest answer it might give. Most answers are short, so most of the region stayed empty. The authors measured the systems of the time and found that only 20.4% to 38.2% of the reserved cache held real tokens, against 96.3% in vLLM <a class="cite" href="#ref-2">[2]</a>. The project announced the result in June 2023 as a waste of 60% to 80% in existing systems and of under 4% in its own <a class="cite" href="#ref-8">[8]</a>.</p>
+<p>The idea that produced this gain came from operating systems. The cache is cut into blocks of a fixed number of tokens, a request holds a table of the blocks it uses, and the blocks can lie anywhere in memory. A new block is taken only when the last one is full. The paper calls it PagedAttention.</p>
+<figure id="fig-blocks"><img src="img/blocks.jpg" alt="Three conversations in a cache divided into blocks, and the share left empty in the last block for two block sizes. Arithmetic on the average lengths of the paper, not a measurement [2]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> Three conversations in a cache divided into blocks, and the share left empty in the last block for two block sizes. Arithmetic on the average lengths of the paper, not a measurement <a class="cite" href="#ref-2">[2]</a>.</figcaption></figure>
+
+<p>Two qualifications belong beside those numbers. The baselines named Orca in the paper are the authors' own implementation, because the Orca system was not available to the public <a class="cite" href="#ref-2">[2]</a>. And the experiment used blocks of 16 tokens, which is no longer what the software does by default.</p>
+<p>Since version 0.34.0, of November 2026, the default block has 64 tokens <a class="cite" href="#ref-9">[9]</a>. We compared the source of successive tags: versions 0.20, 0.30 and 0.33 say 16, and versions 0.34, 0.35 and 0.36 say 64. The attention code of each platform may choose another value: some of the variants for AMD cards keep 16, and on our CPU the server picked 128 until we fixed it at 64. Check the block size of your own installation before doing the arithmetic below. The request that made the change states the trade openly: larger blocks mean less bookkeeping in every step, while the last, partly filled block can now leave up to 63 tokens unused instead of 15 <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>The waste is at most one block per sequence, which makes it easy to estimate. On average half of the last block is empty: about 7.5 tokens with the old size, 31.5 with the new one. For the chat traces used in the paper, with a mean prompt of 161 tokens and a mean answer of 338 <a class="cite" href="#ref-2">[2]</a>, a conversation halfway through its answer holds about 330 tokens. By our arithmetic the old block wastes 2.2% of the memory it takes and the new one 8.7%. For a conversation of 2,500 tokens the new figure falls to 1.2%.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>"Under 4%" was true of the experiment that produced it. At today's default, by the same arithmetic, it holds from about 760 tokens per conversation and fails below that. A service made of short chats can set <code>--block-size 16</code> and measure whether the recovered memory is worth the extra work per step.</p></aside>
+<p>How much memory is there to divide? On startup vLLM loads the weights, runs a warm-up, measures what is left and turns it into blocks. On NVIDIA and AMD hardware it now sizes the cache after the warm-up and uses, by default, everything that remains above a safety margin. Operators used to set <code>--gpu-memory-utilization</code> by hand, and a value carried over from that habit now takes memory away from the cache <a class="cite" href="#ref-11">[11]</a>. Our server had 2 GiB. Qwen3-0.6B stores 112 KiB per token (28 layers, two sets of values, 8 heads of 128 numbers, 2 bytes each), and the log reported 18,688 tokens, or 292 blocks of 64. The arithmetic closes to within a block.</p>
+<p>One line of the same log deserves attention before any deployment: "Maximum concurrency for 4,096 tokens per request: 4.56x". It is the number of requests that fit if each one fills its whole context. Most will not, so the server admits far more than that. This is a bet on averages, and Section 4 shows what happens when the bet is lost.</p>
+<h2 id="3-the-budget-of-a-step">3. The budget of a step</h2>
+<p>In older servers a batch worked like a bus without stops: everyone boarded at the start, and no one could enter or leave before the end of the line. Orca, in 2022, proposed scheduling one iteration at a time <a class="cite" href="#ref-12">[12]</a>. A request that finishes frees its place at once, and a new one takes it at the next step. This is continuous batching, and vLLM applies it to every token it produces.</p>
+<p>What the technique buys is visible even on three cores. With one client our server generated 12.5 tokens per second. With 32 clients it generated 138.1, eleven times more, on the same hardware. Each client paid for it with a slower answer: the median interval between tokens went from 75 to 179 milliseconds, and the median wait for the first token from 0.13 to 2.84 seconds.</p>
+<figure id="fig-throughput"><img src="img/throughput.jpg" alt="Total output, median wait for the first token and median interval between tokens with 1, 4, 16 and 32 simultaneous requests. Measured on CPU [6]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Total output, median wait for the first token and median interval between tokens with 1, 4, 16 and 32 simultaneous requests. Measured on CPU <a class="cite" href="#ref-6">[6]</a>.</figcaption></figure>
+
+<p>The remaining problem is the long prompt. Prefill is heavy, decode is light, and the two compete for the same step. If a contract of sixty pages is read in one go, every conversation in progress stops until the reading ends. The authors of Sarathi-Serve documented such pauses in the vLLM of their time, lasting several seconds, and proposed to cut the prompt into chunks and add each chunk to a step that also serves the running conversations <a class="cite" href="#ref-13">[13]</a>. vLLM adopted the idea. It is called chunked prefill, and in the current engine it is on by default whenever the model allows it <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>The control is one number, <code>--max-num-batched-tokens</code>, the largest number of tokens that a step may process. The scheduler first gives one token to each running conversation and then fills the rest of the budget with pieces of prompts <a class="cite" href="#ref-11">[11]</a>. The default depends on the hardware. For the API server it is 16,384 on accelerators with at least 160 GiB of memory, 8,192 from 70 GiB (the A100 excepted) and 2,048 on smaller ones <a class="cite" href="#ref-15">[15]</a>.</p>
+<p>We let eight conversations run and then sent a prompt of 3,500 tokens, three times with each budget.</p>
+<figure id="fig-budget"><img src="img/budget.jpg" alt="Effect of the step budget when a long prompt arrives in the middle of eight conversations. Three runs per budget, measured on CPU [6]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> Effect of the step budget when a long prompt arrives in the middle of eight conversations. Three runs per budget, measured on CPU <a class="cite" href="#ref-6">[6]</a>.</figcaption></figure>
+
+<p>With a budget of 4,096 the prompt fits in one step, and all eight conversations froze for 2.7 to 3.2 seconds. With 512 the longest pause fell to about 0.53 seconds, and the long prompt received its first token after 3.0 to 3.4 seconds, close to what it had before. The eight answers did slow down while the prompt was being read, but they did not stop. At 256 the worst pauses were between 0.31 and 0.53 seconds, but this time the newcomer paid: its first token took 3.6 to 4.3 seconds.</p>
+<p>On a GPU the seconds become fractions of a second, but the shape of the trade stays the same. A small budget protects the people who are already reading their answers, and a large one serves the person who has just asked and raises total throughput. The project suggests values above 8,192 when throughput is the goal, mainly for small models on large accelerators <a class="cite" href="#ref-11">[11]</a>. The opposite mistake is to leave the default in place and then complain of stutter in a chat product. The right value is the largest one that still keeps the worst pause within what your users accept, and it has to be found with your own traffic.</p>
+<h2 id="4-when-the-bet-is-lost-preemption">4. When the bet is lost: preemption</h2>
+<p>Blocks are handed out as answers grow, so the cache can run out in the middle of a batch. vLLM then preempts. It takes one running request, releases all of its blocks and sends it back to the head of the waiting line. When there is room again, it recomputes the prompt and the tokens already produced, except for any leading blocks that are still in the prefix cache of Section 6 <a class="cite" href="#ref-7">[7]</a><a class="cite" href="#ref-11">[11]</a>. Under the default policy, first come, first served, the victim is the last request in the running list, normally the most recent arrival. No data is lost and the client sees no error, only an answer that stops growing for a while.</p>
+<p>We gave the server two caches. One had 292 blocks, more than enough. The other had 48. Sixteen requests arrived together, each with a prompt of 64 tokens and an answer of 320, so each would need six blocks at the end and all of them together 96. At the start they needed one each, and the server admitted all sixteen.</p>
+<figure id="fig-preemption"><img src="img/preemption.jpg" alt="The same sixteen requests with a cache that fits them and with one that does not. Measured on CPU [6]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> The same sixteen requests with a cache that fits them and with one that does not. Measured on CPU <a class="cite" href="#ref-6">[6]</a>.</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Measure</th>
+<th>292 blocks</th>
+<th>48 blocks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Requests completed with status 200</td>
+<td>16 of 16</td>
+<td>16 of 16</td>
+</tr>
+<tr>
+<td>Preemptions</td>
+<td>0</td>
+<td>9</td>
+</tr>
+<tr>
+<td>Peak use of the cache</td>
+<td>33.0%</td>
+<td>97.9%</td>
+</tr>
+<tr>
+<td>Time to finish all sixteen</td>
+<td>29.0 s</td>
+<td>51.6 s</td>
+</tr>
+<tr>
+<td>Tokens per second</td>
+<td>176.6</td>
+<td>99.3</td>
+</tr>
+<tr>
+<td>Longest pause inside one answer</td>
+<td>0.56 s</td>
+<td>22.75 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>The median interval between tokens was almost the same in both cases, 86 and 83 milliseconds. A dashboard that shows the median would have reported a healthy service, while one user looked at half a sentence for 22.75 seconds. The counter that reveals the problem is <code>vllm:num_preemptions_total</code>, and any sustained rise in it means that the server is doing the same work twice.</p>
+<p>The original paper also offered a second way out, copying the blocks to main memory and back, and found that recomputation never cost more than 20% above the latency of that swap <a class="cite" href="#ref-2">[2]</a>. In the current engine recomputation is the default, because there it has the lower overhead <a class="cite" href="#ref-11">[11]</a>. Copying cached blocks to main memory survives as a separate, optional component <a class="cite" href="#ref-16">[16]</a>.</p>
+<p>The remedies are ordinary. Give the cache more memory, by quantizing the weights or adding an accelerator. Lower <code>--max-num-seqs</code>, so that fewer requests share it. Keep a reserve with <code>--watermark</code>, a fraction of the blocks that new arrivals and returning requests may not take, which is zero by default. Cap the length of answers. And do not size the cache from the length of requests when they arrive: in our test they were all the same size and fitted easily at the start, and the cache ran out because all of them grew together.</p>
+<h2 id="5-the-queue-with-no-end">5. The queue with no end</h2>
+<p>The Ollama article sent a burst of 40 requests to a server with one busy slot and a queue limit of four, and all 40 were accepted. We repeated the burst here. With one running sequence and no limit on the queue, vLLM also accepted all 40. In three bursts, the last client waited between 54 and 59 seconds for a first token.</p>
+<p>The default is explicit in the source: the queue is unbounded <a class="cite" href="#ref-17">[17]</a>. Two options change that, and both are meant to answer 503 at once instead of accepting work that cannot start soon.</p>
+<p><code>--max-num-queued-reqs</code> is the blunt one, and its name misleads. It limits the requests that are in the server, waiting <em>or running</em>. With the value four, our server accepted four requests of each burst, and not the five that the name suggests, one running and four waiting. It refused the other 36 in less than a twentieth of a second. Anyone who sizes it as a pure queue will get a server smaller than intended. The source suggests the number of sequences that may run, multiplied by the number of data-parallel replicas, plus the desired depth of the queue <a class="cite" href="#ref-17">[17]</a>.</p>
+<p><code>--max-num-queued-tokens</code> is the finer one. It limits the prompt tokens of requests that have not finished prefill, and it follows from the service objective: multiply the target time to first token by the prefill speed of the whole deployment <a class="cite" href="#ref-17">[17]</a>. As an example of ours, a target of two seconds at 10,000 prompt tokens per second gives 20,000. A contract of sixty pages then counts for more than a question of one line. The count includes the tokens that the prefix cache would save, so a service with long shared prompts refuses earlier than it needs to.</p>
+<figure id="fig-admission"><img src="img/admission.jpg" alt="A burst of 40 requests with the default queue and with a limit of four requests in the server. Three bursts per case gave the same counts [6]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> A burst of 40 requests with the default queue and with a limit of four requests in the server. Three bursts per case gave the same counts <a class="cite" href="#ref-6">[6]</a>.</figcaption></figure>
+
+<p>The form of the refusals surprised us. Requests without streaming always received a clean 503. With streaming, in two of three bursts, all 36 refusals arrived <em>inside</em> a response that had already begun with status 200, as an error event in the stream. The reason is in the code. The server checks the limit twice, before it opens the response and again when the request enters the engine, and requests that arrive together can all pass the first check before any of them has been counted. A balancer that looks only at status codes would have recorded 40 successes. Clients must therefore read the first event of a stream before they believe the status, and a limit in the gateway, which refuses before anything is opened, is the more dependable one.</p>
+<p>A fast refusal serves the client better than a long wait. A client that is refused can try another replica, show a message or place the task in a batch queue. One that is left in an endless line usually times out and sends the request again, which makes the line longer. Refusals are counted in <code>vllm:admission_rejections_total</code>, by reason <a class="cite" href="#ref-18">[18]</a>.</p>
+<p>A prompt that is too long gets better treatment than it does in Ollama. Ollama, at its defaults, cut prompts of about 6,000 tokens to fit a context of 4,096 and answered 200 in three of the four cases we tried; only a single long chat message was refused, with status 400 <a class="cite" href="#ref-1">[1]</a>. vLLM refused a prompt of 6,000 tokens with status 400 and a message giving both numbers. It is less careful with the length of the answer. A prompt of 4,000 tokens with a request for 200 more returned 200 and delivered 96, with <code>finish_reason</code> set to <code>length</code>. An application that extracts fields from documents must read that field, or it will one day store half a list as if it were whole.</p>
+<h2 id="6-remembering-the-beginning">6. Remembering the beginning</h2>
+<p>Many prompts begin with the same text: the system instruction, the policy manual, the contract about which ten questions are asked. vLLM keeps finished blocks and reuses them when a new prompt starts with the same tokens. Each full block is identified by a hash of its tokens combined with the hash of the block before it, so a match always means that everything up to that point is equal. Blocks that nobody uses stay in memory until the space is needed, and the least recently used leave first <a class="cite" href="#ref-19">[19]</a>.</p>
+<p>The saving is large because the reused part skips prefill entirely. In our test a common prefix of 2,048 tokens brought the first token from 3.46 seconds to 0.16. A prefix of 512 brought it from 0.38 to 0.09. These times should not be compared with those of Section 3, which come from another run with other settings: here about 2,000 tokens took longer to read than 3,500 did there, a difference we did not investigate. Only complete blocks count, so the change from 16 to 64 tokens also makes the matching coarser: a shared beginning of 60 tokens, which used to save three blocks, now saves nothing.</p>
+<p>The same speed can leak information. If a question about a certain client returns faster than expected, someone has probably sent a prompt with the same beginning not long ago. That is a timing side channel, recorded against vLLM in 2025 in the public catalog of vulnerabilities as CVE-2025-46570 <a class="cite" href="#ref-20">[20]</a>. The project's answer is <code>cache_salt</code>, a field of the request that enters the hash, so that only requests with the same salt can share blocks.</p>
+<figure id="fig-salt"><img src="img/salt.jpg" alt="Time to first token with and without a reusable prefix, and with a different cache salt. Measured on CPU [6]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Time to first token with and without a reusable prefix, and with a different cache salt. Measured on CPU <a class="cite" href="#ref-6">[6]</a>.</figcaption></figure>
+
+<p>It works as described. With another salt our prefix of 2,048 tokens took 3.24 seconds again, with zero tokens reused, and a second request with that salt took 0.14. But the field is optional and the <em>client</em> sends it. A caller that omits it joins the common space, and a caller that knows the salt of a colleague joins that colleague's. The separation is only as good as the component that writes the salt, which must be yours and not the client's. Section 9 shows such a component. The mechanism has also had a flaw of its own: until version 0.30.0, tool calls on one of the API routes lost the salt along the way <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>For a bank this is a design decision. One common salt for the whole firm gives the best reuse and lets any user probe what others have asked. One salt per user gives the opposite. One per group of people who are already allowed to read the same files, such as a deal team or the desk that serves a client portfolio, is usually the defensible middle. No salt should be shared across an information barrier that compliance has defined. The salt must be long and random, not the name of the department. It closes this one channel and no more: the documentation says that it is not an isolation boundary, and that vLLM does not isolate tenants that share one server process <a class="cite" href="#ref-22">[22]</a>. A salt is therefore not an information barrier, and the two sides of a formal one belong on separate servers.</p>
+<h2 id="7-beyond-one-gpu-and-other-ways-to-go-faster">7. Beyond one GPU, and other ways to go faster</h2>
+<p>Three kinds of parallelism answer three different problems, and mixing them up is an expensive mistake.</p>
+<p><em>Tensor parallelism</em> splits every layer across the accelerators of one machine. It is the answer to a model that does not fit on one of them, and the documentation recommends it up to the limit of a node. <em>Pipeline parallelism</em> places groups of layers on different nodes, or on cards without a fast link between them. <em>Data parallelism</em>, in its plain form, makes complete copies of the model and distributes requests, which is the answer to too many users and does nothing for a model that is too large. Mixture-of-experts models are the exception: there the copies can share the expert layers, and must then advance in step <a class="cite" href="#ref-23">[23]</a><a class="cite" href="#ref-24">[24]</a>.</p>
+<p>Copies bring a complication that follows from the previous section: each replica has its own cache. A balancer that hands out requests in rotation sends the second question about a contract to a machine that has never seen it. The balancer built into vLLM looks at how busy each replica is, and not at which prefixes it has stored. The documentation leaves that kind of routing to an external component <a class="cite" href="#ref-24">[24]</a>. With several replicas, sending each session to the machine that remembers it may be worth more than another GPU.</p>
+<figure id="fig-parallel"><img src="img/parallel.jpg" alt="Tensor, pipeline and data parallelism. Each slab is a group of layers [23][24]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Tensor, pipeline and data parallelism. Each slab is a group of layers <a class="cite" href="#ref-23">[23]</a><a class="cite" href="#ref-24">[24]</a>.</figcaption></figure>
+
+<p><em>Quantization</em> stores weights with fewer bits. vLLM reads many formats, among them FP8, INT8, INT4, AWQ and GPTQ <a class="cite" href="#ref-25">[25]</a>. Its most useful effect under load is indirect. By our arithmetic, the weights of a model with 8 billion parameters take about 16 GB in 16-bit form and about 8 GB in 8-bit form. The memory saved goes to the cache, where it makes room for more simultaneous conversations. Accuracy can fall, and by how much depends on the task, so a validation team should treat a quantized model as a different model.</p>
+<p>With <em>speculative decoding</em>, a small draft model, or a simple pattern match, proposes several tokens, and the large model verifies them in one step. The original work showed a speedup of two to three times on a translation and summarization model with identical outputs <a class="cite" href="#ref-26">[26]</a>. Verification uses capacity, so the gain is greatest when the server has some to spare. vLLM recommends the technique for low to medium request rates, and notes that the simplest methods add little work at peak. Its table also expects gains at high rates from newer methods such as EAGLE, so the rule is to measure <a class="cite" href="#ref-27">[27]</a>.</p>
+<p>The two phases can also run on different servers, with the cache sent across the network between them. This is <em>disaggregated prefill</em>. DistServe reported up to 7.4 times more requests served within latency limits than the systems it was compared with, in 2024 <a class="cite" href="#ref-28">[28]</a>. The documentation of vLLM is more sober. It labels the feature experimental, recommends it for controlling the two latencies separately and says in capital letters that it "DOES NOT improve throughput" <a class="cite" href="#ref-16">[16]</a>. The two statements are compatible, since one counts requests that meet a deadline and the other counts tokens. Before building it, try a smaller step budget, which aims at the same pauses at almost no cost. The documentation warns that the right size is hard to find, and considers separation the more reliable of the two <a class="cite" href="#ref-16">[16]</a>.</p>
+<p>The case of BC Card, a Korean payments company, gives a sense of proportion. It runs vLLM on Red Hat's platform with 8-bit models, and the published account credits speculative decoding with 56% more throughput and the tuning of vLLM parameters with 58%. It also reports a reduction of up to 70% in GPU inference cost, which the text links in one place to the whole platform and in another to the replacement of one large model by several small ones <a class="cite" href="#ref-29">[29]</a>. The source is the supplier, and it does not publish the workload or the starting point of each measurement. Even so, it is worth noticing that in its own account plain tuning yielded about as much as the more elaborate technique.</p>
+<h2 id="8-how-much-hardware-and-how-to-know">8. How much hardware, and how to know</h2>
+<p>Two limits decide how many people a server can hold: memory and time. The first can be calculated before any purchase. The second can be framed in a few lines, but only a test settles it.</p>
+<p>Memory first. Llama 3.1 8B needs 128 KiB of cache per token <a class="cite" href="#ref-1">[1]</a>. Suppose that 48 GiB are left for the cache after the weights. That is 393,216 tokens. If a live conversation holds 2,500 tokens on average, about 157 fit at the same time. The word "live" matters: a user who is reading does not occupy a place, although the finished blocks may stay as reusable prefix.</p>
+<p>Then time. Little's law says that the average number of requests in a system equals the arrival rate multiplied by the average time each one stays <a class="cite" href="#ref-30">[30]</a>. Five requests per second, each with an answer of 400 tokens at 30 milliseconds per token plus 0.4 seconds for the first, stay 12.4 seconds. That makes 62 requests in flight. Memory allows 157, so in this example memory is not the limit, and the question becomes whether the processor still delivers a token every 30 milliseconds with 62 conversations in the batch. It must also read the prompts: at about 2,300 tokens each, five per second are 11,500 prompt tokens per second, unless the prefix cache removes part of them. Only a test with your model, your card and your distribution of lengths can answer. GuideLLM, from the same project, produces that kind of load <a class="cite" href="#ref-31">[31]</a>.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>Requests in flight = arrivals per second × (time to first token + tokens per answer × interval between tokens). This is the demand. It must stay below the cache in tokens divided by the average length of a live conversation, and below the number of conversations at which your server still keeps the interval you assumed. Arrivals per second × uncached prompt tokens must also stay below the prefill speed. Use the arrival rate of the busiest minutes, check that the load still fits with one server out of service, and leave a margin, because all of this rests on averages.</p></aside>
+<p>After the purchase, a handful of series from <code>/metrics</code> tell most of the story <a class="cite" href="#ref-18">[18]</a>.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Question</th>
+<th>Metric</th>
+<th>What to watch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Do people wait to start?</td>
+<td><code>vllm:time_to_first_token_seconds</code>, <code>vllm:request_queue_time_seconds</code></td>
+<td>95th and 99th percentiles, not the mean</td>
+</tr>
+<tr>
+<td>Does the text stutter?</td>
+<td><code>vllm:inter_token_latency_seconds</code></td>
+<td>99th percentile against the median</td>
+</tr>
+<tr>
+<td>Is memory the limit?</td>
+<td><code>vllm:kv_cache_usage_perc</code></td>
+<td>Long periods near 1</td>
+</tr>
+<tr>
+<td>Is work being repeated?</td>
+<td><code>vllm:num_preemptions_total</code></td>
+<td>Any sustained growth</td>
+</tr>
+<tr>
+<td>Is there a line?</td>
+<td><code>vllm:num_requests_waiting</code></td>
+<td>Growth while running requests are flat</td>
+</tr>
+<tr>
+<td>Is the prefix cache paying?</td>
+<td><code>vllm:prefix_cache_hits_total</code> over <code>vllm:prefix_cache_queries_total</code></td>
+<td>A fall after a change of prompt template</td>
+</tr>
+<tr>
+<td>Is work being refused?</td>
+<td><code>vllm:admission_rejections_total</code></td>
+<td>By reason</td>
+</tr>
+</tbody>
+</table></div>
+<p>These series say nothing about the quality of the answers or about who asked the questions. Other components have to cover both.</p>
+<h2 id="9-security-what-the-key-does-not-protect">9. Security: what the key does not protect</h2>
+<p><code>vllm serve</code> accepts an <code>--api-key</code>, and many installations stop there. The documentation is frank: the key protects only the paths that begin with <code>/v1</code>, <code>/v2</code>, <code>/inference</code> and <code>/cohere</code> <a class="cite" href="#ref-22">[22]</a>. We started a server with a key and called it without one.</p>
+<figure id="fig-security"><img src="img/security.jpg" alt="Routes of a server started with an API key, called without the key. Tested on version 0.36.0 [6]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Routes of a server started with an API key, called without the key. Tested on version 0.36.0 <a class="cite" href="#ref-6">[6]</a>.</figcaption></figure>
+
+<p>The result that matters is <code>/invocations</code>. It exists for compatibility with a cloud service, it accepts the same body as the protected routes, and it generated text for a caller with no credentials at all. <code>/metrics</code>, <code>/version</code>, <code>/load</code>, <code>/tokenize</code> and the API documentation also answered. In practice, then, whoever reaches the port can use the model. Without <code>--host</code>, the server listens on every network interface. It should be started with <code>--host 127.0.0.1</code> or on a private network, with the port closed in the firewall, and another component must control who gets through to it.</p>
+<p>The history of the project supports the same caution. On 1 January 2027 the OSV database listed 113 distinct CVE identifiers for the Python package, 83 of them first published in 2026 <a class="cite" href="#ref-32">[32]</a>. That partly reflects attention: widely used code is widely audited. The content still matters. One flaw let a caller pass the key check without the key, in every version from 0.3.0 up to the correction in 0.22.0 <a class="cite" href="#ref-33">[33]</a>. Another, on servers of video models, turned the address of a video into execution of code, until 0.14.1 <a class="cite" href="#ref-34">[34]</a>. A third could place part of one user's answer in the answer of another user in the same batch, until 0.27.0 <a class="cite" href="#ref-35">[35]</a>. For version 0.36.0 the database had no known record on that date, a week after its release. The absence of a record does not show that the version has no flaws. A team that runs vLLM needs someone who reads its advisories and can move to a new version in days. In a bank this requires a short set of test questions to repeat on each version, a way back to the previous version and an emergency path agreed in advance with change management, because a new version can also change the answers.</p>
+<p>The component that closes most of these gaps is small. The program below is a gateway: it knows its clients, offers one route, accepts a short list of fields, writes the salt itself and limits how many requests each client may have in flight. Because it refuses any field it does not know, and writes the number of answers and the salt itself, a caller cannot ask for a thousand alternatives of each answer, raise its own priority, replace the chat template or make the server fetch an image from an internal address.</p>
+<div class="code" role="group" aria-label="Python listing"><div class="codebar"><span class="cl"><b>Python</b><span class="cf"> · 75 lines</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy Python code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="s">"""Identity, route and field gateway for a vLLM server that only this process can reach."""</span>
+<span class="k">import</span> asyncio, hashlib, json, os
+<span class="k">from</span> aiohttp <span class="k">import</span> ClientConnectionError, ClientSession, ClientTimeout, TCPConnector, web
+
+UPSTREAM = os.environ.<span class="f">get</span>(<span class="s">"UPSTREAM"</span>, <span class="s">"http://127.0.0.1:8000"</span>)
+HEADERS = {<span class="s">"Authorization"</span>: <span class="s">"Bearer "</span> + os.environ[<span class="s">"VLLM_KEY"</span>]}
+<span class="c"># sha256 of each client token -&gt; name, secret cache salt, requests in flight</span>
+CLIENTS = json.<span class="f">load</span>(<span class="t">open</span>(os.environ[<span class="s">"CLIENTS"</span>]))
+FIELDS = {<span class="s">"model"</span>: (<span class="t">str</span>,), <span class="s">"messages"</span>: (<span class="t">list</span>,), <span class="s">"max_tokens"</span>: (<span class="t">int</span>,), <span class="s">"temperature"</span>: (<span class="t">int</span>, <span class="t">float</span>),
+          <span class="s">"top_p"</span>: (<span class="t">int</span>, <span class="t">float</span>), <span class="s">"stop"</span>: (<span class="t">str</span>, <span class="t">list</span>), <span class="s">"stream"</span>: (<span class="t">bool</span>,)}   <span class="c"># name -&gt; JSON types</span>
+MAX_OUT, PLACES = <span class="n">512</span>, {k: asyncio.<span class="f">Semaphore</span>(c[<span class="s">"limit"</span>]) <span class="k">for</span> k, c <span class="k">in</span> CLIENTS.<span class="f">items</span>()}
+
+
+<span class="k">def</span> <span class="f">clean</span>(body, salt):
+    <span class="s">"""Accept text chat with known fields only, and set the fields a client must not choose."""</span>
+    <span class="k">if</span> <span class="k">not</span> <span class="t">isinstance</span>(body, <span class="t">dict</span>) <span class="k">or</span> <span class="t">any</span>(<span class="t">type</span>(v) <span class="k">not</span> <span class="k">in</span> FIELDS.<span class="f">get</span>(k, ()) <span class="k">for</span> k, v <span class="k">in</span> body.<span class="f">items</span>()):
+        <span class="k">raise</span> <span class="t">ValueError</span>(<span class="s">"unknown field or wrong type"</span>)
+    <span class="k">if</span> <span class="k">not</span> <span class="n">0</span> &lt;= body.<span class="f">get</span>(<span class="s">"temperature"</span>, <span class="n">0</span>) &lt;= <span class="n">2</span> <span class="k">or</span> <span class="k">not</span> <span class="n">0</span> &lt; body.<span class="f">get</span>(<span class="s">"top_p"</span>, <span class="n">1</span>) &lt;= <span class="n">1</span>:
+        <span class="k">raise</span> <span class="t">ValueError</span>(<span class="s">"sampling value out of range"</span>)
+    <span class="k">for</span> m <span class="k">in</span> body[<span class="s">"messages"</span>]:
+        <span class="k">if</span> <span class="t">set</span>(m) != {<span class="s">"role"</span>, <span class="s">"content"</span>} <span class="k">or</span> <span class="k">not</span> <span class="t">isinstance</span>(m[<span class="s">"content"</span>], <span class="t">str</span>):
+            <span class="k">raise</span> <span class="t">ValueError</span>(<span class="s">"text messages only"</span>)
+        <span class="k">if</span> m[<span class="s">"role"</span>] <span class="k">not</span> <span class="k">in</span> (<span class="s">"system"</span>, <span class="s">"user"</span>, <span class="s">"assistant"</span>):
+            <span class="k">raise</span> <span class="t">ValueError</span>(<span class="s">"unknown role"</span>)
+    out = body.<span class="f">get</span>(<span class="s">"max_tokens"</span>, MAX_OUT)
+    <span class="k">if</span> <span class="t">type</span>(out) <span class="k">is</span> <span class="k">not</span> <span class="t">int</span> <span class="k">or</span> <span class="k">not</span> <span class="n">1</span> &lt;= out &lt;= MAX_OUT:
+        <span class="k">raise</span> <span class="t">ValueError</span>(<span class="s">"max_tokens out of range"</span>)
+    <span class="k">return</span> {**body, <span class="s">"max_tokens"</span>: out, <span class="s">"n"</span>: <span class="n">1</span>, <span class="s">"cache_salt"</span>: salt}
+
+
+<span class="k">async</span> <span class="k">def</span> <span class="f">chat</span>(req):
+    token = req.headers.<span class="f">get</span>(<span class="s">"Authorization"</span>, <span class="s">""</span>).<span class="f">removeprefix</span>(<span class="s">"Bearer "</span>)
+    key = hashlib.<span class="f">sha256</span>(token.<span class="f">encode</span>(<span class="s">"utf-8"</span>, <span class="s">"surrogateescape"</span>)).<span class="f">hexdigest</span>()
+    <span class="k">if</span> key <span class="k">not</span> <span class="k">in</span> CLIENTS:
+        <span class="k">return</span> web.<span class="f">json_response</span>({<span class="s">"error"</span>: <span class="s">"unauthorized"</span>}, status=<span class="n">401</span>)
+    <span class="k">if</span> PLACES[key].<span class="f">locked</span>():
+        <span class="k">return</span> web.<span class="f">json_response</span>({<span class="s">"error"</span>: <span class="s">"too many requests"</span>}, status=<span class="n">429</span>)
+    <span class="k">async</span> <span class="k">with</span> PLACES[key]:            <span class="c"># taken before the body is read: a slow body costs a place</span>
+        <span class="k">try</span>:
+            <span class="k">async</span> <span class="k">with</span> asyncio.<span class="f">timeout</span>(<span class="n">10</span>):
+                raw = <span class="k">await</span> req.<span class="f">read</span>()
+            body = <span class="f">clean</span>(json.<span class="f">loads</span>(raw), CLIENTS[key][<span class="s">"salt"</span>])
+        <span class="k">except</span> (<span class="t">ValueError</span>, KeyError, TypeError, RecursionError, TimeoutError, web.RequestPayloadError):
+            <span class="k">return</span> web.<span class="f">json_response</span>({<span class="s">"error"</span>: <span class="s">"invalid request"</span>}, status=<span class="n">400</span>)
+        <span class="k">return</span> <span class="k">await</span> <span class="f">forward</span>(req, body)
+
+
+<span class="k">async</span> <span class="k">def</span> <span class="f">forward</span>(req, body):
+    res = <span class="k">None</span>
+    <span class="k">try</span>:
+        <span class="k">async</span> <span class="k">with</span> req.app[<span class="s">"http"</span>].<span class="f">post</span>(
+                UPSTREAM + <span class="s">"/v1/chat/completions"</span>, json=body, headers=HEADERS) <span class="k">as</span> up:
+            kind = up.headers.<span class="f">get</span>(<span class="s">"Content-Type"</span>, <span class="s">"application/json"</span>)
+            res = web.<span class="f">StreamResponse</span>(status=up.status, headers={<span class="s">"Content-Type"</span>: kind})
+            <span class="k">await</span> res.<span class="f">prepare</span>(req)
+            <span class="k">async</span> <span class="k">for</span> part <span class="k">in</span> up.content.<span class="f">iter_any</span>():
+                <span class="k">await</span> res.<span class="f">write</span>(part)  <span class="c"># fails when the client has left, which frees the place</span>
+            <span class="k">await</span> res.<span class="f">write_eof</span>()
+            <span class="k">return</span> res
+    <span class="k">except</span> (ClientConnectionError, TimeoutError):
+        <span class="k">if</span> res <span class="k">is</span> <span class="k">not</span> <span class="k">None</span>:            <span class="c"># already begun: break the connection, never fake an ending</span>
+            <span class="k">raise</span>
+        <span class="k">return</span> web.<span class="f">json_response</span>({<span class="s">"error"</span>: <span class="s">"model unavailable"</span>}, status=<span class="n">502</span>)
+
+
+<span class="k">async</span> <span class="k">def</span> <span class="f">http</span>(app):
+    <span class="k">async</span> <span class="k">with</span> <span class="f">ClientSession</span>(timeout=<span class="f">ClientTimeout</span>(total=<span class="n">300</span>), connector=<span class="f">TCPConnector</span>(limit=<span class="n">0</span>)) <span class="k">as</span> s:
+        app[<span class="s">"http"</span>] = s
+        <span class="k">yield</span>
+
+app = web.<span class="f">Application</span>(client_max_size=<span class="n">256</span> * <span class="n">1024</span>)
+app.cleanup_ctx.<span class="f">append</span>(http)
+app.router.<span class="f">add_post</span>(<span class="s">"/v1/chat/completions"</span>, chat)   <span class="c"># every other route is 404 or 405</span>
+<span class="k">if</span> __name__ == <span class="s">"__main__"</span>:
+    web.<span class="f">run_app</span>(app, host=<span class="s">"127.0.0.1"</span>, port=<span class="t">int</span>(os.environ.<span class="f">get</span>(<span class="s">"PORT"</span>, <span class="n">9000</span>)), handler_cancellation=<span class="k">True</span>)</code></pre></div>
+<figure id="fig-gateway"><img src="img/gateway.jpg" alt="What the gateway of the listing decides before a request reaches vLLM, and what it leaves to others." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> What the gateway of the listing decides before a request reaches vLLM, and what it leaves to others.</figcaption></figure>
+
+<p>We ran it in front of a real server and sent it 62 requests, one of them with the model server absent and most of them meant to break it: wrong keys, alternative spellings of the path, unknown and duplicated fields, images, malformed and deeply nested bodies, bodies above the size limit and bodies that never end. Each received the answer it should. Two clients with the same long instruction did not share a cached block. Of five simultaneous requests from one client with a limit of two, two were served and three received 429, and the places became free again after the clients dropped the connection in the middle of an answer.</p>
+<p>It is a teaching example with limits of its own. It uses static tokens where a firm should use its identity provider. It writes no audit record and does not encrypt the connection, and it neither limits the number of calls over time nor inspects what a prompt says. Only text is admitted, without tools. The limit on simultaneous requests is counted inside one process, so two copies of the gateway allow twice as many. It does not limit the length of a prompt beyond the 256 KiB of the body, does not restrict which model a client may name, and does not close connections that send their headers slowly, so it belongs behind a proxy that does. And it protects nothing if the port of vLLM can be reached by another route.</p>
+<p>When the model spans several machines, a second network needs the same care. Traffic between the nodes is not encrypted or authenticated by default, and the documentation asks for an isolated network <a class="cite" href="#ref-22">[22]</a>.</p>
+<h2 id="10-in-a-financial-institution">10. In a financial institution</h2>
+<p>The reasons to run a model in house are familiar: contracts, complaints and client positions stay inside. The central bank of Brazil surveyed 1,365 supervised institutions in 2026. Among the 760 that use artificial intelligence, 71.3% analyze documents with it, 53.4% report keeping an inventory of the solutions they use and 27.8% had an internal audit assessment of that use in the previous 12 months <a class="cite" href="#ref-36">[36]</a>. A shared server helps with part of the inventory, because one address is easier to find than four hundred laptops. It shows which models are running, and the institution still has to record what each one is used for, by whom and with what approval.</p>
+<h3 id="latency-classes-and-one-exclusion">Latency classes, and one exclusion</h3>
+<p>There is no market standard for the latency of a language model in finance, and we would distrust a table that claimed one. A more useful exercise is to sort the uses by who is waiting. When a person waits for a chat answer, the first token and the smoothness of the text matter, and a small step budget and an admission limit protect both. When a process waits, such as the nightly reading of contracts, only the finishing time counts, and the same hardware should run with a large budget and a deep queue. Running both on one server is possible, but when memory runs out the default policy takes it first from the most recent arrival, which will often be the person and not the nightly job. We would separate them, or at least schedule the second outside the hours of the first.</p>
+<p>The exclusion is the trading path. In electronic markets, automated order routing and pre-trade risk checks usually work in microseconds to a few milliseconds, as an order of magnitude. A server whose unit of work is a token every few tens of milliseconds, with pauses that depend on what other users have sent, has no place there. It can read the news and the filings that feed a signal, provided that the extracted values are checked before a model or a trader acts on them. It should not sit between a decision and the exchange.</p>
+<h3 id="the-same-question-two-answers">The same question, two answers</h3>
+<p>Supervisors and auditors like to repeat a calculation. We asked sixteen questions at temperature zero, one at a time and then again one at a time, and all sixteen answers matched, word for word. Then we sent the sixteen together. Eight matched the earlier answers and eight did not.</p>
+<figure id="fig-repeat"><img src="img/repeat.jpg" alt="Sixteen questions at temperature zero, repeated alone and repeated together. Measured on CPU [6]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Sixteen questions at temperature zero, repeated alone and repeated together. Measured on CPU <a class="cite" href="#ref-6">[6]</a>.</figcaption></figure>
+
+<p>This is known behavior and not a fault of the installation. Arithmetic with limited precision depends on the order of operations, the order can depend on which requests share the batch, and a tiny difference can change which word comes first when two are nearly tied. We did not trace each difference to its origin, and the proportion, eight in sixteen, belongs to this model and this processor. The documentation does not promise reproducible results by default. It offers a mode called batch invariance, in beta, which may reduce performance and which we did not test, and warns that results can be compared only on the same hardware and version <a class="cite" href="#ref-37">[37]</a><a class="cite" href="#ref-38">[38]</a>. Even then, a repeatable answer is not necessarily a correct one.</p>
+<p>For a controlled process the consequence is practical. Store the complete input, including the system instruction and any document that was attached or retrieved, and the output, with the identity of the user, the version of the server, the fingerprint of the model, the parameters and the time. Where a person decided on the basis of the answer, store that decision too. Do not assume that the answer can be generated again. This record holds confidential and personal data, so it needs the same access control and retention rules as the documents it came from.</p>
+<h3 id="rules-as-of-1-january-2027">Rules, as of 1 January 2027</h3>
+<p>What follows is a technical reading of public rules, prepared with AI agents and not reviewed by a lawyer. It is not legal advice and it is not complete.</p>
+<p>In Brazil, the data protection law applies to personal data on the firm's own server as it does elsewhere, including the right to request review of decisions that affect a person's interests and are taken solely by automated processing <a class="cite" href="#ref-39">[39]</a>. Bank secrecy follows client operations into a prompt, a cache or a log <a class="cite" href="#ref-40">[40]</a>. Resolution 4,893 of the National Monetary Council (CMN) governs cybersecurity and the contracting of relevant processing and cloud services by financial institutions <a class="cite" href="#ref-41">[41]</a>, with a parallel regime for payment institutions, brokers and others under Resolution 85 of the central bank (BCB) <a class="cite" href="#ref-42">[42]</a>. Hardware that the institution owns and operates is not, by itself, a contracted cloud service, while a rented GPU may be one, and compliance has to decide which. Both regimes were amended in December 2025 to list minimum controls, including authentication, traceability and vulnerability management, with adaptation due by 1 March 2026 <a class="cite" href="#ref-42">[42]</a><a class="cite" href="#ref-43">[43]</a>. Read next to Section 9, that list describes what has to be built around vLLM. Securities intermediaries also answer to Resolution 35 of the securities commission (CVM) <a class="cite" href="#ref-44">[44]</a>. There is no general law on artificial intelligence yet. Bill 2,338 passed the Senate in 2024, and the Chamber of Deputies moved its own vote to February 2027 <a class="cite" href="#ref-45">[45]</a>.</p>
+<p>In the United States, the revised guidance on model risk management of April 2026 replaced the text of 2011, sets no enforceable standards and expressly leaves generative and agentic models outside its scope, while ordinary risk management duties remain <a class="cite" href="#ref-46">[46]</a><a class="cite" href="#ref-47">[47]</a>. The exclusion is not a permission: the agencies have said that they plan a request for information that includes the use of AI by banks <a class="cite" href="#ref-47">[47]</a>.</p>
+<p>In the European Union, the obligations of the AI Act for high-risk uses in Annex III, such as scoring the credit of individuals, were postponed to 2 December 2027, while other parts of the Act and the data protection regulation already apply <a class="cite" href="#ref-48">[48]</a>. The resilience rules of DORA already apply to technology risk and to suppliers <a class="cite" href="#ref-49">[49]</a>. In the United Kingdom, the model risk principles of the Prudential Regulation Authority apply to banks, building societies and designated investment firms with approval to use internal models for capital <a class="cite" href="#ref-50">[50]</a>.</p>
+<p>In Singapore, the Monetary Authority published guidelines on AI risk management on 7 October 2026. They apply to all financial institutions, in proportion to size and activity, and take effect on 7 October 2027, with two sections due a year later. They cover generative AI and agents, ask for an inventory and keep the institution accountable for third-party AI <a class="cite" href="#ref-51">[51]</a>. In Australia, the prudential regulator, APRA, wrote to all its entities in April 2026 asking for an inventory of AI tools and uses, a map of the whole supply chain and timely patching. It presented the letter as guidance within existing standards <a class="cite" href="#ref-52">[52]</a>.</p>
+<p>An open model served by open software has a supply chain too. It includes the publisher of the weights, whoever quantized them, the vLLM project and the image of the container. Each item needs a version, an origin and an owner.</p>
+<h2 id="11-when-vllm-is-the-wrong-choice">11. When vLLM is the wrong choice</h2>
+<p>The best reason to leave vLLM alone is an empty queue. Its advantages come from sharing. One person, or a handful, will see little of them and will pay for a heavier installation, longer startup and a faster rhythm of updates. A disconnected laptop, a prototype or a department with few users are better served by something simpler.</p>
+<p>It is also the wrong tool when the accelerator is small and the model only just fits, because nothing is left for the cache. The same is true when a team needs many different models on one machine, each used now and then, since an instance serves one base model, with its adapters if any, and normally holds its memory. Two other reasons have nothing to do with the hardware. A team may have nobody to follow a project that publishes new versions every few weeks, or its volume may be so low that a contracted service, even with the legal work it requires, costs less than a processor that sits idle all night. A fair comparison counts the spare server, the energy and the people on call, and divides the total by the tokens actually served, not by the peak of a benchmark.</p>
+<h3 id="is-24-times-faster-still-true">Is "24 times faster" still true?</h3>
+<p>The most quoted number about vLLM is "up to 24x higher throughput than HuggingFace Transformers". It is genuine, but it is old. It dates from June 2023, with LLaMA-7B on an A10G card and LLaMA-13B on an A100 with 40 GB, and lengths sampled from real chats. In the same post the advantage over Text Generation Inference (TGI), the server from Hugging Face, was 2.2 to 2.5 times when each request asked for one answer <a class="cite" href="#ref-8">[8]</a>.</p>
+<figure id="fig-claims"><img src="img/claims.jpg" alt="The speed ratios announced in June 2023, by baseline and by number of answers per request [8]." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> The speed ratios announced in June 2023, by baseline and by number of answers per request <a class="cite" href="#ref-8">[8]</a>.</figcaption></figure>
+
+<p>Transformers is a library for building and running models, and the comparison used it without continuous batching. It answered a fair question in 2023: what does a team gain by leaving the plain library? As a comparison between servers it says nothing. TGI itself is now in maintenance mode, and its page recommends vLLM and SGLang among others <a class="cite" href="#ref-53">[53]</a>. An independent preprint of November 2025 measured vLLM 0.6.1 at 3.7 times the throughput of TGI 2.3.0 with 100 concurrent requests to LLaMA-2 7B, and 24 times at 200. At 25 users TGI delivered the first token sooner, while vLLM finished the answers sooner. The versions it compared were already about a year old when it appeared <a class="cite" href="#ref-54">[54]</a>. Numbers like these age in months, and we would quote none of them in a purchase decision.</p>
+<h3 id="against-ollama-fairly">Against Ollama, fairly</h3>
+<p>The closest public comparison is from Red Hat, in August 2025: Llama 3.1 8B on one A100 with 40 GB, where vLLM peaked at 793 tokens per second and Ollama at 41, with a 99th percentile latency of 80 milliseconds against 673 at peak <a class="cite" href="#ref-55">[55]</a>. Red Hat sells products based on vLLM, the version of Ollama was 0.9.2, and both projects have changed since. The direction is not in doubt, and the mechanism explains it.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Ollama 0.40.26</th>
+<th>vLLM 0.36.0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Designed for</td>
+<td>One machine, few people</td>
+<td>One or many accelerators, many people</td>
+</tr>
+<tr>
+<td>Memory for a conversation</td>
+<td>Full context reserved per slot</td>
+<td>Blocks taken as it grows</td>
+</tr>
+<tr>
+<td>Default concurrency</td>
+<td>One slot</td>
+<td>Up to 256 or 1,024 sequences, by hardware</td>
+</tr>
+<tr>
+<td>When memory runs out</td>
+<td>Does not happen, memory was reserved</td>
+<td>Preemption and recomputation</td>
+</tr>
+<tr>
+<td>Queue at default settings</td>
+<td>Accepted all of a burst of 40</td>
+<td>Accepted all of a burst of 40</td>
+</tr>
+<tr>
+<td>Refusal</td>
+<td>Configured limit not applied once the model was loaded</td>
+<td>503 when a limit is set</td>
+</tr>
+<tr>
+<td>Prompt above the context</td>
+<td>Cut with status 200 in three of four cases</td>
+<td>Refused, status 400</td>
+</tr>
+<tr>
+<td>Metrics for Prometheus</td>
+<td>Not in this version</td>
+<td>Built in</td>
+</tr>
+<tr>
+<td>Changing models</td>
+<td>On request</td>
+<td>One base model per instance</td>
+</tr>
+<tr>
+<td>Effort to start</td>
+<td>Minutes</td>
+<td>A project</td>
+</tr>
+</tbody>
+</table></div>
+<p>The rows for Ollama come from the previous article <a class="cite" href="#ref-1">[1]</a> and refer to models in the GGUF format, and those for vLLM come from this laboratory and the sources cited above. Read the table downwards and the two tools stop looking like rivals. Ollama saves the time of the person who installs it, and vLLM saves the time of the processor.</p>
+<h3 id="known-limits">Known limits</h3>
+<p>There was no GPU in our laboratory. Everything about CUDA memory, parallelism, quantization, speculative decoding and disaggregation was read in documentation, code and papers, and not run. The machine had four virtual cores, three of them running the model. We used one model of 0.6 billion parameters and prompts made of random tokens, except in the repetition test, which used short questions in English.</p>
+<p>One component was changed. The compilation of the token sampler did not finish on this CPU, so we replaced it with a function that always picks the most probable token, which is what temperature zero means, and made it reject any other temperature. Model compilation was also switched off. The scheduler, the cache, the admission control and the HTTP code are the originals, but two things differ on a GPU: there vLLM normally prepares the next step while the current one is running, which it switches off on a CPU, and it sizes the cache after the warm-up. Neither was exercised here. Any test of random sampling is outside what we did.</p>
+<p>The budget and admission tests ran three times each. The others ran once, without confidence intervals, and the client shared the machine with the server. Times should be compared only within one figure. The figure of 8.7% for wasted memory is arithmetic on published averages, not a measurement. Output quality was not evaluated. The bank of Section 1 is an illustration and not a client, and the latency ranges given for trading systems are general professional knowledge and not measurements. The gateway was tested with the cases listed and has not been through a professional security review.</p>
+<p>The text was reviewed by AI agents in the roles of editor, software architect, security engineer, financial markets specialist and regulation specialist. None of them is a licensed professional, and a reader who intends to rely on the security or regulatory sections should have them checked by one.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>vLLM turned the memory of a graphics processor into something that can be lent in small pieces and taken back. Nearly everything else follows from that, including its weak moments. It lends more than it has, because most borrowers need less than they might, and when too many need it all at once somebody waits in the middle of a sentence.</p>
+<p>Four settings deserve attention before such a server is opened to users: the step budget, chosen from the worst pause that people accept; the admission limit, because the default accepts everything; the salt, written by your gateway; and an alarm on preemptions. None of them requires a better card, and all of them assume that the port of vLLM is closed to everyone except that gateway. The fifth decision is organizational. This software changes fast and its flaws are published often, so it needs an owner.</p>
+<p>The next article of this series takes up SGLang, which starts from another observation: if so many prompts share their beginnings, the cache of prefixes may deserve to be the center of the design and not an addition to it <a class="cite" href="#ref-56">[56]</a>.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies. Alexandre designs and builds software for payments, trading and data platforms, with a focus on systems that stay correct under load, and received the Microsoft MVP award for seven consecutive years, from 2019 to 2026.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">20 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Admission control</strong>: The decision to accept or refuse a request before it enters the queue.</p><p><strong>Batch invariance</strong>: A mode in which the result of a request does not depend on the other requests in its batch.</p><p><strong>Block</strong>: A fixed number of token positions of the KV cache, allocated and released as a unit.</p><p><strong>Cache salt</strong>: A value mixed into the hash of a block so that only requests with the same value can reuse it.</p><p><strong>Chunked prefill</strong>: Reading a long prompt in pieces, mixed with the decoding of other requests.</p><p><strong>Continuous batching</strong>: Choosing the members of the batch again at every step.</p><p><strong>Data parallelism</strong>: Running several complete copies of a model and sharing the requests among them.</p><p><strong>Decode</strong>: The phase that produces the answer, one token per step without speculation.</p><p><strong>Disaggregated prefill</strong>: Running prefill and decode on different servers and moving the cache between them.</p><p><strong>Inter-token latency</strong>: The time between two consecutive parts of a streamed answer.</p><p><strong>KV cache</strong>: The keys and values of earlier tokens, kept so that they are not computed again.</p><p><strong>Pipeline parallelism</strong>: Placing different layers of one model on different devices.</p><p><strong>Preemption</strong>: Taking the memory of a running request and sending the request back to the queue.</p><p><strong>Prefill</strong>: The phase that reads the prompt and produces the first token.</p><p><strong>Quantization</strong>: Storing numbers with fewer bits, with some loss of precision.</p><p><strong>Speculative decoding</strong>: Proposing several tokens cheaply and verifying them together with the main model.</p><p><strong>Step budget</strong>: The largest number of tokens processed in one step, <code>--max-num-batched-tokens</code>.</p><p><strong>Tensor parallelism</strong>: Splitting each layer of a model across several devices.</p><p><strong>Time to first token</strong>: The time from the arrival of the request to the first part of the answer.</p><p><strong>Token</strong>: The unit of text that a model reads and writes, often a part of a word.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">56 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>xCoreng Technologies. <i>Ollama Under Load: Slots, Queues, Memory and the Limits of a Local Model Server.</i> December 2026. <a href="https://xcoreng.com/blog/articles/5b98806a-8a7e-42f7-9b92-bf6470d49d11/ollama-under-load/" rel="noopener">https://xcoreng.com/blog/articles/5b98806a-8a7e-42f7-9b92-bf6470d49d11/ollama-under-load/</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>W. Kwon, Z. Li, S. Zhuang, et al. <i>Efficient Memory Management for Large Language Model Serving with PagedAttention.</i> SOSP 2023, arXiv 2309.06180. <a href="https://arxiv.org/abs/2309.06180" rel="noopener">https://arxiv.org/abs/2309.06180</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>vLLM project. <i>Governance process, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/governance/process.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/governance/process.md</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>vLLM project. <i>vLLM, source repository, tag v0.36.0.</i> GitHub, 24 December 2026. <a href="https://github.com/vllm-project/vllm/tree/v0.36.0" rel="noopener">https://github.com/vllm-project/vllm/tree/v0.36.0</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>xCoreng Technologies. <i>KV Cache and Paged Attention.</i> December 2026. <a href="https://xcoreng.com/blog/articles/b446433a-7df0-4634-93d6-b6fc544ac9ee/kv-cache-paged-attention/" rel="noopener">https://xcoreng.com/blog/articles/b446433a-7df0-4634-93d6-b6fc544ac9ee/kv-cache-paged-attention/</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>xCoreng Technologies. <i>Laboratory scripts and raw results for this article.</i> January 2027. <a href="https://github.com/xCoreng/site/tree/main/labs/vllm-under-load" rel="noopener">https://github.com/xCoreng/site/tree/main/labs/vllm-under-load</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>vLLM project. <i>vllm/v1/core/sched/scheduler.py, v0.36.0.</i> Source code: allocation and preemption. <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/core/sched/scheduler.py" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/v1/core/sched/scheduler.py</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>vLLM project. <i>vLLM: Easy, Fast, and Cheap LLM Serving with PagedAttention.</i> 20 June 2023. <a href="https://vllm.ai/blog/2023-06-20-vllm" rel="noopener">https://vllm.ai/blog/2023-06-20-vllm</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>vLLM project. <i>vllm/config/cache.py, v0.36.0.</i> Source code: default block size, memory fraction and prefix cache settings. <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/cache.py" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/cache.py</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>vLLM project. <i>Pull request 63231: Change default --block-size from 16 to 64.</i> GitHub, 2026. <a href="https://github.com/vllm-project/vllm/pull/63231" rel="noopener">https://github.com/vllm-project/vllm/pull/63231</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>vLLM project. <i>Optimization and tuning, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/configuration/optimization.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/configuration/optimization.md</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>G.-I. Yu, J. S. Jeong, G.-W. Kim, S. Kim and B.-G. Chun. <i>Orca: A Distributed Serving System for Transformer-Based Generative Models.</i> OSDI 2022. <a href="https://www.usenix.org/conference/osdi22/presentation/yu" rel="noopener">https://www.usenix.org/conference/osdi22/presentation/yu</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>A. Agrawal, N. Kedia, A. Panwar, et al. <i>Taming Throughput-Latency Tradeoff in LLM Inference with Sarathi-Serve.</i> OSDI 2024, arXiv 2403.02310. <a href="https://arxiv.org/abs/2403.02310" rel="noopener">https://arxiv.org/abs/2403.02310</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>vLLM project. <i>vLLM V1 guide, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/v1_guide.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/v1_guide.md</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>vLLM project. <i>vllm/engine/arg_utils.py, v0.36.0.</i> Source code: default step budget and number of sequences by hardware. <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/engine/arg_utils.py" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/engine/arg_utils.py</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>vLLM project. <i>Disaggregated prefilling (experimental), v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/features/disagg_prefill.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/features/disagg_prefill.md</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>vLLM project. <i>vllm/config/scheduler.py, v0.36.0.</i> Source code: step budget, admission limits and policy. <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/scheduler.py" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/vllm/config/scheduler.py</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>vLLM project. <i>Metrics: design, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/design/metrics.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/design/metrics.md</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>vLLM project. <i>Automatic prefix caching: design, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/design/prefix_caching.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/design/prefix_caching.md</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>GitHub Advisory Database. <i>CVE-2025-46570: timing side channel in vLLM prefix caching.</i> Fixed in 0.9.0. <a href="https://github.com/advisories/GHSA-4qjh-9fv9-r85r" rel="noopener">https://github.com/advisories/GHSA-4qjh-9fv9-r85r</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>GitHub Advisory Database. <i>CVE-2026-105752: Harmony tool continuations drop cache_salt.</i> Fixed in 0.30.0, October 2026. <a href="https://github.com/advisories/GHSA-935w-9g4m-p28p" rel="noopener">https://github.com/advisories/GHSA-935w-9g4m-p28p</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>vLLM project. <i>Security, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/security.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/security.md</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>vLLM project. <i>Parallelism and scaling, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/serving/parallelism_scaling.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/serving/parallelism_scaling.md</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>vLLM project. <i>Data parallel deployment, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/serving/data_parallel_deployment.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/serving/data_parallel_deployment.md</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>vLLM project. <i>Quantization, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/tree/v0.36.0/docs/features/quantization" rel="noopener">https://github.com/vllm-project/vllm/tree/v0.36.0/docs/features/quantization</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Y. Leviathan, M. Kalman and Y. Matias. <i>Fast Inference from Transformers via Speculative Decoding.</i> ICML 2023, arXiv 2211.17192. <a href="https://arxiv.org/abs/2211.17192" rel="noopener">https://arxiv.org/abs/2211.17192</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>vLLM project. <i>Speculative decoding, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/tree/v0.36.0/docs/features/speculative_decoding" rel="noopener">https://github.com/vllm-project/vllm/tree/v0.36.0/docs/features/speculative_decoding</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>Y. Zhong, S. Liu, J. Chen, et al. <i>DistServe: Disaggregating Prefill and Decoding for Goodput-optimized Large Language Model Serving.</i> OSDI 2024, arXiv 2401.09670. <a href="https://arxiv.org/abs/2401.09670" rel="noopener">https://arxiv.org/abs/2401.09670</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Red Hat. <i>BC Card builds an enterprise AI platform with Red Hat OpenShift AI.</i> Customer case study, 1 September 2026. <a href="https://www.redhat.com/en/resources/bc-card-openshift-ai-case-study" rel="noopener">https://www.redhat.com/en/resources/bc-card-openshift-ai-case-study</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>J. D. C. Little. <i>A Proof for the Queuing Formula: L = λW.</i> Operations Research 9(3), 1961. <a href="https://doi.org/10.1287/opre.9.3.383" rel="noopener">https://doi.org/10.1287/opre.9.3.383</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>vLLM project. <i>GuideLLM.</i> GitHub. <a href="https://github.com/vllm-project/guidellm" rel="noopener">https://github.com/vllm-project/guidellm</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Open Source Vulnerabilities. <i>Records for the PyPI package vllm</i>, queried on 1 January 2027. <a href="https://osv.dev/list?ecosystem=PyPI&amp;q=vllm" rel="noopener">https://osv.dev/list?ecosystem=PyPI&amp;q=vllm</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>GitHub Advisory Database. <i>CVE-2026-48746: vLLM API key authentication bypass.</i> Fixed in 0.22.0. <a href="https://github.com/advisories/GHSA-94f4-hr76-p5j6" rel="noopener">https://github.com/advisories/GHSA-94f4-hr76-p5j6</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>GitHub Advisory Database. <i>CVE-2026-22778: remote code execution in vLLM through a video address.</i> Fixed in 0.14.1. <a href="https://github.com/advisories/GHSA-4r2x-xpjr-7cvv" rel="noopener">https://github.com/advisories/GHSA-4r2x-xpjr-7cvv</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>GitHub Advisory Database. <i>CVE-2026-73558: data of one request exposed to another in the same batch.</i> Fixed in 0.27.0. <a href="https://github.com/advisories/GHSA-7m6h-x95x-82q5" rel="noopener">https://github.com/advisories/GHSA-7m6h-x95x-82q5</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>J. U. Pelegrini and A. A. Cavalcante Neto. <i>Inteligência Artificial no Sistema Financeiro Nacional: da adoção acelerada à governança responsável.</i> BC Blog, Banco Central do Brasil, 8 December 2026. <a href="https://www.bcb.gov.br/noticiablogbc/54/noticia" rel="noopener">https://www.bcb.gov.br/noticiablogbc/54/noticia</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>vLLM project. <i>Reproducibility, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/reproducibility.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/usage/reproducibility.md</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>vLLM project. <i>Batch invariance, v0.36.0.</i> <a href="https://github.com/vllm-project/vllm/blob/v0.36.0/docs/features/batch_invariance.md" rel="noopener">https://github.com/vllm-project/vllm/blob/v0.36.0/docs/features/batch_invariance.md</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Brazil. <i>Law 13,709 of 14 August 2018 (LGPD), compiled text.</i> Presidency of the Republic. <a href="https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/L13709compilado.htm" rel="noopener">https://planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/L13709compilado.htm</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Brazil. <i>Complementary Law 105 of 10 January 2001, secrecy of operations of financial institutions.</i> <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp105.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp105.htm</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>Conselho Monetário Nacional (Brazil). <i>CMN Resolution 4,893 of 26 February 2021, English version.</i> <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>NDM Advogados. <i>Changes to cybersecurity rules under Resolutions BCB 538/2025 and CMN 5,274/2025</i>, in Portuguese, January 2026. <a href="https://ndmadvogados.com.br/artigo/seguranca-cibernetica-bcb-538-cmn-5274/" rel="noopener">https://ndmadvogados.com.br/artigo/seguranca-cibernetica-bcb-538-cmn-5274/</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Conselho Monetário Nacional (Brazil). <i>CMN Resolution 5,274 of 18 December 2025</i>, in Portuguese. LegisWeb. <a href="https://www.legisweb.com.br/legislacao/?id=488277" rel="noopener">https://www.legisweb.com.br/legislacao/?id=488277</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Comissão de Valores Mobiliários (Brazil). <i>Resolution CVM 35 of 26 May 2021</i>, in Portuguese. <a href="https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035.pdf" rel="noopener">https://conteudo.cvm.gov.br/cvm_institucional/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035.pdf</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Correio Braziliense. <i>Chamber of Deputies postpones vote on the legal framework for artificial intelligence (Bill 2,338/2023)</i>, in Portuguese, December 2026. <a href="https://www.correiobraziliense.com.br/politica/2026/12/7558117-ia-camara-adia-votacao-do-marco-legal-da-inteligencia-artificial.html" rel="noopener">https://www.correiobraziliense.com.br/politica/2026/12/7558117-ia-camara-adia-votacao-do-marco-legal-da-inteligencia-artificial.html</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Board of Governors of the Federal Reserve System. <i>SR 26-2: Revised Guidance on Model Risk Management.</i> 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Office of the Comptroller of the Currency. <i>Bulletin 2026-13, Model Risk Management: Revised Guidance.</i> 17 April 2026. <a href="https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html" rel="noopener">https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>European Union. <i>Regulation (EU) 2026/1744 of 8 July 2026 (Digital Omnibus on AI).</i> <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>European Union. <i>Regulation (EU) 2022/2554 on digital operational resilience for the financial sector (DORA).</i> <a href="https://eur-lex.europa.eu/eli/reg/2022/2554/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg/2022/2554/oj</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Prudential Regulation Authority (United Kingdom). <i>SS1/23: Model risk management principles for banks.</i> May 2023, updated 23 April 2026. <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Allen &amp; Gledhill. <i>MAS publishes AI risk management guidelines setting out supervisory expectations on responsible AI adoption.</i> 21 October 2026. <a href="https://www.allenandgledhill.com/sg/perspectives/articles/34685/sgkh-mas-publishes-ai-risk-management-guidelines-setting-out-supervisory-expectations-on-responsible-ai-adoption" rel="noopener">https://www.allenandgledhill.com/sg/perspectives/articles/34685/sgkh-mas-publishes-ai-risk-management-guidelines-setting-out-supervisory-expectations-on-responsible-ai-adoption</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Australian Prudential Regulation Authority. <i>APRA letter to industry on artificial intelligence (AI).</i> 30 April 2026. <a href="https://www.apra.gov.au/apra-letter-to-industry-on-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/apra-letter-to-industry-on-artificial-intelligence-ai</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Hugging Face. <i>Text Generation Inference, README.</i> GitHub, accessed January 2027. <a href="https://github.com/huggingface/text-generation-inference" rel="noopener">https://github.com/huggingface/text-generation-inference</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>S. Kolluru. <i>Comparative Analysis of Large Language Model Inference Serving Systems: A Performance Study of vLLM and HuggingFace TGI.</i> arXiv 2511.17593, November 2025. <a href="https://arxiv.org/abs/2511.17593" rel="noopener">https://arxiv.org/abs/2511.17593</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>Red Hat. <i>Ollama vs. vLLM: a deep dive into performance benchmarking.</i> August 2025. <a href="https://developers.redhat.com/articles/2025/08/08/ollama-vs-vllm-deep-dive-performance-benchmarking" rel="noopener">https://developers.redhat.com/articles/2025/08/08/ollama-vs-vllm-deep-dive-performance-benchmarking</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>L. Zheng, L. Yin, Z. Xie, et al. <i>SGLang: Efficient Execution of Structured Language Model Programs.</i> NeurIPS 2024, arXiv 2312.07104. <a href="https://arxiv.org/abs/2312.07104" rel="noopener">https://arxiv.org/abs/2312.07104</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2027 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>vLLM Under Load · figures by xCoreng Technologies. Sample data are synthetic.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
