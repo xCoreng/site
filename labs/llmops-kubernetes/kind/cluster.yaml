@@ -1,0 +1,26 @@
+# kind cluster for the lab: one control plane and two workers.
+# This host uses cgroup v1. The kubelet refuses to start on cgroup v1 since
+# Kubernetes 1.35 unless failCgroupV1 is set to false. Do not copy this setting
+# to production: EKS AL2023 and Bottlerocket nodes use cgroup v2.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: llmops
+nodes:
+  - role: control-plane
+    extraPortMappings:
+      - containerPort: 30080   # Envoy Gateway data plane (NodePort)
+        hostPort: 30080
+        listenAddress: "127.0.0.1"
+  - role: worker
+  - role: worker
+kubeadmConfigPatches:
+  - |
+    kind: KubeletConfiguration
+    apiVersion: kubelet.config.k8s.io/v1beta1
+    failCgroupV1: false
+# Only needed inside restricted sandboxes where the runtime may not lower
+# oom_score_adj ("failed to update /proc/self/oom_score_adj: Permission denied").
+containerdConfigPatches:
+  - |-
+    [plugins."io.containerd.cri.v1.runtime"]
+      restrict_oom_score_adj = true

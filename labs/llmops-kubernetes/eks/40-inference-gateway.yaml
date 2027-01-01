@@ -1,0 +1,40 @@
+# NOT EXECUTED. Reference only.
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata: {name: llm, namespace: llm}
+spec:
+  gatewayClassName: REPLACE_ME-gateway-class   # an implementation that supports InferencePool
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: 443
+      tls:
+        mode: Terminate
+        certificateRefs: [{name: llm-tls}]
+---
+apiVersion: inference.networking.k8s.io/v1
+kind: InferencePool
+metadata: {name: assistant, namespace: llm}
+spec:
+  selector:
+    matchLabels: {inference-pool: llm}
+  targetPorts: [{number: 8000}]
+  endpointPickerRef:
+    name: assistant-epp        # deployed from llm-d-router
+    port: {number: 9002}
+    failureMode: FailClose
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: {name: assistant, namespace: llm}
+spec:
+  parentRefs: [{name: llm}]
+  rules:
+    - backendRefs:
+        - {group: inference.networking.k8s.io, kind: InferencePool, name: assistant, weight: 100}
+        # add a second InferencePool here with a small weight for a model canary
+      # Keep at or below vLLM --shutdown-timeout (20-vllm.yaml), so a rollout can
+      # drain the longest answer the route allows.
+      timeouts:
+        request: 300s
+        backendRequest: 300s
