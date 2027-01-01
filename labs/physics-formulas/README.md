@@ -7,6 +7,7 @@ All data in this lab are simulated with fixed seeds. It is teaching code, not a 
 | --- | --- | --- |
 | `01-displacement` | displacement, dx = xf - xi | odometry of a differential drive warehouse robot |
 | `02-position` | position, dx = x2 - x1 on one axis | absolute position of a lift car, levelling |
+| `03-average-speed` | average speed, S = d/t | enforcement between two gantries, with bounds on d and t |
 
 ## Build, test, run (Ubuntu 24.04)
 
@@ -41,3 +42,17 @@ Error magnitudes are teaching values, not measurements of any product.
 
 It is not a safety function, carries no safety integrity level and must not be connected to a lift.
 The creep, rope and frame values are teaching values, not measurements of any product.
+
+## 03-average-speed
+
+| File | Content |
+| --- | --- |
+| `include/average_speed.hpp` | units, strict UTC stamps, the lower bound on speed, plate matching with expiry, average over legs |
+| `include/road.hpp` | a simulated carriageway measured with Boost.Geometry |
+| `include/sim.hpp` | the simulated traffic and gantry stamps |
+| `src/main.cpp` | the experiments; every number in the article is in `results/output.txt` |
+| `tests/` | Boost.Test cases |
+
+It is not a type approved speed meter and must not be used to fine anybody. One section, one direction, and passages
+fed in time order. Durations come from UTC labels, which do not count leap seconds. Records are not signed or encrypted.
+Clock, survey and plate reader error sizes are teaching values.
