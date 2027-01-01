@@ -63,7 +63,12 @@ def run():
         for seed in (1, 2, 3, 4, 5):
             price, se = lsm_put(order=order, seed=seed)
             rows.append({"basis_terms": order, "seed": seed, "price": price, "std_error": se})
-    return {"parameters": {"S0": S0, "K": K, "r": RATE, "sigma": SIGMA, "T": T, "paths": 100_000, "dates": 50},
+    many = [lsm_put(order=3, seed=s) for s in range(1, 101)]
+    four = [lsm_put(order=4, seed=s)[0] for s in range(1, 101)]
+    prices = np.array([p for p, _ in many])
+    spread = {"seeds": 100, "mean_3_terms": float(prices.mean()), "std_across_seeds_3_terms": float(prices.std(ddof=1)),
+              "mean_std_error_3_terms": float(np.mean([e for _, e in many])), "mean_4_terms": float(np.mean(four))}
+    return {"seed_study": spread, "parameters": {"S0": S0, "K": K, "r": RATE, "sigma": SIGMA, "T": T, "paths": 100_000, "dates": 50},
             "binomial_bermudan_50": ref_bermudan, "binomial_american": binomial_put(), "lsm": rows}
 
 
@@ -72,6 +77,7 @@ if __name__ == "__main__":
     with open("results_lsm.json", "w") as f:
         json.dump(res, f, indent=1)
     print("bermudan", res["binomial_bermudan_50"], "american", res["binomial_american"])
+    print(res["seed_study"])
     for order in (1, 2, 3, 4):
         p = [r["price"] for r in res["lsm"] if r["basis_terms"] == order]
         print(order, np.mean(p), np.std(p, ddof=1), min(p), max(p))
