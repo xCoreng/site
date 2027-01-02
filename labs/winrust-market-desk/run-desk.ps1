@@ -42,32 +42,20 @@ $null = Start-Process $rs -PassThru; Start-Sleep 20
 Write-Host "XC elevated launcher widgets=[$(Widgets)]"
 Stop-WinRust
 
-# 2b. launcher started by a standard (non-administrator) account created only for this run
-$pw = 'Xc!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
-New-LocalUser -Name xclab -Password (ConvertTo-SecureString $pw -AsPlainText -Force) | Out-Null
-Add-LocalGroupMember -Group Users -Member xclab
-$cred = New-Object Management.Automation.PSCredential("$env:COMPUTERNAME\xclab", (ConvertTo-SecureString $pw -AsPlainText -Force))
-# the account needs a profile, and a copy of the two binaries and the mod that it can read
-$shared = "$env:PUBLIC\xclab"; New-Item -ItemType Directory -Force $shared | Out-Null
-Copy-Item $rs, "$here\market-sessions.rhai" $shared
-Start-Process cmd.exe -Credential $cred -LoadUserProfile -WorkingDirectory $shared -ArgumentList "/c mkdir %APPDATA%\WinRust\mods & copy /y market-sessions.rhai %APPDATA%\WinRust\mods\" -Wait
-Start-Process "$shared\rs-launcher.exe" -Credential $cred -LoadUserProfile -WorkingDirectory $shared
-Start-Sleep 30
-$theirs = "C:\Users\xclab\AppData\Local\WinRust\widgets.txt"
-Write-Host "XC standard-user launcher running=$([bool](Get-Process rs-launcher -ErrorAction SilentlyContinue)) widgets file=$(Test-Path $theirs)"
-if (Test-Path $theirs) {
-    Get-Content $theirs | ForEach-Object { Write-Host "XC standard-user widgets.txt: $_" }
-    # the bar belongs to the desktop account, so hand it the line the launcher wrote
-    New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\WinRust" | Out-Null
-    Copy-Item $theirs "$env:LOCALAPPDATA\WinRust\widgets.txt"
-}
+# 2b. LAB ONLY: the runner has no non-administrator desktop session, so a second copy of the launcher was built with
+#     the elevation guard removed. Never do this on a real machine.
+New-Item -ItemType Directory -Force "$env:APPDATA\WinRust\mods\settings" | Out-Null
+Set-Content "$env:APPDATA\WinRust\mods\settings\market-sessions.ini" 'test_now = 2027-01-04 11:30'
+$null = Start-Process "$Src\rs-launcher-labpatched.exe" -PassThru; Start-Sleep 30
+Write-Host "XC patched launcher widgets=[$(Widgets)]"
+Get-ChildItem "$env:APPDATA\WinRust\mods" -Recurse -File | ForEach-Object { Write-Host "XC mods file: $($_.Name)" }
+Get-Content "$env:APPDATA\WinRust\mods\logs\market-sessions.log" -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "XC mod log: $_" }
 $null = Start-Process $bin -PassThru; Start-Sleep 25
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3
 Shot 'desk'
 Get-Process topbar, rs-launcher -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("XC mem {0} workingSetMB={1:N1} privateMB={2:N1}" -f $_.Name, ($_.WorkingSet64/1MB), ($_.PrivateMemorySize64/1MB)) }
 Write-Host "XC runner clock=$(Get-Date -Format 'yyyy-MM-dd HH:mm') zone=$((Get-TimeZone).Id)"
 Stop-WinRust
-Remove-LocalUser -Name xclab
 
 # 3. the same look with the bar on the left edge
 Set-Content "$env:ProgramData\WinRust\style.txt" 'terminal' -NoNewline

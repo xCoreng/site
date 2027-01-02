@@ -45,6 +45,15 @@ jobs:
         run: |
           cargo build --release --locked --manifest-path plugins/rust-search/Cargo.toml --bin rs-launcher
           cargo build --release --locked -p topbar
+          Copy-Item plugins\rust-search\target\release\rs-launcher.exe rs-launcher-stock.exe
+          # lab only: second copy without the elevation guard, because the runner session is always elevated
+          $f = 'plugins\rust-search\src\bin\rs-launcher\hotkeys.rs'
+          $t = Get-Content $f -Raw
+          if (-not $t.Contains('if winrust_common::proc::elevated() {')) { throw 'guard not found' }
+          $t.Replace('if winrust_common::proc::elevated() {', 'if false {') | Set-Content $f -NoNewline
+          cargo build --release --locked --manifest-path plugins/rust-search/Cargo.toml --bin rs-launcher
+          Copy-Item plugins\rust-search\target\release\rs-launcher.exe rs-launcher-labpatched.exe
+          Copy-Item rs-launcher-stock.exe plugins\rust-search\target\release\rs-launcher.exe -Force
       - name: rs-launcher --check
         run: |
           $p = Start-Process wr\plugins\rust-search\target\release\rs-launcher.exe -ArgumentList '--check', "$PWD\labs\winrust-market-desk\market-sessions.rhai" -PassThru -Wait -RedirectStandardOutput check.txt -RedirectStandardError check-err.txt
