@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supervised Learning: What a Label Buys</title>
+<meta name="description" content="Supervised learning measured on financial headlines: word counts, frozen open models, fine-tuning, LoRA and prompts, with learning curves, label noise and calibration.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="Supervised learning measured on financial headlines: word counts, frozen open models, fine-tuning, LoRA and prompts, with learning curves, label noise and calibration. Includes 13 figures, 1 code listings (Python), 2 tables,  34 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/7076633f-9d0f-49fb-b630-72e006d8718e/supervised-learning/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Supervised Learning: What a Label Buys">
+<meta property="og:description" content="Supervised learning measured on financial headlines: word counts, frozen open models, fine-tuning, LoRA and prompts, with learning curves, label noise and calibration.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/7076633f-9d0f-49fb-b630-72e006d8718e/supervised-learning/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/7076633f-9d0f-49fb-b630-72e006d8718e/supervised-learning/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/7076633f-9d0f-49fb-b630-72e006d8718e/supervised-learning/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Supervised Learning: What a Label Buys">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Supervised Learning: What a Label Buys">
+<meta name="twitter:description" content="Supervised learning measured on financial headlines: word counts, frozen open models, fine-tuning, LoRA and prompts, with learning curves, label noise and calibration.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/7076633f-9d0f-49fb-b630-72e006d8718e/supervised-learning/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{
+  h2,h3{break-after:avoid;page-break-after:avoid}
+  h2+p,h3+p{break-before:avoid;orphans:3}
+.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+  h2,h3{break-after:avoid;page-break-after:avoid}
+  h2+p,h3+p{break-before:avoid;orphans:3}
+
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{
+  h2,h3{break-after:avoid;page-break-after:avoid}
+  h2+p,h3+p{break-before:avoid;orphans:3}
+.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{
+  h2,h3{break-after:avoid;page-break-after:avoid}
+  h2+p,h3+p{break-before:avoid;orphans:3}
+.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{
+  h2,h3{break-after:avoid;page-break-after:avoid}
+  h2+p,h3+p{break-before:avoid;orphans:3}
+footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+@media print{article h2,article h3{break-inside:avoid;break-after:avoid}article h2:first-of-type{break-before:page}}
+</style>
+
+<style>.katex{font-size:1.05em}.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric grid of red and green labelled examples split by a glowing fitted boundary, with an unlabelled point, and the title Supervised Learning: What a Label Buys" width="3200" height="1800">
+    <p class="herocap"><b>Figure 1.</b> Supervised learning on financial headlines: a boundary fitted to labelled examples answers for a new one. Highlights: macro F1 of 0.865 for LoRA on Qwen3-0.6B and 0.749 for word counts.</p>
+  </div>
+  <div class="head">
+    <div>
+      <h1>Supervised Learning: What a Label Buys<span class="sub"></span></h1>
+      <p>We classified short financial news tweets as bearish, bullish or neutral with word counts, with five open models used as frozen feature extractors, with a fully fine-tuned transformer, with LoRA and with plain prompting, all on a CPU, to see what each step adds over the one before, what it costs and what the score does not tell you.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 19 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-a-function-fitted-to-answers">Idea</a><a href="#2-what-the-training-objective-says-and-what-it-leaves-out">Objective</a><a href="#3-the-data-11931-headlines-and-the-ones-we-removed">Data</a><a href="#4-the-ladder-five-ways-to-approach-the-same-task">Methods</a><a href="#5-results-on-the-same-test-set">Results</a><a href="#6-how-many-labels-and-how-wrong-they-may-be">Labels</a><a href="#7-when-a-probability-is-not-a-confidence">Calibration</a><a href="#8-cost-latency-and-choosing">Cost</a><a href="#9-use-in-financial-markets">Markets</a><a href="#10-known-limits">Limits</a><a href="#11-what-a-label-buys">Conclusion</a></div></nav>
+<main>
+<article>
+<h2 id="1-a-function-fitted-to-answers">1. A function fitted to answers</h2>
+<p>Supervised learning is the most familiar way a machine learns. Someone collects examples, writes the right answer next to each one, and an algorithm searches for a rule that reproduces those answers and keeps working on examples it has never seen. Fraud flags on card transactions, credit default scores, spam filters and the sentiment tags on a news terminal can all be built this way.</p>
+<p>The economic point is that the answers are the expensive part. A model can be downloaded in minutes. A thousand judged examples cost somebody's time and attention, and the quality of that judgment sets a ceiling on everything built on top of it. This article, the first of a series of twelve on the ways a machine can learn, asks a narrow question that a team with a limited budget has to answer early: with the same labels, what does an open model buy over a classical method, and at what price?</p>
+<p>To answer it we built one small laboratory and ran every method on the same data, the same split and the same machine. The first result is not a ranking. When all labels were available, no frozen open model we tried was distinguishably better than word counts with a linear classifier, a method that predates the transformer by decades. The frozen models were ahead when labels were few. Updating weights, all of them in a small transformer or a small added fraction in a larger one, added more than ten points of macro F1 over the same model used frozen. Asking a small model for the answer by prompt, with the wording we first wrote, did worse than answering Neutral to everything. The rest of the article explains each of these statements and their limits.</p>
+<figure id="fig-learn"><img src="img/learn.jpg" alt="The supervised loop: examples with answers, a fitted function, a prediction for an unseen headline." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The supervised loop: examples with answers, a fitted function, a prediction for an unseen headline.</figcaption></figure>
+
+<h2 id="2-what-the-training-objective-says-and-what-it-leaves-out">2. What the training objective says, and what it leaves out</h2>
+<p>Training means penalising a model for each wrong answer on the examples and adjusting it until the total penalty is as small as possible. In the standard formulation we have pairs <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo separator="true">,</mo><msub><mi>y</mi><mi>i</mi></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">(x_i, y_i)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>, where <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>x</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">x_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> is an input (here a headline) and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>y</mi><mi>i</mi></msub></mrow><annotation encoding="application/x-tex">y_i</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span> is its label. We choose a family of functions <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi></mrow><annotation encoding="application/x-tex">f</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span></span></span></span> and a loss <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>L</mi></mrow><annotation encoding="application/x-tex">L</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6833em;"></span><span class="mord mathnormal">L</span></span></span></span> that measures how wrong a prediction is, and we look for the member of the family with the smallest total loss on the examples <a class="cite" href="#ref-1">[1]</a>:</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><munder><mrow><mi>min</mi><mo>⁡</mo></mrow><mi>f</mi></munder><munder><mo>∑</mo><mi>i</mi></munder><mi>L</mi><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">(</mo><mi>f</mi><mo stretchy="false">(</mo><msub><mi>x</mi><mi>i</mi></msub><mo stretchy="false">)</mo><mo separator="true">,</mo><msub><mi>y</mi><mi>i</mi></msub><mo fence="false" stretchy="true" minsize="1.2em" maxsize="1.2em">)</mo></mrow><annotation encoding="application/x-tex">\min_{f} \sum_i L\big(f(x_i), y_i\big)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:2.3277em;vertical-align:-1.2777em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.6679em;"><span style="top:-2.3479em;margin-left:0em;"><span class="pstrut" style="height:3em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight"><span class="mord mathnormal mtight" style="margin-right:0.1076em;">f</span></span></span></span><span style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span><span class="mop">min</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.8882em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mop op-limits"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.05em;"><span style="top:-1.8723em;margin-left:0em;"><span class="pstrut" style="height:3.05em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span><span style="top:-3.05em;"><span class="pstrut" style="height:3.05em;"></span><span><span class="mop op-symbol large-op">∑</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:1.2777em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord mathnormal">L</span><span class="mord"><span class="delimsizing size1">(</span></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span><span class="mopen">(</span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span><span class="mpunct">,</span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">y</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3117em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">i</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord"><span class="delimsizing size1">)</span></span></span></span></span></span></p>
+<p>For three classes the usual choice has <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>f</mi></mrow><annotation encoding="application/x-tex">f</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8889em;vertical-align:-0.1944em;"></span><span class="mord mathnormal" style="margin-right:0.1076em;">f</span></span></span></span> return one score per class, turns the scores into probabilities with the softmax function and charges the negative logarithm of the probability given to the correct class. This is the cross-entropy loss, and it is maximum likelihood estimation under another name <a class="cite" href="#ref-2">[2]</a>. Every trained method in our lab, from logistic regression on word counts to LoRA on Qwen3, minimises some version of it.</p>
+<p>The formula hides the part that matters. The sum runs over the training examples, but nobody wants a model that is good on those: they already have answers. The goal is small error on new inputs drawn from the same source. Statistical learning theory is the study of when the first implies the second, and it ties the answer to the number of examples and to the capacity of the family of functions <a class="cite" href="#ref-3">[3]</a>. Large networks make the gap vivid, because they can fit training labels that were assigned at random <a class="cite" href="#ref-4">[4]</a>. A low training loss is therefore not evidence of anything on its own.</p>
+<p>Two habits follow, and our lab keeps both. Performance is reported only on a test set that played no part in fitting. Choices such as regularisation strength and the temperature used later for calibration are made on a separate development set, carved out of the training data, so that the test set is not quietly used to tune.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>Before comparing any two models, write down which rows are used to fit, which to choose settings and which to report. A comparison without that sentence cannot be interpreted.</p></aside>
+<h2 id="3-the-data-11931-headlines-and-the-ones-we-removed">3. The data: 11,931 headlines, and the ones we removed</h2>
+<p>We use Twitter Financial News Sentiment, a public set of English finance-related tweets published under the MIT licence tag, with three labels: Bearish, Bullish and Neutral <a class="cite" href="#ref-5">[5]</a>. We call the rows headlines because many read like news headlines, but they are tweets. Typical rows are short and dense with tickers, broker names and market shorthand, for example "$ESS: BTIG Research cuts to Neutral", which is labelled Bearish.</p>
+<p>The dataset card deserves to be read critically. It does not say who assigned the labels, under which instructions or with what agreement between annotators. Its own numbers also disagree: it states 11,932 documents, with split sizes that add up to more than that, while the files hold 9,543 training and 2,388 validation rows <a class="cite" href="#ref-5">[5]</a>. Compare this with Financial PhraseBank, where sentences were judged by several annotators and published in subsets by level of agreement, under a non-commercial licence <a class="cite" href="#ref-6">[6]</a>. We chose the tweet set for its permissive tag and its size, and we carry its opacity as a limit of every number below.</p>
+<p>We used the published validation file as the test set and never trained on it. Before that, we normalised each text (removing links, lowercasing, collapsing spaces) and found 69 training rows whose text also appears in the test file, and 72 further duplicates inside the training file. We removed all of them from training. A model that has seen a test sentence can look better than it is, and this is one of the most common ways that a reported score flatters a system. We then held out 1,000 stratified rows as the development set, leaving 8,402 for fitting.</p>
+<p>The classes are unbalanced: in the test set 65.6 per cent of headlines are Neutral. Answering "Neutral" to everything scores 65.6 per cent accuracy and a macro F1 of 0.264. For that reason the main measure here is macro F1, the unweighted mean of the F1 score of the three classes, which gives the two minority classes the same weight as the majority one. Each score comes with a 95 per cent interval from 2,000 bootstrap resamples of the test set <a class="cite" href="#ref-7">[7]</a>.</p>
+<figure id="fig-dataset"><img src="img/dataset.jpg" alt="Rows removed before fitting and class shares of the fitting and test sets." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Rows removed before fitting and class shares of the fitting and test sets.</figcaption></figure>
+
+<h2 id="4-the-ladder-five-ways-to-approach-the-same-task">4. The ladder: five ways to approach the same task</h2>
+<p>We arranged the methods as a ladder, from nothing pretrained to every weight updated. Prompting is the side case: it learns nothing from the training labels.</p>
+<p>In the word-count method, each headline becomes a long sparse vector of weighted counts of words and word pairs. The weighting, TF-IDF, raises terms that are frequent in one headline and rare across the collection <a class="cite" href="#ref-8">[8]</a> <a class="cite" href="#ref-9">[9]</a>. A regularised logistic regression draws linear boundaries in that space. Nothing is pretrained. The vocabulary learned from our training rows has 15,983 entries.</p>
+<p>With prompting, we ask Qwen3-0.6B and SmolLM2-360M-Instruct for a one-word answer and pick the label word to which the model assigns the highest probability. No weight changes. This is often called zero-shot prompting: the task is specified only by a prompt, with no examples and no weight updates <a class="cite" href="#ref-10">[10]</a>. It is not training free: the models were pretrained, and instruction-tuned, by others.</p>
+<p>The frozen-feature methods rest on the transformer, a network built on attention, which lets each token's representation depend on the other tokens around it <a class="cite" href="#ref-11">[11]</a>. Pretrained on large text collections, it turns a headline into a vector that already carries much of the language. We pass each headline through a model once, average the token vectors and train only a logistic regression on top. We did this with five open models: DistilBERT, a compressed version of BERT <a class="cite" href="#ref-12">[12]</a> <a class="cite" href="#ref-13">[13]</a>; ModernBERT-base, a recent encoder-only design <a class="cite" href="#ref-14">[14]</a>; and three small decoder models, Qwen3-0.6B <a class="cite" href="#ref-15">[15]</a>, SmolLM2-360M <a class="cite" href="#ref-16">[16]</a> and Granite 4.0 350M <a class="cite" href="#ref-17">[17]</a>. Two of these, Qwen3-0.6B and Granite 4.0 350M, are released as instruction-tuned models, so the comparison is between downloadable checkpoints, not between architectures under equal training.</p>
+<p>For full fine-tuning, we take DistilBERT, add the standard classification head (one dense layer and a three-way output) that reads the first token, and update all weights on the training rows for two epochs, following the recipe BERT introduced <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>Low-rank adaptation, or LoRA, keeps the pretrained weights fixed and learns small additive matrices of rank <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>r</mi></mrow><annotation encoding="application/x-tex">r</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0278em;">r</span></span></span></span> beside selected layers <a class="cite" href="#ref-18">[18]</a>. We applied it to the query and value projections of Qwen3-0.6B with rank 8, with a classification head that reads the last token.</p>
+<figure id="fig-ladder"><img src="img/ladder.jpg" alt="The methods compared, from nothing pretrained to every weight updated." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> The methods compared, from nothing pretrained to every weight updated.</figcaption></figure>
+
+<p>The code that scores a frozen model is short, and it is worth reading because the pooling choice affects the result:</p>
+<div class="code" role="group" aria-label="labs/twelve-ways/01-supervised/lab.py listing"><div class="codebar"><span class="cl"><b>labs/twelve-ways/01-supervised/lab.py</b><span class="cf"> · excerpt: mean-pooled features</span></span><span class="cr"><i>Python</i><button type="button" class="copy" aria-label="Copy labs/twelve-ways/01-supervised/lab.py code">Copy</button></span></div><pre tabindex="0"><code class="language-python"><span class="c"># labs/twelve-ways/01-supervised/lab.py (excerpt): mean-pooled features</span>
+h = <span class="f">m</span>(**e).last_hidden_state
+mask = e[<span class="s">"attention_mask"</span>].<span class="f">unsqueeze</span>(-<span class="n">1</span>)
+pooled = ((h * mask).<span class="t">sum</span>(<span class="n">1</span>) / mask.<span class="t">sum</span>(<span class="n">1</span>)).<span class="f">numpy</span>()</code></pre></div>
+<p>Other choices, such as taking the last token of a decoder model, can give different numbers, and we did not test them.</p>
+<h2 id="5-results-on-the-same-test-set">5. Results on the same test set</h2>
+<p>Every method answered the same 2,388 test headlines, so the scores can be read side by side. The table gives macro F1 with its interval, accuracy and the recall of the two minority classes, which is where the methods really differ.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Macro F1 (95% interval)</th>
+<th>Accuracy</th>
+<th>Bearish recall</th>
+<th>Bullish recall</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3-0.6B, LoRA</td>
+<td>0.865 (0.847 to 0.880)</td>
+<td>0.896</td>
+<td>0.841</td>
+<td>0.834</td>
+</tr>
+<tr>
+<td>DistilBERT, fine-tuned (seed 0)</td>
+<td>0.835 (0.817 to 0.852)</td>
+<td>0.874</td>
+<td>0.807</td>
+<td>0.777</td>
+</tr>
+<tr>
+<td>TF-IDF and logistic regression</td>
+<td>0.749 (0.726 to 0.770)</td>
+<td>0.823</td>
+<td>0.579</td>
+<td>0.651</td>
+</tr>
+<tr>
+<td>Granite 4.0 350M, frozen</td>
+<td>0.741 (0.718 to 0.763)</td>
+<td>0.818</td>
+<td>0.571</td>
+<td>0.682</td>
+</tr>
+<tr>
+<td>SmolLM2-360M, frozen</td>
+<td>0.739 (0.717 to 0.760)</td>
+<td>0.810</td>
+<td>0.620</td>
+<td>0.680</td>
+</tr>
+<tr>
+<td>Qwen3-0.6B, frozen</td>
+<td>0.728 (0.705 to 0.749)</td>
+<td>0.804</td>
+<td>0.579</td>
+<td>0.669</td>
+</tr>
+<tr>
+<td>DistilBERT, frozen</td>
+<td>0.714 (0.690 to 0.735)</td>
+<td>0.803</td>
+<td>0.545</td>
+<td>0.604</td>
+</tr>
+<tr>
+<td>ModernBERT-base, frozen</td>
+<td>0.687 (0.662 to 0.710)</td>
+<td>0.786</td>
+<td>0.496</td>
+<td>0.592</td>
+</tr>
+<tr>
+<td>Always Neutral</td>
+<td>0.264 (0.260 to 0.269)</td>
+<td>0.656</td>
+<td>0.000</td>
+<td>0.000</td>
+</tr>
+<tr>
+<td>Qwen3-0.6B, prompt</td>
+<td>0.145 (0.129 to 0.161)</td>
+<td>0.165</td>
+<td>0.997</td>
+<td>0.097</td>
+</tr>
+<tr>
+<td>SmolLM2-360M-Instruct, prompt</td>
+<td>0.120 (0.109 to 0.131)</td>
+<td>0.199</td>
+<td>0.014</td>
+<td>0.987</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-scores"><img src="img/scores.jpg" alt="Macro F1 with 95 per cent bootstrap intervals on the shared test set." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> Macro F1 with 95 per cent bootstrap intervals on the shared test set.</figcaption></figure>
+
+<p>Four observations stand out.</p>
+<p>First, <strong>with all 8,402 labels, no frozen model beat word counts</strong>. TF-IDF reached 0.749, and the five frozen models ranged from 0.687 to 0.741. A paired bootstrap, which compares two methods headline by headline on the same resamples, puts Granite, SmolLM2 and Qwen3 within sampling noise of word counts, and DistilBERT and ModernBERT below them (differences of -0.035 and -0.062, with intervals that exclude zero). Word counts are this strong partly because their one setting, the regularisation strength, was chosen on the development set, like that of every frozen head.</p>
+<p>Second, <strong>updating the weights changed the picture</strong>. Fully fine-tuned DistilBERT reached 0.837 (mean of three seeds, range 0.835 to 0.841), against 0.714 for the same checkpoint used frozen. Recall on Bearish rose from 54 per cent to 81 per cent. The two setups differ in more than the weights: the fine-tuned model has a slightly larger head, reads the first token instead of averaging all of them and truncates at 64 tokens instead of 96. We attribute most of the gain to letting the representation adapt to this task, but the experiment does not isolate it. Fine-tuning is not free of risk: on vision benchmarks it has been shown to beat a linear probe on data like the training data and to lose on shifted data <a class="cite" href="#ref-19">[19]</a>. We did not test a shifted set.</p>
+<p>Third, <strong>adapting a small part of a larger model went furthest</strong>. LoRA on Qwen3-0.6B reached 0.865 (0.847 to 0.880), from 0.728 for the same model used frozen, with a Bearish recall of 84 per cent. It trained 1.15 million parameters, about 0.2 per cent of the total, and the rest of the network stayed as downloaded. The price was time: about 59 minutes of training on this machine against 10 for fine-tuning DistilBERT, because every step still runs the whole of the larger model. The comparison between the two is not controlled: they start from different checkpoints, and LoRA ran with a single seed and one learning rate.</p>
+<p>Fourth, <strong>prompting failed in this setup, and failed in a revealing way</strong>. With our first wording, Qwen3-0.6B reached a macro F1 of 0.145 and SmolLM2-360M-Instruct 0.120, both below answering Neutral to everything. Each model gave nearly one answer for everything: Qwen3 chose Bearish for 97.2 per cent of the test headlines and SmolLM2 chose Bullish for 98.5 per cent. We then compared that wording with two others on 200 development headlines, never on the test set. Reordering the label words or replacing them with plain ones changed which class dominated, and macro F1 moved between 0.082 and 0.273 without approaching any trained method. The finding is about two models below one billion parameters, three short prompts and one way of scoring the answer. It is not a finding about larger instruction-tuned models.</p>
+<figure id="fig-confusion"><img src="img/confusion.jpg" alt="Confusion matrices of word counts, the best frozen model and fine-tuned DistilBERT." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> Confusion matrices of word counts, the best frozen model and fine-tuned DistilBERT.</figcaption></figure>
+
+<p>The confusion matrices show what the averages hide. The dominant error of word counts and the frozen models is to call a Bearish or Bullish headline Neutral. For a desk that uses the tag to surface news worth reading, that is the expensive mistake, because the headline disappears into the majority. Confusing Bearish with Bullish, which would be worse still, is comparatively rare.</p>
+<figure id="fig-recall3d"><img src="img/recall3d.jpg" alt="Recall by class for word counts, the best frozen model, LoRA and fine-tuned DistilBERT." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> Recall by class for word counts, the best frozen model, LoRA and fine-tuned DistilBERT.</figcaption></figure>
+
+<h2 id="6-how-many-labels-and-how-wrong-they-may-be">6. How many labels, and how wrong they may be</h2>
+<p>A single score hides the variable a budget controls: the number of labels. We refitted word counts and the five frozen models on stratified samples from 60 to 8,402 rows, five samples at each size below the full set.</p>
+<figure id="fig-curves"><img src="img/curves.jpg" alt="Learning curves for word counts and five frozen models." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Learning curves for word counts and five frozen models.</figcaption></figure>
+
+<p>At 300 labels, word counts reached 0.499 and the frozen models between 0.544 and 0.585. At 1,200 labels the gap was 0.601 against 0.618 to 0.680. By 4,800 the lines are close, and with all the labels word counts have caught the best frozen models and passed the others. One caveat favours the frozen models on the left of the figure: their regularisation strength was chosen once with all training and development labels and then reused for the small samples. The reading is practical: a pretrained representation is a way of buying labels you do not have. The less data a team owns, the more that purchase is worth. The more it owns, the more a cheap sparse model catches up, as long as the features stay frozen.</p>
+<p>Labels are also not ground truth. They are judgments, and test sets of widely used benchmarks have been found to contain errors, at an average of at least 3.3 per cent across ten of them, and such errors can change which of two models ranks higher <a class="cite" href="#ref-20">[20]</a>. We could not measure the error rate of our set. We could measure sensitivity: we replaced a random fraction of training labels with one of the other two classes and refitted, keeping the test set unchanged.</p>
+<figure id="fig-noise"><img src="img/noise.jpg" alt="Effect of randomly flipped training labels on macro F1." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> Effect of randomly flipped training labels on macro F1.</figcaption></figure>
+
+<p>With 20 per cent of training labels flipped, every method lost between 4 and 10 points of macro F1, and with 40 per cent, between 14 and 25. The order also changes: with a fifth or more of the labels flipped, word counts fall from first place to behind most frozen models. The regularisation strengths stayed at the values chosen on clean development labels, which are much weaker for word counts than for the frozen heads, so part of that sensitivity may come from this choice. We did not test it.</p>
+<p>Random flips are the gentle case. Real annotation errors are usually systematic (the same kind of headline judged the same wrong way), which a model can learn faithfully and a test set with the same habit will not reveal.</p>
+<aside class="note math"><span class="nl">Quick math</span><p>To check a label set, have a second person relabel a random sample of 200 rows without seeing the first answers. If they disagree on 30 of them, two careful readers differ on about 15 per cent of rows, and small differences between model scores deserve suspicion.</p></aside>
+<h2 id="7-when-a-probability-is-not-a-confidence">7. When a probability is not a confidence</h2>
+<p>Classifiers return numbers between zero and one, and it is tempting to read 0.9 as "right nine times in ten". That property is called calibration, and it is separate from accuracy. The expected calibration error (ECE) groups predictions by stated confidence and averages the gap between confidence and observed accuracy. Modern neural networks are often overconfident, and dividing the scores by a single number fitted on held-out data, called temperature scaling, is a simple and effective repair in many cases <a class="cite" href="#ref-21">[21]</a>. ECE itself depends on how the bins are made and can rank methods differently under other choices <a class="cite" href="#ref-22">[22]</a>.</p>
+<figure id="fig-calibration"><img src="img/calibration.jpg" alt="Reliability of stated confidence before and after temperature scaling." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 10.</b> Reliability of stated confidence before and after temperature scaling.</figcaption></figure>
+
+<p>On the fine-tuned DistilBERT the ECE was 0.056 before scaling and 0.024 after fitting a temperature of 1.39 on the development set. On TF-IDF it moved from 0.019 to 0.012. Scaling often did not help the frozen models, which were already close to calibrated: it made ECE worse for four of the five, for example from 0.021 to 0.036 on Granite. Temperature scaling never changes which class wins, so it leaves macro F1 untouched. It changes what you are entitled to do with the number: set a threshold below which a headline goes to a person, for example.</p>
+<h2 id="8-cost-latency-and-choosing">8. Cost, latency and choosing</h2>
+<p>Quality is only one column. The table below gives the time to fit each method on this machine and the time to classify one headline on four CPU threads, sent one at a time. Time to fit for the frozen models counts the embedding of the fitting rows plus a six-value search of the regularisation strength; for word counts it is the single final fit. Treat these as orders of magnitude for one virtual machine, not as benchmarks of the models.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Time to fit</th>
+<th>Time per headline</th>
+<th>Macro F1</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Qwen3-0.6B, LoRA</td>
+<td>59 min</td>
+<td>176 ms</td>
+<td>0.865</td>
+</tr>
+<tr>
+<td>DistilBERT, fine-tuned (seed 0)</td>
+<td>10 min</td>
+<td>11 ms</td>
+<td>0.835</td>
+</tr>
+<tr>
+<td>TF-IDF and logistic regression</td>
+<td>4 s</td>
+<td>0.35 ms</td>
+<td>0.749</td>
+</tr>
+<tr>
+<td>Granite 4.0 350M, frozen</td>
+<td>6 min</td>
+<td>86 ms</td>
+<td>0.741</td>
+</tr>
+<tr>
+<td>SmolLM2-360M, frozen</td>
+<td>11 min</td>
+<td>114 ms</td>
+<td>0.739</td>
+</tr>
+<tr>
+<td>Qwen3-0.6B, frozen</td>
+<td>12 min</td>
+<td>150 ms</td>
+<td>0.728</td>
+</tr>
+<tr>
+<td>DistilBERT, frozen</td>
+<td>90 s</td>
+<td>12 ms</td>
+<td>0.714</td>
+</tr>
+<tr>
+<td>ModernBERT-base, frozen</td>
+<td>3 min</td>
+<td>51 ms</td>
+<td>0.687</td>
+</tr>
+<tr>
+<td>Qwen3-0.6B, prompt</td>
+<td>no fitting</td>
+<td>924 ms</td>
+<td>0.145</td>
+</tr>
+<tr>
+<td>SmolLM2-360M-Instruct, prompt</td>
+<td>no fitting</td>
+<td>665 ms</td>
+<td>0.120</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-cost"><img src="img/cost.jpg" alt="Macro F1 against time per headline on four CPU threads." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 11.</b> Macro F1 against time per headline on four CPU threads.</figcaption></figure>
+
+<p>Word counts fit in seconds and answer in 0.3 milliseconds, about 33 times faster than the fastest transformer here. If the task is to tag a firehose of text and the budget for error is generous, that difference decides. LoRA took about 59 minutes and answers in about 176 milliseconds. Prompting needs no fitting and was the slowest to answer, 665 milliseconds or more per headline with our scoring method. Fine-tuning DistilBERT took about 10 minutes for one seed and then answered in about 11 milliseconds, faster than the larger frozen models, because it is a smaller network. A GPU changes all of these absolute figures, and we did not use one.</p>
+<p>A starting rule, informed by these measurements and by judgment (we did not measure fine-tuning or LoRA on small label sets):</p>
+<ul>
+<li>Once you have labels, start with word counts. They take minutes to build, set the bar and expose data problems such as leakage.</li>
+<li>With a few hundred labels, use frozen features from a small open model before considering anything heavier.</li>
+<li>With thousands of labels and a metric that matters, fine-tune a small encoder, or adapt a small model with LoRA, and compare it with the baseline on the same split.</li>
+<li>With no labels, label a few hundred rows before trusting a prompt. In our test two small prompted models gave almost the same answer to every headline.</li>
+</ul>
+<figure id="fig-decide"><img src="img/decide.jpg" alt="A starting rule for choosing a method by the number of labels available." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 12.</b> A starting rule for choosing a method by the number of labels available.</figcaption></figure>
+
+<h2 id="9-use-in-financial-markets">9. Use in financial markets</h2>
+<p>Sentiment labels look like trading signals, and the temptation to treat them so should be resisted. Our target is the tone of a headline as an unknown annotator judged it. It is not the return of any instrument. Finance text has its own vocabulary, which general word lists misread <a class="cite" href="#ref-23">[23]</a>, and domain-adapted language models have improved on general ones on sentiment datasets <a class="cite" href="#ref-24">[24]</a>. Research that does look at returns reports that scores produced by large language models from headlines relate to price reactions, more strongly for small stocks and negative news, and that strategy returns decline as adoption rises <a class="cite" href="#ref-25">[25]</a>. Nothing in our experiment speaks to profitability: we joined no prices, assumed no execution and charged no costs.</p>
+<p>For regulated firms, supervised models used in decisions are typically subject to model risk management, and the guidance has moved. In the United States, SR 26-2, which is supervisory guidance and not an enforceable rule, replaced SR 11-7 in April 2026. It covers validation, outcomes analysis and monitoring, is most relevant to banking organisations above 30 billion dollars in assets, and leaves generative and agentic AI out of its scope while keeping traditional models in <a class="cite" href="#ref-26">[26]</a>. In the European Union, the 2026 Digital Omnibus moved the application of the AI Act's high-risk obligations to December 2027 and August 2028 for its two groups <a class="cite" href="#ref-27">[27]</a>. Credit scoring of people is listed as high-risk; tagging market news is not thereby high-risk, on our reading, which is not legal advice. Firms that trade algorithmically remain bound by testing, annual self-assessment and kill functionality under RTS 6 <a class="cite" href="#ref-28">[28]</a>, and ESMA's 2026 briefing notes that retraining a machine learning component can be a material change that calls for retesting <a class="cite" href="#ref-29">[29]</a>.</p>
+<p>In the United Kingdom, the FCA says its 2026 examples of AI good practice create no new requirements, points firms to existing rules and highlights outcome testing and drift monitoring <a class="cite" href="#ref-30">[30]</a>. Banks and certain investment firms with internal model approval are also subject to the PRA's model risk management principles, SS1/23 <a class="cite" href="#ref-31">[31]</a>. Singapore's MAS issued AI risk management guidelines in October 2026, applying in phases from October 2027, which ask for an AI inventory, materiality assessment and lifecycle monitoring <a class="cite" href="#ref-32">[32]</a>. In Australia, APRA has added no new requirements for now and expects AI risk to be managed under existing prudential standards <a class="cite" href="#ref-33">[33]</a>. In Brazil, the AI legal framework, PL 2338/2023, is still a bill at the time of writing <a class="cite" href="#ref-34">[34]</a>. We found no rule of the Banco Central, CVM or B3 specific to AI models in trading, which does not prove that none applies.</p>
+<p>For the teams building such systems the practical content of all this is similar across jurisdictions: keep the data split, the label source, the metric, the threshold and the model version on record, and monitor the classes that matter, not only the average.</p>
+<figure id="fig-record"><img src="img/record.jpg" alt="A record to keep for a supervised classifier that informs decisions." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 13.</b> A record to keep for a supervised classifier that informs decisions.</figcaption></figure>
+
+<h2 id="10-known-limits">10. Known limits</h2>
+<ul>
+<li>The evidence comes from one dataset, one language and one source, all short English finance tweets. Nothing here transfers automatically to filings, research notes or Portuguese.</li>
+<li>The annotators are unknown, and the card gives no labelling procedure and no agreement rate, so the ceiling of the task is unknown.</li>
+<li>There is one published split, and the intervals describe sampling of its test set, not another period, another source or drift over time.</li>
+<li>Fine-tuning of DistilBERT was repeated with three seeds; LoRA ran with one. The intervals do not include seed variance.</li>
+<li>Only the regularisation strength of the linear classifiers was chosen on the development set. Fine-tuning and LoRA used one learning rate and a fixed number of epochs. A thorough search could move any method by a few points.</li>
+<li>Near duplicates remain, because we removed only exact matches after normalisation. Stripping tickers, numbers and punctuation as well, 82 of the 2,388 test headlines (3.4 per cent) still match the template of a training row.</li>
+<li>The latency figures are not a benchmark. The two extra fine-tuning seeds measured about 23 milliseconds per headline against 11 for the first, so the speed ratios above depend on the run. Prompt scoring runs three full forward passes per headline without caching, and all timings come from one shared virtual machine.</li>
+<li>We tested small models on a CPU, and larger models, GPUs, other pooling choices and other prompts may change the order. The test set was scored with the first prompt wording only; two alternatives were tried on 200 development headlines, and no prompt was optimised.</li>
+<li>We cannot rule out that some headlines appeared in the pretraining data of an open model.</li>
+<li>There is no market evidence here: no prices, no returns, no execution.</li>
+<li>The drafts were reviewed by AI agents acting as editor, technology architect and financial markets specialist, not by licensed professionals.</li>
+</ul>
+<h2 id="11-what-a-label-buys">11. What a label buys</h2>
+<p>A label buys a target. How much else you need depends on how many targets you have. With hundreds, a pretrained representation does much of the work that more labels would do. With thousands, word counts catch up with frozen models, and the next step up comes from letting the model's weights adapt. None of these removes the need to ask who wrote the labels, which rows were seen in training and what a probability is allowed to trigger.</p>
+<p>The code, the results files, pinned library versions and the commands to rerun the experiments are in the <a href="https://github.com/xCoreng/site/tree/main/labs/twelve-ways/01-supervised">lab folder of the xCoreng site repository</a>. The next article in the series removes the labels altogether and looks at unsupervised learning.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is educational and is not investment, legal or regulatory advice. The sentiment labels measured here are not trading signals. Measurements come from one CPU-only virtual machine and will differ on other hardware and versions.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies, working on software architecture, data platforms and artificial intelligence for financial markets.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">11 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Supervised learning</strong>: fitting a rule from inputs paired with correct answers.</p><p><strong>Label</strong>: the correct answer attached to an example.</p><p><strong>Cross-entropy</strong>: the loss equal to minus the logarithm of the probability given to the correct class.</p><p><strong>TF-IDF</strong>: a weighting of word counts that favours terms frequent in a document and rare in the collection.</p><p><strong>Frozen features</strong>: vectors taken from a pretrained model whose weights are not updated.</p><p><strong>Fine-tuning</strong>: updating pretrained weights on task data.</p><p><strong>LoRA</strong>: fine-tuning through small low-rank matrices added to frozen weights.</p><p><strong>Macro F1</strong>: the unweighted mean of the per-class F1 scores.</p><p><strong>Bootstrap interval</strong>: a range obtained by recomputing a score on many resamples of the test set.</p><p><strong>Calibration</strong>: agreement between stated probability and observed frequency.</p><p><strong>Leakage</strong>: information from the test data reaching the training process.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">34 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>T. Hastie, R. Tibshirani, J. Friedman. The Elements of Statistical Learning, 2nd ed. Springer, 2009. <a href="https://hastie.su.domains/ElemStatLearn/" rel="noopener">https://hastie.su.domains/ElemStatLearn/</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>C. M. Bishop. Pattern Recognition and Machine Learning. Springer, 2006. <a href="https://www.microsoft.com/en-us/research/publication/pattern-recognition-machine-learning/" rel="noopener">https://www.microsoft.com/en-us/research/publication/pattern-recognition-machine-learning/</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>V. N. Vapnik. The Nature of Statistical Learning Theory, 2nd ed. Springer, 2000. <a href="https://link.springer.com/book/10.1007/978-1-4757-3264-1" rel="noopener">https://link.springer.com/book/10.1007/978-1-4757-3264-1</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>C. Zhang et al. Understanding deep learning requires rethinking generalization. 2016. <a href="https://arxiv.org/abs/1611.03530" rel="noopener">https://arxiv.org/abs/1611.03530</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>zeroshot. Twitter Financial News Sentiment, dataset card and files (revision ccbe24d, 2024). <a href="https://huggingface.co/datasets/zeroshot/twitter-financial-news-sentiment" rel="noopener">https://huggingface.co/datasets/zeroshot/twitter-financial-news-sentiment</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>P. Malo et al. Good Debt or Bad Debt: Detecting Semantic Orientations in Economic Texts. 2013. <a href="https://arxiv.org/abs/1307.5336" rel="noopener">https://arxiv.org/abs/1307.5336</a>. Dataset card and licence: <a href="https://huggingface.co/datasets/takala/financial_phrasebank" rel="noopener">https://huggingface.co/datasets/takala/financial_phrasebank</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>B. Efron. Bootstrap Methods: Another Look at the Jackknife. Annals of Statistics 7(1), 1979. <a href="https://doi.org/10.1214/aos/1176344552" rel="noopener">https://doi.org/10.1214/aos/1176344552</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>G. Salton, C. Buckley. Term-weighting approaches in automatic text retrieval. Information Processing and Management 24(5), 1988. <a href="https://doi.org/10.1016/0306-4573(88)90021-0" rel="noopener">https://doi.org/10.1016/0306-4573(88)90021-0</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>scikit-learn documentation. Text feature extraction and logistic regression. <a href="https://scikit-learn.org/stable/modules/feature_extraction.html" rel="noopener">https://scikit-learn.org/stable/modules/feature_extraction.html</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>T. Brown et al. Language Models are Few-Shot Learners. 2020. <a href="https://arxiv.org/abs/2005.14165" rel="noopener">https://arxiv.org/abs/2005.14165</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>A. Vaswani et al. Attention Is All You Need. 2017. <a href="https://arxiv.org/abs/1706.03762" rel="noopener">https://arxiv.org/abs/1706.03762</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>J. Devlin et al. BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding. 2018. <a href="https://arxiv.org/abs/1810.04805" rel="noopener">https://arxiv.org/abs/1810.04805</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>V. Sanh et al. DistilBERT, a distilled version of BERT. 2019. <a href="https://arxiv.org/abs/1910.01108" rel="noopener">https://arxiv.org/abs/1910.01108</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>B. Warner et al. Smarter, Better, Faster, Longer: ModernBERT. 2024. <a href="https://arxiv.org/abs/2412.13663" rel="noopener">https://arxiv.org/abs/2412.13663</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>An Yang et al. Qwen3 Technical Report. 2025. <a href="https://arxiv.org/abs/2505.09388" rel="noopener">https://arxiv.org/abs/2505.09388</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>L. Ben Allal et al. SmolLM2: When Smol Goes Big. 2025. <a href="https://arxiv.org/abs/2502.02737" rel="noopener">https://arxiv.org/abs/2502.02737</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>IBM. Granite-4.0-350M model card, 2025. <a href="https://huggingface.co/ibm-granite/granite-4.0-350m" rel="noopener">https://huggingface.co/ibm-granite/granite-4.0-350m</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>E. J. Hu et al. LoRA: Low-Rank Adaptation of Large Language Models. 2021. <a href="https://arxiv.org/abs/2106.09685" rel="noopener">https://arxiv.org/abs/2106.09685</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>A. Kumar et al. Fine-Tuning can Distort Pretrained Features and Underperform Out-of-Distribution. ICLR 2022. <a href="https://arxiv.org/abs/2202.10054" rel="noopener">https://arxiv.org/abs/2202.10054</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>C. Northcutt, A. Athalye, J. Mueller. Pervasive Label Errors in Test Sets Destabilize Machine Learning Benchmarks. NeurIPS 2021. <a href="https://arxiv.org/abs/2103.14749" rel="noopener">https://arxiv.org/abs/2103.14749</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>C. Guo et al. On Calibration of Modern Neural Networks. ICML 2017. <a href="https://arxiv.org/abs/1706.04599" rel="noopener">https://arxiv.org/abs/1706.04599</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>J. Nixon et al. Measuring Calibration in Deep Learning. 2019. <a href="https://arxiv.org/abs/1904.01685" rel="noopener">https://arxiv.org/abs/1904.01685</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>T. Loughran, B. McDonald. When Is a Liability Not a Liability? Journal of Finance 66(1), 2011. <a href="https://econpapers.repec.org/RePEc:bla:jfinan:v:66:y:2011:i:1:p:35-65" rel="noopener">https://econpapers.repec.org/RePEc:bla:jfinan:v:66:y:2011:i:1:p:35-65</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>D. Araci. FinBERT: Financial Sentiment Analysis with Pre-trained Language Models. 2019. <a href="https://arxiv.org/abs/1908.10063" rel="noopener">https://arxiv.org/abs/1908.10063</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>A. Lopez-Lira, Y. Tang. Can ChatGPT Forecast Stock Price Movements? 2023, revised 2025. <a href="https://arxiv.org/abs/2304.07619" rel="noopener">https://arxiv.org/abs/2304.07619</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Board of Governors of the Federal Reserve System. SR 26-2, Revised Guidance on Model Risk Management, 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a>. Attachment: <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602a1.pdf</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>European Union. Regulation (EU) 2026/1744 (Digital Omnibus on AI), 2026. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ%3AL_202601744" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ%3AL_202601744</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>European Commission. Delegated Regulation (EU) 2017/589 (RTS 6), 2016. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A32017R0589" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX%3A32017R0589</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>ESMA. Supervisory Briefing on Algorithmic Trading, 26 February 2026. <a href="https://www.esma.europa.eu/sites/default/files/2026-02/ESMA74-1505669079-10311_Supervisory_Briefing_on_Algorithmic_Trading_in_the_EU.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2026-02/ESMA74-1505669079-10311_Supervisory_Briefing_on_Algorithmic_Trading_in_the_EU.pdf</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Financial Conduct Authority. AI in financial services: good practice and areas for improvement, 2026. <a href="https://www.fca.org.uk/publications/good-poor-practice/ai-financial-services" rel="noopener">https://www.fca.org.uk/publications/good-poor-practice/ai-financial-services</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Prudential Regulation Authority. SS1/23, Model risk management principles for banks, updated 23 April 2026. <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Monetary Authority of Singapore. Guidelines on AI Risk Management, 7 October 2026. <a href="https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions" rel="noopener">https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>APRA. APRA calls for a step-change in AI-related risk management and governance, 30 April 2026. <a href="https://www.apra.gov.au/news-and-publications/apra-calls-step-change-ai-related-risk-management-and-governance" rel="noopener">https://www.apra.gov.au/news-and-publications/apra-calls-step-change-ai-related-risk-management-and-governance</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Câmara dos Deputados. PL 2338/2023, status page (bill, not law). <a href="https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao=2487262" rel="noopener">https://www.camara.leg.br/proposicoesWeb/fichadetramitacao?idProposicao=2487262</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2026 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Supervised Learning · figures by xCoreng Technologies. Lab measured on CPU on 1 January 2027.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
