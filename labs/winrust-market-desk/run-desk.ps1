@@ -2,14 +2,10 @@
 param([string]$Src, [string]$Out)
 $ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
+$bin = "$Src\target\release\topbar.exe"
+$rs = "$Src\plugins\rust-search\target\release\rs-launcher.exe"
 New-Item -ItemType Directory -Force "$env:ProgramData\WinRust", "$env:APPDATA\WinRust\mods", $Out | Out-Null
-Copy-Item "$here\market-desk.themes.txt" "$env:ProgramData\WinRust\themes.txt"
-$f = (Get-Content "$here\market-desk.themes.txt" -Raw).TrimEnd("`n").Split("`t")
-Set-Content "$env:ProgramData\WinRust\style.txt" $f[1] -NoNewline
-Set-Content "$env:ProgramData\WinRust\bar-opacity.txt" $f[2] -NoNewline
-Set-Content "$env:ProgramData\WinRust\colors.txt" $f[3] -NoNewline
-Copy-Item "$here\market-sessions.rhai" "$env:APPDATA\WinRust\mods\"
-
+function Stop-WinRust { Get-Process topbar, rs-launcher, reshell -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
 function Shot($name) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -20,15 +16,46 @@ function Shot($name) {
     Write-Host "XC screenshot $name $($b.Width)x$($b.Height)"
 }
 try { Set-DisplayResolution -Width 1600 -Height 900 -Force } catch { Write-Host "XC resolution unchanged: $_" }
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3
 Shot 'before'
-$launcher = Start-Process "$Src\plugins\rust-search\target\release\rs-launcher.exe" -PassThru
-Start-Sleep 20
-Write-Host "XC launcher running=$(-not $launcher.HasExited)"
-if (Test-Path "$env:LOCALAPPDATA\WinRust\widgets.txt") { Get-Content "$env:LOCALAPPDATA\WinRust\widgets.txt" | ForEach-Object { Write-Host "XC widgets.txt: $_" } } else { Write-Host 'XC no widgets.txt' }
-$bar = Start-Process "$Src\target\release\topbar.exe" -PassThru
+
+# 1. the bar as it comes
+$null = Start-Process $bin -PassThru; Start-Sleep 20
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3
+Shot 'default'
+Stop-WinRust
+
+# 2. the Market Desk look
+Copy-Item "$here\market-desk.themes.txt" "$env:ProgramData\WinRust\themes.txt"
+$f = (Get-Content "$here\market-desk.themes.txt" -Raw).TrimEnd("`n").Split("`t")
+Set-Content "$env:ProgramData\WinRust\style.txt" $f[1] -NoNewline
+Set-Content "$env:ProgramData\WinRust\bar-opacity.txt" $f[2] -NoNewline
+Set-Content "$env:ProgramData\WinRust\colors.txt" $f[3] -NoNewline
+Copy-Item "$here\market-sessions.rhai" "$env:APPDATA\WinRust\mods\"
+
+$admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole('Administrators')
+Write-Host "XC this shell is administrator=$admin"
+function Widgets { if (Test-Path "$env:LOCALAPPDATA\WinRust\widgets.txt") { Get-Content "$env:LOCALAPPDATA\WinRust\widgets.txt" } }
+
+# 2a. launcher started with administrator rights: WinRust is expected to skip every mod
+$null = Start-Process $rs -PassThru; Start-Sleep 20
+Write-Host "XC elevated launcher widgets=[$(Widgets)]"
+Stop-WinRust
+
+# 2b. launcher started with basic-user rights
+cmd /c "runas /trustlevel:0x20000 `"$rs`""
 Start-Sleep 25
-Write-Host "XC topbar running=$(-not $bar.HasExited)"
+Write-Host "XC basic-user launcher running=$([bool](Get-Process rs-launcher -ErrorAction SilentlyContinue)) widgets=[$(Widgets)]"
+$null = Start-Process $bin -PassThru; Start-Sleep 25
+(New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3
 Shot 'desk'
 Get-Process topbar, rs-launcher -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("XC mem {0} workingSetMB={1:N1} privateMB={2:N1}" -f $_.Name, ($_.WorkingSet64/1MB), ($_.PrivateMemorySize64/1MB)) }
-Get-ChildItem "$env:ProgramData\WinRust" | ForEach-Object { Write-Host "XC ProgramData: $($_.Name)" }
-Get-Process topbar, rs-launcher, reshell -ErrorAction SilentlyContinue | Stop-Process -Force
+Write-Host "XC runner clock=$(Get-Date -Format 'yyyy-MM-dd HH:mm') zone=$((Get-TimeZone).Id)"
+Stop-WinRust
+
+# 3. the same look with the bar on the left edge
+Set-Content "$env:ProgramData\WinRust\style.txt" 'terminal' -NoNewline
+Set-Content "$env:ProgramData\WinRust\side.txt" '1' -NoNewline
+$null = Start-Process $bin -PassThru; Start-Sleep 20
+Shot 'left'
+Stop-WinRust
