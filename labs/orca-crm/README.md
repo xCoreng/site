@@ -30,7 +30,7 @@ Then, in this folder (Rust 1.85 or newer):
 ```sh
 export PATH=/path/to/node24/bin:$PATH
 ORCA_SRC=/path/to/orca GATE_SLA_SECS=5 scripts/lab.sh up
-scripts/e2e.py                 # 12 scenarios, writes results/e2e.json
+scripts/e2e.py                 # 14 scenarios, writes results/e2e.json
 scripts/model_eval.py          # needs Ollama with qwen3:1.7b on 127.0.0.1:11434
 ORCA_SRC=/path/to/orca scripts/lab.sh down
 ```

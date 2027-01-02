@@ -23,7 +23,7 @@ pub enum Role {
     Proposer,
     Control,
     Signer,
-    /// A person. Agents never receive this role's token.
+    /// A person. No agent is given this token (the shared OS user can still read it).
     Human,
     /// The e-signature provider, authenticated by HMAC, not by token.
     Provider,

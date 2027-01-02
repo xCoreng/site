@@ -171,7 +171,8 @@ async fn act(
         Ok(n) => n,
         Err(e) => return refused(&db, id, &actor, &what, e),
     };
-    // LGPD: no contact and no processing for sales without a recorded consent.
+    // Lab policy: no stage moves without the consent flag. This is not a statement of
+    // the law: consent is one of several legal bases (LGPD art. 7, GDPR art. 6).
     if lead["consent"] != json!(true) {
         return refused(&db, id, &actor, &what, Refusal::NoConsent);
     }
@@ -208,7 +209,8 @@ async fn act(
         Command::SendContract => {
             let envelope = format!("env-{id}");
             let url = format!("{}/envelopes", app.esign_url);
-            // The envelope id is derived from the lead, so a retry cannot send twice.
+            // The envelope id is derived from the lead. The mock ignores a repeated id;
+            // check how a real provider makes creation idempotent.
             let sent = ureq::post(&url).send_json(json!({ "envelope_id": envelope, "lead_id": id,
                 "signer": lead["email"], "terms": data["proposal"] }));
             if sent.is_err() {

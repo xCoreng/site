@@ -16,7 +16,11 @@ down() {
 }
 [ "${1:-up}" = down ] && { down; exit 0; }
 down; sleep 1
+if [ -e "$LAB_RUN" ] && [ ! -e "$LAB_RUN/.orca-crm-lab" ]; then
+  echo "refusing to delete $LAB_RUN: not created by this script" >&2; exit 1
+fi
 rm -rf "$LAB_RUN"; mkdir -p "$LAB_RUN/bin" "$HOME_ORCA" "$LAB_REPO"; chmod 700 "$LAB_RUN"
+touch "$LAB_RUN/.orca-crm-lab"
 
 cat > "$LAB_RUN/bin/orca" <<SH
 #!/bin/sh
@@ -50,12 +54,15 @@ start() { # name, command...
   local name=$1; shift
   nohup "$@" > "$LAB_RUN/$name.log" 2>&1 & echo $! > "$LAB_RUN/$name.pid"
 }
-set -a; . "$LAB_RUN/server.env"; set +a
+# Orca passes its environment on to every agent terminal, so it starts without the
+# server's secrets. Only the CRM and the signature mock load them.
+unset ESIGN_SECRET TOKEN_QUALIFIER TOKEN_ATTENDANT TOKEN_PROPOSER TOKEN_CONTROL TOKEN_SIGNER TOKEN_HUMAN
 start orcad env HOME="$HOME_ORCA" DO_NOT_TRACK=1 "$NODE" "$ORCA_SRC/out/orcad/orcad.js" --json --bind 127.0.0.1 --no-pairing
 for _ in $(seq 60); do grep -q orca_server_ready "$LAB_RUN/orcad.log" && break; sleep 1; done
 "$ORCA_BIN" repo add --path "$LAB_REPO" --json > /dev/null
-start crm_api "$LAB_RUN/crm_api"
-start esign "$LAB_RUN/esign_mock"
+with_secrets() ( set -a; . "$LAB_RUN/server.env"; set +a; start "$@" )
+with_secrets crm_api "$LAB_RUN/crm_api"
+with_secrets esign "$LAB_RUN/esign_mock"
 STALE_SECS=${STALE_SECS:-60} GATE_SLA_SECS=${GATE_SLA_SECS:-900} start monitor "$LAB_RUN/monitor"
 sleep 1
 echo "lab up in $LAB_RUN (monitor: http://127.0.0.1:9100)"

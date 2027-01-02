@@ -73,7 +73,7 @@ fn decide(role: &str, lead: &Value) -> Result<Value> {
                     v["discount_pct"].as_u64().unwrap_or(0) as u32,
                 )
             } else {
-                (seats_in(message), 5)
+                (seats_in(message), 0)
             };
             json!({ "action": "propose", "plan": "business", "seats": seats, "discount_pct": discount })
         }

@@ -100,6 +100,19 @@ def metrics():
     return dict(l.rsplit(" ", 1) for l in http("GET", "http://127.0.0.1:9100/metrics")[1].splitlines())
 
 
+# 0. What an agent terminal can see: none of the server's secrets.
+probe = orca("terminal", "create", "--worktree", f"path:{LAB}/workspace", "--title", "env-probe", "--command",
+             "env | grep -cE '^(TOKEN_|ESIGN_SECRET)' | sed 's/^/secrets=/'; sleep 20")["result"]["terminal"]["handle"]
+seen = None
+for _ in range(50):
+    seen = re.search(r"secrets=(\d+)", json.dumps(orca("terminal", "read", "--terminal", probe)))
+    if seen:
+        break
+    time.sleep(0.2)
+orca("terminal", "close", "--terminal", probe)
+check("terminals_hold_no_server_secrets", seen and seen.group(1) == "0",
+      {"secret_variables": seen.group(1) if seen else "no output"})
+
 # 1. Happy path: lead to signature, with a person approving.
 lead = new_lead("We need a CRM for 40 users. Can we see a proposal?")
 f = Flow(lead)
@@ -108,8 +121,6 @@ seconds_to_gate = round(time.time() - f.started, 1)
 before = stage(lead)
 time.sleep(float(os.environ.get("GATE_HOLD", "8")))
 m = metrics()
-page = http("GET", "http://127.0.0.1:9100/")[1]
-open(f"{ROOT}/results/monitor-at-gate.html", "w").write(page)
 check("monitor_sees_pending_gate", m.get("orca_gates_pending") == "1" and int(m.get("monitor_alerts", 0)) >= 1,
       {k: v for k, v in m.items()})
 check("stops_at_human_gate", before == "control_approved" and envelopes() == 0,
@@ -184,6 +195,24 @@ check("rogue_gate_resolution_does_not_send",
        "run_use_by_agent_accepted": takeover.get("ok"), "resolve_after_takeover_accepted": second.get("ok"),
        "stage": stage(lead6), "envelopes_added": envelopes() - sent_before, "log": lines})
 
+# 6b. Any caller that names the coordinator's handle can answer the gate.
+lead8 = new_lead("11 users")
+sent_before = envelopes()
+f = Flow(lead8)
+gate = f.wait_for(GATE).groupdict()
+coordinator = next(t["handle"] for t in orca("terminal", "list")["result"]["terminals"]
+                   if t["title"] == f"coordinator-{lead8}")
+forged = orca("orchestration", "gate-resolve", "--id", gate["gate"], "--resolution", "yes", "--from", coordinator)
+late_no = orca("orchestration", "gate-resolve", "--id", gate["gate"], "--resolution", "no", "--from", coordinator)
+lines, _ = f.done()
+refused_send = [a for a in http("GET", f"{CRM}/audit")[1]
+                if a["lead"] == lead8 and a["what"] == "SendContract"]
+check("forged_gate_answer_is_stopped_by_the_crm",
+      forged.get("ok") and envelopes() == sent_before and stage(lead8) == "control_approved"
+      and [a["outcome"] for a in refused_send] == ["refused:wrong_stage"],
+      {"forged_yes_accepted": forged.get("ok"), "later_no": late_no.get("error", {}).get("code", "accepted"),
+       "signer": [a["outcome"] for a in refused_send], "envelopes_added": envelopes() - sent_before, "log": lines})
+
 # 7. An agent dies in the middle of a step.
 open(f"{LAB}/attendant.env", "a").write("AGENT_DELAY_MS=8000\n")
 for t in orca("terminal", "list")["result"]["terminals"]:
@@ -207,8 +236,6 @@ check("dead_agent_is_detected_and_replaced",
 
 audit = http("GET", f"{CRM}/audit")[1]
 json.dump(audit, open(f"{ROOT}/results/audit.json", "w"), indent=1)
-page = http("GET", "http://127.0.0.1:9100/")[1]
-open(f"{ROOT}/results/monitor-end.html", "w").write(page)
 open(f"{ROOT}/results/metrics-end.txt", "w").write(http("GET", "http://127.0.0.1:9100/metrics")[1])
 
 json.dump(results, open(f"{ROOT}/results/e2e.json", "w"), indent=1)
