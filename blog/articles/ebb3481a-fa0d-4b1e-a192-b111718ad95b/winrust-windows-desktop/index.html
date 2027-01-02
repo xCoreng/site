@@ -1,0 +1,817 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>WinRust: A Modular Windows Desktop, Written in Rust</title>
+<meta name="description" content="WinRust rebuilds the Windows taskbar, search, file manager and Task Manager as small Rust programs. What you can do with it, its advantages and limits, and how to design your own interface.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="WinRust rebuilds the Windows taskbar, search, file manager and Task Manager as small Rust programs. What you can do with it, its advantages and limits, and how to design your own interface. Includes 10 figures, 7 code listings (powershell, Rust, Text), 4 tables and 14 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/ebb3481a-fa0d-4b1e-a192-b111718ad95b/winrust-windows-desktop/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="WinRust: A Modular Windows Desktop, Written in Rust">
+<meta property="og:description" content="WinRust rebuilds the Windows taskbar, search, file manager and Task Manager as small Rust programs. What you can do with it, its advantages and limits, and how to design your own interface.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/ebb3481a-fa0d-4b1e-a192-b111718ad95b/winrust-windows-desktop/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/ebb3481a-fa0d-4b1e-a192-b111718ad95b/winrust-windows-desktop/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/ebb3481a-fa0d-4b1e-a192-b111718ad95b/winrust-windows-desktop/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="WinRust: A Modular Windows Desktop, Written in Rust">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="WinRust: A Modular Windows Desktop, Written in Rust">
+<meta name="twitter:description" content="WinRust rebuilds the Windows taskbar, search, file manager and Task Manager as small Rust programs. What you can do with it, its advantages and limits, and how to design your own interface.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/ebb3481a-fa0d-4b1e-a192-b111718ad95b/winrust-windows-desktop/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0B7A53,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:1fr;transition:grid-template-rows .38s ease}
+.tg-panel[inert]{grid-template-rows:0fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+#fig-left img,#fig-caelestia img{display:block;width:auto;max-width:100%;height:auto;max-height:640px;margin:0 auto}
+@media print{figure{break-inside:avoid;page-break-inside:avoid}figure img{max-height:200mm;width:auto;max-width:100%;margin:0 auto;display:block}#fig-left img,#fig-caelestia img{max-height:165mm}}
+</style>
+
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Cover of WinRust, A Modular Windows Desktop, Written in Rust: an isometric platform with captured WinRust windows (file manager, search, task manager and bar) plugged in as separate modules, and 13 style blocks." width="3200" height="1800">
+  </div>
+  <div class="head">
+    <div>
+      <h1>WinRust<span class="sub">A Modular Windows Desktop, Written in Rust</span></h1>
+      <p>What it does, why it helps, and how to design your own interface.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 22 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-what-winrust-is">What it is</a><a href="#2-what-you-can-do-on-the-desktop">Desktop</a><a href="#3-what-you-can-do-with-the-system-and-the-look">System and look</a><a href="#4-advantages-why-it-helps">Advantages</a><a href="#5-design-your-own-interface">Design your own</a><a href="#6-try-install-update-and-remove">Install</a><a href="#7-limits-and-risks-before-you-install">Limits</a></div></nav>
+<main>
+<article>
+<p>Most of the time spent in Windows is spent in a few places: the taskbar, the Start menu, the search box, the file manager and the Task Manager. WinRust is an open source project that rebuilds these places as small native programs written in Rust. This article explains what WinRust is, what you can do with it, where its advantages lie, and how to design an interface of your own with one line for the look and one short script for the behaviour.</p>
+<p>Feature descriptions refer to WinRust version 0.9.1 (commit <code>4ff03850</code>) and come from the project's documentation and source code <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-3">[3]</a>. Our laboratory built that version from source on a disposable machine running Windows Server 2025, not Windows 10 or 11, and did not run the installer. Where we report something we saw, we say so.</p>
+<figure id="fig-default"><img src="img/default.jpg" alt="The WinRust bar as it comes, built from source on Windows Server 2025" loading="lazy" width="3200" height="296"><figcaption><b>Figure 1.</b> The WinRust bar as it comes, built from source on Windows Server 2025</figcaption></figure>
+
+<h2 id="1-what-winrust-is">1. What WinRust is</h2>
+<p>The project describes itself with the phrase "Your Windows, minus the bloat" <a class="cite" href="#ref-1">[1]</a>. In practice it is a set of programs that take over parts of the Windows shell, which is the layer you click on all day. A bar replaces the taskbar. A file manager can replace File Explorer and draw the desktop. A search window replaces the Windows search box. A task manager, a settings application and a group of small tools complete the set.</p>
+<p>Four characteristics define it.</p>
+<p><strong>It is native.</strong> The programs talk to Windows directly. The project states that they use neither .NET nor Electron <a class="cite" href="#ref-1">[1]</a>.</p>
+<p><strong>It is modular.</strong> One file, <code>WinRust.exe</code>, carries all the programs. The installer shows a small desktop on which every window is a component, and you choose which ones to install <a class="cite" href="#ref-1">[1]</a>. You may take only a tool that changes nothing in Windows, or the whole shell.</p>
+<p><strong>It is built to be reversed.</strong> The project says that every Windows value is saved before it is changed and put back on uninstall, with one documented exception, a component called <code>purge</code> that removes bundled applications permanently <a class="cite" href="#ref-1">[1]</a>.</p>
+<p><strong>It is open.</strong> The source code is published under the MIT or Apache 2.0 licence, at your option <a class="cite" href="#ref-1">[1]</a>. The interface is available in 15 languages.</p>
+<p>The project supports Windows 10 and 11 on x64 processors <a class="cite" href="#ref-1">[1]</a>, and its build system also produces ARM64 files from every change merged into the main branch.</p>
+<figure id="fig-components"><img src="img/components.jpg" alt="The main components and what each one takes the place of" loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The main components and what each one takes the place of</figcaption></figure>
+
+<h3 id="the-components-at-a-glance">The components at a glance</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Component</th>
+<th>What it gives you</th>
+<th>What it changes in Windows, according to the project</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>topbar</code></td>
+<td>the bar, Start, quick settings, notifications, capture</td>
+<td>hides the stock taskbar and adds companion programs</td>
+</tr>
+<tr>
+<td><code>rust-search</code></td>
+<td>file search, search window, mods</td>
+<td>disables Windows Search by default, blocks <code>SearchHost.exe</code></td>
+</tr>
+<tr>
+<td><code>rust-explorer</code></td>
+<td>file manager and desktop</td>
+<td>folders open in it and Explorer stops being the shell</td>
+</tr>
+<tr>
+<td><code>rust-explorer-app</code></td>
+<td>the file manager only, beside the normal taskbar</td>
+<td>nothing beyond a file and a shortcut</td>
+</tr>
+<tr>
+<td><code>rtaskmgr-win32</code></td>
+<td>Task Manager and disk cleaner</td>
+<td><code>taskmgr.exe</code> is redirected to it</td>
+</tr>
+<tr>
+<td><code>rust-settings</code></td>
+<td>a settings application</td>
+<td>nothing beyond a file and a shortcut; some menus open it</td>
+</tr>
+<tr>
+<td><code>wiztree</code>, <code>photoview</code></td>
+<td>disk usage map (WinRust's own program, not the commercial WizTree) and photo viewer</td>
+<td>replace and remove nothing</td>
+</tr>
+<tr>
+<td><code>wintools</code></td>
+<td>Notepad, Calculator, Registry Editor, media player and other tools</td>
+<td>replaces the Windows versions; reversible</td>
+</tr>
+<tr>
+<td><code>rust-shortcuts</code></td>
+<td>an editor for WinRust keyboard shortcuts</td>
+<td>nothing beyond its own files</td>
+</tr>
+<tr>
+<td><code>debloat</code>, <code>purge</code></td>
+<td>optional removal of telemetry and bundled applications</td>
+<td>command line only; <code>purge</code> cannot be undone</td>
+</tr>
+</tbody>
+</table></div>
+<p>The table summarises the README <a class="cite" href="#ref-1">[1]</a>.</p>
+<h2 id="2-what-you-can-do-on-the-desktop">2. What you can do on the desktop</h2>
+<p>In short, WinRust lets you change how you work with the desktop itself. You can:</p>
+<ul>
+<li>arrange the bar and manage your windows;</li>
+<li>search files, calculate and end programs from one box;</li>
+<li>manage files and draw the desktop, with icon groups;</li>
+<li>watch processes and tune the system;</li>
+<li>change settings in one window;</li>
+<li>play a video as wallpaper and capture the screen;</li>
+<li>choose a style and save your own look;</li>
+<li>add features with small mods.</li>
+</ul>
+<p>This section and the next take these in turn.</p>
+<h3 id="the-bar">The bar</h3>
+<p>The bar is the centre of the interface. It shows open windows, a clock, volume, menus and tray icons, and it has built-in CPU and memory widgets <a class="cite" href="#ref-1">[1]</a>. You can put it at the bottom, top, left or right edge, hide it automatically, centre the application buttons or align them to the left, and change bar, icon and text size. App buttons can be reordered by dragging, and each monitor can have its own bar.</p>
+<p>It also covers everyday window management. The documentation lists previews on click, jump lists, snap preview while dragging, snapping with Win and the arrow keys without Explorer, virtual desktops, a command that tiles the open windows (Win+Alt+T), a volume mixer and a VPN tile in quick settings, and a calendar under the date <a class="cite" href="#ref-1">[1]</a>. Start groups applications by their Start menu folder and keeps pinned ones on top.</p>
+<p>On a side edge the bar shows icons only and its panels open next to it. Widgets from mods, including drawn ones, do not appear on the bar there.</p>
+<figure id="fig-left"><img src="img/left.jpg" alt="The bar on the left edge: Terminal style with the Focus Desk colours of section 5" loading="lazy" width="480" height="1800"><figcaption><b>Figure 3.</b> The bar on the left edge: Terminal style with the Focus Desk colours of section 5</figcaption></figure>
+
+<h3 id="search">Search</h3>
+<p>Press Alt+Space (or Win+S when the bar is installed) and type. The search covers all NTFS drives, and it can do more than find files <a class="cite" href="#ref-1">[1]</a>:</p>
+<ul>
+<li>calculate, for example <code>2+2*2</code>, and copy the result with Enter;</li>
+<li>open Windows tools and settings by name;</li>
+<li>end a program with <code>kill</code> followed by its name;</li>
+<li>search inside files with <code>text:phrase *.rs C:\folder</code>, including plain text, PDF and Office documents;</li>
+<li>run the commands that your mods add.</li>
+</ul>
+<p>Searching inside files has no background index. According to the project, the first search reads the files and can take minutes, and later searches take seconds <a class="cite" href="#ref-1">[1]</a>. Folders, drives or names that you do not want in the results go in <code>%APPDATA%\WinRust\search-exclude.txt</code>, one per line. With the bar installed, Win+R opens a run mode with history and folder completion.</p>
+<figure id="fig-search"><img src="img/search.jpg" alt="The search window answering a calculation, in the Focus Desk colours" loading="lazy" width="2070" height="624"><figcaption><b>Figure 4.</b> The search window answering a calculation, in the Focus Desk colours</figcaption></figure>
+
+<p>Observed in the laboratory: the search window answered <code>1250*12</code> with <code>= 15000</code>. It returned no file results and reported that drives C: and D: were not indexed, as expected without the installer, which sets up the index.</p>
+<h3 id="file-manager-and-desktop">File manager and desktop</h3>
+<p>Rust Explorer is a file manager with tabs. The Recycle Bin, WSL and OneDrive sit in the left pane, and a folder can be opened in Terminal or in VS Code <a class="cite" href="#ref-1">[1]</a>. It has its own copier, which handles several files at once on solid state drives and shows progress in the status line. It compresses to ZIP using all processor cores, extracts ZIP and 7z, and opens a ZIP file as if it were a folder. Phones and cameras appear under Portable devices.</p>
+<p>The same program can draw the desktop. You can hide or scale the icons, save and restore icon layouts, and open a terminal from the desktop menu. If you prefer to keep the Windows desktop, the <code>rust-explorer-app</code> component installs only the file manager <a class="cite" href="#ref-1">[1]</a>. There is also an opt-in native desktop mode that keeps Explorer's desktop icons and menus while the WinRust bar and tools run <a class="cite" href="#ref-4">[4]</a>.</p>
+<figure id="fig-explorer"><img src="img/explorer.jpg" alt="Rust Explorer showing a demonstration folder, in the Focus Desk colours" loading="lazy" width="1966" height="1304"><figcaption><b>Figure 5.</b> Rust Explorer showing a demonstration folder, in the Focus Desk colours</figcaption></figure>
+
+<h3 id="icon-groups">Icon groups</h3>
+<p>WinRust calls its desktop icon groups fences. Right click the desktop and choose New fence. A fence can have several tabs, and a tab can hold chosen icons or mirror the contents of a folder <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-5">[5]</a>. Layouts are stored in <code>%APPDATA%\WinRust\fences.txt</code>. People who arrange their desktop with another grouping program can convert that layout to a documented text format, preview the import, and then apply it without moving or deleting any file <a class="cite" href="#ref-5">[5]</a>.</p>
+<h2 id="3-what-you-can-do-with-the-system-and-the-look">3. What you can do with the system and the look</h2>
+<p>Beyond the daily windows, WinRust reaches into how the computer runs and how it looks. This section covers processes, settings, wallpaper, capture, styles and mods.</p>
+<h3 id="task-manager">Task Manager</h3>
+<p>Ctrl+Shift+Esc opens the WinRust Task Manager. It has the familiar pages, such as processes, performance, startup and services, and two that go further <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-3">[3]</a>. <strong>Speed</strong> offers optional, reversible switches: Game and Work profiles that stop and restart background services, efficiency mode for minimised programs, and a few system tweaks. <strong>What's slow</strong> shows driver time, hung windows, slow disks and boot times. The Startup page also lists scheduled tasks and third party services, with how much each one slowed recent boots.</p>
+<p>Some of the Speed switches weaken protection, for instance turning off memory integrity. The Task Manager component (and also the bar) installs <code>rs-du</code>, a disk cleaner that keeps removed items in quarantine for 30 days.</p>
+<figure id="fig-taskmanager"><img src="img/taskmanager.jpg" alt="The WinRust Task Manager on the processes page" loading="lazy" width="1996" height="1538"><figcaption><b>Figure 6.</b> The WinRust Task Manager on the processes page</figcaption></figure>
+
+<h3 id="settings">Settings</h3>
+<p>WinRust Settings gathers display, sound, per application volume, power, storage, network, Wi-Fi, VPN, mobile hotspot, Bluetooth, applications, Windows Update, disk cleanup and security status in one window with a sidebar <a class="cite" href="#ref-1">[1]</a>. It also lets you switch off entries that other programs add to the right click menu, and it can give cmd and PowerShell in Windows Terminal the colours of your chosen style. Turning protection off from the security page opens Windows' own window.</p>
+<p>A separate program, WinRust Shortcuts, shows and changes the keyboard shortcuts of six WinRust tools, with key recording and conflict checks <a class="cite" href="#ref-1">[1]</a>.</p>
+<h3 id="live-wallpaper">Live wallpaper</h3>
+<p>The Personalization page can play a video behind the desktop icons, per display, with controls for volume, speed and fit, and a pause during games and full screen <a class="cite" href="#ref-1">[1]</a>. It accepts your own videos and video subscriptions from Wallpaper Engine. Wallpaper Engine scenes and web wallpapers are not played.</p>
+<h3 id="screen-capture">Screen capture</h3>
+<p>Win+Shift+S opens a toolbar from which you take an area, a window or the full screen, as a picture or as a video. Win+Shift+R starts and stops a recording <a class="cite" href="#ref-1">[1]</a>. Recordings are saved as MP4 in <code>Videos\Screen Recordings</code>, with the computer's sound and, if you turn it on, the microphone. A screenshot is uploaded only if you configure an upload address yourself <a class="cite" href="#ref-6">[6]</a>.</p>
+<h3 id="styles-and-saved-looks">Styles and saved looks</h3>
+<p>The README counts 13 styles and also describes a fourteenth, Caelestia, which puts the bar on the left inside a rounded screen frame coloured from the wallpaper <a class="cite" href="#ref-1">[1]</a>. A style applies at once to the bar, the file manager and the search window. The other styles include Normal, Windows 11 Dark, Tiling, White road and Windows 7; more are shown below. Windows 98 and Oxid are marked BETA.</p>
+<figure id="fig-styles"><img src="img/styles.jpg" alt="Eight of the styles on the same bar, as captured in the laboratory (Windows 98 and Oxid are marked BETA)" loading="lazy" width="2000" height="1248"><figcaption><b>Figure 7.</b> Eight of the styles on the same bar, as captured in the laboratory (Windows 98 and Oxid are marked BETA)</figcaption></figure>
+
+<figure id="fig-caelestia"><img src="img/caelestia.jpg" alt="Caelestia: a side bar inside a screen frame" loading="lazy" width="960" height="1800"><figcaption><b>Figure 8.</b> Caelestia: a side bar inside a screen frame</figcaption></figure>
+
+<p>You can change any colour and the opacity of the bar, then keep the result as a <strong>saved look</strong>. Saved looks can be renamed, exported to a file, imported, shared as a single line of text, and assigned to Windows light and dark modes under Follow Windows <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Observed in the laboratory: all the styles we tried applied on Windows Server 2025. We captured Terminal, Floating dock, Ruby, Sakura, Lagoon, Windows 11 Light, Windows 98, Oxid and Caelestia. The floating dock appeared with square corners on this server, and we did not judge the glass effect of Oxid.</p>
+<h3 id="mods">Mods</h3>
+<p>A mod is a small file that adds a feature of your own: a keyboard shortcut, a command in the search window, a timer, a reaction to a window, battery or clipboard event, a widget on the bar, or a text expansion <a class="cite" href="#ref-2">[2]</a>. Script mods are written in Rhai, a scripting language designed to be embedded in Rust programs <a class="cite" href="#ref-7">[7]</a>. They declare the permissions they need, and the documentation says that they cannot start programs, read or write your files beyond their own settings, memory and log, or run as administrator.</p>
+<p>The mod store is pinned at the top of Start. At version 0.9.1 the repository's catalogue listed 12 mods, among them a Pomodoro timer, a media widget, a clipboard history and window snapping. Two carried the mark that a moderator had reviewed and signed the exact file <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>There is also an older text format whose commands can start any program with your normal rights. Read such a file as you would read any program before installing it.</p>
+<h2 id="4-advantages-why-it-helps">4. Advantages: why it helps</h2>
+<p>The main advantages are speed, a lighter shell, one consistent look, and control over what changes. Each one also has a limit worth knowing.</p>
+<p><strong>Less memory for the shell and quicker everyday actions.</strong> The project publishes these figures <a class="cite" href="#ref-1">[1]</a>:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th style="text-align: right;">Windows</th>
+<th style="text-align: right;">WinRust</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>File search over drive C: (<code>dir /s</code> compared with rust-search)</td>
+<td style="text-align: right;">8,340 ms</td>
+<td style="text-align: right;">45 ms</td>
+</tr>
+<tr>
+<td>Open a folder window</td>
+<td style="text-align: right;">420 ms</td>
+<td style="text-align: right;">60 ms</td>
+</tr>
+<tr>
+<td>Shell memory (four WinRust processes compared with explorer.exe)</td>
+<td style="text-align: right;">366 MB</td>
+<td style="text-align: right;">46 MB</td>
+</tr>
+<tr>
+<td>Copy 5,000 small files, about 160 MB</td>
+<td style="text-align: right;">16.3 s</td>
+<td style="text-align: right;">2.3 s</td>
+</tr>
+<tr>
+<td>Pack 5,000 files into a ZIP</td>
+<td style="text-align: right;">48.4 s</td>
+<td style="text-align: right;">0.75 s</td>
+</tr>
+<tr>
+<td>Copy one 1 GB file</td>
+<td style="text-align: right;">0.58 s</td>
+<td style="text-align: right;">0.60 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>These numbers are the project's own, not ours. It describes them as one-off measurements on one machine (Windows 11 IoT Enterprise, an RTX 4060 laptop, NTFS) to be read as orders of magnitude <a class="cite" href="#ref-1">[1]</a>. Its caveats matter. The search uses an index that occupies 53 MB of memory, while <code>dir</code> walks the disk from scratch; the project's detailed table also notes that the <code>dir</code> run covered one folder. With the index counted, shell memory is 99 MB against 366 MB. Explorer still had windows open during the memory test, so the gain is slightly overstated. The copy and ZIP results are single runs on cached data. Copying one large file and idle processor use were about equal.</p>
+<p>We did not benchmark. In one reading on our test machine, with the example interface of section 5 loaded, the working set was 60.2 MB for <code>topbar</code> and 40.1 MB for a modified laboratory copy of <code>rs-launcher</code>, the program that runs mods (see section 5). Together that is more than the project reports for its four shell processes, which are <code>topbar</code>, <code>rust-explorer</code>, <code>rs-shell</code> and <code>reshell</code>; the launcher is not among them. The processes, the machine and possibly the memory measure differ, so the two cannot be compared, but do not expect 46 MB as a promise.</p>
+<p><strong>One consistent interface.</strong> A style changes the bar, the file manager, search and the WinRust tools together. You choose once.</p>
+<p><strong>Information where your eyes already are.</strong> A widget can put the progress of your day, processor load or another figure on the bar, without another window.</p>
+<p><strong>Actions from the keyboard.</strong> Calculations, settings, ending a program and your own commands are all reached from one search box, and a mod can bind an action to a shortcut.</p>
+<p><strong>A way back.</strong> Components install and uninstall one at a time, and original values are restored; the exception is <code>purge</code> (section 7) <a class="cite" href="#ref-1">[1]</a>.</p>
+<p><strong>Room to adapt.</strong> Looks and mods are short text files that can be read, copied and kept under version control.</p>
+<p><strong>Take only what you need.</strong> Components are chosen one by one, from a single tool to the whole shell <a class="cite" href="#ref-1">[1]</a>.</p>
+<p><strong>Open to inspection.</strong> The source code is public under the MIT or Apache 2.0 licence <a class="cite" href="#ref-1">[1]</a>.</p>
+<p>Who gains most? People who shape their workspace, use the keyboard heavily or have a modest machine. Someone who is satisfied with the Windows shell, or who depends on Windows Search or on programs that expect Explorer's desktop, gains less. The project documents, for example, a desktop organiser and a Chinese input method that misbehave when Explorer is replaced, with workarounds <a class="cite" href="#ref-8">[8]</a>.</p>
+<h2 id="5-design-your-own-interface">5. Design your own interface</h2>
+<p>We now build a small interface called <strong>Focus Desk</strong>. It has two files. The first is a look: a floating dock in dark slate with a teal accent. The second is a mod with a day progress widget, CPU and memory meters, a shortcut, a search command and a break reminder.</p>
+<figure id="fig-customise"><img src="img/customise.jpg" alt="How the look file and the mod reach the bar" loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> How the look file and the mod reach the bar</figcaption></figure>
+
+<figure id="fig-desk"><img src="img/desk.jpg" alt="Focus Desk: the custom colours with the day widget and the CPU and memory meters (laboratory copy of the launcher)" loading="lazy" width="2940" height="192"><figcaption><b>Figure 10.</b> Focus Desk: the custom colours with the day widget and the CPU and memory meters (laboratory copy of the launcher)</figcaption></figure>
+
+<p>The picture of Focus Desk was captured with a laboratory copy of the launcher from which a safety check had been removed, because the test machine offered only an administrator session. <strong>Nobody should do this on a real machine.</strong> The reason is explained in step 6.</p>
+<h3 id="step-1-prepare">Step 1: prepare</h3>
+<p>You need the bar (<code>topbar</code>) and search (<code>rust-search</code>), which provides <code>rs-launcher</code>, the program that runs mods. Install both on a test machine (section 6). The installer preselects Settings (<code>rust-settings</code>). Clear it for this walkthrough, or use the manual route in step 3. Then create a folder, for example <code>C:\focus-desk</code>, for your two files. Save both as UTF-8.</p>
+<h3 id="step-2-write-the-look">Step 2: write the look</h3>
+<p>Create <code>focus-desk.themes.txt</code> with this single line. The line has four fields, separated by <strong>tab characters</strong>, not spaces:</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 1 line</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">Focus Desk	dock	92	bg=14202B;line=2C4356;hover=22374A;active=2E4B63;accent=58C4A7;text=F2F7F5;dim=9BB0BC;icon=F2F7F5;</code></pre></div>
+<p>The four fields are the name, the base style, the opacity of the bar in percent, and the colours <a class="cite" href="#ref-3">[3]</a>. Here the bar is 92 percent opaque; values from 101 to 255 are read as 100. The eight colour keys are:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Key</th>
+<th>Value</th>
+<th>Role we give it</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>bg</code></td>
+<td><code>14202B</code></td>
+<td>bar background</td>
+</tr>
+<tr>
+<td><code>line</code></td>
+<td><code>2C4356</code></td>
+<td>borders and separators</td>
+</tr>
+<tr>
+<td><code>hover</code></td>
+<td><code>22374A</code></td>
+<td>item under the pointer</td>
+</tr>
+<tr>
+<td><code>active</code></td>
+<td><code>2E4B63</code></td>
+<td>selected item</td>
+</tr>
+<tr>
+<td><code>accent</code></td>
+<td><code>58C4A7</code></td>
+<td>highlight</td>
+</tr>
+<tr>
+<td><code>text</code></td>
+<td><code>F2F7F5</code></td>
+<td>main text</td>
+</tr>
+<tr>
+<td><code>dim</code></td>
+<td><code>9BB0BC</code></td>
+<td>secondary text</td>
+</tr>
+<tr>
+<td><code>icon</code></td>
+<td><code>F2F7F5</code></td>
+<td>icons</td>
+</tr>
+</tbody>
+</table></div>
+<p>The parser is forgiving in a way that can mislead <a class="cite" href="#ref-3">[3]</a>. An unknown style name becomes Normal and an invalid colour is ignored, both without a message. A line written with spaces instead of tabs is rejected, and the look simply does not appear. If a web page or a PDF turned your tabs into spaces, use the share code in step 3.</p>
+<h3 id="step-3-apply-the-look">Step 3: apply the look</h3>
+<p>With <code>rust-settings</code> not installed:</p>
+<ol>
+<li>Right click the bar, or use the gear, and open <strong>Bar settings</strong>.</li>
+<li>Open <strong>Saved looks</strong> and choose <strong>Import looks from a file...</strong>.</li>
+<li>Select <code>focus-desk.themes.txt</code>.</li>
+<li>Click <strong>Focus Desk</strong> in the list. The bar changes at once.</li>
+</ol>
+<p>The import adds to your saved looks and does not erase them <a class="cite" href="#ref-3">[3]</a>. Without <code>rust-settings</code> you can also choose <strong>Import a look from code</strong> and paste this line, which carries the same four fields:</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 1 line</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">WINRUST-LOOK-1:Rm9jdXMgRGVzawlkb2NrCTkyCWJnPTE0MjAyQjtsaW5lPTJDNDM1Njtob3Zlcj0yMjM3NEE7YWN0aXZlPTJFNEI2MzthY2NlbnQ9NThDNEE3O3RleHQ9RjJGN0Y1O2RpbT05QkIwQkM7aWNvbj1GMkY3RjU7</code></pre></div>
+<p>If <code>rust-settings</code> is installed, Bar settings opens a page that cannot import a look from a file or a code. This route works in both cases; run it from an elevated terminal, then pick <strong>Focus Desk</strong> under Saved looks <a class="cite" href="#ref-1">[1]</a>:</p>
+<div class="code" role="group" aria-label="PowerShell listing"><div class="codebar"><span class="cl"><b>PowerShell</b></span><span class="cr"><i>PowerShell</i><button type="button" class="copy" aria-label="Copy PowerShell code">Copy</button></span></div><pre tabindex="0"><code class="language-powershell">Add-Content "$env:ProgramData\WinRust\themes.txt" (Get-Content C:\focus-desk\focus-desk.themes.txt)</code></pre></div>
+<p>Observed in the laboratory: we applied the look by writing its values into the style, colour and opacity files under <code>%ProgramData%\WinRust</code>, and the dock took the colours of Focus Desk. We did not test the import through the settings window, the share code or the PowerShell command.</p>
+<h3 id="step-4-write-the-mod">Step 4: write the mod</h3>
+<p>Create <code>focus-desk.rhai</code>:</p>
+<div class="code" role="group" aria-label="focus-desk.rhai listing"><div class="codebar"><span class="cl"><b>focus-desk.rhai</b></span><span class="cr"><i>Rhai</i><button type="button" class="copy" aria-label="Copy focus-desk.rhai code">Copy</button></span></div><pre tabindex="0"><code class="language-rust"><span class="c">// name: Focus desk</span>
+<span class="c">// author: xcoreng</span>
+<span class="c">// description: day progress and PC load on the bar, plus shortcuts for the working day</span>
+<span class="c">// permissions: system, clipboard</span>
+
+<span class="c">// share of the working day already gone, 0 to 100</span>
+<span class="k">fn</span> <span class="f">day_percent</span>(minute, start, finish) {
+    <span class="k">if</span> minute &lt;= start { <span class="k">return</span> <span class="n">0</span>; }
+    <span class="k">if</span> minute &gt;= finish { <span class="k">return</span> <span class="n">100</span>; }
+    (minute - start) * <span class="n">100</span> / (finish - start)
+}
+
+widget <span class="s">"Day"</span> <span class="n">30</span>.sec {
+    <span class="k">let</span> stamp = <span class="f">now</span>();
+    <span class="k">let</span> minute = stamp.<span class="f">sub_string</span>(<span class="n">11</span>, <span class="n">2</span>).<span class="f">parse_int</span>() * <span class="n">60</span> + stamp.<span class="f">sub_string</span>(<span class="n">14</span>, <span class="n">2</span>).<span class="f">parse_int</span>();
+    <span class="k">let</span> pct = <span class="f">day_percent</span>(minute, <span class="f">setting</span>(<span class="s">"start_hour"</span>, <span class="n">9</span>) * <span class="n">60</span>, <span class="f">setting</span>(<span class="s">"end_hour"</span>, <span class="n">18</span>) * <span class="n">60</span>);
+    #{ draw: [#{ icon: <span class="s">"clock"</span> }, `${pct}%`, #{ ring: pct }] }
+}
+
+widget <span class="s">"Load"</span> <span class="n">2</span>.sec {
+    #{ draw: [<span class="s">"CPU"</span>, #{ meter: <span class="f">cpu</span>() }, <span class="s">"RAM"</span>, #{ meter: <span class="f">ram</span>() }] }
+}
+
+hotkey <span class="s">"Win+Shift+D"</span> {
+    <span class="f">copy</span>(<span class="f">today</span>());
+    <span class="f">say</span>(<span class="s">"Date copied"</span>, <span class="f">today</span>());
+}
+
+command <span class="s">"Open Downloads"</span> { <span class="f">open</span>(<span class="s">"shell:Downloads"</span>) }
+
+every <span class="n">50</span>.min {
+    <span class="f">say</span>(<span class="s">"Break"</span>, <span class="s">"Fifty minutes are up. Stand up for a moment."</span>);
+}</code></pre></div>
+<p>Read it from top to bottom.</p>
+<ul>
+<li><strong>Header.</strong> The comments give the name, author, description and permissions. <code>system</code> allows <code>cpu()</code> and <code>ram()</code>; <code>clipboard</code> allows <code>copy()</code>. For mods from the store, permissions are shown before installing <a class="cite" href="#ref-2">[2]</a>.</li>
+<li><strong><code>day_percent</code>.</strong> It turns the current minute into the share of the working day already gone.</li>
+<li><strong>Widget "Day".</strong> Every 30 seconds it reads the time with <code>now()</code>, which returns text such as <code>2026-11-29 12:34:56</code>, cuts out hours and minutes with <code>sub_string</code> <a class="cite" href="#ref-9">[9]</a>, and draws a clock icon, the percentage and a ring.</li>
+<li><strong><code>setting</code>.</strong> The working day runs from 9 to 18 unless you change it. The values are kept in <code>%APPDATA%\WinRust\mods\settings\focus-desk.ini</code>, created the first time the mod runs; open it in Notepad <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>Widget "Load".</strong> Every 2 seconds it draws two meters. Drawn widgets take their colours from the theme, so they follow your look.</li>
+<li><strong>Hotkey.</strong> Win+Shift+D copies the date and shows it. If another program already holds that combination, it is skipped <a class="cite" href="#ref-2">[2]</a>.</li>
+<li><strong>Command.</strong> Type part of "Open Downloads" in the search window and press Enter.</li>
+<li><strong>Timer.</strong> Every 50 minutes a message box asks for a break. A message box takes the keyboard, so lengthen the interval or delete the block if that disturbs you.</li>
+</ul>
+<h3 id="step-5-check-the-mod">Step 5: check the mod</h3>
+<p>The launcher can load a mod in a sandbox that does nothing and report what it registers <a class="cite" href="#ref-2">[2]</a>. On an installed system:</p>
+<div class="code" role="group" aria-label="PowerShell listing"><div class="codebar"><span class="cl"><b>PowerShell</b></span><span class="cr"><i>PowerShell</i><button type="button" class="copy" aria-label="Copy PowerShell code">Copy</button></span></div><pre tabindex="0"><code class="language-powershell">&amp; "C:\Program Files\rs-search\rs-launcher.exe" --check C:\focus-desk\focus-desk.rhai | Out-Host
+$LASTEXITCODE</code></pre></div>
+<p>The pipe makes PowerShell wait for this windowed program. Exit code 0 means that the file loads. From the source code, a correct result names the mod and counts one hotkey, one command, one timer and two widgets, followed by the permissions <a class="cite" href="#ref-3">[3]</a>. The check does not prove that the widgets look or behave as you intend.</p>
+<p>Observed in the laboratory: <code>--check</code> ended with exit code 0 and printed:</p>
+<div class="code" role="group" aria-label="Text listing"><div class="codebar"><span class="cl"><b>Text</b><span class="cf"> · 4 lines</span></span><span class="cr"><i>Text</i><button type="button" class="copy" aria-label="Copy Text code">Copy</button></span></div><pre tabindex="0"><code class="language-text">OK: Focus desk
+  hotkeys 1, commands 1, every 1, at 0, on 0, widgets 2, search 0, expand 0
+  permission: clipboard: read and change
+  permission: system: CPU, memory, battery, volume and media</code></pre></div>
+<h3 id="step-6-install-the-mod">Step 6: install the mod</h3>
+<ol>
+<li>Copy <code>focus-desk.rhai</code> into <code>%APPDATA%\WinRust\mods\</code>.</li>
+<li>Press Alt+Space once. The launcher picks up new and changed mods when its window opens <a class="cite" href="#ref-2">[2]</a>.</li>
+<li>Wait up to 30 seconds. The two widgets should appear on the bar.</li>
+</ol>
+<p>There is one rule to remember: <strong><code>rs-launcher</code> loads no mods when it runs elevated</strong>, that is, with administrator rights. The source explains why: an elevated launcher would run a file that any program of yours can write, with administrator rights <a class="cite" href="#ref-10">[10]</a>. Run it normally. An account with User Account Control turned off runs everything elevated and therefore gets no mods.</p>
+<p>If a widget is missing, check in this order: the launcher is running and is not elevated; the file is in the mods folder; Alt+Space has been pressed since you copied it; the bar is at the bottom or top; and the file <code>%LOCALAPPDATA%\WinRust\widgets.txt</code> has content. The bar reads the last lines written to <code>widgets.txt</code>, so a widget can keep showing an old value if the launcher has stopped. Script errors go to <code>%APPDATA%\WinRust\mods\logs\focus-desk.log</code>.</p>
+<p>Observed in the laboratory: the stock launcher, started in the administrator session, wrote no widgets. The laboratory copy without the guard wrote both, and the bar showed a clock with <code>50%</code> and a ring, then the CPU and RAM meters. The percentage matches 13:33 on the machine's clock within a day from 9 to 18. We did not exercise the hotkey, the search command or the reminder.</p>
+<h3 id="step-7-make-it-yours">Step 7: make it yours</h3>
+<p>Change one thing at a time and check again.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>To change</th>
+<th>Edit</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>working hours</td>
+<td><code>start_hour</code> and <code>end_hour</code> in the settings file</td>
+</tr>
+<tr>
+<td>the accent</td>
+<td>the <code>accent</code> value in the look, then import it under a new name</td>
+</tr>
+<tr>
+<td>a floating dock into a bar on the top edge</td>
+<td>another base style, or Position and size in Bar settings</td>
+</tr>
+<tr>
+<td>a new command</td>
+<td>add a <code>command "Name" { ... }</code> block</td>
+</tr>
+<tr>
+<td>a reminder at a fixed time</td>
+<td>an <code>at "12:00" { ... }</code> block</td>
+</tr>
+</tbody>
+</table></div>
+<p>The bar holds at most six mod widgets, and the texts in one widget are limited to 40 characters <a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-3">[3]</a>.</p>
+<h2 id="6-try-install-update-and-remove">6. Try, install, update and remove</h2>
+<p>You do not have to commit at once. You can try the bar for a few minutes, install only some components, and remove them later.</p>
+<p><strong>Try without installing.</strong> With nothing installed, the installer offers <strong>Try for 15 minutes without installing</strong>. The bar, Start and quick settings run from a temporary folder, then close, and the Windows taskbar comes back <a class="cite" href="#ref-1">[1]</a>. According to the source, the trial unpacks only the bar, so mods and their widgets do not run in it <a class="cite" href="#ref-3">[3]</a>.</p>
+<p><strong>Choose the place.</strong> Use a spare computer or a virtual machine with a snapshot and a standard desktop session; the project itself advises a test machine <a class="cite" href="#ref-1">[1]</a>. Windows Sandbox, available on the Pro, Enterprise and Education editions, discards everything when closed <a class="cite" href="#ref-11">[11]</a>, but we did not try it; its account has administrator rights, so mods may not load there.</p>
+<p><strong>Install.</strong></p>
+<ol>
+<li>Download <code>WinRust.exe</code> from the project's GitHub releases <a class="cite" href="#ref-12">[12]</a>. The project warns that the domain <code>winrust.com</code> is not its own <a class="cite" href="#ref-1">[1]</a>.</li>
+<li>Compare the result of <code>Get-FileHash WinRust.exe</code> with the hash in the release's <code>manifest.txt</code> <a class="cite" href="#ref-1">[1]</a>.</li>
+<li>Run it as administrator, click the components you want and press <strong>Install</strong>. It states what will change and asks before replacing anything.</li>
+</ol>
+<p>To see first what an installation would do, without changing anything, run this from an elevated terminal <a class="cite" href="#ref-1">[1]</a>:</p>
+<div class="code" role="group" aria-label="PowerShell listing"><div class="codebar"><span class="cl"><b>PowerShell</b></span><span class="cr"><i>PowerShell</i><button type="button" class="copy" aria-label="Copy PowerShell code">Copy</button></span></div><pre tabindex="0"><code class="language-powershell">.\WinRust.exe install topbar rust-search --dry-run --json</code></pre></div>
+<p>The installer has a switch named <strong>Keep Windows Search on</strong> for those who want to keep the Windows service <a class="cite" href="#ref-3">[3]</a>.</p>
+<p><strong>Update.</strong> After installation, a scheduled task called <code>WinRust-update</code> checks for new releases hourly, and catches up after the computer starts. It verifies each file against a signed list and replaces installed programs <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-3">[3]</a>. A running program changes at its next start. To turn this off, run <code>.\WinRust.exe autoupdate off</code> from an elevated terminal. Disabling the task by hand is not enough, because a later install or update registers it again <a class="cite" href="#ref-3">[3]</a>. For a manual update, run the new <code>WinRust.exe</code> and press <strong>Update</strong>.</p>
+<p><strong>Remove.</strong> Press <strong>Remove WinRust</strong> on the installer's first page, or use Settings, Apps, Installed apps, WinRust, Uninstall. One component at a time can be removed with <code>uninstall</code> followed by its name <a class="cite" href="#ref-1">[1]</a>. Remove the Explorer replacement before the bar, because the installer refuses to remove the bar while the replacement is installed <a class="cite" href="#ref-3">[3]</a>. Your mods, unsaved Notepad text and registry backups stay. The installer asks whether to delete your settings.</p>
+<p>To undo only Focus Desk, delete <code>focus-desk.rhai</code> from the mods folder and press Alt+Space once, so that the launcher drops it. Choose another style, reset the custom colours to the theme's colours, set the bar opacity back to 100, and delete the saved look (or remove its line from <code>%ProgramData%\WinRust\themes.txt</code>).</p>
+<h2 id="7-limits-and-risks-before-you-install">7. Limits and risks before you install</h2>
+<p>WinRust changes parts of Windows that you rely on every day. Read these limits and risks before you decide.</p>
+<ul>
+<li><strong>Functional limits.</strong> The speed and memory figures are the project's and we have not verified them. Windows 98 and Oxid are marked BETA. A side bar shows no mod widgets. Wallpaper Engine scenes and web wallpapers are not played. Some programs that expect Explorer's desktop misbehave <a class="cite" href="#ref-8">[8]</a>.</li>
+<li><strong>Administrator rights.</strong> The bar runs with administrator rights from sign-in, without a UAC prompt, and so does the Task Manager when it relaunches itself through its task <a class="cite" href="#ref-3">[3]</a>. A fault or a bad update in either has full control of the machine.</li>
+<li><strong>Lower protection.</strong> Some Task Manager speed switches turn off memory integrity or add Microsoft Defender exclusions <a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>The file is not code signed</strong> <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-6">[6]</a>. SmartScreen will warn you, and company policy may block it <a class="cite" href="#ref-13">[13]</a>. Some antivirus products flag or delete parts of it. The project attributes this to the missing signature and to what a shell replacement has to do; we did not scan the file.</li>
+<li><strong>The updater runs as SYSTEM</strong>, the most privileged local account, without asking <a class="cite" href="#ref-1">[1]</a>. You are trusting the project's release process.</li>
+<li><strong><code>purge</code> is irreversible.</strong> It removes bundled applications for all users and from the system image <a class="cite" href="#ref-1">[1]</a>. Focus Desk does not need it.</li>
+<li><strong>It changes Windows.</strong> Depending on your choices it hides the taskbar, replaces Explorer as the shell, disables Windows Search, redirects system tools and adjusts service settings. The bar also brings companion programs (desktop hotkeys, the <code>rs-du</code> cleaner, a Spotify widget and a lyrics program that stays off until enabled) and adds a block to your PowerShell profile <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-3">[3]</a>.</li>
+<li><strong>The restore point is not a guarantee.</strong> Windows may create one only when System Protection is on, and by default skips it if one was made in the last 24 hours <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-14">[14]</a>. Take your own snapshot or backup.</li>
+<li><strong>Getting the taskbar back.</strong> If the screen has no taskbar or desktop, press Ctrl+Alt+Del, open Task Manager, choose Run new task, type <code>explorer.exe</code>, then run the installer and press <strong>Remove WinRust</strong> <a class="cite" href="#ref-1">[1]</a>. Keep these words somewhere other than that screen.</li>
+<li><strong>Use your own machine.</strong> On a computer managed by an employer, ask before installing.</li>
+<li><strong>What we did not test.</strong> We did not run the installer, the updater, removal or the trial, and we did not work on Windows 10 or 11.</li>
+</ul>
+<p class="disclaimer"><strong>Disclaimer.</strong> This is an independent study of an open source project. xCoreng Technologies is not affiliated with WinRust, its authors or Microsoft. Product names belong to their owners. Try it on a test machine first.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is the Founder and CEO/CTO of xCoreng Technologies and works on software architecture and on the tools that engineers use every day.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="true" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">9 key terms</span></span><span class="tg-act"><span class="tg-lbl">Hide</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Bar</strong>: The WinRust taskbar, the program <code>topbar.exe</code>.</p><p><strong>Elevated</strong>: Running with administrator rights.</p><p><strong>Fence</strong>: A group of icons on the desktop.</p><p><strong>Look</strong>: A saved combination of style, colours and opacity.</p><p><strong>Mod</strong>: A small file that adds a feature to WinRust.</p><p><strong>Rhai</strong>: The scripting language of WinRust mods.</p><p><strong>Shell</strong>: The part of Windows you work in: taskbar, Start, desktop and file manager.</p><p><strong>SYSTEM</strong>: The Windows account with the highest local privileges.</p><p><strong>Widget</strong>: A short text or drawing that a mod places on the bar.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="true" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">14 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Hide</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>WinRust, README, version 0.9.1. <a href="https://github.com/HuhDept/WinRust/blob/v0.9.1/README.md" rel="noopener">https://github.com/HuhDept/WinRust/blob/v0.9.1/README.md</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>WinRust, mod documentation. <a href="https://github.com/HuhDept/WinRust/blob/v0.9.1/mods/README.md" rel="noopener">https://github.com/HuhDept/WinRust/blob/v0.9.1/mods/README.md</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>WinRust, source code, version 0.9.1. <a href="https://github.com/HuhDept/WinRust/tree/v0.9.1" rel="noopener">https://github.com/HuhDept/WinRust/tree/v0.9.1</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>WinRust, native desktop compatibility mode. <a href="https://github.com/HuhDept/WinRust/blob/v0.9.1/docs/native-desktop.md" rel="noopener">https://github.com/HuhDept/WinRust/blob/v0.9.1/docs/native-desktop.md</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>WinRust, importing desktop fence layouts. <a href="https://github.com/HuhDept/WinRust/blob/v0.9.1/docs/fences-import.md" rel="noopener">https://github.com/HuhDept/WinRust/blob/v0.9.1/docs/fences-import.md</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>WinRust, code signing policy and privacy. <a href="https://github.com/HuhDept/WinRust/blob/v0.9.1/CODE_SIGNING.md" rel="noopener">https://github.com/HuhDept/WinRust/blob/v0.9.1/CODE_SIGNING.md</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>The Rhai Book, features of Rhai. <a href="https://rhai.rs/book/about/features.html" rel="noopener">https://rhai.rs/book/about/features.html</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>WinRust, known issues. <a href="https://github.com/HuhDept/WinRust/blob/v0.9.1/docs/known-issues.md" rel="noopener">https://github.com/HuhDept/WinRust/blob/v0.9.1/docs/known-issues.md</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>The Rhai Book, standard string functions. <a href="https://rhai.rs/book/ref/string-fn.html" rel="noopener">https://rhai.rs/book/ref/string-fn.html</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>WinRust, source of the launcher's mod loading. <a href="https://github.com/HuhDept/WinRust/blob/v0.9.1/plugins/rust-search/src/bin/rs-launcher/hotkeys.rs" rel="noopener">https://github.com/HuhDept/WinRust/blob/v0.9.1/plugins/rust-search/src/bin/rs-launcher/hotkeys.rs</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Microsoft Learn, Windows Sandbox. <a href="https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/" rel="noopener">https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>WinRust, release 0.9.1. <a href="https://github.com/HuhDept/WinRust/releases/tag/v0.9.1" rel="noopener">https://github.com/HuhDept/WinRust/releases/tag/v0.9.1</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Microsoft Learn, SmartScreen reputation for Windows app developers. <a href="https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation" rel="noopener">https://learn.microsoft.com/windows/apps/package-and-deploy/smartscreen-reputation</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Microsoft Learn, CreateRestorePoint method of the SystemRestore class. <a href="https://learn.microsoft.com/en-us/windows/win32/sr/createrestorepoint-systemrestore" rel="noopener">https://learn.microsoft.com/en-us/windows/win32/sr/createrestorepoint-systemrestore</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2027 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>WinRust, A Modular Windows Desktop · figures by xCoreng Technologies. Independent study, not affiliated with the WinRust project.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) { t.classList.add('hit'); t.tabIndex = -1; t.focus({ preventScroll: true }); }
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
