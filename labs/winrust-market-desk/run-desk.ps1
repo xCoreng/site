@@ -5,7 +5,7 @@ $here = $PSScriptRoot
 $bin = "$Src\target\release\topbar.exe"
 $rs = "$Src\plugins\rust-search\target\release\rs-launcher.exe"
 New-Item -ItemType Directory -Force "$env:ProgramData\WinRust", "$env:APPDATA\WinRust\mods", $Out | Out-Null
-function Stop-WinRust { Get-Process topbar, rs-launcher, reshell -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+function Stop-WinRust { Get-Process topbar, rs-launcher, rs-launcher-labpatched, reshell -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
 function Shot($name) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
