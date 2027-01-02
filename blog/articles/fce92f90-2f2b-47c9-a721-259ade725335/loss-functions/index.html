@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Wrong Is the Model? Loss Functions from Maximum Likelihood</title>
+<meta name="description" content="Squared, absolute, Huber, pinball and cross-entropy losses from maximum likelihood, with a NumPy lab measuring outliers, skewed totals, quantiles and calibration.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/fce92f90-2f2b-47c9-a721-259ade725335/loss-functions/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="How Wrong Is the Model? Loss Functions from Maximum Likelihood">
+<meta property="og:description" content="Squared, absolute, Huber, pinball and cross-entropy losses from maximum likelihood, with a NumPy lab measuring outliers, skewed totals, quantiles and calibration.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/fce92f90-2f2b-47c9-a721-259ade725335/loss-functions/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/fce92f90-2f2b-47c9-a721-259ade725335/loss-functions/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/fce92f90-2f2b-47c9-a721-259ade725335/loss-functions/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of How Wrong Is the Model: a three-dimensional loss surface with squared, absolute and Huber curves meeting at its minimum">
+<meta property="article:published_time" content="2027-01-02">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="How Wrong Is the Model? Loss Functions from Maximum Likelihood">
+<meta name="twitter:description" content="Squared, absolute, Huber, pinball and cross-entropy losses from maximum likelihood, with a NumPy lab measuring outliers, skewed totals, quantiles and calibration.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/fce92f90-2f2b-47c9-a721-259ade725335/loss-functions/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of How Wrong Is the Model: a three-dimensional loss surface with squared, absolute and Huber curves meeting at its minimum" width="3200" height="1800"></div>
+<div class="head"><div><h1>How Wrong Is the Model? Loss Functions from Maximum Likelihood<span class="sub"></span></h1><p>Squared, absolute, Huber, pinball and cross-entropy losses: what each one assumes about noise, what it estimates, and what changed in controlled experiments when one was swapped for another</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 22 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#a-loss-is-a-claim-about-noise-and-cost">Likelihood</a><a href="#regression-squared-absolute-and-huber">Regression</a><a href="#quantiles-and-the-pinball-loss">Quantiles</a><a href="#classification-cross-entropy-and-proper-scoring-rules">Classification</a><a href="#numerical-stability">Numerics</a><a href="#a-worked-example">Example</a><a href="#the-laboratory">Lab</a><a href="#results">Results</a><a href="#financial-markets">Finance</a><a href="#when-not-to-use-each-loss">When not</a><a href="#known-limits">Limits</a></div></nav>
+<main><article>
+<p class="lead">A model can only be trained to be less wrong once "wrong" has a number. The loss function supplies that number. It looks like a technical setting, one line in a training script, yet it decides what the model estimates. On the same five observations 1.0, 1.2, 0.9, 1.1 and 9.0, the constant that minimises squared error is 2.64 and the constant that minimises absolute error is 1.1. Neither is a bug. They answer different questions.</p>
+<p>This is Part 2 of 8 of the series "Deep learning from scratch". <a href="https://xcoreng.com/blog/articles/101dfeae-c478-4245-966b-4f59eb670a0f/one-neuron/">Part 1</a> built a single neuron and trained it with the logarithmic loss without asking where that loss came from. Derivatives and probability are refreshed in <a href="https://xcoreng.com/blog/articles/31d239e3-9db4-4f0b-8edd-95741ceaee5a/math-for-machine-learning/">Math for Machine Learning</a>. Every measured number below comes from a laboratory that runs on a CPU and ships with the article.</p>
+<h2 id="a-loss-is-a-claim-about-noise-and-cost">A loss is a claim about noise and cost</h2>
+<p>A loss function <code>L(y, yhat)</code> scores one prediction <code>yhat</code> against one outcome <code>y</code>. Training picks the parameters that minimise its average over the data:</p>
+<p><code>R(theta) = (1/n) sum L(y_i, f(x_i; theta))</code></p>
+<p>Two arguments can justify a particular <code>L</code>. The first is statistical: assume how the outcomes scatter around the model, then prefer the parameters that make the observed data most probable. The second is economic: state what each kind of error costs, then minimise expected cost. The two often meet, yet it is worth knowing which one is in use.</p>
+<h3 id="from-likelihood-to-loss">From likelihood to loss</h3>
+<p>Maximum likelihood chooses <code>theta</code> to maximise the probability of the observed outcomes. For independent observations the probability is a product, and the negative logarithm turns the product into a sum. Each term of that sum is a loss.</p>
+<p>Suppose the outcome is the model output plus Gaussian noise with a constant variance <code>s^2</code>. The negative log-density of one observation is</p>
+<p><code>(y - yhat)^2 / (2 s^2) + log(s) + log(2 pi) / 2</code></p>
+<p>Only the first term depends on the model, so maximum likelihood is least squares. Replace the Gaussian by a Laplace (double exponential) density with a constant scale and the same steps give absolute error. For a binary outcome with predicted probability <code>p</code>, the Bernoulli likelihood gives binary cross-entropy. For one of several classes it gives categorical cross-entropy. Figure 1 lays out the four pairs.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="Maximum likelihood turns an assumption about the noise into a loss: Gaussian, Laplace, Bernoulli and categorical models give squared error, absolute error and the two cross-entropies." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> Maximum likelihood turns an assumption about the noise into a loss: Gaussian, Laplace, Bernoulli and categorical models give squared error, absolute error and the two cross-entropies.</figcaption></figure>
+
+<p>The implication runs in one direction. Gaussian noise justifies squared error, but using squared error does not require Gaussian noise: least squares targets the conditional mean under far weaker conditions <a class="cite" href="#ref-1">[1]</a>. What the Gaussian assumption adds, for a linear model, is that no unbiased estimator has a lower variance.</p>
+<p>Least squares is older than its probabilistic reading. Legendre published it first, in 1805 <a class="cite" href="#ref-2">[2]</a>. Gauss wrote in 1809 that he had used the principle since 1795, and connected it with the error law that carries his name <a class="cite" href="#ref-3">[3]</a>. Gauss also discussed the alternative of minimising the sum of absolute errors, and credited it to Boscovich and Laplace <a class="cite" href="#ref-3">[3]</a>.</p>
+<h2 id="regression-squared-absolute-and-huber">Regression: squared, absolute and Huber</h2>
+<p>Write the residual as <code>r = y - yhat</code>. Three losses cover most regression work:</p>
+<ul>
+<li>Squared: <code>r^2 / 2</code>. Its derivative is <code>r</code>, so an error ten times larger pulls ten times harder.</li>
+<li>Absolute: <code>|r|</code>. Its derivative is the sign of <code>r</code>, so every observation pulls with the same strength, however far away it is.</li>
+<li>Huber: <code>r^2 / 2</code> when <code>|r| &lt;= d</code>, and <code>d (|r| - d/2)</code> beyond that. It is quadratic near zero and linear in the tails <a class="cite" href="#ref-4">[4]</a>.</li>
+</ul>
+<p>Figure 2 draws them together with the pinball loss of a later section.</p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="Squared, absolute, Huber and pinball (level 0.9) losses plotted against the residual." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> Squared, absolute, Huber and pinball (level 0.9) losses plotted against the residual.</figcaption></figure>
+
+<p>The derivative is the useful way to read a loss, because it is the force each observation exerts on the fit. Under squared error a single bad record can dominate the sum. Under absolute error it cannot, at the price of a derivative that jumps at zero and of less precise estimates when the noise really is Gaussian. Figure 3 shows what the choice does to the surface that training descends: one extreme record tilts and stretches the squared-error bowl, and barely moves the Huber surface.</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="Mean loss over intercept and slope for synthetic points with one extreme record: squared error moves its minimum far from the generating line, Huber barely moves." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> Mean loss over intercept and slope for synthetic points with one extreme record: squared error moves its minimum far from the generating line, Huber barely moves.</figcaption></figure>
+
+<p>Huber proposed the hybrid in 1964 for exactly this trade, in the setting of a Gaussian distribution contaminated by a small fraction of something else <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>The threshold <code>d</code> must be expressed in units of the noise. A common choice is <code>d = 1.345 s</code>, where <code>s</code> is a robust estimate of the noise scale, such as 1.4826 times the median absolute deviation of the residuals. The laboratory uses that choice.</p>
+<h3 id="what-each-loss-estimates">What each loss estimates</h3>
+<p>Give a model unlimited data and flexibility, and ask what it converges to for a fixed input. The answer is a property of the distribution of <code>y</code>, and it differs by loss <a class="cite" href="#ref-1">[1]</a>:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Loss</th>
+<th>What the minimiser estimates</th>
+<th>Where it fits</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Squared</td>
+<td>Conditional mean</td>
+<td>Totals, expected values, variance forecasts</td>
+</tr>
+<tr>
+<td>Absolute</td>
+<td>Conditional median</td>
+<td>Typical value under outliers</td>
+</tr>
+<tr>
+<td>Huber</td>
+<td>A robust location that depends on <code>d</code> and on the scale of <code>y</code></td>
+<td>Noisy measurements with a symmetric core</td>
+</tr>
+<tr>
+<td>Pinball at level <code>t</code></td>
+<td>Conditional <code>t</code>-quantile</td>
+<td>Risk limits, capacity, asymmetric cost</td>
+</tr>
+<tr>
+<td>Cross-entropy, Brier</td>
+<td>Conditional class probabilities</td>
+<td>Classification, decisions with thresholds</td>
+</tr>
+</tbody>
+</table></div>
+<p>The rows are statements about the population, under moment and regularity conditions. The third row deserves attention. For a symmetric distribution, mean, median and the Huber target usually coincide. For a skewed one they do not, and the Huber target need not even lie between the mean and the median. It is then something that has no common name.</p>
+<p>This matters when forecasts are added up. Traded volume, loss amounts and claim sizes are positive and right-skewed. A model that predicts the median of each item can, once summed, fall far short of the total. Experiment 2 measures how far.</p>
+<h2 id="quantiles-and-the-pinball-loss">Quantiles and the pinball loss</h2>
+<p>Some questions are not about the centre. A risk desk asks for the level that the return will fall below only one day in a hundred. An operations team asks for the capacity that covers 95 days in 100. The pinball loss answers them:</p>
+<p><code>L_t(r) = t * r</code> if <code>r &gt;= 0</code>, and <code>(t - 1) * r</code> if <code>r &lt; 0</code></p>
+<p>Koenker and Bassett introduced regression with this loss in 1978 <a class="cite" href="#ref-5">[5]</a>. With <code>t = 0.5</code> it is half the absolute error. With <code>t = 0.9</code>, falling short by one unit costs 0.9 and overshooting by one unit costs 0.1, so the minimiser moves up until the outcome exceeds it about 10 percent of the time.</p>
+<p>The same formula reads as a cost. If each unit of under-forecast costs <code>c_u</code> and each unit of over-forecast costs <code>c_o</code>, the cost-minimising forecast is the quantile at level <code>t = c_u / (c_u + c_o)</code>. A desk that finds a shortfall four times as expensive as an excess should forecast the 0.8 quantile. A mean forecast does not deliver it, unless a correction is added whose size depends on the shape of the noise.</p>
+<p>Value at Risk is a quantile, so the pinball loss scores it consistently. Expected shortfall, the average loss beyond that quantile, is different: no loss function of the forecast and the outcome has it as its unique minimiser <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-6">[6]</a>. The pair made of Value at Risk and expected shortfall can be scored jointly <a class="cite" href="#ref-6">[6]</a>. This does not mean that expected shortfall cannot be backtested; it means it cannot be ranked by a single loss of its own.</p>
+<h2 id="classification-cross-entropy-and-proper-scoring-rules">Classification: cross-entropy and proper scoring rules</h2>
+<p>For a binary outcome <code>y</code> and a predicted probability <code>p</code>, the binary cross-entropy, or logarithmic loss, is</p>
+<p><code>L = -[y log(p) + (1 - y) log(1 - p)]</code></p>
+<p>For <code>K</code> classes, a network produces one score (logit) per class. The softmax function turns the scores into probabilities and the categorical cross-entropy is minus the logarithm of the probability given to the true class:</p>
+<p><code>p_k = exp(z_k) / sum_j exp(z_j)</code>, and <code>L = -log(p_true)</code></p>
+<p>The logarithm punishes confident mistakes without limit. A probability of 0.6 on the true class costs 0.51, a probability of 0.1 costs 2.30 and a probability of 0.001 costs 6.91.</p>
+<h3 id="proper-scoring-rules">Proper scoring rules</h3>
+<p>A scoring rule is proper when a forecaster cannot improve the expected score by reporting anything other than the true probability, and strictly proper when doing so is the only way to achieve the best score <a class="cite" href="#ref-7">[7]</a>. The logarithmic score, associated with Good <a class="cite" href="#ref-8">[8]</a>, and the quadratic score, associated with Brier <a class="cite" href="#ref-9">[9]</a>, are both strictly proper <a class="cite" href="#ref-7">[7]</a>. In the binary case the quadratic score is usually computed today as the mean of <code>(p - y)^2</code> and called the Brier score.</p>
+<p>Both reward honesty, but they weigh mistakes differently. The Brier score is bounded by 1 in that form; the logarithmic score is not. Two imperfect models can therefore be ranked one way by one score and the other way by the other. A report that gives a single number should say which one and why.</p>
+<p>Properness is a property of the score, not a guarantee about a fitted model. A network trained with cross-entropy can still be badly calibrated, as Guo and co-authors showed for the deep networks they studied <a class="cite" href="#ref-10">[10]</a>.</p>
+<h3 id="why-not-squared-error-on-a-probability">Why not squared error on a probability</h3>
+<p>Squared error applied to <code>p</code> is the Brier score, which is proper. The difficulty is optimisation. With <code>p = sigmoid(z)</code>, the gradient with respect to the score <code>z</code> is <code>p - y</code> under cross-entropy and <code>2 (p - y) p (1 - p)</code> under squared error.</p>
+<p>When the unit is confident and wrong, <code>p - y</code> is close to 1 in size, but <code>p (1 - p)</code> is close to 0. The squared-error gradient almost vanishes exactly where the correction is most needed. Figure 4 shows the two gradients, and experiment 5 measures the consequence.</p>
+<figure id="fig-4"><img src="img/step04.jpg" alt="With a sigmoid output and true label 1, the squared-error gradient vanishes when the unit is confident and wrong; the cross-entropy gradient does not." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> With a sigmoid output and true label 1, the squared-error gradient vanishes when the unit is confident and wrong; the cross-entropy gradient does not.</figcaption></figure>
+
+<h3 id="focal-loss">Focal loss</h3>
+<p>Lin and co-authors proposed the focal loss for object detection, where almost every candidate box is easy background <a class="cite" href="#ref-11">[11]</a>. With <code>q</code> the probability given to the true class, it is</p>
+<p><code>L = -(1 - q)^g log(q)</code></p>
+<p>The exponent <code>g</code> (gamma, here 2) shrinks the loss of examples already classified well, so training concentrates on the hard ones. For <code>g = 0</code> it is cross-entropy. For <code>g</code> above zero it is not a proper scoring rule: its minimiser is generally not the true probability.</p>
+<h2 id="numerical-stability">Numerical stability</h2>
+<p>The formulas above fail in finite precision if typed as written. In 32-bit floating point, <code>exp(z)</code> overflows for <code>z</code> a little above 88, and <code>1 - sigmoid(z)</code> rounds to exactly zero long before that, so its logarithm is infinite.</p>
+<p>Both problems disappear if the loss is computed from the logits, without forming probabilities first. For the binary case:</p>
+<p><code>L = max(z, 0) - z * y + log(1 + exp(-|z|))</code></p>
+<p>For the categorical case, use the log-sum-exp identity with the largest score <code>m</code>:</p>
+<p><code>log sum exp(z_j) = m + log sum exp(z_j - m)</code></p>
+<p>Every exponent is then zero or negative, so nothing overflows. Blanchard, Higham and Higham analyse the rounding errors of these expressions <a class="cite" href="#ref-12">[12]</a>. The shift is there to avoid overflow and underflow; their analysis does not claim that it makes every result more accurate.</p>
+<p>The core of the laboratory code follows; <code>z</code> holds logits and <code>k</code> the indices of the true classes.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>import numpy as np
+
+def bce_logits(z, y):
+    return np.maximum(z, 0) - z * y + np.log1p(np.exp(-np.abs(z)))
+
+def logsumexp(z):
+    m = z.max(axis=-1, keepdims=True)
+    return (m + np.log(np.exp(z - m).sum(axis=-1, keepdims=True)))[..., 0]
+
+def cross_entropy_logits(z, k):
+    return logsumexp(z) - z[np.arange(len(k)), k]</code></pre></div>
+<p>Deep learning libraries ship these combined operations, and they are the ones to call. Figure 5 shows what the laboratory measured in 32-bit arithmetic.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="Binary and categorical losses in 32-bit floating point: naive formulas become infinite or lose digits, formulas computed from logits do not." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> Binary and categorical losses in 32-bit floating point: naive formulas become infinite or lose digits, formulas computed from logits do not.</figcaption></figure>
+
+<h2 id="a-worked-example">A worked example</h2>
+<p>Take five residuals: 0.5, -1.0, 0.2, -0.3 and 8.0. The last one is a bad record. With <code>d = 1</code>:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Residual</th>
+<th>Squared <code>r^2/2</code></th>
+<th>Absolute</th>
+<th>Huber</th>
+<th>Pinball 0.9</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0.5</td>
+<td>0.125</td>
+<td>0.5</td>
+<td>0.125</td>
+<td>0.45</td>
+</tr>
+<tr>
+<td>-1.0</td>
+<td>0.500</td>
+<td>1.0</td>
+<td>0.500</td>
+<td>0.10</td>
+</tr>
+<tr>
+<td>0.2</td>
+<td>0.020</td>
+<td>0.2</td>
+<td>0.020</td>
+<td>0.18</td>
+</tr>
+<tr>
+<td>-0.3</td>
+<td>0.045</td>
+<td>0.3</td>
+<td>0.045</td>
+<td>0.03</td>
+</tr>
+<tr>
+<td>8.0</td>
+<td>32.000</td>
+<td>8.0</td>
+<td>7.500</td>
+<td>7.20</td>
+</tr>
+<tr>
+<td>Mean</td>
+<td>6.538</td>
+<td>2.000</td>
+<td>1.638</td>
+<td>1.592</td>
+</tr>
+</tbody>
+</table></div>
+<p>The bad record supplies 98 percent of the squared loss total (32 of 32.69), 80 percent of the absolute total and 92 percent of the Huber total. Shares of a total are not the whole story, because the fit responds to derivatives: 8 for the squared loss against 1 for the other two.</p>
+<p>The same holds for a single constant fitted to 1.0, 1.2, 0.9, 1.1 and 9.0. Squared error returns the mean, 2.64. Absolute error returns the median, 1.1. Huber with <code>d = 1</code> returns 1.30.</p>
+<p>For classification, take three logits 2.0, 0.5 and -1.0 with the second class true. Softmax gives probabilities 0.786, 0.175 and 0.039, and the cross-entropy is 1.741.</p>
+<h2 id="the-laboratory">The laboratory</h2>
+<p>Five experiments compare losses. Most keep the model fixed; experiment 3 also includes two simple rules that train nothing, and experiment 5 deliberately changes the starting weights. All are written in NumPy and run in a container with no network access once the data is downloaded; SciPy is used for one cross-check and for the test distributions.</p>
+<ol>
+<li>Linear regression on 400 synthetic points with three inputs and known coefficients, under ten noise and contamination settings, 200 random seeds each. The score is the mean squared distance between fitted and true coefficients.</li>
+<li>A constant fitted to 2,000 skewed (log-normal) values and judged on 20,000 new ones, 200 seeds.</li>
+<li>Quantiles of a simulated return series with volatility clustering (a GARCH(1,1) process with parameters 0.02, 0.08 and 0.90 and Student t innovations with 5 degrees of freedom), 50 seeds, split in time: 2,000 days to fit, the following 1,500 to test.</li>
+<li>A single sigmoid unit on the Default of Credit Card Clients data <a class="cite" href="#ref-13">[13]</a>, 30,000 clients from Taiwan in 2005, 19 inputs, ten random splits of 22,500 for training and 7,500 for testing. Sex, education, marital status and age are left out on purpose. Amounts are transformed with a signed logarithm, and every input is standardised with the mean and deviation of the training clients.</li>
+<li>The same unit started from deliberately wrong weights, to compare how fast two losses recover.</li>
+</ol>
+<p>Squared error has a closed-form solution. Absolute error in experiment 1 is solved exactly as a linear programme. Huber and pinball fits use iteratively reweighted least squares, which rewrites the loss as a weighted squared error and updates the weights; for Huber, the noise scale is re-estimated at every iteration. A few pinball fits stop at the iteration limit, so the result was compared with an exact linear programme on five series per level; the largest relative gap in training loss was below one part in ten million. The sign <code>±</code> below is a 95 percent interval over seeds or splits. The <a href="lab/loss-functions-lab.zip">laboratory kit</a> contains the code, the container file and the reference results.</p>
+<h2 id="results">Results</h2>
+<h3 id="experiment-1-outliers-and-the-price-of-protection">Experiment 1: outliers, and the price of protection</h3>
+<p>Figure 6 shows the mean squared distance between fitted and true coefficients. Lower is better.</p>
+<figure id="fig-6"><img src="img/step06.jpg" alt="Mean squared distance between fitted and true coefficients for squared, absolute and Huber regression under ten noise settings." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> Mean squared distance between fitted and true coefficients for squared, absolute and Huber regression under ten noise settings.</figcaption></figure>
+
+<p>With clean Gaussian noise, squared error wins, as theory says it should: 0.0112 ± 0.0012 against 0.0117 ± 0.0012 for Huber and 0.0168 ± 0.0016 for absolute error. The three fits share the same data in each seed, so their differences are steadier than the separate intervals suggest. Protection is not free. Absolute error pays about 50 percent more error for an insurance that is not needed here; Huber pays about 4 percent.</p>
+<p>With heavy tails the order reverses. Under Student t noise with three degrees of freedom, Huber (0.0053) beats absolute error (0.0058), and both beat squared error (0.0099). Under Laplace noise, absolute error is best, as the likelihood argument predicts.</p>
+<p>With symmetric outliers in 10 percent of the records, squared error is about ten times worse than Huber (0.158 against 0.015). With one-sided outliers, all three losses are damaged, squared error catastrophically: 1.61 ± 0.07 at 10 percent and 6.09 ± 0.18 at 20 percent. At 20 percent one-sided contamination Huber (0.31 ± 0.02) is clearly worse than absolute error (0.14 ± 0.01). Most of that error is in the intercept, which shifts by 2.41 under squared error, 0.52 under Huber and 0.33 under absolute error. A robust loss limits the influence of each bad record; it does not make the bad records disappear.</p>
+<p>None of this protects against outliers in the inputs. A record with an extreme <code>x</code> can still take control of any of these three fits.</p>
+<h3 id="experiment-2-skewed-targets-and-totals">Experiment 2: skewed targets and totals</h3>
+<p>The values have a true median of 1.00 and a true mean of 2.05. Summed forecasts were compared with the realised total of the new data.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Loss</th>
+<th>Forecast total / realised total</th>
+<th>Mean absolute error</th>
+<th>Root mean squared error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Squared</td>
+<td>1.00</td>
+<td>1.85</td>
+<td>3.69</td>
+</tr>
+<tr>
+<td>Absolute</td>
+<td>0.49</td>
+<td>1.58</td>
+<td>3.83</td>
+</tr>
+<tr>
+<td>Huber</td>
+<td>0.61</td>
+<td>1.60</td>
+<td>3.77</td>
+</tr>
+</tbody>
+</table></div>
+<p>The absolute-error model wins on mean absolute error and forecasts less than half of the total. The squared-error model loses on mean absolute error and gets the total right. A selection made on the wrong metric therefore delivers the wrong model for the job. Figure 7 shows both effects.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="On a log-normal target the absolute-error forecast has the lowest mean absolute error and predicts about half of the realised total." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> On a log-normal target the absolute-error forecast has the lowest mean absolute error and predicts about half of the realised total.</figcaption></figure>
+
+<h3 id="experiment-3-quantiles-under-changing-volatility">Experiment 3: quantiles under changing volatility</h3>
+<p>The Kupiec test used below compares the number of days that went beyond a quantile forecast with the number expected, and rejects the forecaster when the gap is too large to be chance <a class="cite" href="#ref-14">[14]</a>.</p>
+<p>Three forecasters of the 1 percent, 5 percent and 95 percent levels were compared. The first takes the empirical quantile of the previous 250 days. The second assumes Gaussian returns with an exponentially weighted volatility (decay 0.94). The third is a linear model trained with the pinball loss, whose only inputs are a constant and that same volatility. All of them use only information available the day before.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Forecaster</th>
+<th>Observed tail rate</th>
+<th>Mean pinball loss</th>
+<th>Series rejected by Kupiec</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1%</td>
+<td>Historical, 250 days</td>
+<td>1.54%</td>
+<td>0.0366</td>
+<td>46%</td>
+</tr>
+<tr>
+<td>1%</td>
+<td>Gaussian, weighted volatility</td>
+<td>1.85%</td>
+<td>0.0326</td>
+<td>86%</td>
+</tr>
+<tr>
+<td>1%</td>
+<td>Linear, pinball loss</td>
+<td>0.97%</td>
+<td>0.0315</td>
+<td>20%</td>
+</tr>
+<tr>
+<td>5%</td>
+<td>Historical, 250 days</td>
+<td>5.57%</td>
+<td>0.1110</td>
+<td>12%</td>
+</tr>
+<tr>
+<td>5%</td>
+<td>Gaussian, weighted volatility</td>
+<td>5.07%</td>
+<td>0.1027</td>
+<td>2%</td>
+</tr>
+<tr>
+<td>5%</td>
+<td>Linear, pinball loss</td>
+<td>4.93%</td>
+<td>0.1024</td>
+<td>14%</td>
+</tr>
+<tr>
+<td>95%</td>
+<td>Historical, 250 days</td>
+<td>5.68%</td>
+<td>0.1122</td>
+<td>22%</td>
+</tr>
+<tr>
+<td>95%</td>
+<td>Gaussian, weighted volatility</td>
+<td>5.24%</td>
+<td>0.1031</td>
+<td>8%</td>
+</tr>
+<tr>
+<td>95%</td>
+<td>Linear, pinball loss</td>
+<td>5.16%</td>
+<td>0.1028</td>
+<td>12%</td>
+</tr>
+</tbody>
+</table></div>
+<p>The tail rate is the share of days beyond the forecast: below it for 1 and 5 percent, above it for 95 percent. The last column is the share of the 50 simulated series in which the Kupiec test <a class="cite" href="#ref-14">[14]</a> rejected the coverage at a 5 percent significance level.</p>
+<p>At 1 percent the pinball model is the only one with a correct average rate. The Gaussian forecaster has a good volatility and the wrong tail: its quantile assumes thinner tails than the data have, and the loss learns the right multiplier from the data instead. At 5 percent the difference nearly disappears: pinball losses of 0.1027 ± 0.0037 and 0.1024 ± 0.0038 cannot be told apart from these intervals, and the simple Gaussian rule is rejected less often than the trained model. Figure 8 shows one stretch of one series.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="One simulated series with volatility clustering: 1 percent quantile forecasts from a pinball-trained model, a Gaussian rule and a historical window." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> One simulated series with volatility clustering: 1 percent quantile forecasts from a pinball-trained model, a Gaussian rule and a historical window.</figcaption></figure>
+
+<p>Even the pinball model, however, is rejected in 20 percent of the series at 1 percent, well above the 5 percent that a perfect forecaster would show on average. Its average rate is right. A likely reason for the rejections, not isolated by the laboratory, is that a coefficient estimated from 2,000 days, of which only about 20 are in the tail, varies from one series to the next.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>passing the Kupiec test is weak evidence. It counts exceptions and ignores their clustering and size, and it assumes they are independent <a class="cite" href="#ref-14">[14]</a>. In one year of 250 days at 1 percent, a forecaster whose true rate is 2 percent, twice the target, is rejected only 24 percent of the time in the exact calculation done by the laboratory. A correct forecaster is itself rejected 9.5 percent of the time over the same year.</p></aside>
+<h3 id="experiment-4-the-same-unit-on-real-credit-data">Experiment 4: the same unit on real credit data</h3>
+<p>The table compares four training losses, one correction applied afterwards and a model-free baseline. Values are means over ten splits, judged on the test clients; AUC is the probability that a defaulter is scored above a non-defaulter. The default rate in the file is 22.1 percent. Calibration is the agreement between predicted probabilities and observed frequencies. Expected calibration error (ECE) is the average gap between predicted and observed default rates across ten groups of equal size.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Training loss</th>
+<th>Log loss</th>
+<th>Brier</th>
+<th>AUC</th>
+<th>ECE</th>
+<th>Mean predicted probability</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cross-entropy</td>
+<td>0.456</td>
+<td>0.143</td>
+<td>0.743</td>
+<td>0.027</td>
+<td>0.222</td>
+</tr>
+<tr>
+<td>Squared error on the probability</td>
+<td>0.465</td>
+<td>0.142</td>
+<td>0.732</td>
+<td>0.041</td>
+<td>0.214</td>
+</tr>
+<tr>
+<td>Cross-entropy, defaults weighted 5</td>
+<td>0.686</td>
+<td>0.240</td>
+<td>0.746</td>
+<td>0.303</td>
+<td>0.523</td>
+</tr>
+<tr>
+<td>Weighted, then corrected</td>
+<td>0.457</td>
+<td>0.144</td>
+<td>0.746</td>
+<td>0.024</td>
+<td>0.220</td>
+</tr>
+<tr>
+<td>Focal loss, gamma 2</td>
+<td>0.537</td>
+<td>0.175</td>
+<td>0.745</td>
+<td>0.169</td>
+<td>0.371</td>
+</tr>
+<tr>
+<td>No model (base rate)</td>
+<td>0.527</td>
+<td>0.172</td>
+<td>0.500</td>
+<td>0.011</td>
+<td>0.222</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first thing to read in the table is how close cross-entropy and squared error end. Brier scores of 0.1433 ± 0.0017 and 0.1418 ± 0.0019 are hard to separate; squared error is somewhat worse on log loss and ranking. ECE alone does not measure usefulness: the base rate has the lowest of all, 0.011, which also shows how much binning noise the measure carries.</p>
+<p>Weighting is a different story. Giving the rare class a weight of 5 ranks clients as well as anything here and produces probabilities that are useless as probabilities: the average prediction is 52 percent against a default rate of 22 percent. This is expected. With a weight <code>w</code> on the positive class, the minimiser of the loss is not <code>q</code> but <code>w q / (w q + 1 - q)</code>, where <code>q</code> is the true probability. Inverting that expression, <code>q = p / (p + w (1 - p))</code>, restored the calibration with one line and no retraining. Undersampling the majority class needs the same kind of correction <a class="cite" href="#ref-15">[15]</a><a class="cite" href="#ref-16">[16]</a>.</p>
+<p>The focal loss, too, ranks about as well as cross-entropy, but its outputs cannot be read as probabilities, as expected from a loss that is not proper. Mukhoti and co-authors found that it improved calibration in their deep networks <a class="cite" href="#ref-17">[17]</a>; that result did not carry over to this single unit. Figure 9 shows the reliability curves.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="Reliability curves on credit default test data for four training losses and the corrected weighted model." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> Reliability curves on credit default test data for four training losses and the corrected weighted model.</figcaption></figure>
+
+<p>The focal loss also exposed an optimisation trap. With the step size of 1.0 used for cross-entropy, gradient descent settled into a cycle and stayed there, with a training focal loss of 0.144 however long it ran. With 0.3 it reached 0.118, the value that a quasi-Newton optimiser (BFGS) finds from five different starting points. A poor result can belong to the optimiser and not to the loss. The step size is the subject of Part 3.</p>
+<h3 id="costs-belong-to-the-decision">Costs belong to the decision</h3>
+<p>Suppose a missed default costs five times a false alarm. With calibrated probabilities, the cost-minimising rule is to flag a client when <code>p</code> exceeds <code>1 / (1 + 5)</code>, about 0.167 <a class="cite" href="#ref-18">[18]</a>. Average cost per client on the test data was:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Model and threshold</th>
+<th>Cost</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cross-entropy, threshold 0.5</td>
+<td>0.863</td>
+</tr>
+<tr>
+<td>Cross-entropy, threshold 1/6</td>
+<td>0.605</td>
+</tr>
+<tr>
+<td>Squared error, threshold 1/6</td>
+<td>0.602</td>
+</tr>
+<tr>
+<td>Weighted by 5, threshold 0.5</td>
+<td>0.584</td>
+</tr>
+</tbody>
+</table></div>
+<p>Moving the threshold recovers most of the gain at no training cost. Flagging every client would cost 0.778 on average. The weighted model at threshold 0.5 is the corrected weighted model at threshold 1/6, and it is still a little cheaper than cross-entropy. A plausible reason is that a single linear unit cannot fit the probability well everywhere, and weighting moves its accuracy towards the region where this cost ratio makes decisions; the laboratory did not test that explanation. Here weighting helped. It is a property of this model and this data, to be verified, not a rule.</p>
+<p>Apply the cost once. Weighting the classes and then also lowering the threshold counts the same cost twice.</p>
+<h3 id="experiment-5-starting-confidently-wrong">Experiment 5: starting confidently wrong</h3>
+<p>This run uses one split (seed 0). The weights on the six repayment status inputs were set to -3 and the bias to 4, so the unit starts sure of the wrong answer. Both runs used the same step size. Figure 10 plots the log loss of each.</p>
+<figure id="fig-10"><img src="img/step10.jpg" alt="Training log loss from a deliberately wrong initialisation: cross-entropy recovers in about 100 steps, squared error stays on a plateau for hundreds of steps." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> Training log loss from a deliberately wrong initialisation: cross-entropy recovers in about 100 steps, squared error stays on a plateau for hundreds of steps.</figcaption></figure>
+
+<p>Cross-entropy falls from 8.51 to 0.45 in 100 steps. Training with squared error, the log loss is still 8.69 after 300 steps, and after 2,990 steps it is 0.46. The two curves of Figure 4 explain it: the gradient of squared error is flat where the unit is most wrong. That gradient is also smaller everywhere by the factor <code>2 p (1 - p)</code>, so a larger step for squared error narrows the gap; the plateau at the start is the part that a single step size cannot fix.</p>
+<h2 id="financial-markets">Financial markets</h2>
+<p>The loss function is part of the model specification, and choices that look technical change business figures.</p>
+<p>For risk limits, the starting point is that Value at Risk is a quantile and can be fitted and ranked with the pinball loss <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-5">[5]</a>. Backtesting is a separate step. Under the internal models approach of the Basel market risk framework, capital uses expected shortfall at 97.5 percent, while the bank-wide backtest counts exceptions of the 99 percent Value at Risk and assigns green, amber or red zones <a class="cite" href="#ref-19">[19]</a>. National implementation dates differ.</p>
+<p>Volatility forecasting has a difficulty of its own. The true variance is never observed, only a noisy proxy such as the squared return. Patton showed that with an unbiased proxy, some losses can reverse the ranking of forecasts, while mean squared error and the QLIKE loss, <code>log h + s2/h</code> for a variance forecast <code>h</code> and a proxy <code>s2</code>, preserve it <a class="cite" href="#ref-20">[20]</a>. "Robust" in that paper means robust to noise in the proxy, not to outliers.</p>
+<p>In credit, a probability of default feeds prices, limits and provisions, so calibration matters as much as ranking. Class weighting and resampling must be undone before a score is read as a probability. The concern is different again for liquidity, volume and loss forecasts that will be summed, which need a mean-consistent loss.</p>
+<p>Three rules apply to any loss on market data. Split by time, never at random, when the observations are a series: experiment 3 does, while experiment 4 uses random splits because the file is a single cross-section, which leaves drift over time untested. Compute every input from information available at the decision time. And remember that markets change, so a calibration measured last year is a hypothesis about this year.</p>
+<h3 id="model-risk">Model risk</h3>
+<p>No supervisor cited here prescribes a loss function. What they ask for is evidence that the model performs for its purpose. In the United States, the revised interagency guidance SR 26-2 of April 2026, which replaces SR 11-7, is not enforceable and excludes generative and agentic AI; it describes outcome analysis and back-testing <a class="cite" href="#ref-21">[21]</a>. In the United Kingdom, SS1/23, which applies to banks, building societies and PRA-designated investment firms with internal model approval, asks for performance testing and challenger comparisons <a class="cite" href="#ref-22">[22]</a>. The European Central Bank guide to internal models covers machine learning <a class="cite" href="#ref-23">[23]</a>. The Monetary Authority of Singapore published final AI risk guidelines in October 2026, with a first set of sections effective from 7 October 2027 and the sections on testing and monitoring following by October 2028 <a class="cite" href="#ref-24">[24]</a>. Australia's prudential regulator wrote to the industry in April 2026 about AI risk, including continuous validation and monitoring <a class="cite" href="#ref-25">[25]</a>. Canada's guideline E-23 takes effect in May 2027 <a class="cite" href="#ref-26">[26]</a>. In Brazil, Resolução CMN 4.557 requires periodic assessment of relevant risk models, including backtesting where applicable, by a unit that did not develop them <a class="cite" href="#ref-27">[27]</a>. In the European Union, credit scoring of natural persons is high-risk under the AI Act (fraud detection is excluded), with those obligations applying from 2 December 2027 <a class="cite" href="#ref-28">[28]</a>.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>write down, next to the model, which quantity it estimates, which loss was used, whether any weighting or resampling was applied, how the output was recalibrated and which score the monitoring uses.</p></aside>
+<h2 id="when-not-to-use-each-loss">When not to use each loss</h2>
+<p>Squared error is the wrong choice when a few records can be wrong or enormous and the centre is what matters, and it should not be the default training loss of a classifier. Absolute error fails in a different place: forecasts of a skewed target that will be added up. It is also a poor choice when the noise is close to Gaussian and data are scarce.</p>
+<p>Huber should not be used without setting <code>d</code> on the noise scale, nor on skewed targets unless the fitted number can be explained. Pinball has its own limit, at levels so extreme that the training window holds only a handful of tail observations.</p>
+<p>For classifiers, cross-entropy calls for inspecting the largest terms whenever some labels may be wrong. Class weights and focal loss should stay away from any output that will be used as a probability, unless it is recalibrated and checked on untouched data.</p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li>Experiments 1, 2, 3 and 5 are controlled settings. Experiments 1 to 3 use synthetic data whose distributions were chosen by the author, and they show mechanisms, not market behaviour.</li>
+<li>The credit data are from one lender's market in 2005. They are not evidence about any current portfolio, and no fairness analysis was done. Leaving out protected attributes does not remove their proxies.</li>
+<li>The model is linear in its inputs throughout. Flexible models can behave differently, above all in calibration.</li>
+<li>The intervals come from seeds or random splits of one dataset, not from independent datasets, so they understate the uncertainty about other data. Where two intervals overlap widely, no ranking is claimed.</li>
+<li>The Kupiec rejections are computed on simulated series; real returns have jumps and regime changes that GARCH does not produce.</li>
+<li>Nothing here is investment, credit or legal advice.</li>
+</ul>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">12 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Loss function</strong>: The number that scores one prediction against one outcome.</p><p><strong>Risk (empirical)</strong>: The average loss over the data used for fitting.</p><p><strong>Likelihood</strong>: The probability of the observed data, seen as a function of the model parameters.</p><p><strong>Residual</strong>: The outcome minus the prediction.</p><p><strong>Quantile</strong>: The value below which a given fraction of outcomes falls.</p><p><strong>Logit</strong>: The score of a unit before the sigmoid or softmax function.</p><p><strong>Proper scoring rule</strong>: A score whose expectation is best when the reported probability is the true one.</p><p><strong>Calibration</strong>: Agreement between predicted probabilities and observed frequencies.</p><p><strong>AUC</strong>: The probability that a random positive case is scored above a random negative one.</p><p><strong>Value at Risk</strong>: A quantile of the loss distribution over a stated horizon.</p><p><strong>Expected shortfall</strong>: The average loss beyond a given quantile.</p><p><strong>Focal loss</strong>: Cross-entropy with easy examples down-weighted by the factor `(1 - q)^g`.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">28 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Gneiting, T. Making and evaluating point forecasts. Journal of the American Statistical Association 106(494), 2011. <a href="https://arxiv.org/abs/0912.0902" rel="noopener">https://arxiv.org/abs/0912.0902</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Legendre, A.-M. Sur la méthode des moindres quarrés, appendix to Nouvelles méthodes pour la détermination des orbites des comètes, 1805. <a href="https://www.york.ac.uk/depts/maths/histstat/legendre.htm" rel="noopener">https://www.york.ac.uk/depts/maths/histstat/legendre.htm</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Gauss, C. F. Theoria motus corporum coelestium, 1809; English translation by C. H. Davis. <a href="https://archive.org/details/theoryofmotionof00gausuoft" rel="noopener">https://archive.org/details/theoryofmotionof00gausuoft</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Huber, P. J. Robust estimation of a location parameter. Annals of Mathematical Statistics 35(1), 1964. <a href="https://doi.org/10.1214/aoms/1177703732" rel="noopener">https://doi.org/10.1214/aoms/1177703732</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Koenker, R., Bassett, G. Regression quantiles. Econometrica 46(1), 1978. <a href="https://doi.org/10.2307/1913643" rel="noopener">https://doi.org/10.2307/1913643</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Fissler, T., Ziegel, J. F. Higher order elicitability and Osband's principle. Annals of Statistics 44(4), 2016. <a href="https://arxiv.org/abs/1503.08123" rel="noopener">https://arxiv.org/abs/1503.08123</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>Gneiting, T., Raftery, A. E. Strictly proper scoring rules, prediction, and estimation. Journal of the American Statistical Association 102(477), 2007. <a href="https://doi.org/10.1198/016214506000001437" rel="noopener">https://doi.org/10.1198/016214506000001437</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Good, I. J. Rational decisions. Journal of the Royal Statistical Society, Series B 14(1), 1952. <a href="https://doi.org/10.1111/j.2517-6161.1952.tb00104.x" rel="noopener">https://doi.org/10.1111/j.2517-6161.1952.tb00104.x</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Brier, G. W. Verification of forecasts expressed in terms of probability. Monthly Weather Review 78(1), 1950. https://doi.org/10.1175/1520-0493(1950)078&lt;0001:VOFEIT&gt;2.0.CO;2</span></li><li id="ref-10"><span class="rn">[10]</span><span>Guo, C., Pleiss, G., Sun, Y., Weinberger, K. Q. On calibration of modern neural networks. ICML, PMLR 70, 2017. <a href="https://proceedings.mlr.press/v70/guo17a.html" rel="noopener">https://proceedings.mlr.press/v70/guo17a.html</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Lin, T.-Y., Goyal, P., Girshick, R., He, K., Dollár, P. Focal loss for dense object detection. ICCV, 2017. <a href="https://openaccess.thecvf.com/content_iccv_2017/html/Lin_Focal_Loss_for_ICCV_2017_paper.html" rel="noopener">https://openaccess.thecvf.com/content_iccv_2017/html/Lin_Focal_Loss_for_ICCV_2017_paper.html</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Blanchard, P., Higham, D. J., Higham, N. J. Accurately computing the log-sum-exp and softmax functions. IMA Journal of Numerical Analysis 41(4), 2021. <a href="https://arxiv.org/abs/1909.03469" rel="noopener">https://arxiv.org/abs/1909.03469</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Yeh, I-C. Default of Credit Card Clients (CC BY 4.0). UCI Machine Learning Repository. <a href="https://doi.org/10.24432/C55S3H" rel="noopener">https://doi.org/10.24432/C55S3H</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Kupiec, P. H. Techniques for verifying the accuracy of risk measurement models. Journal of Derivatives 3(2), 1995 (working paper FEDS 95-24). <a href="https://fraser.stlouisfed.org/docs/publications/bog_feds/feds_1995-024.pdf" rel="noopener">https://fraser.stlouisfed.org/docs/publications/bog_feds/feds_1995-024.pdf</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>King, G., Zeng, L. Logistic regression in rare events data. Political Analysis 9(2), 2001. <a href="https://doi.org/10.1093/oxfordjournals.pan.a004868" rel="noopener">https://doi.org/10.1093/oxfordjournals.pan.a004868</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>Dal Pozzolo, A., Caelen, O., Johnson, R. A., Bontempi, G. Calibrating probability with undersampling for unbalanced classification. IEEE Symposium Series on Computational Intelligence, 2015. <a href="https://doi.org/10.1109/SSCI.2015.33" rel="noopener">https://doi.org/10.1109/SSCI.2015.33</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>Mukhoti, J. et al. Calibrating deep neural networks using focal loss. NeurIPS, 2020. <a href="https://arxiv.org/abs/2002.09437" rel="noopener">https://arxiv.org/abs/2002.09437</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Elkan, C. The foundations of cost-sensitive learning. IJCAI, 2001. <a href="https://cseweb.ucsd.edu/~elkan/rescale.pdf" rel="noopener">https://cseweb.ucsd.edu/~elkan/rescale.pdf</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Basel Committee on Banking Supervision. Basel Framework, MAR32, MAR33 and MAR99. <a href="https://www.bis.org/committees/bcbs/basel-framework/standard/mar?allChapters=true" rel="noopener">https://www.bis.org/committees/bcbs/basel-framework/standard/mar?allChapters=true</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Patton, A. J. Volatility forecast comparison using imperfect volatility proxies. Journal of Econometrics 160(1), 2011 (2006 working version). <a href="https://conference.nber.org/confer/2006/si2006/efww/patton.pdf" rel="noopener">https://conference.nber.org/confer/2006/si2006/efww/patton.pdf</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Board of Governors of the Federal Reserve System, OCC and FDIC. SR 26-2, Revised guidance on model risk management, 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Prudential Regulation Authority. SS1/23, Model risk management principles for banks, 2023, updated 2026. <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>European Central Bank. ECB guide to internal models, version 4.1, 2026. <a href="https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.supervisory_guide_egim_202606.en.pdf" rel="noopener">https://www.bankingsupervision.europa.eu/ecb/pub/pdf/ssm.supervisory_guide_egim_202606.en.pdf</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Monetary Authority of Singapore. Guidelines on Artificial Intelligence Risk Management, 2026. <a href="https://www.mas.gov.sg/regulation/guidelines/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions" rel="noopener">https://www.mas.gov.sg/regulation/guidelines/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Australian Prudential Regulation Authority. Letter to industry on artificial intelligence, 2026. <a href="https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Office of the Superintendent of Financial Institutions (Canada). Guideline E-23, Model Risk Management (2027). <a href="https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027" rel="noopener">https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Conselho Monetário Nacional (Brazil). Resolução CMN 4.557, 2017, as amended. <a href="https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50344/Res_4557_v12_L.pdf" rel="noopener">https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50344/Res_4557_v12_L.pdf</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>European Union. Regulation (EU) 2026/1744 amending the AI Act. <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · January 2027</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>
