@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teacher Forcing: Trained on the Answer Key, Deployed Without It</title>
+<meta name="description" content="How LLM training conditions on the true past, why generation cannot, and what a lab with a known answer shows about masks, label shifts and exposure bias.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/f5ca3faf-732e-4905-83ca-6f55d588dc74/teacher-forcing/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Teacher Forcing: Trained on the Answer Key, Deployed Without It">
+<meta property="og:description" content="How LLM training conditions on the true past, why generation cannot, and what a lab with a known answer shows about masks, label shifts and exposure bias.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/f5ca3faf-732e-4905-83ca-6f55d588dc74/teacher-forcing/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/f5ca3faf-732e-4905-83ca-6f55d588dc74/teacher-forcing/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/f5ca3faf-732e-4905-83ca-6f55d588dc74/teacher-forcing/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of Teacher Forcing: guided steps tied to an answer key, then free-running steps that drift apart after a gate">
+<meta property="article:published_time" content="2027-01-02">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Teacher Forcing: Trained on the Answer Key, Deployed Without It">
+<meta name="twitter:description" content="How LLM training conditions on the true past, why generation cannot, and what a lab with a known answer shows about masks, label shifts and exposure bias.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/f5ca3faf-732e-4905-83ca-6f55d588dc74/teacher-forcing/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:'Space Grotesk';src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:'Space Grotesk';src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:'Space Grotesk';src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:'Space Grotesk';src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:'JetBrains Mono';src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:'JetBrains Mono';src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:'JetBrains Mono';src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of Teacher Forcing: guided steps tied to an answer key, then free-running steps that drift apart after a gate" width="3200" height="1800"></div>
+<div class="head"><div><h1>Teacher Forcing<span class="sub">Trained on the Answer Key, Deployed Without It</span></h1><p>How language models and other sequence models learn with the correct past in front of them, why they must then run on their own output, and what that gap does and does not cost</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 37 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#1-one-sentence-three-lessons">Example</a><a href="#2-why-likelihood-asks-for-the-true-past">Objective</a><a href="#3-hiding-the-answers-the-causal-mask">Mask</a><a href="#4-four-lines-of-code-that-can-fail-silently">Code</a><a href="#5-generation-the-model-reads-its-own-answers">Generation</a><a href="#6-exposure-bias-what-is-known-and-what-is-disputed">Bias</a><a href="#7-alternatives-and-complements">Remedies</a><a href="#8-the-laboratory">Lab</a><a href="#9-markets-order-flow-forecasting-and-model-risk">Markets</a><a href="#10-an-engineering-checklist">Checklist</a><a href="#12-conclusion">Conclusion</a></div></nav>
+<main><article>
+<p class="lead">A causal language model is trained to answer one narrow question many times over: given the true tokens so far, which token comes next? At deployment it faces a different question: given the tokens that it has itself produced, which token comes next? The training procedure that creates this difference is called teacher forcing. It is efficient, it follows directly from maximum likelihood, and it sits inside current training libraries so deeply that many engineers use it without naming it. This article follows one short sentence through the objective, the mask, the code and the generation loop, then examines exposure bias, the remedies proposed for it, a small laboratory with a computable ground truth, and the consequences for financial markets.</p>
+<h2 id="1-one-sentence-three-lessons">1. One sentence, three lessons</h2>
+<p>Teacher forcing means that during training the model receives the correct previous tokens as input, whatever it would have predicted at those positions. Take a toy sentence split into four tokens: <code>red</code>, <code>boat</code>, <code>floats</code>, <code>.</code></p>
+<p>A model that reads this sentence is asked three questions, one per adjacent pair. After <code>red</code>, it should give high probability to <code>boat</code>. After <code>red boat</code>, it should give high probability to <code>floats</code>. After <code>red boat floats</code>, it should give high probability to <code>.</code>. Suppose that at the first question the model prefers <code>car</code>. Under teacher forcing this preference is recorded as an error in the loss, and then discarded. The second question is still posed with <code>boat</code> in the input, because <code>boat</code> is what the training text contains. The mistake costs something in the gradient, but it never contaminates the next input.</p>
+<p>Generation works differently. The model is given <code>red</code> and chooses a continuation. If it chooses <code>car</code>, then <code>car</code> becomes part of the input for every later step. No correct token exists to replace it, because the purpose of generation is to produce text that does not yet exist.</p>
+<p>So the one sentence holds three lessons. In training, each position is a separate supervised problem with a known answer and a correct history, and because every history is known before the forward pass starts, all positions can be processed together. In generation the history is the model's own output, so tokens must be produced one after another, and an early choice shapes all later ones.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="Training reads the true history at every position, while generation reads the history that the model itself has produced." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> Training reads the true history at every position, while generation reads the history that the model itself has produced.</figcaption></figure>
+
+<p>The idea is older than the current generation of models. Williams and Zipser gave the usual early formal account in 1989, for fully recurrent networks: wherever a target value exists, the actual output of a unit is replaced by the teacher signal in subsequent computation <a class="cite" href="#ref-1">[1]</a>. Their paper does not present the technique as new. It describes it as frequently used and cites earlier work by Jordan and by Pineda <a class="cite" href="#ref-1">[1]</a>. The Transformer inherited the principle and changed its economics, as Section 3 explains.</p>
+<blockquote>
+<aside class="note prac"><span class="nl">For the executive</span><p>a strong training score measures how well a model predicts the next step when all earlier steps are correct. A product that writes long answers, simulates a market or plans many actions runs in a mode that this score does not measure directly. Budget for a second kind of test, on the model's own output.</p></aside>
+</blockquote>
+<h2 id="2-why-likelihood-asks-for-the-true-past">2. Why likelihood asks for the true past</h2>
+<p>Teacher forcing is not a heuristic added to training. It is what falls out when a sequence model is fitted by maximum likelihood, and understanding that derivation prevents several wrong "fixes".</p>
+<p>Any probability distribution over a sequence can be factored exactly into one conditional per position. For tokens <code>x_1, x_2, ..., x_T</code>, the chain rule of probability gives:</p>
+<p><code>p(x_1, ..., x_T) = p(x_1) * p(x_2 | x_1) * p(x_3 | x_1, x_2) * ... * p(x_T | x_1, ..., x_T-1)</code></p>
+<p>For the toy sentence, the probability of <code>red boat floats .</code> is the probability of <code>red</code>, times the probability of <code>boat</code> after <code>red</code>, times the probability of <code>floats</code> after <code>red boat</code>, times the probability of <code>.</code> after <code>red boat floats</code>. A model with parameters <code>theta</code> is a way of computing each factor.</p>
+<p>Maximum likelihood chooses the parameters that make the observed data most probable. The negative logarithm turns the product into a sum to be minimised:</p>
+<p><code>loss(theta) = - sum over t of log p_theta(x_t | x_1, ..., x_t-1)</code></p>
+<p>Each term is the cross-entropy between a distribution that puts all its mass on the observed token and the distribution that the model predicted. Look at what stands to the right of the conditioning bar: the observed tokens, not the tokens that the model would have chosen. The likelihood of the data is a statement about the data, so the histories inside it must come from the data. This is the core of the textbook treatment: "Teacher forcing is a procedure that emerges from the maximum likelihood criterion, in which during training the model receives the ground truth output y(t) as input at time t + 1." <a class="cite" href="#ref-2">[2]</a></p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="The one-position shift turns a single sequence into a supervised target at every position." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> The one-position shift turns a single sequence into a supervised target at every position.</figcaption></figure>
+
+<p>The shift is the practical form of this sum. A single sequence of length <code>T</code> provides an input, the tokens <code>1</code> to <code>T-1</code>, and a target, the tokens <code>2</code> to <code>T</code>. Every position yields its own training example, all from one pass.</p>
+<p>Three consequences follow from the derivation.</p>
+<p>First, the loss is reported as an average negative log probability per token, measured in nats when the natural logarithm is used. Its exponential is the perplexity. For a perfect model of a random process the loss is not zero, and the perplexity is not one. If the next token is uncertain in the world, then even the true distribution assigns it a probability below one. The lowest achievable average loss is the entropy of the process. Real text has an unknown entropy floor. A synthetic process can have a known one, which Section 8 exploits.</p>
+<p>Second, minimising this loss on data is the same, up to a constant that does not depend on the model, as minimising the Kullback-Leibler (KL) divergence from the true conditional distribution to the model conditional, averaged over histories drawn from the data. The average over data histories matters. The objective weighs each history by how often the world produces it. Histories that the world rarely or never produces carry little or no weight, and the objective places no direct constraint on what the model does there. A model that generates text can reach such histories.</p>
+<p>Third, an exact fit of every conditional would reproduce the joint distribution, and sampling from it would reproduce the statistics of the data. The concern about teacher forcing is therefore not that the objective is wrong. It is that a finite model, fitted on finite data, makes errors in its conditionals, and those errors may change which histories are visited, which may in turn expose further errors.</p>
+<blockquote>
+<aside class="note warn"><span class="nl">Caution</span><p>replacing true inputs with model outputs during training changes the quantity being optimised. It is no longer the likelihood of the data, and the new objective may not have the true distribution as its optimum. Section 7 describes a published case.</p></aside>
+</blockquote>
+<h2 id="3-hiding-the-answers-the-causal-mask">3. Hiding the answers: the causal mask</h2>
+<p>Teacher forcing places the whole correct sequence at the input. Without a further restriction, a Transformer could read the answer to each question directly from that input. The causal mask is the restriction.</p>
+<p>In self-attention, each position builds a query and compares it with the keys of other positions to decide what to read. In a decoder, illegal connections to later positions are set to negative infinity before the softmax, so they receive exactly zero weight <a class="cite" href="#ref-3">[3]</a>. Combined with the one-position offset between inputs and targets, this means that the prediction at position <code>i</code> depends only on known tokens before the target <a class="cite" href="#ref-3">[3]</a>. For the toy sentence, the representation at <code>red boat</code> may attend to <code>red</code> and <code>boat</code>, and may not attend to <code>floats</code>, which is the answer it is being asked to give.</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="The causal mask lets each position read itself and earlier positions, and blocks all later ones." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> The causal mask lets each position read itself and earlier positions, and blocks all later ones.</figcaption></figure>
+
+<p>The mask is usually drawn as a lower triangle: row <code>i</code> is the querying position, column <code>j</code> is the position being read, and a cell is open when <code>j</code> is not later than <code>i</code>. Current libraries rarely ask the user to build it by hand. The PyTorch function <code>scaled_dot_product_attention</code> takes an <code>is_causal</code> flag that applies the lower-triangular form for square cases, aligns it to the upper left when queries and keys differ in number, and raises an error if an explicit mask is passed at the same time <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>The flag is not always set. In the Transformers attention integration, <code>is_causal</code> becomes true only when the query length exceeds one and no explicit mask is present <a class="cite" href="#ref-4">[4]</a>. During cached generation, a single new token is the query and it is allowed to read the entire cache, so no triangle is needed <a class="cite" href="#ref-4">[4]</a>. An engineer who writes a custom attention layer needs to reproduce both behaviours: a triangle during training, and full access to the past, but not to nonexistent future entries, during generation. With several new tokens and a non-empty cache, as in chunked prefill or assisted decoding, an explicit offset mask is needed; <code>is_causal</code> alone aligns to the upper left and is wrong.</p>
+<p>The mask changes the computational picture. A recurrent network processes the steps of a sequence in order, because each hidden state depends on the previous one; only when the sole recurrence runs from output to hidden layer does teacher forcing remove that dependence <a class="cite" href="#ref-2">[2]</a>. A Transformer carries no hidden state from step to step, so with known inputs and a masked future every position can be computed in one pass <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>The two routes give the same numbers. In the laboratory described in Section 8, an untrained small Transformer scored a batch of 32 sequences of 128 tokens in one parallel pass and also position by position, each time on the prefix only. The two losses agreed to the last digit reported, and the largest difference between any two logits was below one millionth, the size expected from floating point rounding. In that single run on 4 CPU threads, the parallel pass took 0.011 seconds and the stepwise loop 1.10 seconds, a ratio of about 97. The ratio depends on the hardware, the sequence length and the implementation, and the stepwise loop recomputed each prefix from the start, so it is not a benchmark of recurrent networks. It shows only that the mask lets one pass stand in for many.</p>
+<figure id="fig-4"><img src="img/step04.jpg" alt="A recurrent network advances step by step, whereas a masked Transformer scores all positions in one pass (single laboratory run, untrained model, 4 CPU threads)." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> A recurrent network advances step by step, whereas a masked Transformer scores all positions in one pass (single laboratory run, untrained model, 4 CPU threads).</figcaption></figure>
+
+<blockquote>
+<aside class="note prac"><span class="nl">In practice</span><p>test the mask with a perturbation, not by reading the code. Change the token at position <code>k</code> and confirm that the logits at all earlier positions are unchanged, within numerical tolerance. This test takes a few lines and catches a leak that a falling loss curve would present as success. It does not catch leakage already inside the inputs. In market data, a feature stamped with information that arrived later, events sharing a timestamp in the wrong order, normalisation fitted on the full sample, a random split in place of a chronological one, or sequences packed across sessions or instruments without a boundary in the mask can all pass it.</p></aside>
+</blockquote>
+<h2 id="4-four-lines-of-code-that-can-fail-silently">4. Four lines of code that can fail silently</h2>
+<p>Four small operations turn the mathematics into a training step, and each one has a way to be silently wrong.</p>
+<p>The first operation is the shift. In the Hugging Face convention for causal language models, the user supplies <code>labels</code> that are a copy of <code>input_ids</code>, and the shift happens inside the loss <a class="cite" href="#ref-5">[5]</a>. The loss function pads the labels by one position on the right with the ignore value and then drops the first element, so that the logits at position <code>n</code> are compared with the token at position <code>n+1</code> <a class="cite" href="#ref-5">[5]</a>. The course material states the point plainly: "Shifting the inputs and labels to align them happens inside the model." <a class="cite" href="#ref-5">[5]</a> A user who shifts the labels before passing them to such a model shifts twice, and trains the model to predict two tokens ahead. This convention is specific. A custom loss, or an encoder-decoder training script, may expect the caller to shift, so the contract of each function needs to be read <a class="cite" href="#ref-5">[5]</a>.</p>
+<p>The second is to ignore padding. Sequences in a batch have different lengths and are padded. Padding positions are marked with the label <code>-100</code>, the default <code>ignore_index</code> of cross-entropy in this stack, and contribute neither loss nor gradient <a class="cite" href="#ref-5">[5]</a>. The language modelling data collator builds the labels by cloning the inputs and replacing every pad token with <code>-100</code> <a class="cite" href="#ref-5">[5]</a>. One inference follows: when the pad token is the same as the end-of-sequence token, which some configurations choose, the genuine end markers are ignored as well <a class="cite" href="#ref-5">[5]</a>. The model then receives no signal about where to stop.</p>
+<p>Third comes the average, which should run over valid target tokens only; a mean over all positions dilutes the loss by an amount that depends on batch composition, and the ignore value solves this inside one batch.</p>
+<p>The fourth, accumulation, is where batches interact. When one optimiser step is split into several micro-batches to save memory, a mean of per-batch means is not the mean over tokens. If one micro-batch holds 900 valid tokens and another holds 100, averaging their two means gives each token in the second batch nine times the weight of a token in the first. When the model's forward method accepts loss keyword arguments, or a <code>compute_loss_func</code> is given, the Trainer in Transformers addresses this by counting the valid labels across all micro-batches of one accumulation step, summing the loss and dividing by that count; it then avoids dividing a second time by the number of accumulation steps <a class="cite" href="#ref-5">[5]</a>. When no such count is supplied, the reduction is a plain mean and the loss is divided by the number of steps <a class="cite" href="#ref-5">[5]</a>.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="Labels travel from a copy of the inputs, through padding set to -100 and the shift inside the loss, to a mean over valid targets." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> Labels travel from a copy of the inputs, through padding set to -100 and the shift inside the loss, to a mean over valid targets.</figcaption></figure>
+
+<p>The example below implements the same four operations without a training framework. It assumes that <code>model(input_ids)</code> is a causal model returning logits of shape batch by length by vocabulary, and that padding is on the right, so that no real token can attend to a padding position that precedes it.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>import torch
+import torch.nn.functional as F
+
+IGNORE = -100
+
+def make_labels(input_ids, attention_mask):
+    # Labels are the inputs themselves. Only true padding is hidden, so an
+    # end-of-sequence token that doubles as the pad id is still scored.
+    return input_ids.masked_fill(attention_mask == 0, IGNORE)
+
+def shifted_loss_sum(logits, labels):
+    # Logits at position t are scored against the token at position t + 1.
+    logits = logits[:, :-1].reshape(-1, logits.size(-1))
+    targets = labels[:, 1:].reshape(-1)
+    return F.cross_entropy(logits, targets, ignore_index=IGNORE,
+                           reduction="sum")
+
+def optimiser_step(model, optimiser, micro_batches):
+    # One denominator for the whole step: the number of scored tokens.
+    n_valid = sum(int((b["labels"][:, 1:] != IGNORE).sum())
+                  for b in micro_batches)
+    if n_valid == 0:
+        raise ValueError("no valid targets in this step")
+    optimiser.zero_grad(set_to_none=True)
+    total = 0.0
+    for b in micro_batches:
+        logits = model(b["input_ids"])
+        loss = shifted_loss_sum(logits, b["labels"]) / n_valid
+        loss.backward()
+        total += loss.item()
+    optimiser.step()
+    return total  # mean negative log likelihood per scored token</code></pre></div>
+<p>In distributed training, <code>n_valid</code> must also be summed across devices and, if the framework averages gradients across devices (as DistributedDataParallel does), the loss multiplied by the number of processes <a class="cite" href="#ref-5">[5]</a>. Dropout prevents bit-identical gradients between accumulated and full batches, so run the equivalence check with it disabled.</p>
+<blockquote>
+<aside class="note prac"><span class="nl">In practice</span><p>print one decoded row of <code>input_ids</code> beside the targets that the loss actually scores, token by token. Thirty seconds of reading reveals a double shift, a missing end marker or a masked answer more reliably than any aggregate metric.</p></aside>
+</blockquote>
+<h2 id="5-generation-the-model-reads-its-own-answers">5. Generation: the model reads its own answers</h2>
+<p>At inference there is no sequence to shift. The model produces a token, appends it to its input and repeats. Here the history stops being data and becomes output.</p>
+<p>The loop has four steps: compute the logits at the last position, turn them into a choice, append the choice, and continue until an end marker or a length limit <a class="cite" href="#ref-6">[6]</a>. In the <code>generate</code> implementation of Transformers, the sampling routine takes the logits of the last position, selects a token with either <code>argmax</code> or <code>multinomial</code>, and concatenates it to <code>input_ids</code> <a class="cite" href="#ref-6">[6]</a>. At that line the model starts reading its own answers. The Transformer remains auto-regressive at this stage: one element at a time, consuming previous outputs <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Recomputing attention over the entire prefix for every new token would repeat almost all of the work. The key and value cache stores the keys and values of earlier positions, so that each step computes them only for the newest token <a class="cite" href="#ref-6">[6]</a>. Caching is an inference technique, and the documentation states that it should be used only for inference <a class="cite" href="#ref-6">[6]</a>. Caches that grow with each token and caches of fixed size are both available <a class="cite" href="#ref-6">[6]</a>. The cache changes speed and memory use, not the mathematics. Batched generation adds a trap: a decoder-only model continues from the last position of each row, so prompts of unequal length are padded on the left at generation, even if training padded on the right <a class="cite" href="#ref-6">[6]</a>. In the laboratory run, generating 96 tokens for each of 32 sequences with greedy selection took 1.02 seconds without a cache and 0.13 seconds with one, and the two methods produced identical tokens. This was a single run on a very small model, so the ratio of about 8 should not be carried to other systems.</p>
+<figure id="fig-6"><img src="img/step06.jpg" alt="In the generation loop each chosen token is appended to the input, and the key and value cache avoids recomputing earlier positions." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> In the generation loop each chosen token is appended to the input, and the key and value cache avoids recomputing earlier positions.</figcaption></figure>
+
+<p>How the token is chosen matters as much as how it is computed. Greedy decoding takes the most probable token at each step. Sampling draws from the predicted distribution, possibly after a temperature or truncation rule reshapes it. Beam search keeps several candidate continuations. The documentation notes that greedy decoding works for short outputs but breaks down on longer ones, where it begins to repeat itself <a class="cite" href="#ref-6">[6]</a>.</p>
+<p>Training with teacher forcing does not decide this choice. The training loss scores the full predicted distribution, while decoding decides which part of that distribution is ever visited. Two deployments of the same weights can therefore travel through very different histories. A model can be accurate on every history that it visits and still produce a collection of outputs whose statistics are far from the data, because it visits the wrong collection of histories. Section 8 shows this effect in a measurable form.</p>
+<blockquote>
+<aside class="note warn"><span class="nl">Caution</span><p>report the decoding rule, temperature and length limit with every generation result. A quality figure without them describes a system that cannot be reconstructed.</p></aside>
+</blockquote>
+<h2 id="6-exposure-bias-what-is-known-and-what-is-disputed">6. Exposure bias: what is known and what is disputed</h2>
+<p>Exposure bias is the name for the concern that a model trained only on correct histories has not been exposed to its own mistakes, and may respond badly to them. The mechanism is plausible. Its size is an empirical question, and the published answers differ.</p>
+<p>The mechanism was described early. In the textbook treatment, a recurrent network used in closed-loop mode may receive fed-back inputs quite different from those seen in training, and one suggested mitigation is to train with both teacher-forced and free-running inputs <a class="cite" href="#ref-2">[2]</a>. Ranzato and colleagues named the problem exposure bias: the model is trained on ground truth, tested on its own predictions, and errors accumulate <a class="cite" href="#ref-7">[7]</a>. In time series modelling, Venkatraman, Hebert and Bagnell observed that a model fitted to one-step error compounds its mistakes under repeated application and drifts away from the training distribution <a class="cite" href="#ref-8">[8]</a>. Schmidt argued that generalisation, not the training framework alone, is the property to study <a class="cite" href="#ref-9">[9]</a>.</p>
+<p>Imitation learning supplies the sharpest theory. Consider a policy that copies an expert with a per-step error rate <code>epsilon</code>, measured on the states that the expert visits. Over a horizon of <code>T</code> steps, the worst-case bound on the excess cost grows with <code>T^2 * epsilon</code>, because one mistake can lead to unfamiliar states where further mistakes follow <a class="cite" href="#ref-10">[10]</a>. The DAgger algorithm, which trains on the states that the learner itself visits with corrections from the expert, brings the dependence to linear in <code>T</code> under its assumptions <a class="cite" href="#ref-10">[10]</a>. These are bounds for imitation learning. They state what can happen, not what does happen in a particular language model <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>Arora and colleagues carried this view to language generation and measured it. On a GPT-2 model with 117 million parameters, using a fine-tuned GPT-2 as an approximate oracle, they observed accumulated errors growing at a nearly quadratic rate, with excess errors growing nearly linearly, over lengths of up to 512 tokens <a class="cite" href="#ref-11">[11]</a>. Perplexity tracked the average per-step error almost perfectly, with a rank correlation of 0.9997, but tracked the length-normalised accumulation only weakly, at 0.40 <a class="cite" href="#ref-11">[11]</a>. Greedy and beam search accumulated the most error, and sampling at temperature 1.2 the least <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>He, Zhang, Zhou and Glass reached a more reassuring result with a different measure. They compared how a model behaves after its own prefixes and after prefixes from the data, and found that the distortion caused by the mismatch was limited and did not clearly grow along the sequence; the model showed a capacity to recover <a class="cite" href="#ref-12">[12]</a>. For a Transformer model, their main ratios stayed close to 1, the value meaning no effect, and human ratings shifted by a few per cent at most <a class="cite" href="#ref-12">[12]</a>. They suggested that exposure bias may be an overestimated problem <a class="cite" href="#ref-12">[12]</a>. The study used a 16-layer Transformer-XL and a 3-layer LSTM trained on part of one Wikipedia corpus, with prefixes of 20 to 60 tokens, so it does not settle the question for large current systems <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>The results are less contradictory than they appear: one measures accumulated cost against an oracle, the other how next-step behaviour changes with the source of the prefix.</p>
+<p>A different family of observations concerns factual errors in large systems. Zhang and colleagues showed that a model which commits to a wrong early answer can go on to produce further false statements to remain consistent with it, while ChatGPT and GPT-4 recognised 67% and 87% respectively of their own mistakes when asked about them separately <a class="cite" href="#ref-13">[13]</a>. The tasks were chosen to provoke the effect. Spataru and colleagues reported that factual accuracy declines later in long generated biographies, and that stopping earlier helps at the price of less information <a class="cite" href="#ref-14">[14]</a>. Laban and colleagues found an average performance drop of about 39% when tasks were specified gradually over several turns instead of in one instruction, across 15 models and 6 tasks, with models relying too heavily on their own earlier wrong attempts <a class="cite" href="#ref-15">[15]</a>. Each of these shows that conditioning on one's own errors can hurt. None of them compares training with and without teacher forcing, so none establishes that teacher forcing is the cause. We found no study that makes that comparison on a current frontier model, and our search was not exhaustive.</p>
+<p>One might instead train on a loss that scores whole generated sequences. A 2026 preprint reports that two natural losses of this kind have no lower bound and that a related corrected update is very noisy, and suggests that teacher forcing may be sufficient; we read only its abstract <a class="cite" href="#ref-16">[16]</a>.</p>
+<blockquote>
+<aside class="note prac"><span class="nl">In practice</span><p>do not argue about exposure bias in general. Measure it on the system at hand: compare behaviour after true prefixes with behaviour after generated prefixes, at several lengths, with the decoding rule that production uses.</p></aside>
+</blockquote>
+<h2 id="7-alternatives-and-complements">7. Alternatives and complements</h2>
+<p>Several methods let the model train on something closer to what it will meet in use. Each changes the objective, the data or the cost, and none is free.</p>
+<p>The best known is scheduled sampling. Bengio and colleagues proposed a curriculum that starts with true previous tokens and gradually replaces some of them with the model's own predictions, and reported significant improvements, including in their winning entry to an image captioning competition <a class="cite" href="#ref-17">[17]</a>. Huszár then analysed it and concluded, in his words, that "the objective function underlying scheduled sampling is improper and leads to an inconsistent learning algorithm." <a class="cite" href="#ref-18">[18]</a> In the two-token case that he analyses, as the probability of using true tokens goes to zero, the objective is minimised by a factorised distribution that ignores the dependence between positions, not by the true joint distribution <a class="cite" href="#ref-18">[18]</a>. The intuition is visible in the toy sentence. If the model's input says <code>car</code>, and the target still says <code>floats</code>, the model learns that <code>floats</code> follows <code>car</code>, a statement that the data never made. Applying the method to Transformers is also awkward, because each new token attends to the whole generated history. Mihaylova and Martins used two decoding passes and obtained results close to, but not clearly above, the teacher forcing baseline on two language pairs <a class="cite" href="#ref-19">[19]</a>.</p>
+<p>Professor forcing attacks the gap adversarially. Lamb and colleagues trained a discriminator to make the hidden state dynamics of the teacher-forced and free-running modes indistinguishable <a class="cite" href="#ref-20">[20]</a>. The gains were modest and depended on horizon. Character-level Penn Treebank moved from 1.50 to 1.48 bits per character at about three times the training cost, with no difference at word level <a class="cite" href="#ref-20">[20]</a>. For handwriting sampled far beyond the training length, human raters favoured the method in about 77% of judgements, from 48 raters, while speech with short training sequences showed no difference <a class="cite" href="#ref-20">[20]</a>.</p>
+<p>Sequence-level training changes the loss itself. The MIXER method starts with cross-entropy and gradually moves to reinforcement learning on the model's own samples, optimising the metric used at test time <a class="cite" href="#ref-7">[7]</a>. With greedy decoding it improved summarisation ROUGE-2 from 13.01 to 16.22, translation BLEU-4 from 17.74 to 20.73 and captioning BLEU-4 from 27.8 to 29.16 <a class="cite" href="#ref-7">[7]</a>. The objective is then a task reward, not the likelihood of the data.</p>
+<p>Dataset aggregation keeps a supervised target. DAgger collects the states that the learner visits, asks the expert what should have been done there, adds those pairs to the data and retrains <a class="cite" href="#ref-10">[10]</a>. The target is correct for the state in which it is given, which is the property that scheduled sampling lacks. The price is an expert on demand.</p>
+<p>For language models, a strong teacher model can play that expert. In Generalised Knowledge Distillation, the student generates sequences and the teacher scores them token by token, which removes the mismatch of distillation on fixed sequences; relative gains over baseline distillation methods were about 2.1 times for summarisation, 1.7 times for translation and 1.9 times for arithmetic, with students of T5 scale <a class="cite" href="#ref-21">[21]</a>. A 2025 industry write-up argues the same case, that off-policy training learns only in the teacher's contexts, and reports large savings in one mathematics experiment; the comparison rests partly on extrapolation and comes from a vendor <a class="cite" href="#ref-22">[22]</a>. A 2026 survey adds an important qualification: a teacher may be poorly calibrated on unusual student prefixes, so the DAgger analysis does not transfer to language models without care <a class="cite" href="#ref-23">[23]</a>.</p>
+<p>Reinforcement learning also trains on the model's own generations. DeepSeek-R1 reports improved reasoning through reinforcement learning on the model's own outputs, without human-written reasoning examples <a class="cite" href="#ref-24">[24]</a>. Reading this as training in free-running mode is our interpretation, because rollouts are sampled one token at a time; the paper is not presented as a remedy for exposure bias <a class="cite" href="#ref-24">[24]</a>. Reward objectives also differ from likelihood, and we saw no demonstration that such training removes the bias.</p>
+<p>The same tension appears beyond language, in video. In autoregressive video diffusion, Self Forcing conditions each frame on the model's own previous output during training and reports real-time streaming on one GPU <a class="cite" href="#ref-25">[25]</a>. The result does not establish anything about language models. Diffusion Forcing, despite the similar name, is a different idea <a class="cite" href="#ref-26">[26]</a>.</p>
+<p>The least exotic complement is to stop training before the model memorises its data, and to regularise. A model that fits noise in small data has sharp and wrong conditionals on any history that differs even slightly from its examples. As Section 8 shows, much of what a sophisticated remedy appears to deliver on small data can be delivered by this simpler means, at least in that setting and in per-token KL.</p>
+<blockquote>
+<aside class="note warn"><span class="nl">Caution</span><p>a remedy that improves a score on small data may be working as a regulariser and not as a cure for exposure bias. Include a control that adds noise of the same amount with no connection to the model's behaviour.</p></aside>
+</blockquote>
+<h2 id="8-the-laboratory">8. The laboratory</h2>
+<p>On natural language nobody knows the true probability of the next token, so a model can only be compared with other models or with held-out text. We built a small synthetic world where the true conditional distribution can be computed, and measured how far each training method lands from it.</p>
+<p>The code and the reference results are available as a <a href="lab/teacher-forcing-lab.zip">lab archive</a>.</p>
+<h3 id="the-set-up">The set-up</h3>
+<p>The data are a stream of 12 synthetic order-event symbols: six event types (bid or ask additions, bid or ask cancellations, market buys and market sells), each small or large. A hidden regime with 3 states changes rarely, and each symbol also depends on the previous one. Because the generator is known, the exact conditional probability of the next symbol follows from forward filtering over the hidden regime. The stream has no prices, no queues and no response to the reader's own orders.</p>
+<p>The model is a causal Transformer with 159,820 parameters, trained on sequences of 128 symbols for 1,500 AdamW steps with batches of 32, on a CPU. Training sets held 100, 1,000 or 10,000 sequences, and each configuration ran with 3 seeds; values below are means, with the standard deviation across seeds where given. No significance tests were computed. Evaluation used 1,000 held-out sequences. For free-running tests the model received a true prefix of 32 symbols and generated the remaining 96 by sampling.</p>
+<p>The main metric is the KL divergence from the true next-symbol distribution to the model's distribution, in nats per token, averaged over positions after the prefix. It was computed twice: on true histories taken from held-out data, and on the model's own generated histories. In both cases the truth is the exact conditional for the history in question. Zero is a perfect score.</p>
+<p>Four training methods were compared. Plain teacher forcing ran for all 1,500 steps. Scheduled sampling used two passes: a first pass produced a sampled token at each position from the true inputs, and a second pass used those samples to replace inputs, with a probability rising from zero after 30% of the steps to 0.5 at the end. A noise control followed the same schedule but replaced inputs with uniformly random symbols, which carry no information about the model. Early stopping was plain teacher forcing with the checkpoint chosen on 200 separate validation sequences.</p>
+<h3 id="first-check-that-the-plumbing-is-right">First, check that the plumbing is right</h3>
+<p>The true process has an irreducible uncertainty. On the held-out set, the true conditional distribution itself scores 1.708 nats per token. This is the entropy floor, approximate at the first positions because the filter starts from a uniform belief about the regime. A model cannot honestly do meaningfully better on unseen data. A separate experiment, with one seed and 10,000 sequences, trained the correct model, a model with the causal mask removed, and a model whose targets were not shifted.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="Without a causal mask or without the shift, the training loss falls far below the entropy floor, which signals a bug and not a better model (one seed)." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> Without a causal mask or without the shift, the training loss falls far below the entropy floor, which signals a bug and not a better model (one seed).</figcaption></figure>
+
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Variant</th>
+<th>Final training loss</th>
+<th>Held-out next-token loss</th>
+<th>KL to truth on true histories</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Correct</td>
+<td>1.73</td>
+<td>1.745</td>
+<td>0.037</td>
+</tr>
+<tr>
+<td>No causal mask</td>
+<td>0.014</td>
+<td>0.051</td>
+<td>6.10</td>
+</tr>
+<tr>
+<td>No shift</td>
+<td>0.0002</td>
+<td>9.01</td>
+<td>7.29</td>
+</tr>
+<tr>
+<td>Entropy floor</td>
+<td>1.708</td>
+<td>1.708</td>
+<td>0</td>
+</tr>
+</tbody>
+</table></div>
+<p>Figure 7 reports the same KL on the models' own generated histories (0.04, 6.90 and 6.37).</p>
+<p>The broken models have the best training curves. Without a mask, the model reads the answer from the next input position; with the evaluation run the same way, the leak lowers even the held-out loss far below the floor. Without a shift, the target is the input itself, and the model learns to copy; its training loss is close to zero, and only a score against true next tokens exposes it. Both then fail completely as predictors. A loss below what the process permits therefore indicates a fault. With real data the floor is unknown, but a loss that collapses within a few hundred steps deserves the same suspicion.</p>
+<h3 id="second-compare-the-training-methods">Second, compare the training methods</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Training sequences</th>
+<th>Plain teacher forcing</th>
+<th>Early stopping</th>
+<th>Scheduled sampling</th>
+<th>Random-noise control</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>100</td>
+<td>6.65 (0.03)</td>
+<td>0.368 (0.007)</td>
+<td>5.62 (0.02)</td>
+<td>0.99 (0.04)</td>
+</tr>
+<tr>
+<td>1,000</td>
+<td>0.879 (0.036)</td>
+<td>0.239 (0.001)</td>
+<td>0.281 (0.004)</td>
+<td>0.290 (0.005)</td>
+</tr>
+<tr>
+<td>10,000</td>
+<td>0.0385 (0.0023)</td>
+<td>0.0385 (0.0023)</td>
+<td>0.157 (0.004)</td>
+<td>0.180 (0.003)</td>
+</tr>
+</tbody>
+</table></div>
+<p>For scale, a bigram count table fitted on 100 sequences scores about 0.34: none of the neural runs at that size beats it.</p>
+<p>The table gives KL on true histories. On 100 and 1,000 sequences, scheduled sampling beats plain teacher forcing that runs for the full 1,500 steps. Read alone, that would look like support for the method. The controls change the reading. Random noise, which teaches the model nothing about its own behaviour, does far better than scheduled sampling on 100 sequences and about the same on 1,000. Early stopping does better than both on KL. On the net-flow statistic defined below, the ordering differs: the Wasserstein-1 distance at 96 steps for early stopping, scheduled sampling, noise and plain teacher forcing is 1.19, 1.23, 0.57 and 1.82 with 100 sequences, and 0.70, 0.30, 0.70 and 0.44 with 1,000, where early stopping is worse than both scheduled sampling and the plain model (a noisy result with 3 seeds). With 100 sequences the validation loss picked the first or second checkpoint (step 25 or 50; validation every 25 steps), and with 1,000 about step 300. The plain model had simply overfitted: 48,000 sequence draws amount to 480 passes over 100 sequences. In this laboratory, the gain from scheduled sampling on small data is consistent with regularisation, not with self-correction.</p>
+<p>One qualification favours early stopping unfairly and needs to be stated. It used 200 validation sequences in addition to the training set, which is twice the size of the smallest training set. A team with only 100 sequences in total would have to split them.</p>
+<p>With 10,000 sequences the order reverses. Plain teacher forcing is about four times closer to the truth than scheduled sampling (0.0385 against 0.157), and early stopping selected the final step in every seed, so the two coincide. Once the data are sufficient, disturbing the inputs only damages a model that had been learning the correct conditionals. This is what an inconsistent objective would be expected to produce <a class="cite" href="#ref-18">[18]</a>, although the experiment does not isolate that property from the damage of noisy inputs in general, and the noise control is damaged slightly more.</p>
+<h3 id="third-look-for-exposure-bias">Third, look for exposure bias</h3>
+<p>The direct test compares the two KL columns for the teacher-forced model trained on 10,000 sequences. Averaged over the generated part, KL is 0.0385 on true histories and 0.0437 (standard deviation 0.0027) on the model's own. By position, the value on its own histories rises steadily:</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Generated symbols</th>
+<th>1 to 8</th>
+<th>9 to 16</th>
+<th>17 to 32</th>
+<th>33 to 64</th>
+<th>65 to 96</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>KL on true histories</td>
+<td>0.036</td>
+<td>0.034</td>
+<td>0.035</td>
+<td>0.039</td>
+<td>0.041</td>
+</tr>
+<tr>
+<td>KL on own histories</td>
+<td>0.039</td>
+<td>0.040</td>
+<td>0.042</td>
+<td>0.043</td>
+<td>0.047</td>
+</tr>
+</tbody>
+</table></div>
+<figure id="fig-8"><img src="img/step08.jpg" alt="For the teacher-forced model trained on 10,000 sequences, KL on its own histories is slightly above KL on true histories and rises with position (means of 3 seeds)." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> For the teacher-forced model trained on 10,000 sequences, KL on its own histories is slightly above KL on true histories and rises with position (means of 3 seeds).</figcaption></figure>
+
+<p>This is a small signature of the expected kind: the model's own histories are slightly harder for it, and the error grows along the sequence. The effect is small. The error on true histories also rises somewhat at later positions, so only part of the increase can be attributed to self-generated history, and the gap between the rows does not widen at every step. With 3 seeds and no significance test, it is an observation. With 1,000 sequences, the plain model showed the opposite pattern, with lower KL on its own histories than on true ones and no growth with position: a model can steer toward histories that it predicts comparatively well.</p>
+<p>Figure 9 repeats the comparison on the model's own generated histories, so its values differ from those in the table above. The broad picture is the same, although on 1,000 sequences scheduled sampling and the noise control are level.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="On small data, early stopping does better than scheduled sampling and random input noise does about as well or better, while on the largest set plain teacher forcing is far closer to the truth than either input-replacement method (means of 3 seeds)." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> On small data, early stopping does better than scheduled sampling and random input noise does about as well or better, while on the largest set plain teacher forcing is far closer to the truth than either input-replacement method (means of 3 seeds).</figcaption></figure>
+
+<h3 id="fourth-measure-the-sequence-not-only-the-token">Fourth, measure the sequence, not only the token</h3>
+<p>A simulator is judged by the sequences that it produces. We therefore tracked a statistic of the continuation, the net aggressive flow: the number of market buys minus the number of market sells over the generated symbols. We compared its spread across 1,000 continuations with the spread in true data, and computed the Wasserstein-1 distance between the two distributions. Two independent samples of true data differ by 0.25 on this distance at 96 steps, which serves as a noise floor.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Teacher-forced model, 10,000 sequences</th>
+<th>KL on own histories</th>
+<th>Standard deviation of net flow at 96 steps</th>
+<th>Wasserstein-1 distance at 96 steps</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Sampling</td>
+<td>0.044</td>
+<td>5.17</td>
+<td>0.28</td>
+</tr>
+<tr>
+<td>Greedy</td>
+<td>0.011</td>
+<td>17.28</td>
+<td>15.51</td>
+</tr>
+<tr>
+<td>True data</td>
+<td>not applicable</td>
+<td>4.99</td>
+<td>0.25 (noise floor)</td>
+</tr>
+</tbody>
+</table></div>
+<p>Greedy decoding from the good model gives a lower KL than sampling, on its own histories, while the distribution of the net flow is destroyed: the spread is about three and a half times too wide and the distance about sixty times the noise floor. There is no contradiction. The per-token KL compares probabilities at the histories actually visited. Greedy selection visits a narrow set of histories, dominated by the most probable moves, where prediction happens to be easy and accurate. It says nothing about whether those histories are a representative sample of the world. A metric computed only along the model's own path can therefore mislead. The sampled model, by contrast, reproduced the spread and stayed near the noise floor.</p>
+<blockquote>
+<aside class="note prac"><span class="nl">In practice</span><p>for any generative model used as a simulator, report several distributional statistics of long continuations against reference data, including tails, dependence over time and behaviour by market condition, each with its sampling noise floor. Matching them is necessary and not sufficient: it does not show how the system responds to an injected order.</p></aside>
+</blockquote>
+<p>Nothing in this section transfers automatically to large language models. The world here is a low-order process with 12 symbols, the model is tiny, the data are synthetic and the true distribution belongs to a class that the model can approximate well. The experiment isolates mechanisms. It does not measure their size anywhere else.</p>
+<h2 id="9-markets-order-flow-forecasting-and-model-risk">9. Markets: order flow, forecasting and model risk</h2>
+<p>Markets supply sequences of events, and a model trained to predict the next event invites use as a simulator of many events. That step moves it from teacher-forced scoring to free running, where the money is at stake.</p>
+<h3 id="generators-of-order-flow">Generators of order flow</h3>
+<p>Nagy and colleagues trained a token-level autoregressive model on exchange message data and used it to drive a limit order book simulator, reporting low perplexity and a significant correlation between generated and real mid-price returns <a class="cite" href="#ref-27">[27]</a>. The follow-up benchmark, LOB-Bench, compares generative models of limit order book messages using distributional scores and market impact curves <a class="cite" href="#ref-28">[28]</a>. The best model in that study performed far better than a simple baseline, and yet the authors wrote: "We find evidence of 'model derailment,' since the distance scores increase for longer unrolls" <a class="cite" href="#ref-28">[28]</a>. They connect this to the accumulation of small next-token errors, which they call the autoregressive trap <a class="cite" href="#ref-28">[28]</a>.</p>
+<p>A 2026 study went further by injecting large sequences of orders, known as metaorders, into five autoregressive models for five NASDAQ stocks and measuring how prices responded <a class="cite" href="#ref-29">[29]</a>. Standard distributional metrics do not test this response. The fitted impact exponents ranged from 0.63 to 1.21 against a square-root reference of 0.5, the amplitude for one stock was several times the empirical value, and none of the neural models reproduced the expected decay after execution, whereas real metaorders fall back to about two thirds of the peak <a class="cite" href="#ref-29">[29]</a>. These findings concern the models, stocks and period tested.</p>
+<p>In our reading of <a class="cite" href="#ref-29">[29]</a> and <a class="cite" href="#ref-30">[30]</a>, a one-step forecast is not a simulated market, because one's own orders change the flow. A teacher-forced model has learned how the recorded market continued after recorded events. It has not observed how the market would respond to an order that nobody sent. Microstructure research has long treated trades and quote revisions as a joint system, in which the full price effect of a trade arrives only after a lag and impact is concave in size <a class="cite" href="#ref-30">[30]</a>. Liquidity, in the classic practitioner sense, is the ability to trade without significant adverse effect on price <a class="cite" href="#ref-31">[31]</a>, which is exactly the property that a backtest against a passive simulator cannot evaluate.</p>
+<h3 id="recursive-and-direct-forecasting">Recursive and direct forecasting</h3>
+<p>Forecasting science met the same choice before language models did. A recursive forecaster fits a one-step model and applies it repeatedly, feeding its forecasts back as inputs. A direct forecaster fits a separate mapping for each horizon. Ben Taieb and Atiya analysed the trade-off between bias and variance: recursive forecasts propagate the one-step error and generally carry higher variance, and their bias can persist even in very large samples <a class="cite" href="#ref-32">[32]</a>. The result is not one-sided. The recursive approach is favoured for short series and well-specified models, and the direct approach for long series <a class="cite" href="#ref-32">[32]</a>. Training a one-step model as an imitation learner, with the data serving as the corrector, is a further route that has improved multi-step prediction of dynamical systems <a class="cite" href="#ref-8">[8]</a>. A trading desk should validate at the decision horizon.</p>
+<h3 id="model-risk-as-of-january-2027">Model risk as of January 2027</h3>
+<p>Supervisory guidance differs by jurisdiction and moved during 2026. The summary below is not legal advice.</p>
+<p>In the United States, SR 26-2, issued on 17 April 2026 by the Federal Reserve with the OCC and FDIC, superseded SR 11-7 and SR 21-8 <a class="cite" href="#ref-33">[33]</a>. It states that generative and agentic AI models are "not within the scope of this guidance", while traditional statistical models and non-generative, non-agentic AI models remain covered <a class="cite" href="#ref-33">[33]</a>. It also says that a bank's risk management and governance practices should guide the controls for tools that the document does not cover <a class="cite" href="#ref-33">[33]</a>. It sets no enforceable standards and is most relevant to organisations above USD 30 billion in assets <a class="cite" href="#ref-33">[33]</a>. OCC Bulletin 2026-13 carries the same exclusion <a class="cite" href="#ref-34">[34]</a>. The OCC issued a separate supervisory framework in November 2026 for what the federal government now calls "Super Intelligence", a term defined by the existing statutory definition of artificial intelligence and not a reference to hypothetical future systems <a class="cite" href="#ref-35">[35]</a>, <a class="cite" href="#ref-36">[36]</a>. According to a law firm summary, it covers generative and agentic systems and creates no new enforceable standards <a class="cite" href="#ref-35">[35]</a>.</p>
+<p>Those documents address banks. A US broker-dealer with market access remains subject to the risk controls of SEC Rule 15c3-5 <a class="cite" href="#ref-37">[37]</a> and to FINRA supervision, and FINRA's 2027 oversight report, published in December 2026, discusses AI governance, testing, monitoring and limits on AI agents <a class="cite" href="#ref-38">[38]</a>.</p>
+<p>In the European Union, a 2026 amending regulation deferred the high-risk obligations of the AI Act to 2 December 2027 for the use cases listed in Annex III and to 2 August 2028 for systems covered by the product legislation in Annex I, as read from its recitals <a class="cite" href="#ref-39">[39]</a>. Binding duties already apply to investment firms that engage in algorithmic trading, under Article 17 of MiFID II and Commission Delegated Regulation (EU) 2017/589 (RTS 6), including testing, pre-trade controls, a kill functionality and an annual self-assessment <a class="cite" href="#ref-40">[40]</a>. ESMA's non-binding supervisory briefing on these rules notes that AI-based algorithmic trading is not currently a high-risk use case under the AI Act, and that neither MiFID II nor RTS 6 specifically addresses AI <a class="cite" href="#ref-41">[41]</a>. It expects explainability, retesting after material changes, including accumulated recalibrations, and pre-trade controls that take AI signals into account <a class="cite" href="#ref-41">[41]</a>.</p>
+<p>In the United Kingdom, the PRA's SS1/23 sets five model risk management principles for banks with internal model approval, in a current version effective from 23 April 2026 <a class="cite" href="#ref-42">[42]</a>. It expects development testing to demonstrate that a model works as intended, and addresses models that recalibrate autonomously as well as performance monitoring <a class="cite" href="#ref-42">[42]</a>. SS1/23 is not the whole picture for trading: the UK version of RTS 6 sets binding algorithmic trading controls, and the FCA reported in August 2025 on uneven testing, simulation and material change definitions among the firms it reviewed <a class="cite" href="#ref-43">[43]</a>.</p>
+<p>In Asia and Oceania, the Monetary Authority of Singapore issued guidelines on AI risk management in October 2026, effective from October 2027, with some sections following in 2028 <a class="cite" href="#ref-44">[44]</a>. The Hong Kong Monetary Authority published a non-binding discussion paper on agentic AI in November 2026 <a class="cite" href="#ref-45">[45]</a>. The Securities and Futures Commission had already set expectations, in a November 2024 circular, for licensed corporations that use generative AI language models, including model risk management and testing <a class="cite" href="#ref-46">[46]</a>. Japan's Financial Services Agency updated its preliminary AI discussion paper in March 2026 <a class="cite" href="#ref-47">[47]</a>. In Australia, ASIC amended the securities and futures market integrity rules in September 2026 to require market participants to test, monitor and govern their trading systems and algorithms, with commencement in 2028 <a class="cite" href="#ref-48">[48]</a>. An earlier ASIC review examined the AI governance arrangements of 23 licensees <a class="cite" href="#ref-49">[49]</a>.</p>
+<p>In Brazil, a trade press report of a central bank survey published in December 2026 states that 760 of 1,365 institutions surveyed use AI, and gives figures of about 62% for generative AI, 53.4% for keeping an inventory and 5.1% for an independent compliance assessment, without stating clearly the base of these percentages; the original was not opened for this article <a class="cite" href="#ref-50">[50]</a>. A central bank official was reported in 2025 as saying that no AI regulation was planned at least until the end of 2026 <a class="cite" href="#ref-51">[51]</a>. The securities regulator's agenda for 2027 lists no explicit AI rulemaking item <a class="cite" href="#ref-52">[52]</a>, and the general AI bill was postponed in the Chamber of Deputies to 2027 <a class="cite" href="#ref-53">[53]</a>. We found no rule from either regulator specific to AI models, which does not establish that none applies. CVM Resolution 35 requires intermediaries to keep pre-trade risk controls for direct market access orders and to test their systems periodically under stress scenarios <a class="cite" href="#ref-54">[54]</a>, and the B3 trading manual requires certified software, with new certification after a material version change <a class="cite" href="#ref-55">[55]</a>.</p>
+<p>An exclusion from one guidance document is not an exemption from risk management. A generative model used in a market process still needs a stated use, a test in the mode in which it runs, monitoring and a limit on what its output can do unchecked.</p>
+<blockquote>
+<aside class="note warn"><span class="nl">Caution</span><p>do not present a backtest driven by a teacher-forced or weakly validated generator as evidence of how a strategy would have performed. The generator has not shown how the market reacts to the strategy.</p></aside>
+</blockquote>
+<h2 id="10-an-engineering-checklist">10. An engineering checklist</h2>
+<p>Most failures in this area are ordinary engineering faults or evaluation gaps, and both can be checked. The order below runs from the cheapest check to the most expensive remedy.</p>
+<h3 id="before-training">Before training</h3>
+<ul>
+<li>Decode one batch and read inputs beside scored targets, to confirm a single shift.</li>
+<li>Confirm which positions carry <code>-100</code>, and that genuine end markers are scored when the model is expected to stop.</li>
+<li>Run the perturbation test on the causal mask.</li>
+<li>For time-stamped data, confirm that every input was available at its decision time, that splits are chronological and that attention does not cross session, instrument or document boundaries by accident.</li>
+<li>For a pretrained model used in a backtest, treat any period covered by its pretraining data as possibly known to the model.</li>
+<li>Record whether padding is on the left or the right, and check the attention mask accordingly.</li>
+</ul>
+<h3 id="during-training">During training</h3>
+<ul>
+<li>Divide the summed loss by the count of valid targets across the whole optimiser step and across devices, scaled by the number of processes where gradients are averaged.</li>
+<li>Compare the loss with any floor that can be estimated. Treat a sudden collapse toward zero as a suspected leak.</li>
+<li>Hold out validation data and stop on it. Regularise before reaching for exotic methods.</li>
+</ul>
+<h3 id="before-release">Before release</h3>
+<ul>
+<li>Evaluate with the production decoding rule, temperature, length limit and cache.</li>
+<li>Compare behaviour on true prefixes with behaviour on generated prefixes, by position.</li>
+<li>Measure distributional statistics of full continuations against reference data, with a sampling noise floor.</li>
+<li>Test horizons longer than those seen in training, if production may reach them.</li>
+</ul>
+<h3 id="after-release">After release</h3>
+<ul>
+<li>Monitor free-running statistics and input drift against stated thresholds, and name an owner who can suspend the model.</li>
+<li>Keep pre-trade limits and a kill function that do not depend on the model.</li>
+<li>Repeat the evaluation after retraining, recalibration, a vendor version change or a change of decoding settings.</li>
+<li>Validate at the decision horizon, with and without the cost and impact of the orders themselves.</li>
+</ul>
+<h3 id="if-free-running-quality-is-poor">If free-running quality is poor</h3>
+<ul>
+<li>Rule out bugs, then overfitting, then the decoding rule, and only then train on the model's own output, with a correct target for the state reached. Recorded market data supplies no such target for states that never occurred, so this step does not by itself teach market impact.</li>
+<li>Keep a noise control for any method that perturbs inputs.</li>
+</ul>
+<figure id="fig-10"><img src="img/step10.jpg" alt="A decision map that rules out bugs, overfitting and decoding choices before changing how the model is trained." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> A decision map that rules out bugs, overfitting and decoding choices before changing how the model is trained.</figcaption></figure>
+
+<blockquote>
+<aside class="note prac"><span class="nl">In practice</span><p>write the evaluation for free-running behaviour before the first training run. A test designed after the results tends to confirm them.</p></aside>
+</blockquote>
+<h2 id="11-known-limits">11. Known limits</h2>
+<p>The laboratory is synthetic, small and CPU-only. Its symbol stream borrows the names of order events but has no price formation, queue or reaction to intervention. The main grid used 3 seeds with no significance tests, the bug experiment used one seed, and the timing measurements are single runs on an untrained model. Scheduled sampling was implemented in one two-pass variant with one schedule and one maximum replacement rate, and other settings may behave differently. Early stopping had the advantage of separate validation data. Net flow is one statistic among many, and a match on it does not show that the sequences are realistic in other respects. The laboratory does not test data leakage through timestamps or features, non-stationarity after training, or the response of a market to the model's own orders.</p>
+<p>Several studies cited used models far smaller than current systems <a class="cite" href="#ref-12">[12]</a>, <a class="cite" href="#ref-11">[11]</a>, and we found no study that isolates the effect of teacher forcing in a current frontier model. The order book findings apply to the models and stocks tested <a class="cite" href="#ref-28">[28]</a>, <a class="cite" href="#ref-29">[29]</a>. Several regulatory items are consultations or non-binding, some were read in part or through secondary summaries, and the survey of jurisdictions and of securities and derivatives rules is not complete (New Zealand, China, India and CFTC requirements are not covered), so readers should consult current originals.</p>
+<h2 id="12-conclusion">12. Conclusion</h2>
+<p>The practical position that survives these limits is modest. Teacher forcing is the natural way to fit a sequence model by likelihood, and it makes parallel training possible. It does not, by itself, show how the model behaves when it must read its own output. That behaviour has to be measured.</p>
+<p>For most teams the sensible course is to keep teacher forcing, verify the mask and the shift, and measure free-running behaviour. Training on the model's own output earns its cost only when that measurement shows a gap that cheaper fixes do not close, and when a correct target is available for the states reached.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">21 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Accumulation (gradient)</strong>: Summing gradients over several micro-batches before one optimiser step.</p><p><strong>Attention mask</strong>: An array stating which positions may be read, or which positions are padding.</p><p><strong>Autoregressive model</strong>: A model that predicts each element from the elements before it.</p><p><strong>Causal mask</strong>: A restriction that stops a position from attending to later positions.</p><p><strong>Chain rule of probability</strong>: The exact factorisation of a joint distribution into successive conditionals.</p><p><strong>Cross-entropy</strong>: Here, the average negative log probability that the model assigns to the observed tokens.</p><p><strong>DAgger</strong>: Dataset Aggregation, training on the learner's own states with corrections from an expert.</p><p><strong>Early stopping</strong>: Selecting the checkpoint with the best score on held-out data.</p><p><strong>Entropy floor</strong>: The lowest average loss that any model can expect on a random process.</p><p><strong>Exposure bias</strong>: The mismatch between training on true histories and running on generated ones.</p><p><strong>Free running</strong>: Feeding the model its own outputs as inputs.</p><p><strong>Greedy decoding</strong>: Choosing the most probable token at every step.</p><p><strong>ignore_index</strong>: A label value, here -100, excluded from the loss.</p><p><strong>KL divergence</strong>: A non-negative measure of how far a model distribution is from a reference distribution.</p><p><strong>KV cache</strong>: Stored keys and values of earlier tokens, reused during generation.</p><p><strong>Limit order book</strong>: The record of outstanding buy and sell orders at each price.</p><p><strong>Nat</strong>: The unit of information obtained with natural logarithms.</p><p><strong>On-policy distillation</strong>: Training a student on its own samples, scored by a teacher model.</p><p><strong>Scheduled sampling</strong>: Gradually replacing true training inputs with model predictions.</p><p><strong>Teacher forcing</strong>: Supplying the true previous tokens as inputs during training.</p><p><strong>Wasserstein-1 distance</strong>: A measure of the distance between two distributions, in the units of the variable compared.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">55 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>R. J. Williams, D. Zipser, A Learning Algorithm for Continually Running Fully Recurrent Neural Networks, Neural Computation 1:270-280, 1989. <a href="https://www.gwern.net/doc/ai/nn/rnn/1989-williams-2.pdf" rel="noopener">https://www.gwern.net/doc/ai/nn/rnn/1989-williams-2.pdf</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>I. Goodfellow, Y. Bengio, A. Courville, Deep Learning, Chapter 10, section 10.2.1, MIT Press, 2016. <a href="https://www.deeplearningbook.org/contents/rnn.html" rel="noopener">https://www.deeplearningbook.org/contents/rnn.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>A. Vaswani et al., Attention Is All You Need, NeurIPS 2017, arXiv:1706.03762v7. <a href="https://arxiv.org/pdf/1706.03762v7" rel="noopener">https://arxiv.org/pdf/1706.03762v7</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>PyTorch Foundation, torch.nn.functional.scaled_dot_product_attention, documentation 2.16; Hugging Face, attention integration and masking utilities. <a href="https://docs.pytorch.org/docs/2.16/generated/torch.nn.functional.scaled_dot_product_attention.html" rel="noopener">https://docs.pytorch.org/docs/2.16/generated/torch.nn.functional.scaled_dot_product_attention.html</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Hugging Face, Transformers v5.27.1 source (loss utilities, data collator, Trainer) and LLM Course chapter 7, 2026. <a href="https://raw.githubusercontent.com/huggingface/transformers/v5.27.1/src/transformers/loss/loss_utils.py" rel="noopener">https://raw.githubusercontent.com/huggingface/transformers/v5.27.1/src/transformers/loss/loss_utils.py</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Hugging Face, Transformers documentation on caching and generation strategies, and generate source v5.27.1. <a href="https://huggingface.co/docs/transformers/cache_explanation" rel="noopener">https://huggingface.co/docs/transformers/cache_explanation</a> <a href="https://huggingface.co/docs/transformers/llm_tutorial" rel="noopener">https://huggingface.co/docs/transformers/llm_tutorial</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>M. Ranzato, S. Chopra, M. Auli, W. Zaremba, Sequence Level Training with Recurrent Neural Networks, ICLR 2016. <a href="https://arxiv.org/pdf/1511.06732" rel="noopener">https://arxiv.org/pdf/1511.06732</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>A. Venkatraman, M. Hebert, J. A. Bagnell, Improving Multi-Step Prediction of Learned Time Series Models, AAAI 2015. <a href="https://mlanthology.org/aaai/2015/venkatraman2015aaai-improving" rel="noopener">https://mlanthology.org/aaai/2015/venkatraman2015aaai-improving</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>F. Schmidt, Generalization in Generation: A Closer Look at Exposure Bias, 3rd Workshop on Neural Generation and Translation, ACL, 2019. <a href="https://aclanthology.org/D19-5616/" rel="noopener">https://aclanthology.org/D19-5616/</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>S. Ross, G. Gordon, D. Bagnell, A Reduction of Imitation Learning and Structured Prediction to No-Regret Online Learning, AISTATS 2011, PMLR 15:627-635. <a href="https://proceedings.mlr.press/v15/ross11a.html" rel="noopener">https://proceedings.mlr.press/v15/ross11a.html</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>K. Arora, L. El Asri, H. Bahuleyan, J. C. K. Cheung, Why Exposure Bias Matters: An Imitation Learning Perspective of Error Accumulation in Language Generation, Findings of ACL 2022. <a href="https://aclanthology.org/2022.findings-acl.58" rel="noopener">https://aclanthology.org/2022.findings-acl.58</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>T. He, J. Zhang, Z. Zhou, J. Glass, Exposure Bias versus Self-Recovery: Are Distortions Really Incremental for Autoregressive Text Generation?, EMNLP 2021. <a href="https://aclanthology.org/2021.emnlp-main.415" rel="noopener">https://aclanthology.org/2021.emnlp-main.415</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>M. Zhang, O. Press, W. Merrill, A. Liu, N. A. Smith, How Language Model Hallucinations Can Snowball, arXiv:2305.13534, 2023. <a href="https://arxiv.org/pdf/2305.13534" rel="noopener">https://arxiv.org/pdf/2305.13534</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Spataru, Hambro, Voita, Cancedda, Know When To Stop: A Study of Semantic Drift in Text Generation, NAACL 2024. <a href="https://aclanthology.org/2024.naacl-long.202" rel="noopener">https://aclanthology.org/2024.naacl-long.202</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>P. Laban, H. Hayashi, Y. Zhou, J. Neville, LLMs Get Lost In Multi-Turn Conversation, arXiv:2505.06120, 2025. <a href="https://arxiv.org/pdf/2505.06120" rel="noopener">https://arxiv.org/pdf/2505.06120</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>M. Blondel, M. E. Sander, G. Vivier-Ardisson, T. Liu, V. Roulet, On the Difficulty of Sequence-Level Supervised Learning for Autoregressive Language Models, arXiv:2611.16736, 2026. <a href="https://arxiv.org/abs/2611.16736" rel="noopener">https://arxiv.org/abs/2611.16736</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>S. Bengio, O. Vinyals, N. Jaitly, N. Shazeer, Scheduled Sampling for Sequence Prediction with Recurrent Neural Networks, NIPS 2015, arXiv:1506.03099. <a href="https://arxiv.org/abs/1506.03099" rel="noopener">https://arxiv.org/abs/1506.03099</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>F. Huszar, How (not) to Train your Generative Model: Scheduled Sampling, Likelihood, Adversary?, arXiv:1511.05101, 2015. <a href="https://arxiv.org/pdf/1511.05101" rel="noopener">https://arxiv.org/pdf/1511.05101</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>T. Mihaylova, A. F. T. Martins, Scheduled Sampling for Transformers, ACL Student Research Workshop, 2019. <a href="https://aclanthology.org/P19-2049/" rel="noopener">https://aclanthology.org/P19-2049/</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>A. Lamb, A. Goyal, Y. Zhang, S. Zhang, A. Courville, Y. Bengio, Professor Forcing: A New Algorithm for Training Recurrent Networks, NIPS 2016. <a href="https://arxiv.org/pdf/1610.09038" rel="noopener">https://arxiv.org/pdf/1610.09038</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>R. Agarwal et al., On-Policy Distillation of Language Models: Learning from Self-Generated Mistakes, arXiv:2306.13649v3, 2024. <a href="https://arxiv.org/html/2306.13649v3" rel="noopener">https://arxiv.org/html/2306.13649v3</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>K. Lu with Thinking Machines Lab, On-Policy Distillation, blog, 27 October 2025. <a href="https://www.thinkingmachines.ai/blog/on-policy-distillation/" rel="noopener">https://www.thinkingmachines.ai/blog/on-policy-distillation/</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>M. Song, M. Zheng, A Survey of On-Policy Distillation for Large Language Models, arXiv:2604.00626v4, 2026. <a href="https://arxiv.org/html/2604.00626v4" rel="noopener">https://arxiv.org/html/2604.00626v4</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>DeepSeek-AI, DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning, Nature 645:633-638, 2025. <a href="https://arxiv.org/abs/2501.12948" rel="noopener">https://arxiv.org/abs/2501.12948</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>X. Huang, Z. Li, G. He, M. Zhou, E. Shechtman, Self Forcing: Bridging the Train-Test Gap in Autoregressive Video Diffusion, NeurIPS 2025, arXiv:2506.08009. <a href="https://arxiv.org/abs/2506.08009" rel="noopener">https://arxiv.org/abs/2506.08009</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>B. Chen et al., Diffusion Forcing, arXiv:2407.01392, 2024. <a href="https://arxiv.org/abs/2407.01392v1" rel="noopener">https://arxiv.org/abs/2407.01392v1</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>P. Nagy et al., Generative AI for End-to-End Limit Order Book Modelling, arXiv:2309.00638, 2023. <a href="https://arxiv.org/abs/2309.00638" rel="noopener">https://arxiv.org/abs/2309.00638</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>P. Nagy et al., LOB-Bench: Benchmarking Generative AI for Finance, an Application to Limit Order Book Data, ICML 2025. <a href="https://arxiv.org/html/2502.09172v2" rel="noopener">https://arxiv.org/html/2502.09172v2</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>G. Nigmatulin et al., LOB-Impact Benchmark: Emergent Market Impact in Generative Limit Order Book Models, ICAIF 2026, arXiv:2610.27100. <a href="https://arxiv.org/pdf/2610.27100" rel="noopener">https://arxiv.org/pdf/2610.27100</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>J. Hasbrouck, Measuring the Information Content of Stock Trades, Journal of Finance 46(1):179-207, 1991. <a href="https://econpapers.repec.org/RePEc:bla:jfinan:v:46:y:1991:i:1:p:179-207" rel="noopener">https://econpapers.repec.org/RePEc:bla:jfinan:v:46:y:1991:i:1:p:179-207</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>L. Harris, Trading and Exchanges: Market Microstructure for Practitioners, Oxford University Press, 2002. <a href="https://academic.oup.com/book/52292" rel="noopener">https://academic.oup.com/book/52292</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>S. Ben Taieb, A. F. Atiya, A Bias and Variance Analysis for Multistep-Ahead Time Series Forecasting, IEEE Transactions on Neural Networks and Learning Systems, 2016. <a href="https://orbi.umons.ac.be/bitstream/20.500.12907/43363/1/2016_ieeetnnls_biasvar.pdf" rel="noopener">https://orbi.umons.ac.be/bitstream/20.500.12907/43363/1/2016_ieeetnnls_biasvar.pdf</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Board of Governors of the Federal Reserve System, OCC, FDIC, SR 26-2, Revised Guidance on Model Risk Management, 17 April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.pdf" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.pdf</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>Office of the Comptroller of the Currency, Bulletin 2026-13, 17 April 2026. <a href="https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html" rel="noopener">https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-13.html</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>OCC, Bulletin 2026-54, Super Intelligence: Supervisory Framework, 4 November 2026; summary by Morgan Lewis. <a href="https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-54.html" rel="noopener">https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-54.html</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Executive Order 14434, Inaugurating the Era of Super Intelligence, Federal Register, 2 October 2026. <a href="https://www.federalregister.gov/documents/full_text/html/2026/10/02/2026-20321.html" rel="noopener">https://www.federalregister.gov/documents/full_text/html/2026/10/02/2026-20321.html</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>U.S. Securities and Exchange Commission, Rule 15c3-5, Risk management controls for brokers or dealers with market access, 17 CFR 240.15c3-5. <a href="https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFRc8401dcba174f73/section-240.15c3-5" rel="noopener">https://www.ecfr.gov/current/title-17/chapter-II/part-240/subject-group-ECFRc8401dcba174f73/section-240.15c3-5</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>FINRA, 2027 Annual Regulatory Oversight Report, December 2026, as summarised by WilmerHale, 18 December 2026. <a href="https://www.wilmerhale.com/en/insights/client-alerts/20261218-finras-2027-annual-regulatory-oversight-report-key-updates-on-ai-extended-hours-trading-and-thirdparty-risk" rel="noopener">https://www.wilmerhale.com/en/insights/client-alerts/20261218-finras-2027-annual-regulatory-oversight-report-key-updates-on-ai-extended-hours-trading-and-thirdparty-risk</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>European Union, Regulation (EU) 2026/1744 (Digital Omnibus on AI), Official Journal, 24 July 2026. <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>European Union, Commission Delegated Regulation (EU) 2017/589 (RTS 6) on organisational requirements for algorithmic trading. <a href="https://eur-lex.europa.eu/eli/reg_del/2017/589/oj" rel="noopener">https://eur-lex.europa.eu/eli/reg_del/2017/589/oj</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>ESMA, Supervisory Briefing on Algorithmic Trading in the EU, ESMA74-1505669079-10311, 26 February 2026. <a href="https://www.esma.europa.eu/sites/default/files/2026-02/ESMA74-1505669079-10311_Supervisory_Briefing_on_Algorithmic_Trading_in_the_EU.pdf" rel="noopener">https://www.esma.europa.eu/sites/default/files/2026-02/ESMA74-1505669079-10311_Supervisory_Briefing_on_Algorithmic_Trading_in_the_EU.pdf</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Prudential Regulation Authority, SS1/23, Model Risk Management Principles for Banks, 2023, version effective 23 April 2026. <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Financial Conduct Authority, Algorithmic trading controls: high-level observations, multi-firm review, 21 August 2025. <a href="https://www.fca.org.uk/publications/multi-firm-reviews/algorithmic-trading-controls-high-level-observations" rel="noopener">https://www.fca.org.uk/publications/multi-firm-reviews/algorithmic-trading-controls-high-level-observations</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Monetary Authority of Singapore, Guidelines on AI Risk Management, media release, 7 October 2026. <a href="https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions" rel="noopener">https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Hong Kong Monetary Authority, Discussion Paper on Agentic A.I. Governance in the Banking Sector, November 2026. <a href="https://www.hkma.gov.hk/media/eng/doc/key-information/press-release/2026/20261102e3a1.pdf" rel="noopener">https://www.hkma.gov.hk/media/eng/doc/key-information/press-release/2026/20261102e3a1.pdf</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Clifford Chance, SFC circular to licensed corporations on use of generative AI (circular of 12 November 2024), 2 December 2024. <a href="https://www.cliffordchance.com/insights/resources/blogs/talking-tech/en/articles/2024/11/sfc-circular-to-licensed-corporations-on-use-of-generative-ai.html" rel="noopener">https://www.cliffordchance.com/insights/resources/blogs/talking-tech/en/articles/2024/11/sfc-circular-to-licensed-corporations-on-use-of-generative-ai.html</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Financial Services Agency of Japan, AI Discussion Paper, version 1.1, 3 March 2026. <a href="https://www.fsa.go.jp/en/news/2026/20260303/aidp.html" rel="noopener">https://www.fsa.go.jp/en/news/2026/20260303/aidp.html</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>Australian Securities and Investments Commission, media release 26-226MR on AI trading safeguards and market integrity rules, 24 September 2026. <a href="https://www.asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-226mr-asic-strengthens-ai-trading-safeguards-and-streamlines-market-integrity-rules" rel="noopener">https://www.asic.gov.au/about-asic/news-centre/find-a-media-release/2026-releases/26-226mr-asic-strengthens-ai-trading-safeguards-and-streamlines-market-integrity-rules</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>Australian Securities and Investments Commission, REP 798, Beware the gap: Governance arrangements in the face of AI innovation, October 2024. <a href="https://www.asic.gov.au/regulatory-resources/find-a-document/reports/rep-798-beware-the-gap-governance-arrangements-in-the-face-of-ai-innovation" rel="noopener">https://www.asic.gov.au/regulatory-resources/find-a-document/reports/rep-798-beware-the-gap-governance-arrangements-in-the-face-of-ai-innovation</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Finsiders Brasil, report on the Banco Central do Brasil survey of AI in the financial sector, December 2026 (in Portuguese; secondary source). <a href="https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/" rel="noopener">https://finsidersbrasil.com.br/ia/ia-no-setor-financeiro-cresce-mostra-pesquisa-do-bc/</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Revista Oeste, Central bank plans gradual regulation of AI in the financial sector (title translated from Portuguese), 10 September 2025. <a href="https://revistaoeste.com/economia/banco-central-planeja-regulamentacao-gradual-da-ia-no-setor-financeiro/" rel="noopener">https://revistaoeste.com/economia/banco-central-planeja-regulamentacao-gradual-da-ia-no-setor-financeiro/</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>Comissao de Valores Mobiliarios, Regulatory agenda with normative priorities for 2027 (title translated from Portuguese), 2 December 2026. <a href="https://www.gov.br/cvm/pt-br/assuntos/noticias/2026/cvm-divulga-agenda-regulatoria-com-prioridades-normativas-para-2027" rel="noopener">https://www.gov.br/cvm/pt-br/assuntos/noticias/2026/cvm-divulga-agenda-regulatoria-com-prioridades-normativas-para-2027</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Diario do Grande ABC, What the AI bill postponed to 2027 provides (title translated from Portuguese), 21 December 2026. <a href="https://www.dgabc.com.br/Noticia/4375677/entenda-o-que-preve-o-projeto-de-lei-que-regulamenta-ias-adiado-para-2027" rel="noopener">https://www.dgabc.com.br/Noticia/4375677/entenda-o-que-preve-o-projeto-de-lei-que-regulamenta-ias-adiado-para-2027</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>Comissao de Valores Mobiliarios, Resolution CVM 35 (consolidated), 26 May 2021, articles 16 and 33 (in Portuguese). <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>B3, Trading Operating Procedures Manual, version of 1 July 2026, item 6 on certification of trading software (in Portuguese). <a href="https://www.b3.com.br/data/files/0D/83/A3/5C/C7D1F910ADC36BE9AC094EA8/MPO%20de%20Negociacao%20da%20B3.pdf" rel="noopener">https://www.b3.com.br/data/files/0D/83/A3/5C/C7D1F910ADC36BE9AC094EA8/MPO%20de%20Negociacao%20da%20B3.pdf</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · January 2027</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>
