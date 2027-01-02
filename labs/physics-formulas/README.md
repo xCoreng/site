@@ -1,7 +1,7 @@
 # 38 physics and engineering formulas in C++
 
 Companion lab of the xCoreng Technologies series. One folder per formula. C++20 and Boost 1.83.0 (pinned).
-Labs 01 to 03 use data simulated with fixed seeds. Lab 04 uses real AIS files that you download yourself.
+Labs 01 to 03 and 05 use data simulated with fixed seeds. Lab 04 uses real AIS files that you download yourself.
 It is teaching code, not a navigation or safety system.
 
 | Folder | Formula | Use case |
@@ -10,6 +10,7 @@ It is teaching code, not a navigation or safety system.
 | `02-position` | position, dx = x2 - x1 on one axis | absolute position of a lift car, levelling |
 | `03-average-speed` | average speed, S = d/t | enforcement between two gantries, with bounds on d and t |
 | `04-linear-speed` | linear speed, v = dS/dT | speed of ships over short windows from AIS positions |
+| `05-acceleration` | acceleration, a = (v - u)/t | harsh braking detection in vehicle telemetry |
 
 ## Build, test, run (Ubuntu 24.04)
 
@@ -84,3 +85,17 @@ mkdir -p results/mine
 
 The program prints no vessel identities. The coverage, gap, jump and steadiness thresholds are choices of this lab.
 It is not a navigation or safety system.
+
+## 05-acceleration
+
+| File | Content |
+| --- | --- |
+| `include/acceleration.hpp` | units, the formula, trailing window estimator on a circular buffer, event detector with hysteresis |
+| `include/sim.hpp` | simulated driving with a known true acceleration, speed sensors and accelerometer |
+| `include/score.hpp` | recall, precision and delay against the true events |
+| `src/main.cpp` | the experiments; every number in the article is in `results/output.txt` (about 90 s to run) |
+| `tests/` | Boost.Test cases |
+
+All data is simulated. The 3.0 m/s^2 threshold, the 0.5 s minimum duration and the sensor noise values are choices of
+this lab, not a standard and not measurements of any product. It is not a safety function and must not be used to
+score or price a real driver.
