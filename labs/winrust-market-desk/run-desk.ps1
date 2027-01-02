@@ -42,20 +42,36 @@ $null = Start-Process $rs -PassThru; Start-Sleep 20
 Write-Host "XC elevated launcher widgets=[$(Widgets)]"
 Stop-WinRust
 
-# 2b. launcher started with basic-user rights
-cmd /c "runas /trustlevel:0x20000 `"$rs`""
-Start-Sleep 25
-Write-Host "XC basic-user launcher running=$([bool](Get-Process rs-launcher -ErrorAction SilentlyContinue)) widgets=[$(Widgets)]"
+# 2b. launcher started by a standard (non-administrator) account created only for this run
+$pw = 'Xc!' + [guid]::NewGuid().ToString('N').Substring(0, 12)
+New-LocalUser -Name xclab -Password (ConvertTo-SecureString $pw -AsPlainText -Force) | Out-Null
+Add-LocalGroupMember -Group Users -Member xclab
+$cred = New-Object Management.Automation.PSCredential("$env:COMPUTERNAME\xclab", (ConvertTo-SecureString $pw -AsPlainText -Force))
+# the account needs a profile, and a copy of the two binaries and the mod that it can read
+$shared = "$env:PUBLIC\xclab"; New-Item -ItemType Directory -Force $shared | Out-Null
+Copy-Item $rs, "$here\market-sessions.rhai" $shared
+Start-Process cmd.exe -Credential $cred -LoadUserProfile -WorkingDirectory $shared -ArgumentList "/c mkdir %APPDATA%\WinRust\mods & copy /y market-sessions.rhai %APPDATA%\WinRust\mods\" -Wait
+Start-Process "$shared\rs-launcher.exe" -Credential $cred -LoadUserProfile -WorkingDirectory $shared
+Start-Sleep 30
+$theirs = "C:\Users\xclab\AppData\Local\WinRust\widgets.txt"
+Write-Host "XC standard-user launcher running=$([bool](Get-Process rs-launcher -ErrorAction SilentlyContinue)) widgets file=$(Test-Path $theirs)"
+if (Test-Path $theirs) {
+    Get-Content $theirs | ForEach-Object { Write-Host "XC standard-user widgets.txt: $_" }
+    # the bar belongs to the desktop account, so hand it the line the launcher wrote
+    New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\WinRust" | Out-Null
+    Copy-Item $theirs "$env:LOCALAPPDATA\WinRust\widgets.txt"
+}
 $null = Start-Process $bin -PassThru; Start-Sleep 25
 (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 3
 Shot 'desk'
 Get-Process topbar, rs-launcher -ErrorAction SilentlyContinue | ForEach-Object { Write-Host ("XC mem {0} workingSetMB={1:N1} privateMB={2:N1}" -f $_.Name, ($_.WorkingSet64/1MB), ($_.PrivateMemorySize64/1MB)) }
 Write-Host "XC runner clock=$(Get-Date -Format 'yyyy-MM-dd HH:mm') zone=$((Get-TimeZone).Id)"
 Stop-WinRust
+Remove-LocalUser -Name xclab
 
 # 3. the same look with the bar on the left edge
 Set-Content "$env:ProgramData\WinRust\style.txt" 'terminal' -NoNewline
-Set-Content "$env:ProgramData\WinRust\side.txt" '1' -NoNewline
+Set-Content "$env:ProgramData\WinRust\side.txt" 'left' -NoNewline
 $null = Start-Process $bin -PassThru; Start-Sleep 20
 Shot 'left'
 Stop-WinRust
