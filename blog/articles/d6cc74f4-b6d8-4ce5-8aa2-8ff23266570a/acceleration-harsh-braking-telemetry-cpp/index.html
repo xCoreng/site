@@ -1,0 +1,706 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acceleration: Did That Driver Brake Hard?</title>
+<meta name="description" content="Acceleration a = (v - u)/t in C++20 and Boost: detecting harsh braking in simulated vehicle telemetry, and how window, speed resolution, lost samples and road slope change the result.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<meta name="claude:search" content="Acceleration a = (v - u)/t in C++20 and Boost: detecting harsh braking in simulated vehicle telemetry, and how window, speed resolution, lost samples and road slope change the result. Includes 9 figures, 3 code listings (C++), 4 tables,  34 references.">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/d6cc74f4-b6d8-4ce5-8aa2-8ff23266570a/acceleration-harsh-braking-telemetry-cpp/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Acceleration: Did That Driver Brake Hard?">
+<meta property="og:description" content="Acceleration a = (v - u)/t in C++20 and Boost: detecting harsh braking in simulated vehicle telemetry, and how window, speed resolution, lost samples and road slope change the result.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/d6cc74f4-b6d8-4ce5-8aa2-8ff23266570a/acceleration-harsh-braking-telemetry-cpp/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/d6cc74f4-b6d8-4ce5-8aa2-8ff23266570a/acceleration-harsh-braking-telemetry-cpp/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/d6cc74f4-b6d8-4ce5-8aa2-8ff23266570a/acceleration-harsh-braking-telemetry-cpp/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Acceleration: Did That Driver Brake Hard?">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Acceleration: Did That Driver Brake Hard?">
+<meta name="twitter:description" content="Acceleration a = (v - u)/t in C++20 and Boost: detecting harsh braking in simulated vehicle telemetry, and how window, speed resolution, lost samples and road slope change the result.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/d6cc74f4-b6d8-4ce5-8aa2-8ff23266570a/acceleration-harsh-braking-telemetry-cpp/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="katex/katex.min.css">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+td code{white-space:nowrap}
+@media print{footer{display:none!important}}
+.hero .herocap{margin:8px 0 0;font-size:13.5px;line-height:1.5;color:#A9BDE8;text-align:center}
+</style>
+
+<style>.katex{font-size:1.05em}.katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <img src="img/cover.jpg" alt="Isometric car braking on a road with a speed chart and the title Acceleration: Did That Driver Brake Hard?" width="3200" height="1800">
+    <p class="herocap"><b>Figure 1.</b> Acceleration: did that driver brake hard?</p>
+  </div>
+  <div class="head">
+    <div>
+      <h1>Acceleration: Did That Driver Brake Hard?<span class="sub"></span></h1>
+      <p>Part 5 of 38 in physics and engineering formulas in C++: a = (v − u)/t on simulated vehicle telemetry, where the length of t, the resolution of the speed and the slope of the road decide what counts as harsh braking.</p>
+    </div>
+    <div class="byline"><img src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 17 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div>
+  </div>
+</header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#from-two-speeds-to-one-acceleration">Formula</a><a href="#what-can-go-wrong-in-one-subtraction">Errors</a><a href="#the-use-case-harsh-braking-in-vehicle-telemetry">Use case</a><a href="#the-core-in-c20-and-boost">Code</a><a href="#results">Results</a><a href="#the-same-shape-in-market-data">Markets</a><a href="#rules-and-practice-around-the-world">Rules</a><a href="#known-limits">Limits</a><a href="#conclusion">Conclusion</a></div></nav>
+<main>
+<article>
+<p class="lead">A vehicle reports its speed. Subtract the old value u from the new value v, divide by the time t between them and you have its average acceleration, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mo stretchy="false">(</mo><mi>v</mi><mo>−</mo><mi>u</mi><mo stretchy="false">)</mo><mi mathvariant="normal">/</mi><mi>t</mi></mrow><annotation encoding="application/x-tex">a = (v - u)/t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mopen">(</span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord mathnormal">u</span><span class="mclose">)</span><span class="mord">/</span><span class="mord mathnormal">t</span></span></span></span>. A strongly negative result is harsh braking. The subtraction is trivial. The detector is not. In 200 hours of simulated driving with a known answer, dividing two consecutive 10 Hz samples of a fine speed signal finds every simulated harsh braking and raises 21 false alarms per hour. A least squares slope over one second keeps 99.2 % of the simulated events and raises 0.5 per hour, but reports them about 0.6 s after they began. This article builds the detector in C++20 and Boost, measures what the window, the speed resolution, lost samples and road slope do to it, and says what it cannot tell you.</p>
+<h2 id="from-two-speeds-to-one-acceleration">From two speeds to one acceleration</h2>
+<p>Acceleration is the rate of change of velocity <a class="cite" href="#ref-1">[1]</a>. Over an interval it is the average</p>
+<p><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mi>a</mi><mo>=</mo><mfrac><mrow><mi>v</mi><mo>−</mo><mi>u</mi></mrow><mi>t</mi></mfrac></mrow><annotation encoding="application/x-tex">a = \frac{v - u}{t}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1.9463em;vertical-align:-0.686em;"></span><span class="mord"><span class="mopen nulldelimiter"></span><span class="mfrac"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:1.2603em;"><span style="top:-2.314em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal">t</span></span></span><span style="top:-3.23em;"><span class="pstrut" style="height:3em;"></span><span class="frac-line" style="border-bottom-width:0.04em;"></span></span><span style="top:-3.677em;"><span class="pstrut" style="height:3em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mord mathnormal">u</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.686em;"><span></span></span></span></span></span><span class="mclose nulldelimiter"></span></span></span></span></span></span></p>
+<p>where <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>u</mi></mrow><annotation encoding="application/x-tex">u</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">u</span></span></span></span> is the velocity at the start, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>v</mi></mrow><annotation encoding="application/x-tex">v</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal" style="margin-right:0.0359em;">v</span></span></span></span> the velocity at the end and <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> the time between them. The unit is metre per second squared <a class="cite" href="#ref-2">[2]</a>. Shrink <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>t</mi></mrow><annotation encoding="application/x-tex">t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.6151em;"></span><span class="mord mathnormal">t</span></span></span></span> and the average tends to the instantaneous acceleration, the derivative of velocity <a class="cite" href="#ref-1">[1]</a>. Galileo described uniformly accelerated motion as equal increments of speed in equal intervals of time <a class="cite" href="#ref-3">[3]</a>, which is this fraction with a constant result.</p>
+<p>A worked case: a car slows from 72 km/h to 36 km/h in 2.5 s. In SI units that is 20 m/s to 10 m/s, so <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>a</mi><mo>=</mo><mo>−</mo><mn>4.00</mn></mrow><annotation encoding="application/x-tex">a = -4.00</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.4306em;"></span><span class="mord mathnormal">a</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.7278em;vertical-align:-0.0833em;"></span><span class="mord">−</span><span class="mord">4.00</span></span></span></span> m/s². The sign says the speed is falling. In units of standard gravity, <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>g</mi><mi>n</mi></msub><mo>=</mo><mn>9.80665</mn></mrow><annotation encoding="application/x-tex">g_n = 9.80665</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.625em;vertical-align:-0.1944em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">g</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight">n</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.6444em;"></span><span class="mord">9.80665</span></span></span></span> m/s² <a class="cite" href="#ref-4">[4]</a>, it is 0.41 g of braking.</p>
+<p>The <a href="https://xcoreng.com/blog/articles/d65d51e2-0b7e-41a6-96ed-9d3e23c10c56/linear-speed-ship-ais-positions-cpp/">fourth article of this series</a> divided a distance by a time to get speed and found that a short window amplifies position noise. This article takes the next derivative, so the problem returns one level up. The <a href="https://xcoreng.com/blog/articles/04fc3a27-3782-4f1e-a19c-fb28330ab29e/displacement-warehouse-robot-odometry-cpp/">first</a>, <a href="https://xcoreng.com/blog/articles/6a6aa118-1545-4c3f-a192-3c6eb9d73b97/position-lift-absolute-encoder-cpp/">second</a> and <a href="https://xcoreng.com/blog/articles/35e96d72-d7ea-4497-b544-14af41089cf5/average-speed-two-gantries-enforcement-cpp/">third</a> covered displacement, position and average speed. Stopping distance under constant deceleration is the subject of the next article, on <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>v</mi><mn>2</mn></msup><mo>=</mo><msup><mi>u</mi><mn>2</mn></msup><mo>+</mo><mn>2</mn><mi>a</mi><mo stretchy="false">(</mo><mi>x</mi><mo>−</mo><msub><mi>x</mi><mn>0</mn></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">v^2 = u^2 + 2a(x - x_0)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord mathnormal">a</span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>.</p>
+<figure id="fig-window"><img src="img/window.jpg" alt="The formula gives the slope of the chord between two points of the speed curve (schematic of the worked example)." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 2.</b> The formula gives the slope of the chord between two points of the speed curve (schematic of the worked example).</figcaption></figure>
+
+<h2 id="what-can-go-wrong-in-one-subtraction">What can go wrong in one subtraction</h2>
+<p>Four assumptions hide in the formula.</p>
+<p><strong>It is an average.</strong> A short, sharp stab at the brake and a long, mild one can give the same value over a long window. The detector can only see events that survive the window.</p>
+<p><strong>It amplifies error.</strong> If each speed carries an independent error of standard deviation <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msub><mi>σ</mi><mi>v</mi></msub></mrow><annotation encoding="application/x-tex">\sigma_v</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.5806em;vertical-align:-0.15em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">v</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span></span></span></span>, the error of the result is about <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mn>2</mn></msqrt><mtext> </mtext><msub><mi>σ</mi><mi>v</mi></msub><mi mathvariant="normal">/</mi><mi>t</mi></mrow><annotation encoding="application/x-tex">\sqrt{2}\,\sigma_v / t</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:1.1572em;vertical-align:-0.25em;"></span><span class="mord sqrt"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.9072em;"><span class="svg-align" style="top:-3em;"><span class="pstrut" style="height:3em;"></span><span class="mord" style="padding-left:0.833em;"><span class="mord">2</span></span></span><span style="top:-2.8672em;"><span class="pstrut" style="height:3em;"></span><span class="hide-tail" style="min-width:0.853em;height:1.08em;"><svg xmlns="http://www.w3.org/2000/svg" width="400em" height="1.08em" viewBox="0 0 400000 1080" preserveAspectRatio="xMinYMin slice"><path d="M95,702
+c-2.7,0,-7.17,-2.7,-13.5,-8c-5.8,-5.3,-9.5,-10,-9.5,-14
+c0,-2,0.3,-3.3,1,-4c1.3,-2.7,23.83,-20.7,67.5,-54
+c44.2,-33.3,65.8,-50.3,66.5,-51c1.3,-1.3,3,-2,5,-2c4.7,0,8.7,3.3,12,10
+s173,378,173,378c0.7,0,35.3,-71,104,-213c68.7,-142,137.5,-285,206.5,-429
+c69,-144,104.5,-217.7,106.5,-221
+l0 -0
+c5.3,-9.3,12,-14,20,-14
+H400000v40H845.2724
+s-225.272,467,-225.272,467s-235,486,-235,486c-2.7,4.7,-9,7,-19,7
+c-6,0,-10,-1,-12,-3s-194,-422,-194,-422s-65,47,-65,47z
+M834 80h400000v40h-400000z"/></svg></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.1328em;"><span></span></span></span></span></span><span class="mspace" style="margin-right:0.1667em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">σ</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.1514em;"><span style="top:-2.55em;margin-left:-0.0359em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mathnormal mtight" style="margin-right:0.0359em;">v</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mord">/</span><span class="mord mathnormal">t</span></span></span></span>. Halving the interval doubles the noise. Numerical differentiation of noisy data is a well studied problem, and the classic Savitzky and Golay filter is itself criticised for weak suppression of high frequency noise and for boundary artefacts <a class="cite" href="#ref-5">[5]</a>.</p>
+<p><strong>It is one component of a vector.</strong> Velocity has a direction. A speed signal gives only the change of speed along the path. It is blind to the lateral acceleration of a swerve or a fast corner.</p>
+<p><strong>Speed is not what an accelerometer measures.</strong> An accelerometer senses specific force, which combines the acceleration of the sensor with gravity <a class="cite" href="#ref-6">[6]</a>. On a slope, a longitudinal accelerometer reads part of gravity as braking or as pulling away.</p>
+<h2 id="the-use-case-harsh-braking-in-vehicle-telemetry">The use case: harsh braking in vehicle telemetry</h2>
+<p>Fleet operators and some insurers collect driving events from vehicles, hard braking among them <a class="cite" href="#ref-7">[7]</a> <a class="cite" href="#ref-8">[8]</a>. The application built here reads a stream of time stamped speeds, computes the acceleration over a trailing window, opens an event when deceleration reaches a threshold, closes it when it falls back, and reports the start time and the peak.</p>
+<p>There is no standard value for "harsh". The pages read for this article give different numbers for different purposes. GPS Insight suggests starting values from 0.29 g to 0.38 g by vehicle weight class <a class="cite" href="#ref-7">[7]</a>. A study of teenage drivers used 0.45 g <a class="cite" href="#ref-9">[9]</a>. Geotab describes 0.61 g as the least sensitive default of its braking rule <a class="cite" href="#ref-10">[10]</a>. Crash research uses higher triggers to select moments for human review: 0.6 g in the analysis of the 100-Car naturalistic study <a class="cite" href="#ref-11">[11]</a> and 0.65 g in SHRP 2 <a class="cite" href="#ref-12">[12]</a>. In this lab a <strong>true</strong> harsh event is a true deceleration of 3.0 m/s² (about 0.31 g) or more that lasts at least 0.5 s. The detector is simpler: it opens on the first estimate at or above 3.0 m/s², with no minimum duration. Both are choices of the lab, not recommendations.</p>
+<figure id="fig-thresholds"><img src="img/thresholds.jpg" alt="Published thresholds span 0.29 g to 0.65 g because they serve different purposes. The UN R13-H value is a floor for the emergency stop signal, not a definition of harsh braking." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 3.</b> Published thresholds span 0.29 g to 0.65 g because they serve different purposes <a class="cite" href="#ref-10">[10]</a> <a class="cite" href="#ref-7">[7]</a> <a class="cite" href="#ref-11">[11]</a> <a class="cite" href="#ref-12">[12]</a> <a class="cite" href="#ref-9">[9]</a>. The UN R13-H value is a floor for the emergency stop signal, not a definition of harsh braking <a class="cite" href="#ref-13">[13]</a>.</figcaption></figure>
+
+<p>Two regulatory thresholds are often confused with a harsh braking threshold and are something else. Under UN Regulation No. 13-H, the emergency stop signal of a passenger car or light van, the flashing brake lights, must not be activated below 6 m/s² <a class="cite" href="#ref-13">[13]</a>. The event data recorder trigger in the United States is a velocity change of at least 8 km/h within 150 ms <a class="cite" href="#ref-14">[14]</a>, and UN Regulation No. 160 uses the same figure among its trigger conditions <a class="cite" href="#ref-15">[15]</a>. That is an average of about 1.5 g: a crash, not a braking habit.</p>
+<h3 id="where-the-speed-comes-from">Where the speed comes from</h3>
+<p>Three sources are simulated.</p>
+<p>A <strong>vehicle bus signal with fine resolution</strong>, 10 samples per second. One community maintained database of a Volkswagen platform encodes wheel speeds in steps of 0.0075 km/h <a class="cite" href="#ref-16">[16]</a>. Other makes differ; the lab uses 0.01 km/h.</p>
+<p>A <strong>whole km/h signal</strong>, 10 samples per second. The standard OBD-II parameter 0x0D carries vehicle speed as one byte with a scale of 1 km/h <a class="cite" href="#ref-17">[17]</a>. The 10 Hz rate is an assumption of the lab; what a given adapter delivers depends on the vehicle and on what else it polls.</p>
+<p><strong>GNSS speed at 1 Hz</strong>, with a noise of 0.1 m/s. For scale, one receiver datasheet states a velocity accuracy of 0.05 m/s as a median under stated conditions <a class="cite" href="#ref-18">[18]</a>. Real errors in cities are often worse and are not modelled here.</p>
+<figure id="fig-pipeline"><img src="img/pipeline.jpg" alt="The detector, from time stamped speeds to scored braking events." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 4.</b> The detector, from time stamped speeds to scored braking events.</figcaption></figure>
+
+<h2 id="the-core-in-c20-and-boost">The core in C++20 and Boost</h2>
+<p>The formula itself is four lines. Boost.Units <a class="cite" href="#ref-19">[19]</a> makes speed, time and acceleration different types, so wrapped quantities cannot be mixed up and dividing in the wrong order does not compile. The unit of a raw number is still the responsibility of the caller: the samples of the estimator are plain numbers in m/s.</p>
+<div class="code" role="group" aria-label="include/acceleration.hpp listing"><div class="codebar"><span class="cl"><b>include/acceleration.hpp</b><span class="cf"> · excerpt: the formula</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy include/acceleration.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// include/acceleration.hpp (excerpt): the formula</span>
+using Speed = bu::quantity&lt;bu::si::velocity&gt;;          <span class="c">// m/s</span>
+using Duration = bu::quantity&lt;bu::si::time&gt;;           <span class="c">// s</span>
+using Accel = bu::quantity&lt;bu::si::acceleration&gt;;      <span class="c">// m/s^2</span>
+
+inline Accel average_acceleration(Speed u, Speed v, Duration t) {
+    <span class="k">if</span> (!(t.value() &gt; <span class="n">0</span>)) throw std::domain_error(<span class="s">"the time interval must be positive"</span>);
+    <span class="k">return</span> (v - u) / t;
+}</code></pre></div>
+<p>The live estimator keeps recent samples in a <code>boost::circular_buffer</code> <a class="cite" href="#ref-20">[20]</a>, which has fixed capacity. It offers two methods: the formula applied to the two end points of the window, or the slope of a straight line fitted to every sample in it with <code>simple_ordinary_least_squares</code> from Boost.Math <a class="cite" href="#ref-21">[21]</a>.</p>
+<div class="code" role="group" aria-label="include/acceleration.hpp listing"><div class="codebar"><span class="cl"><b>include/acceleration.hpp</b><span class="cf"> · excerpt: one sample in, maybe one acceleration out</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy include/acceleration.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// include/acceleration.hpp (excerpt): one sample in, maybe one acceleration out</span>
+std::optional&lt;Accel&gt; push(<span class="k">const</span> Sample&amp; s) {
+    <span class="k">if</span> (!std::isfinite(s.t) || !std::isfinite(s.v) || s.v &lt; <span class="n">0</span>) { ++rejected_; <span class="k">return</span> std::nullopt; }
+    <span class="k">if</span> (!buf_.empty()) {
+        <span class="k">if</span> (s.t &lt;= buf_.back().t) { ++rejected_; <span class="k">return</span> std::nullopt; }   <span class="c">// late or duplicated</span>
+        <span class="k">if</span> (s.t - buf_.back().t &gt; max_gap_) buf_.clear();                 <span class="c">// never bridge a hole</span>
+    }
+    buf_.push_back(s);
+    <span class="k">const</span> <span class="k">double</span> eps = <span class="n">1e-6</span>;
+    <span class="c">// keep the newest sample that is at least `window` old: it is the "u" of the formula</span>
+    <span class="k">while</span> (buf_.size() &gt; <span class="n">2</span> &amp;&amp; s.t - buf_[<span class="n">1</span>].t &gt;= window_ - eps) buf_.pop_front();
+    <span class="k">const</span> Sample&amp; first = buf_.front();
+    <span class="k">if</span> (buf_.size() &lt; <span class="n">2</span> || s.t - first.t &lt; window_ - eps) <span class="k">return</span> std::nullopt;
+    <span class="k">if</span> (method_ == Method::endpoints)
+        <span class="k">return</span> average_acceleration(mps(first.v), mps(s.v), seconds(s.t - first.t));
+    ts_.clear(); vs_.clear();
+    <span class="k">for</span> (<span class="k">const</span> Sample&amp; p : buf_) { ts_.push_back(p.t - first.t); vs_.push_back(p.v); }
+    <span class="k">const</span> <span class="k">auto</span> [intercept, slope] = boost::math::statistics::simple_ordinary_least_squares(ts_, vs_);
+    (<span class="k">void</span>)intercept;
+    <span class="k">return</span> slope * bu::si::meter_per_second_squared;
+}</code></pre></div>
+<p>Three rules matter as much as the arithmetic. The divisor is the difference of the time stamps, never an assumed period. A hole longer than the allowed gap empties the buffer. A late or duplicated sample is counted and dropped.</p>
+<p>The event detector uses hysteresis: an event opens at 3.0 m/s² and closes below 2.0 m/s², and events less than 1 s apart are merged, so that noise around one threshold does not turn one braking into five.</p>
+<div class="code" role="group" aria-label="include/acceleration.hpp listing"><div class="codebar"><span class="cl"><b>include/acceleration.hpp</b><span class="cf"> · excerpt: open, hold and close an event</span></span><span class="cr"><i>C++</i><button type="button" class="copy" aria-label="Copy include/acceleration.hpp code">Copy</button></span></div><pre tabindex="0"><code class="language-cpp"><span class="c">// include/acceleration.hpp (excerpt): open, hold and close an event</span>
+<span class="k">void</span> push(<span class="k">double</span> t, Accel a) {
+    <span class="k">const</span> <span class="k">double</span> d = -a.value();
+    <span class="k">if</span> (active_) {
+        <span class="k">if</span> (d &lt; off_) { active_ = <span class="k">false</span>; <span class="k">return</span>; }
+        events_.back().end = t;
+        events_.back().peak = std::max(events_.back().peak, d);
+    } <span class="k">else</span> <span class="k">if</span> (d &gt;= on_) {
+        active_ = <span class="k">true</span>;
+        <span class="k">if</span> (!events_.empty() &amp;&amp; t - events_.back().end &lt; merge_) {
+            events_.back().end = t;
+            events_.back().peak = std::max(events_.back().peak, d);
+        } <span class="k">else</span> {
+            events_.push_back({t, t, d});
+        }
+    }
+}</code></pre></div>
+<p>The simulator uses Boost.Random <a class="cite" href="#ref-22">[22]</a> for the Mersenne Twister and the normal deviates, so the same seed gives the same drive. The tests use Boost.Test. The whole lab, with CMake and Boost 1.83 pinned, is in the <a href="physics-formulas-lab.zip">companion archive</a>.</p>
+<h3 id="how-the-lab-knows-the-right-answer">How the lab knows the right answer</h3>
+<p>The simulator builds trips of three phases: speeding up, cruising with small speed oscillations, and braking with smooth ramps. 70 % of the braking manoeuvres peak between 0.8 and 2.5 m/s², 15 % between 2.5 and 3.5 and 15 % between 4 and 8. A true event is a stretch of at least 0.5 s in which the true deceleration is 3.0 m/s² or more. The 200 hour drive of seed 2027 holds 22 006 braking manoeuvres and 4 930 true events, 1 662 of them borderline, with a peak below 3.5 m/s². The mix is invented to stress the detector. It says nothing about how often people brake hard.</p>
+<p>There are about 110 braking manoeuvres and 25 true events per simulated hour, far more than ordinary driving would be expected to produce. Precision and false alarm rates depend on that mix: where real harsh braking is rarer, precision for the same detector can be much lower.</p>
+<p>A detection counts if it starts no earlier than 0.5 s before a true event and no later than the window length plus 0.5 s after it ends. <strong>Recall</strong> is the share of true events found. <strong>Precision</strong> is the share of detections that match one. <strong>Delay</strong> is the time from the start of the true event to the first detection.</p>
+<h2 id="results">Results</h2>
+<figure id="fig-onestop"><img src="img/onestop.jpg" alt="One simulated harsh braking on the whole km/h signal. Two samples 0.1 s apart jump across the threshold; a 1 s least squares slope is smooth and late." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 5.</b> One simulated harsh braking on the whole km/h signal. Two samples 0.1 s apart jump across the threshold; a 1 s least squares slope is smooth and late.</figcaption></figure>
+
+<h3 id="two-consecutive-samples-are-not-enough">Two consecutive samples are not enough</h3>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Signal and window</th>
+<th>Recall</th>
+<th>Precision</th>
+<th>False alarms per hour</th>
+<th>Median delay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Fine bus, two samples 0.1 s apart</td>
+<td>100.0 %</td>
+<td>53.8 %</td>
+<td>21.2</td>
+<td>0.09 s</td>
+</tr>
+<tr>
+<td>Fine bus, end points, 0.5 s</td>
+<td>100.0 %</td>
+<td>91.4 %</td>
+<td>2.3</td>
+<td>0.32 s</td>
+</tr>
+<tr>
+<td>Fine bus, least squares, 1.0 s</td>
+<td>99.2 %</td>
+<td>98.2 %</td>
+<td>0.5</td>
+<td>0.59 s</td>
+</tr>
+<tr>
+<td>Whole km/h, two samples 0.1 s apart</td>
+<td>99.8 %</td>
+<td>74.3 %</td>
+<td>8.5</td>
+<td>0.18 s</td>
+</tr>
+<tr>
+<td>Whole km/h, least squares, 1.0 s</td>
+<td>99.4 %</td>
+<td>92.7 %</td>
+<td>1.9</td>
+<td>0.58 s</td>
+</tr>
+<tr>
+<td>GNSS 1 Hz, 1.0 s</td>
+<td>91.0 %</td>
+<td>96.6 %</td>
+<td>0.8</td>
+<td>1.07 s</td>
+</tr>
+<tr>
+<td>GNSS 1 Hz, 2.0 s</td>
+<td>74.9 %</td>
+<td>99.4 %</td>
+<td>0.1</td>
+<td>1.59 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>The shortest interval is fastest and noisiest. A speed noise of only 0.03 m/s, divided by 0.1 s, gives about 0.4 m/s² of noise in the result, which is enough to push gentle and borderline braking over the threshold. The whole km/h signal does better at 0.1 s (8.5 false alarms per hour against 21.2) for an accidental reason: one step, 2.78 m/s², is below the threshold, so it takes two, 5.56 m/s², to cross it. A longer window buys precision with delay. At 1 Hz the price is recall: a 2 s window dilutes short events until they no longer reach 3.0 m/s², and one event in four is lost.</p>
+<figure id="fig-sweep"><img src="img/sweep.jpg" alt="False alarms per hour, recall and median delay by window length, least squares, 200 simulated hours." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 6.</b> False alarms per hour, recall and median delay by window length, least squares, 200 simulated hours.</figcaption></figure>
+
+<p>At a window of 1 s, every one of the 387 false alarms of the whole km/h detector had a true peak between 2.5 and 3.0 m/s². In this simulation none came from noise on calm driving. They are near misses of the lab's own threshold, which any cut through a continuous quantity will produce.</p>
+<h3 id="resolution-moves-the-threshold-without-telling-you">Resolution moves the threshold without telling you</h3>
+<p>With whole km/h, a difference of two readings can only be a multiple of 1 km/h. One step over 0.1 s is 2.78 m/s²; over 1 s it is 0.28 m/s². With end points on that grid, the detector does not apply 3.0 m/s². It applies the first grid value at or above it, and that value changes with the window.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Window</th>
+<th>Steps of 1 km/h needed</th>
+<th>Threshold really applied</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1.0 s</td>
+<td>11</td>
+<td>3.056 m/s²</td>
+</tr>
+<tr>
+<td>1.2 s</td>
+<td>13</td>
+<td>3.009 m/s²</td>
+</tr>
+<tr>
+<td>1.3 s</td>
+<td>15</td>
+<td>3.205 m/s²</td>
+</tr>
+</tbody>
+</table></div>
+<p>The effect is visible in the measurements. Going from 1.2 s to 1.3 s with end points, precision on the whole km/h signal jumps from 91.0 % to 99.4 % and recall falls from 98.3 % to 92.5 %. Nothing improved: the threshold rose.</p>
+<figure id="fig-quantisation"><img src="img/quantisation.jpg" alt="With two end points on a 1 km/h grid, the threshold really applied depends on the window." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 7.</b> With two end points on a 1 km/h grid, the threshold really applied depends on the window.</figcaption></figure>
+
+<p>In practice, when two products, or two firmware versions, count different numbers of harsh events for the same driver, compare the resolution, sampling rate and window before comparing the driver.</p>
+<p>The threshold itself moves the result as much as any filter. With the 1 s fit on whole km/h, a threshold of 2.5 m/s² (truth unchanged) raises 10.7 false alarms per hour. At 3.25 m/s² the rate rounds to 0.0 per hour, and recall falls to 86.7 %.</p>
+<h3 id="a-lost-sample-and-an-assumed-clock">A lost sample and an assumed clock</h3>
+<p>Samples are lost. The estimator divides by the difference of real time stamps and empties its buffer after a gap of more than 0.35 s. The lab also runs a version that is wrong on purpose: it assumes that every received sample is 0.1 s after the previous one.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Fine bus, 0.5 s, fit</th>
+<th>Precision</th>
+<th>False alarms per hour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>No loss</td>
+<td>93.2 %</td>
+<td>1.8</td>
+</tr>
+<tr>
+<td>5 % lost, real time stamps</td>
+<td>93.2 %</td>
+<td>1.8</td>
+</tr>
+<tr>
+<td>5 % lost, assumed 0.1 s</td>
+<td>70.6 %</td>
+<td>10.3</td>
+</tr>
+<tr>
+<td>20 % lost, real time stamps</td>
+<td>92.4 %</td>
+<td>2.0</td>
+</tr>
+<tr>
+<td>20 % lost, assumed 0.1 s</td>
+<td>44.5 %</td>
+<td>30.7</td>
+</tr>
+</tbody>
+</table></div>
+<p>The assumed clock squeezes two or three real intervals into one and reports a deceleration that never happened. The losses here are independent of each other; bursts were not tested.</p>
+<figure id="fig-loss"><img src="img/loss.jpg" alt="Assuming a fixed sample period turns lost samples into false braking events." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 8.</b> Assuming a fixed sample period turns lost samples into false braking events.</figcaption></figure>
+
+<h3 id="the-accelerometer-is-faster-and-reads-the-hill">The accelerometer is faster and reads the hill</h3>
+<p>An accelerometer at 100 Hz, with vibration noise of 0.5 m/s², is also simulated, on grades up to 8 %. On an 8 % grade, gravity contributes 0.78 m/s² along the road: a quarter of the threshold.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>0.5 s trailing mean</th>
+<th>Recall</th>
+<th>Precision</th>
+<th>False alarms per hour</th>
+<th>Median delay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Raw accelerometer</td>
+<td>90.5 %</td>
+<td>80.4 %</td>
+<td>5.4</td>
+<td>0.25 s</td>
+</tr>
+<tr>
+<td>True grade removed</td>
+<td>99.8 %</td>
+<td>93.6 %</td>
+<td>1.7</td>
+<td>0.26 s</td>
+</tr>
+</tbody>
+</table></div>
+<p>In the accelerometer reading, uphill hides part of a braking and downhill adds to it: on an 8 % grade a braking of 3.0 m/s² reads about 2.2 uphill and 3.8 downhill, so a driver on descents is flagged more often. The second row is the ideal case, with the true slope removed, which no device knows. A real system must estimate the slope and the mounting angle, and how close it gets depends on that estimate, which the lab does not test. The slope profile of the simulator is also invented and changes abruptly.</p>
+<figure id="fig-grade"><img src="img/grade.jpg" alt="An accelerometer measures gravity along a slope together with the braking." loading="lazy" width="3200" height="1800"><figcaption><b>Figure 9.</b> An accelerometer measures gravity along a slope together with the braking.</figcaption></figure>
+
+<h3 id="a-centred-filter-still-has-to-wait">A centred filter still has to wait</h3>
+<p>If the analysis runs after the trip, the window can be centred on the instant, using samples before and after it. Boost.Math offers a smoothed derivative of this kind, <code>discrete_lanczos_derivative</code> <a class="cite" href="#ref-23">[23]</a>. On the fine signal, with 5 samples on each side, it reaches 100 % recall and 90.7 % precision. The catch is in the word centred: the value for an instant exists only 0.5 s later. Counted honestly, its median delay is 0.56 s. On that signal the centred filter did not beat the trailing 0.5 s fit, which reached 93.2 % precision at a median delay of 0.32 s. On the whole km/h signal with 3 samples on each side it raises 28.3 false alarms per hour. A better filter does not create resolution that the signal does not have. The documented default of the function is 18 samples on each side <a class="cite" href="#ref-23">[23]</a>, which at 1 Hz would mean waiting 18 seconds.</p>
+<h3 id="does-the-drive-matter">Does the drive matter?</h3>
+<p>Five other simulated drives of 200 hours, with the 1 s fit on whole km/h, give recall between 99.3 % and 99.4 % and precision between 92.3 % and 93.2 %. This shows that the numbers are stable across seeds of the same simulator. It does not show that they transfer to real roads.</p>
+<aside class="note exec"><span class="nl">For the executive</span><p>A harsh braking count is the output of a threshold, a window, a sensor and a road. Do not discipline or price a person on counts alone. Keep the raw trace and the settings so that an event can be contested, compare counts per distance or hour driven, and let a person review the result.</p></aside>
+<h2 id="the-same-shape-in-market-data">The same shape in market data</h2>
+<p>Trading systems face the same bargain when they estimate how fast a price or an order flow is changing. A difference of two ticks is immediate and noisy; a longer trend estimate is calmer and late. Work on trend filtering makes the same point for financial series, where short horizon trends are far more disturbed by noise <a class="cite" href="#ref-24">[24]</a>. The formal version is quickest change detection: declare a change as soon as possible while keeping false alarms under control, the problem solved by CUSUM type procedures <a class="cite" href="#ref-25">[25]</a>. The hysteresis and merging used here are engineering shortcuts for the same goal. The parallel stops at the method. Nothing here is a trading signal, and a price is not a car: there is no physics that bounds how fast it can move.</p>
+<h2 id="rules-and-practice-around-the-world">Rules and practice around the world</h2>
+<p>A speed trace with time and place is personal data in many jurisdictions, and a harsh braking score can affect what a person pays. The points below come from the sources cited and are not legal advice.</p>
+<p><strong>Brazil.</strong> The General Data Protection Law (LGPD) gives the data subject the right to request a review of decisions made solely by automated processing that affect their interests, including profiling <a class="cite" href="#ref-26">[26]</a>. No telematics specific rule from SUSEP, CONTRAN or ANPD was verified for this article.</p>
+<p><strong>European Union.</strong> The European Data Protection Board guidance on connected vehicles favours processing locally and, in its insurance example, sending the insurer an aggregated score, not raw data, with no continuous location by default <a class="cite" href="#ref-27">[27]</a>. In the same example the insurer also offers a policy that is not usage based, so that consent can be freely given <a class="cite" href="#ref-27">[27]</a>. The Data Act, applicable since 12 September 2025, gives users of connected products rights to access their data <a class="cite" href="#ref-28">[28]</a>.</p>
+<p><strong>United States.</strong> In January 2026 the Federal Trade Commission finalised an order settling allegations that General Motors and OnStar collected and sold geolocation and driving behaviour data without proper consent, with a five year ban on giving such data to consumer reporting agencies <a class="cite" href="#ref-29">[29]</a>. It is a settlement of allegations. Insurance is regulated by state, and many states require approval of new telematics rating plans <a class="cite" href="#ref-8">[8]</a>. This lab shows why a change of window, threshold or sensor matters there: it changes the count being priced.</p>
+<p><strong>United Kingdom.</strong> The Information Commissioner's Office, in a foresight report, stresses being clear about what connected vehicles process, who processes it and why <a class="cite" href="#ref-30">[30]</a>.</p>
+<p><strong>Asia and Oceania.</strong> China's provisions on automotive data, in force since October 2021, set processing inside the vehicle as a principle unless sending data out is necessary <a class="cite" href="#ref-31">[31]</a>. In India, the insurance regulator allowed motor own damage add-ons based on technology, including usage and behaviour, as reported in the press in 2022 <a class="cite" href="#ref-32">[32]</a>. Japan's general privacy law is the APPI <a class="cite" href="#ref-33">[33]</a>. In Australia, the privacy regulator's 2026 compliance sweep of privacy policies covers car dealers and rental companies, and the same source reports that connected vehicle data is being investigated separately <a class="cite" href="#ref-34">[34]</a>.</p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li><strong>Everything is simulated.</strong> Noise is Gaussian and independent; real sensors have latency, filtering, calibration errors and correlated noise. The percentages are properties of this simulator.</li>
+<li><strong>Wheel speed is not vehicle speed.</strong> A locked or slipping wheel, ABS cycling or a changed tyre size separates the two. None is modelled.</li>
+<li><strong>Latency of the signal chain is ignored.</strong> The delays reported are those of the window and the threshold only.</li>
+<li><strong>GNSS is kind here.</strong> No multipath, tunnels, outages or receiver filtering.</li>
+<li><strong>The accelerometer is perfectly aligned and fixed.</strong> A phone in a pocket is neither. Potholes are not modelled.</li>
+<li><strong>What is missed.</strong> Stabs shorter than the window can be diluted away, and swerves, cornering and rear impacts are invisible. A crash at the event data recorder trigger spread over 1 s would average only 2.2 m/s², below this threshold.</li>
+<li><strong>Slow streams report nothing.</strong> With the gap limit of 0.35 s, a signal slower than about 3 samples per second never fills a window (the GNSS runs use a longer limit). The result looks like a clean driver. A real system must report how much of each trip it could evaluate.</li>
+<li><strong>Glitches and bad clocks.</strong> One false reading of 0 km/h creates a very large false event. One time stamp far in the future makes every later sample look late. The buffer holds 1 024 samples, so a window times rate above that gives no output. The lab does not filter or detect these.</li>
+<li><strong>No context.</strong> A hard stop for a child in the road and a hard stop from tailgating look identical. An event count does not prove that a driver is unsafe.</li>
+<li><strong>Not a safety function.</strong> The code must not command brakes or lights, and should not decide anything about a person without human review.</li>
+</ul>
+<h2 id="conclusion">Conclusion</h2>
+<p>The formula takes one line. The decision it feeds takes a window, a resolution, a clock, a threshold and, for an accelerometer, a slope. In this simulation a least squares slope over 1 s was a good compromise for a fine speed signal: few false alarms, almost every event and a delay of about 0.6 s. A warning that must act at once would choose a shorter window and accept more false alarms; a report written after the trip can afford to wait. None of these numbers should be carried to a real fleet without measuring on its own signals, with events that people have reviewed. The next article takes the deceleration found here and asks how much road it needs, with <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msup><mi>v</mi><mn>2</mn></msup><mo>=</mo><msup><mi>u</mi><mn>2</mn></msup><mo>+</mo><mn>2</mn><mi>a</mi><mo stretchy="false">(</mo><mi>x</mi><mo>−</mo><msub><mi>x</mi><mn>0</mn></msub><mo stretchy="false">)</mo></mrow><annotation encoding="application/x-tex">v^2 = u^2 + 2a(x - x_0)</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="katex-base"><span class="katex-strut" style="height:0.8141em;"></span><span class="mord"><span class="mord mathnormal" style="margin-right:0.0359em;">v</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:0.8974em;vertical-align:-0.0833em;"></span><span class="mord"><span class="mord mathnormal">u</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">+</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord">2</span><span class="mord mathnormal">a</span><span class="mopen">(</span><span class="mord mathnormal">x</span><span class="mspace" style="margin-right:0.2222em;"></span><span class="mbin">−</span><span class="mspace" style="margin-right:0.2222em;"></span></span><span class="katex-base"><span class="katex-strut" style="height:1em;vertical-align:-0.25em;"></span><span class="mord"><span class="mord mathnormal">x</span><span class="msupsub"><span class="vlist-t vlist-t2"><span class="vlist-r"><span class="vlist" style="height:0.3011em;"><span style="top:-2.55em;margin-left:0em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="katex-sizing reset-size6 size3 mtight"><span class="mord mtight">0</span></span></span></span><span class="vlist-s">​</span></span><span class="vlist-r"><span class="vlist" style="height:0.15em;"><span></span></span></span></span></span></span><span class="mclose">)</span></span></span></span>.</p>
+<p class="disclaimer"><strong>Disclaimer.</strong> This article is educational. All vehicle data in it is simulated. It is not engineering certification, legal, insurance or investment advice, and the code is not a safety function or a driver scoring product.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa is Founder and CEO/CTO of xCoreng Technologies, where the work spans software architecture, data platforms and financial market systems, in which a rate of change is only as good as the clock and the resolution behind it.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">12 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Average acceleration</strong>: change of velocity divided by the time it took.</p><p><strong>Deceleration</strong>: here, the size of a negative acceleration along the direction of travel.</p><p><strong>g (standard gravity)</strong>: 9.80665 m/s², used as a unit of acceleration.</p><p><strong>Window</strong>: the stretch of time over which one value is computed.</p><p><strong>Quantisation</strong>: rounding of a signal to fixed steps.</p><p><strong>Hysteresis</strong>: using one threshold to open an event and a lower one to close it.</p><p><strong>Recall</strong>: share of true events that were detected.</p><p><strong>Precision</strong>: share of detections that correspond to a true event.</p><p><strong>OBD-II</strong>: on board diagnostics interface found in many vehicles.</p><p><strong>GNSS</strong>: global navigation satellite system, such as GPS or Galileo.</p><p><strong>Specific force</strong>: what an accelerometer measures, acceleration combined with gravity.</p><p><strong>EDR</strong>: event data recorder, which stores data around a crash.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">34 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Moebs, W., Ling, S., Sanny, J. University Physics, Volume 1, section 3.3. OpenStax, 2016. <a href="https://openstax.org/books/university-physics-volume-1/pages/3-3-average-and-instantaneous-acceleration" rel="noopener">https://openstax.org/books/university-physics-volume-1/pages/3-3-average-and-instantaneous-acceleration</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>NIST. The International System of Units, Special Publication 330, 2019. <a href="https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.330-2019.pdf" rel="noopener">https://nvlpubs.nist.gov/nistpubs/SpecialPublications/NIST.SP.330-2019.pdf</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>Galilei, G. Two New Sciences, "Naturally accelerated motion", translation by Crew and de Salvio. <a href="https://galileoandeinstein.phys.virginia.edu/tns153.htm" rel="noopener">https://galileoandeinstein.phys.virginia.edu/tns153.htm</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>NIST. Guide for the Use of the SI, footnotes (standard gravity). <a href="https://www.nist.gov/pml/special-publication-811/nist-guide-si-footnotes" rel="noopener">https://www.nist.gov/pml/special-publication-811/nist-guide-si-footnotes</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>Schmid, M., Rath, D., Diebold, U. Why and How Savitzky-Golay Filters Should Be Replaced. ACS Measurement Science Au, 2022. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC9026279" rel="noopener">https://pmc.ncbi.nlm.nih.gov/articles/PMC9026279</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>Kok, M., Hol, J., Schön, T. Using Inertial Sensors for Position and Orientation Estimation, 2017. <a href="https://arxiv.org/pdf/1704.06053" rel="noopener">https://arxiv.org/pdf/1704.06053</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>GPS Insight. Defining thresholds for your fleet. <a href="https://help.gpsinsight.com/?p=7585" rel="noopener">https://help.gpsinsight.com/?p=7585</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>National Association of Insurance Commissioners. Telematics, 2026. <a href="https://content.naic.org/insurance-topics/telematics" rel="noopener">https://content.naic.org/insurance-topics/telematics</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>O'Brien, F. et al. Do Young Drivers Become Safer After Being Involved in a Collision? Psychological Science, 2017. <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5556688" rel="noopener">https://pmc.ncbi.nlm.nih.gov/articles/PMC5556688</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Geotab. What is g-force? <a href="https://www.geotab.com/au/blog/what-is-g-force/" rel="noopener">https://www.geotab.com/au/blog/what-is-g-force/</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Klauer, S. et al. Comparing Real-World Behaviors of Drivers With High versus Low Rates of Crashes and Near-Crashes. NHTSA, DOT HS 811 091, 2009. <a href="https://www.nhtsa.gov/sites/nhtsa.gov/files/811091.pdf" rel="noopener">https://www.nhtsa.gov/sites/nhtsa.gov/files/811091.pdf</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>Hankey, J., Perez, M., McClafferty, J. Description of the SHRP 2 Naturalistic Database and the Crash, Near-Crash and Baseline Data Sets. VTTI, 2016. <a href="https://vtechworks.lib.vt.edu/bitstream/handle/10919/70850/SHRP_2_CrashNearCrashBaselineReport_4-25-16.pdf" rel="noopener">https://vtechworks.lib.vt.edu/bitstream/handle/10919/70850/SHRP_2_CrashNearCrashBaselineReport_4-25-16.pdf</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>UNECE. UN Regulation No. 13-H, braking of passenger cars, paragraph 5.2.23. <a href="https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A42023X0401" rel="noopener">https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=CELEX%3A42023X0401</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>United States, 49 CFR 563.5, event data recorders. <a href="https://www.law.cornell.edu/cfr/text/49/563.5" rel="noopener">https://www.law.cornell.edu/cfr/text/49/563.5</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>UNECE. UN Regulation No. 160, event data recorder, Official Journal of the EU L 265, 2021 (Spanish text). <a href="https://www.boe.es/doue/2021/265/L00003-00025.pdf" rel="noopener">https://www.boe.es/doue/2021/265/L00003-00025.pdf</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>comma.ai. opendbc, vw_mqb.dbc. <a href="https://raw.githubusercontent.com/commaai/opendbc/master/opendbc/dbc/vw_mqb.dbc" rel="noopener">https://raw.githubusercontent.com/commaai/opendbc/master/opendbc/dbc/vw_mqb.dbc</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>CSS Electronics. OBD2 PID table (SAE J1979 parameters). <a href="https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979" rel="noopener">https://www.csselectronics.com/pages/obd2-pid-table-on-board-diagnostics-j1979</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>u-blox. MAX-M10M data sheet. <a href="https://content.u-blox.com/sites/default/files/documents/MAX-M10M-00B_DataSheet_UBX-22028884.pdf" rel="noopener">https://content.u-blox.com/sites/default/files/documents/MAX-M10M-00B_DataSheet_UBX-22028884.pdf</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Boost.Units 1.83 documentation. <a href="https://www.boost.org/doc/libs/1_83_0/doc/html/boost_units.html" rel="noopener">https://www.boost.org/doc/libs/1_83_0/doc/html/boost_units.html</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Boost.Circular Buffer documentation (1.81). <a href="https://www.boost.org/doc/libs/1_81_0/doc/html/circular_buffer.html" rel="noopener">https://www.boost.org/doc/libs/1_81_0/doc/html/circular_buffer.html</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Boost.Math 1.83. Linear regression. <a href="https://www.boost.org/doc/libs/1_83_0/libs/math/doc/html/math_toolkit/linear_regression.html" rel="noopener">https://www.boost.org/doc/libs/1_83_0/libs/math/doc/html/math_toolkit/linear_regression.html</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Boost.Random 1.83 reference. <a href="https://www.boost.org/doc/libs/1_83_0/doc/html/boost_random/reference.html" rel="noopener">https://www.boost.org/doc/libs/1_83_0/doc/html/boost_random/reference.html</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Boost.Math. Lanczos smoothing derivatives. <a href="https://www.boost.org/latest/libs/math/doc/html/math_toolkit/diff0.html" rel="noopener">https://www.boost.org/latest/libs/math/doc/html/math_toolkit/diff0.html</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>Dao, T.-L. Momentum Strategies with L1 Filter, 2014. <a href="https://arxiv.org/pdf/1403.4069" rel="noopener">https://arxiv.org/pdf/1403.4069</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Veeravalli, V., Banerjee, T. Quickest Change Detection. arXiv 1210.5552. <a href="https://ar5iv.labs.arxiv.org/html/1210.5552" rel="noopener">https://ar5iv.labs.arxiv.org/html/1210.5552</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Brazil. Law 13.709, General Personal Data Protection Law (LGPD), 2018, article 20. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>European Data Protection Board. Summary of the guidelines on connected vehicles, 2026. <a href="https://www.edpb.europa.eu/system/files/2026-05/edpb-summary-connected-vehicles_en.pdf" rel="noopener">https://www.edpb.europa.eu/system/files/2026-05/edpb-summary-connected-vehicles_en.pdf</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>European Commission. Data Act. <a href="https://digital-strategy.ec.europa.eu/policies/data-act" rel="noopener">https://digital-strategy.ec.europa.eu/policies/data-act</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>US Federal Trade Commission. Order settling allegations against GM and OnStar, press release, 14 January 2026. <a href="https://ftc.gov/news-events/news/press-releases/2026/01/ftc-finalizes-order-settling-allegations-gm-onstar-collected-sold-geolocation-data-without-consumers" rel="noopener">https://ftc.gov/news-events/news/press-releases/2026/01/ftc-finalizes-order-settling-allegations-gm-onstar-collected-sold-geolocation-data-without-consumers</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Information Commissioner's Office. Tech Horizons 2025: connected transport. <a href="https://ico.org.uk/about-the-ico/research-reports-impact-and-evaluation/research-and-reports/technology-and-innovation/tech-horizons-and-ico-tech-futures/tech-horizons-report-2025/connected-transport/" rel="noopener">https://ico.org.uk/about-the-ico/research-reports-impact-and-evaluation/research-and-reports/technology-and-innovation/tech-horizons-and-ico-tech-futures/tech-horizons-report-2025/connected-transport/</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Provisions on the Administration of Automotive Data Security (trial), China, 2021, China Justice Observer translation. <a href="https://www.chinajusticeobserver.com/law/x/provisions-on-the-administration-of-automative-data-security-20210816/enchn" rel="noopener">https://www.chinajusticeobserver.com/law/x/provisions-on-the-administration-of-automative-data-security-20210816/enchn</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Business Today. IRDAI allows general insurers to enable technology driven add-ons in motor own damage cover, 2022. <a href="https://www.businesstoday.in/auto/story/irdai-allows-general-insurers-to-enable-tech-driven-add-ons-in-motor-od-cover-340523-2022-07-06" rel="noopener">https://www.businesstoday.in/auto/story/irdai-allows-general-insurers-to-enable-tech-driven-add-ons-in-motor-od-cover-340523-2022-07-06</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Chambers and Partners. Data Protection and Privacy 2026: Japan. <a href="https://chambers.com/practice-guides/guides/data-protection-privacy-2026/japan/law-and-practice" rel="noopener">https://chambers.com/practice-guides/guides/data-protection-privacy-2026/japan/law-and-practice</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>HWL Ebsworth. Privacy in the fast lane: the OAIC's and ACCC's 2026 automotive compliance sweep. <a href="https://hwlebsworth.com.au/privacy-in-the-fast-lane-the-oaics-and-acccs-2026-automotive-compliance-sweep/" rel="noopener">https://hwlebsworth.com.au/privacy-in-the-fast-lane-the-oaics-and-acccs-2026-automotive-compliance-sweep/</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span><a href="https://xcoreng.com/blog/" rel="noopener">← All articles</a> · © 2027 xCoreng Technologies · <a href="https://xcoreng.com" rel="noopener">xcoreng.com</a></span><span>Acceleration · figures by xCoreng Technologies. All vehicle data is simulated.</span></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+</body>
+</html>
