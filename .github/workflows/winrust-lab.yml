@@ -1,0 +1,52 @@
+# Temporary lab for the WinRust article: removed before the pull request is merged.
+name: winrust-lab
+on:
+  push:
+    branches: [claude/project-thread-5mjwfc]
+    paths: ['labs/winrust-market-desk/**', '.github/workflows/winrust-lab.yml']
+permissions:
+  contents: read
+jobs:
+  lab:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v4
+        with: { repository: HuhDept/WinRust, ref: v0.9.1, path: wr, persist-credentials: false }
+      - name: Versions
+        run: |
+          git -C wr rev-parse HEAD
+          rustc --version
+          (Get-CimInstance Win32_OperatingSystem).Caption
+      - name: Add lab tests
+        shell: bash
+        run: |
+          cat labs/winrust-market-desk/lab_sessions_test.rs >> wr/plugins/rust-search/src/script.rs
+          cat labs/winrust-market-desk/lab_look_test.rs >> wr/common/src/style/themes.rs
+      - name: Test the mod at fixed times
+        env: { XC_MOD: '${{ github.workspace }}/labs/winrust-market-desk/market-sessions.rhai' }
+        working-directory: wr/plugins/rust-search
+        run: cargo test --release --locked --bin rs-launcher xcoreng_lab -- --nocapture
+      - name: Test the look and its share code
+        env: { XC_DIR: '${{ github.workspace }}/labs/winrust-market-desk' }
+        working-directory: wr
+        run: cargo test --release --locked -p winrust-common xcoreng_lab -- --nocapture
+        continue-on-error: true
+      - name: Build launcher and bar
+        working-directory: wr
+        run: |
+          cargo build --release --locked --manifest-path plugins/rust-search/Cargo.toml --bin rs-launcher
+          cargo build --release --locked -p topbar
+      - name: rs-launcher --check
+        run: |
+          $p = Start-Process wr\plugins\rust-search\target\release\rs-launcher.exe -ArgumentList '--check', "$PWD\labs\winrust-market-desk\market-sessions.rhai" -PassThru -Wait -RedirectStandardOutput check.txt -RedirectStandardError check-err.txt
+          Get-Content check.txt, check-err.txt
+          "XC check exit=$($p.ExitCode)"
+      - name: Apply the desk and take screenshots
+        run: .\labs\winrust-market-desk\run-desk.ps1 -Src "$PWD\wr" -Out "$PWD\shots"
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: winrust-lab-shots, path: shots }
