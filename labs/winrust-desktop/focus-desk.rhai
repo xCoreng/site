@@ -5,6 +5,7 @@
 
 // share of the working day already gone, 0 to 100
 fn day_percent(minute, start, finish) {
+    if finish <= start { return 0; } // empty or inverted working day
     if minute <= start { return 0; }
     if minute >= finish { return 100; }
     (minute - start) * 100 / (finish - start)

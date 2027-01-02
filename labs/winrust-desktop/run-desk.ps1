@@ -1,10 +1,11 @@
 # Lab only, for a disposable Windows machine: applies the look, loads the mod, starts WinRust programs and takes screenshots.
 param([string]$Src, [string]$Out)
-$ErrorActionPreference = 'Continue'
+$ErrorActionPreference = 'Stop'
 $here = $PSScriptRoot
 $bin = "$Src\target\release"
 New-Item -ItemType Directory -Force "$env:ProgramData\WinRust", "$env:APPDATA\WinRust\mods", $Out | Out-Null
 $shell = New-Object -ComObject Shell.Application
+Remove-Item "$env:ProgramData\WinRust\side.txt" -ErrorAction SilentlyContinue  # a previous run leaves the bar on the left
 function Stop-WinRust { Get-Process topbar, rs-launcher, rs-launcher-stock, rs-launcher-labpatched, reshell, rust-explorer, rtaskmgr-win32 -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
 function Shot($name) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
