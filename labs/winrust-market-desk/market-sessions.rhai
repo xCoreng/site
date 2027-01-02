@@ -60,10 +60,17 @@ widget "Markets" 30.sec {
     let ld_open = if uk { 4 * 60 } else { 5 * 60 };             // 08:00 London
     let ld_close = ld_open + 8 * 60 + 30;                       // 16:30 London
 
-    // exchange holidays are yours to list, e.g. ["2027-01-01"]
-    let b3 = state(minute, 10 * 60, b3_close, weekend || setting("b3_holidays", ["2027-01-01"]).contains(day));
-    let ny = state(minute, ny_open, ny_close, weekend || setting("ny_holidays", ["2027-01-01"]).contains(day));
-    let ld = state(minute, ld_open, ld_close, weekend || setting("ld_holidays", ["2027-01-01"]).contains(day));
+    // 2027 exchange holidays; read before the weekend test, so the lines reach the settings file on any day
+    let b3_days = setting("b3_holidays", ["2027-01-01", "2027-02-08", "2027-02-09", "2027-03-26", "2027-04-21", "2027-05-27",
+        "2027-09-07", "2027-10-12", "2027-11-02", "2027-11-15", "2027-12-24", "2027-12-31"]);
+    let ny_days = setting("ny_holidays", ["2027-01-01", "2027-01-18", "2027-02-15", "2027-03-26", "2027-05-31",
+        "2027-06-18", "2027-07-05", "2027-09-06", "2027-11-25", "2027-12-24"]);
+    let ld_days = setting("ld_holidays", ["2027-01-01", "2027-03-26", "2027-03-29", "2027-05-03", "2027-05-31",
+        "2027-08-30", "2027-12-27", "2027-12-28"]);
+
+    let b3 = state(minute, 10 * 60, b3_close, weekend || b3_days.contains(day));
+    let ny = state(minute, ny_open, ny_close, weekend || ny_days.contains(day));
+    let ld = state(minute, ld_open, ld_close, weekend || ld_days.contains(day));
 
     `B3 ${b3} | NY ${ny} | LDN ${ld}`
 }

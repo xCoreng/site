@@ -15,10 +15,13 @@ mod xcoreng_lab {
             ("2027-01-04 17:59", "B3 ON | NY ON | LDN off"),
             ("2027-01-04 18:00", "B3 off | NY off | LDN off"),
             ("2027-03-15 10:30", "B3 ON | NY ON | LDN ON"),     // US on summer time, UK not yet
-            ("2027-03-29 04:00", "B3 off | NY off | LDN ON"),   // UK on summer time
+            ("2027-04-05 04:00", "B3 off | NY off | LDN ON"),   // UK on summer time
             ("2027-11-08 10:30", "B3 ON | NY off | LDN ON"),    // back to winter
             ("2027-01-01 12:00", "B3 off | NY off | LDN off"),  // listed holiday
             ("2027-01-02 12:00", "B3 off | NY off | LDN off"),  // Saturday
+            ("2027-03-29 12:00", "B3 ON | NY ON | LDN off"),    // Easter Monday: London closed
+            ("2027-02-08 12:00", "B3 off | NY ON | LDN ON"),    // Carnival: B3 closed
+            ("2027-01-18 12:00", "B3 ON | NY off | LDN ON"),    // New York holiday only
         ];
         let mut failed = 0;
         for (i, (now, want)) in cases.iter().enumerate() {
