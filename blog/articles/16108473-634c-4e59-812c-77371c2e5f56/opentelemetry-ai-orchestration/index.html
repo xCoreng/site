@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One Trace, Many Agents: OpenTelemetry for AI Orchestration Architecture</title>
+<meta name="description" content="OpenTelemetry across a multi-agent workflow: GenAI conventions, context propagation, tail sampling and redaction, measured in a reproducible laboratory.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/16108473-634c-4e59-812c-77371c2e5f56/opentelemetry-ai-orchestration/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="One Trace, Many Agents: OpenTelemetry for AI Orchestration Architecture">
+<meta property="og:description" content="OpenTelemetry across a multi-agent workflow: GenAI conventions, context propagation, tail sampling and redaction, measured in a reproducible laboratory.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/16108473-634c-4e59-812c-77371c2e5f56/opentelemetry-ai-orchestration/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/16108473-634c-4e59-812c-77371c2e5f56/opentelemetry-ai-orchestration/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/16108473-634c-4e59-812c-77371c2e5f56/opentelemetry-ai-orchestration/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of One Trace, Many Agents: a single line of light crossing towers for the queue, three agents and the approval step">
+<meta property="article:published_time" content="2027-01-02">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="One Trace, Many Agents: OpenTelemetry for AI Orchestration Architecture">
+<meta name="twitter:description" content="OpenTelemetry across a multi-agent workflow: GenAI conventions, context propagation, tail sampling and redaction, measured in a reproducible laboratory.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/16108473-634c-4e59-812c-77371c2e5f56/opentelemetry-ai-orchestration/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of One Trace, Many Agents: a single line of light crossing towers for the queue, three agents and the approval step" width="3200" height="1800"></div>
+<div class="head"><div><h1>One Trace, Many Agents<span class="sub">OpenTelemetry for AI Orchestration Architecture</span></h1><p>Instrumenting a multi-agent payment investigation from queue to tool call, and measuring what sampling and redaction quietly lose</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 30 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#the-decision-nobody-can-reconstruct">Problem</a><a href="#the-conventions-for-generative-ai">Conventions</a><a href="#a-reference-architecture-and-where-to-instrument-it">Architecture</a><a href="#propagation-across-the-boundaries-that-ai-adds">Propagation</a><a href="#sampling-the-failure-trace-that-was-thrown-away">Sampling</a><a href="#metrics-service-levels-and-cost">Metrics</a><a href="#the-collector-as-the-control-point">Redaction</a><a href="#content-capture-and-the-difference-between-telemetry-and-evidence">Evidence</a><a href="#a-financial-case-investigating-a-suspected-fraud-payment">Finance</a><a href="#regulation-and-supervision-around-the-world">Regulation</a><a href="#known-limits">Limits</a></div></nav>
+<main><article>
+<p class="lead">An AI decision in a financial institution is rarely one model call. A case arrives on a queue, an orchestrator starts a workflow, several agents call models and tools, a database answers late or fails, and a person approves the result hours afterwards. When somebody asks why the system recommended holding a payment, the answer is spread over services, logs and vendor consoles that do not know about each other.</p>
+<p>OpenTelemetry is the open standard that can join them. It gives every component the same vocabulary for traces, metrics and logs, and the same way of carrying the identity of a request across boundaries <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-2">[2]</a>. This article shows where to instrument an AI orchestration architecture, which conventions exist for models, agents and tools, and how the pipeline behaves under load. Everything marked as measured comes from a laboratory built for this article: four services, three agents, a local 0.6 billion parameter model and 200 synthetic payment cases.</p>
+<p>Two results from that laboratory shaped our recommendations. With a 10 second tail sampling decision wait and a queue backlog created on purpose, only 2 of the 10 failed cases kept their failure trace. And with pattern based redaction in the collector, in runs where content capture was switched on, personal names survived 1,030 times, while 10 of 15 deliberately awkward identifiers passed through. We found a fix for each, though neither is complete.</p>
+<h2 id="the-decision-nobody-can-reconstruct">The decision nobody can reconstruct</h2>
+<p>When a payment decision is questioned, someone has to rebuild it. Without a shared identifier that work is done by hand across logs and vendor consoles while case deadlines keep running. Tracing is an investment against that cost, paid for in engineering time, storage and data protection work.</p>
+<p>A monolithic service that misbehaves leaves one log file. A multi-agent workflow leaves many fragments, and the failure is often in the relationship between them: an agent received a wrong summary, a tool returned a partial answer, a retry changed the order of events. Research on multi-agent language model systems has catalogued 14 failure modes in three groups (system design, misalignment between agents and weak task verification) from more than 1,600 execution traces <a class="cite" href="#ref-3">[3]</a>.</p>
+<p>Traces do not solve diagnosis by themselves. A study of 127 multi-agent systems found that the best automated method identified the responsible agent with 53.5% accuracy and the decisive step with 14.2% accuracy <a class="cite" href="#ref-4">[4]</a>, and a second benchmark reported that a strong 2025 model localised issues in only 11% of cases <a class="cite" href="#ref-5">[5]</a>. A later survey concluded that step level attribution remains limited <a class="cite" href="#ref-6">[6]</a>. In our reading, a trace gives an investigator evidence and leaves the explanation to be worked out.</p>
+<p>None of this is a new idea. Google described Dapper, its production tracing system, in 2010, with three goals that still apply: low overhead, transparency for application code and deployment everywhere <a class="cite" href="#ref-7">[7]</a>. X-Trace had already argued in 2007 for causal tracing across layers and administrative domains <a class="cite" href="#ref-8">[8]</a>. What is new is the kind of work being traced. A model call has a token count and a price, its input may contain a customer's identity document number, and the path it takes is chosen at run time.</p>
+<blockquote>
+<p><strong>For the executive:</strong> observability of an AI workflow answers operational questions (what ran, how long, what failed, what it cost). It does not by itself answer whether the decision was right, and it is not an audit record. Both need their own design.</p>
+</blockquote>
+<figure id="fig-1"><img src="img/step01.jpg" alt="A decision crosses many components." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> A decision crosses many components.</figcaption></figure>
+
+<h2 id="opentelemetry-in-one-page">OpenTelemetry in one page</h2>
+<p>OpenTelemetry is an agreed way for software to report what it did, so that reports from different teams and vendors can be read together. It does not store or display those reports. That is the job of a backend the institution chooses.</p>
+<p>In concrete terms there is a specification, a set of software development kits and a collector. The application creates <strong>spans</strong> (a timed operation with attributes), <strong>metrics</strong> (aggregated numbers) and <strong>logs</strong>. Spans that share a trace identifier form a <strong>trace</strong>, and parent identifiers give it the shape of a tree. Spans can also point to spans in other traces through <strong>links</strong>. The data leaves the process in the OpenTelemetry Protocol, OTLP, which is stable for traces, metrics and logs in version 1.12.0, with profiles still in development <a class="cite" href="#ref-2">[2]</a>.</p>
+<p>The <strong>Collector</strong> receives the data, processes it and exports it. The release used here is 0.167.0, published in December 2026 <a class="cite" href="#ref-9">[9]</a>. Two recent changes affect anyone copying older examples. The <code>batch</code> processor is deprecated in favour of batching in the exporter queue <a class="cite" href="#ref-10">[10]</a>, and the API for adding events directly to a span is deprecated in favour of log records that carry the span context <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>A trace crosses process boundaries only because of context propagation. The W3C Trace Context recommendation defines the <code>traceparent</code> header, which carries the trace identifier, the parent span identifier and a sampling flag <a class="cite" href="#ref-12">[12]</a>. The W3C Baggage specification carries application key and value pairs alongside it, and warns that baggage can hold sensitive data that travels to every downstream service <a class="cite" href="#ref-13">[13]</a>. Baggage is a Candidate Recommendation, not a Recommendation.</p>
+<h2 id="the-conventions-for-generative-ai">The conventions for generative AI</h2>
+<p>A shared protocol does not settle naming. Two teams that record token usage under different names cannot build one dashboard. <strong>Semantic conventions</strong> fix the names. Those for generative AI now live in their own repository, separate from the core conventions at version 1.46.0 <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-14">[14]</a>. Its first release, 0.1.0, covers model calls, agents, tools, memory, the Model Context Protocol (MCP) and the Agent2Agent protocol (A2A) <a class="cite" href="#ref-15">[15]</a>. Every page consulted is marked <strong>Development</strong>, which means names can still change. The same release replaced the single token usage metric with separate ones for input and output, so a dashboard built a few months ago may already be reading a metric that a newer library no longer emits <a class="cite" href="#ref-15">[15]</a>.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Operation</th>
+<th>Span name</th>
+<th>Span kind</th>
+<th>Source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Model call</td>
+<td><code>{operation} {model}</code>, for example <code>chat qwen3:0.6b</code></td>
+<td>CLIENT (INTERNAL if in process)</td>
+<td><a class="cite" href="#ref-16">[16]</a></td>
+</tr>
+<tr>
+<td>Agent invocation, in process</td>
+<td><code>invoke_agent {agent name}</code></td>
+<td>INTERNAL</td>
+<td><a class="cite" href="#ref-17">[17]</a></td>
+</tr>
+<tr>
+<td>Workflow defined by application code</td>
+<td><code>invoke_workflow</code> operation</td>
+<td>INTERNAL</td>
+<td><a class="cite" href="#ref-17">[17]</a></td>
+</tr>
+<tr>
+<td>Tool execution</td>
+<td><code>execute_tool {tool name}</code></td>
+<td>INTERNAL</td>
+<td><a class="cite" href="#ref-18">[18]</a></td>
+</tr>
+<tr>
+<td>MCP request</td>
+<td><code>{method} {tool or prompt name}</code></td>
+<td>CLIENT and SERVER</td>
+<td><a class="cite" href="#ref-19">[19]</a></td>
+</tr>
+<tr>
+<td>A2A request</td>
+<td>the A2A method, for example <code>SendMessage</code></td>
+<td>CLIENT and SERVER</td>
+<td><a class="cite" href="#ref-20">[20]</a></td>
+</tr>
+</tbody>
+</table></div>
+<p>For a model call, the required attributes are the operation name and the provider name. The model, the conversation identifier and the token counts are recorded when available <a class="cite" href="#ref-16">[16]</a>. The content of the exchange is different. The messages, the system instructions, the tool definitions, the tool arguments and the tool results are <strong>opt-in</strong>, because they may contain personal data <a class="cite" href="#ref-16">[16]</a><a class="cite" href="#ref-18">[18]</a>. Memory queries and records follow the same rule <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>The opt-in default belongs to the convention, and libraries do not all follow it. The OpenAI Agents SDK traces by default, exports to OpenAI and includes sensitive data unless that is switched off <a class="cite" href="#ref-22">[22]</a>. Google's Agent Development Kit has had capture defaults that differ by language and version <a class="cite" href="#ref-23">[23]</a>. The setting to verify is therefore the one in the library you run, whatever the specification says.</p>
+<p>Support is broad and uneven. Instrumentation packages in Python cover the main providers and frameworks, most of them in beta <a class="cite" href="#ref-24">[24]</a>. Microsoft Agent Framework emits the three span families in Python and .NET, with sensitive data off by default <a class="cite" href="#ref-25">[25]</a>. The .NET <code>OpenTelemetryChatClient</code> implements version 1.41 of the conventions, which is older than the new repository <a class="cite" href="#ref-26">[26]</a>. LiteLLM offers an opt-in second generation of its OpenTelemetry integration <a class="cite" href="#ref-27">[27]</a>. LangSmith accepts OTLP but its published mapping still lists attribute names that the conventions have replaced <a class="cite" href="#ref-28">[28]</a>. Mixed versions in one estate are normal, and the collector is a reasonable place to normalise names.</p>
+<blockquote>
+<aside class="note warn"><span class="nl">Caution</span><p>there is no standard attribute for cost. A proposal was still open in late 2026 <a class="cite" href="#ref-29">[29]</a>. Compute cost from token counts with a price table that you version yourself, and name the attribute in your own namespace.</p></aside>
+</blockquote>
+<h2 id="a-reference-architecture-and-where-to-instrument-it">A reference architecture and where to instrument it</h2>
+<p>The laboratory follows a common shape. An <strong>intake</strong> service accepts a case and publishes it to a Redis stream. An <strong>orchestrator</strong> consumes it and runs a workflow defined by application code with three agents. A <strong>triage</strong> agent classifies the complaint, an <strong>evidence</strong> agent calls three tools and summarises them, and a <strong>decision</strong> agent recommends holding or releasing the payment. The tools live in a separate <strong>MCP server</strong>. An <strong>approval desk</strong> records the human decision later. Telemetry from all four processes goes to one collector.</p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="Reference architecture and telemetry points." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> Reference architecture and telemetry points.</figcaption></figure>
+
+<p>The orchestrator is where most of the design lives. It owns the workflow span, sets the conversation identifier on every agent span, and wraps each tool call in an <code>execute_tool</code> span. The model client is a single function that creates one CLIENT span per call and records the token counts returned by the server. An operator can later ask, at any of those points, what happened and how long it took. The listing below is the core of the model client.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>attrs = {"gen_ai.operation.name": "chat", "gen_ai.provider.name": "ollama",
+         "gen_ai.request.model": MODEL}
+with tracer.start_as_current_span(f"chat {MODEL}", kind=SpanKind.CLIENT,
+                                  attributes=attrs) as span:
+    data = (await http.post("/api/chat", json=body)).json()
+    span.set_attributes({
+        "gen_ai.usage.input_tokens": data["prompt_eval_count"],
+        "gen_ai.usage.output_tokens": data["eval_count"]})</code></pre></div>
+<p>Automatic instrumentation deserves a look before writing any of this by hand. The MCP Python SDK, version 2.4.1, creates spans on both sides of a tool call and injects the trace context into the request without any code in the application. In the laboratory the client spans were named <code>MCP send tools/call get_payment</code>, while the server spans were named <code>tools/call get_payment</code>. Only the server spans carried <code>gen_ai.operation.name</code> and <code>gen_ai.tool.name</code>. The convention gives <code>{method} {tool}</code> as the span name <a class="cite" href="#ref-19">[19]</a>. A query that filters on the convention name or attributes will therefore see half of each exchange.</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="One real trace of the laboratory, with a failing tool call." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> One real trace of the laboratory, with a failing tool call.</figcaption></figure>
+
+<blockquote>
+<aside class="note prac"><span class="nl">In practice</span><p>draw one real trace of your own system before designing dashboards. Names, attributes and nesting differ from what the documentation leads you to expect.</p></aside>
+</blockquote>
+<h2 id="propagation-across-the-boundaries-that-ai-adds">Propagation across the boundaries that AI adds</h2>
+<p>Traces break where the request changes carrier. An AI orchestration has more carriers than a web application: HTTP, message queues, MCP, agent protocols and the pause for a person.</p>
+<p>HTTP is largely solved, because instrumentation libraries handle the <code>traceparent</code> headers <a class="cite" href="#ref-12">[12]</a>.</p>
+<p>The MCP specification reserves the keys <code>traceparent</code>, <code>tracestate</code> and <code>baggage</code> inside the <code>_meta</code> object of each request for exactly this purpose <a class="cite" href="#ref-30">[30]</a><a class="cite" href="#ref-19">[19]</a>. The revision dated 28 July 2026 also made the protocol stateless and removed protocol sessions, so a session identifier can no longer be the thing that correlates a conversation <a class="cite" href="#ref-31">[31]</a><a class="cite" href="#ref-32">[32]</a>. The client and server names that MCP exchanges are self reported, and the specification says not to rely on them for security decisions <a class="cite" href="#ref-30">[30]</a>.</p>
+<p>For A2A, the conventions record the method, the task identifier and the conversation derived from the A2A context identifier <a class="cite" href="#ref-20">[20]</a>.</p>
+<p>Queues force a design decision. The messaging conventions use span links as the default relationship between producer and consumer, and allow a single message to be a child of the producer's context instead <a class="cite" href="#ref-33">[33]</a>. A child keeps everything in one tree. A link starts a new tree that points back.</p>
+<p>Human approval behaves like a queue with a delay measured in hours. Keeping a span open for it is a mistake: nothing is exported until a span ends, and a process restart loses it. The laboratory stores the trace context of the workflow span with the pending case and, when the analyst acts, starts a new trace with a link to it.</p>
+<figure id="fig-4"><img src="img/step04.jpg" alt="Context propagation, carrier by carrier." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> Context propagation, carrier by carrier.</figcaption></figure>
+
+<p>To see what is at stake, the laboratory can stop injecting context into the queue message. With four cases and propagation off, the 92 spans split into 13 traces instead of nine. Each case was divided into the publication and the processing, with no relationship between them. The MCP calls stayed connected, because the SDK propagates on its own, which is exactly why a broken queue can go unnoticed: the traces look rich.</p>
+<h3 id="orchestration-choreography-fan-out-and-retries">Orchestration, choreography, fan-out and retries</h3>
+<p>The shape of a trace follows the way the agents are coordinated. The laboratory tested only <strong>orchestration</strong>, where one component decides the next step: the trace is a single tree under the workflow span, and the order of the children is the order of the work. In <strong>choreography</strong>, each agent reacts to events published by others. No component owns the whole case, so no single span covers it from start to finish. Each consumer then needs the incoming context, a link where the wait is long, and a business identifier that survives when a link does not.</p>
+<p>With <strong>fan-out</strong>, where several agents or tools run in parallel, the trace shows sibling spans that overlap in time. The slowest branch sets the duration, and a step that joins the results should link to, or record, every branch it actually used. A <strong>retry</strong> deserves its own span for each attempt, with the attempt number in your own namespace, so that three attempts do not look like one very slow call and token cost is counted per attempt. A <strong>loop</strong> is repetition that the model chooses, and the metrics section returns to it. Choreography, fan-out and retries were not exercised in the laboratory, so the guidance on them is design advice and not measurements.</p>
+<h2 id="sampling-the-failure-trace-that-was-thrown-away">Sampling: the failure trace that was thrown away</h2>
+<p>Keeping every span of every case is expensive, so pipelines sample. <strong>Head sampling</strong> decides when the trace starts, before anyone knows whether it will fail. <strong>Tail sampling</strong> waits and decides after seeing the spans. The collector's tail sampling processor is in beta. It requires all spans of a trace to reach the same collector instance, and it waits for a fixed interval after the first span, 30 seconds by default, before deciding <a class="cite" href="#ref-34">[34]</a>.</p>
+<p>The laboratory used a 10 second wait, shorter than the default, which was not tested, with content capture on, and three policies: keep traces with errors, keep traces longer than 3 seconds and keep 10% of the rest. One case in 20 fails inside the account history query. One in 25 has a database query that takes 2.5 seconds. Then 200 cases were published at once to a single worker, which processed them one at a time. This creates a backlog on purpose: 192 of the 200 cases waited more than 10 seconds between publication and processing, with a median of 134 seconds.</p>
+<p>The error policy failed almost completely. Of 10 cases with an error, 2 were kept. The processor saw the first span of the trace, the publication, waited 10 seconds, found no error and no latency, and took the probabilistic decision. When the failing spans arrived minutes later, the decision for that trace had already been made. For these cases the error policy never had a chance to apply. The two survivors were the first failed case, which waited only 3.5 seconds and was caught by the error policy, and one later case kept by chance.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="How the queue backlog defeated tail sampling." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> How the queue backlog defeated tail sampling.</figcaption></figure>
+
+<p>A decision cache, which makes late spans follow the earlier decision, does not help here, because the earlier decision is the problem. A longer wait would have to exceed the longest backlog, which is not a number anyone controls. The change that worked was to make the consumer start a <strong>new trace</strong> with a link to the publication, so that the processing spans arrive together and are judged together. With that change the processing traces of all 10 failed cases were kept, complete. The publication traces of the same cases mostly were not: only 1 of the 10 survived, so the link from the failure back to its publication usually pointed to nothing. The change therefore leaves a dangling reference, now on the link.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Configuration, 200 cases, one run each</th>
+<th>Spans kept of 4,404</th>
+<th>Failed processing traces kept, of 10</th>
+<th>Approval traces kept, of 200</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Consumer as child, default policies</td>
+<td>457</td>
+<td>2</td>
+<td>16</td>
+</tr>
+<tr>
+<td>Consumer as child, decision cache and approval policy</td>
+<td>767</td>
+<td>2</td>
+<td>200</td>
+</tr>
+<tr>
+<td>Consumer linked, decision cache and approval policy</td>
+<td>899</td>
+<td>10</td>
+<td>200</td>
+</tr>
+</tbody>
+</table></div>
+<p>The second and third configurations also switched from value patterns to the allow list described below, so more than sampling changed between the first row and the others.</p>
+<p>The last column exposes the second problem. An approval is a new trace, so the baseline policy drops most of them: 16 of 200 survived, and 15 of those 16 carried a link to a workflow trace that no longer existed. Adding a policy that always keeps approvals saved all 200 approval traces, but 173 of their links still pointed to discarded traces with the consumer as a child, and 166 in the linked run. Sampling decides each trace on its own and does not follow links. If the record of a decision must be complete for every case that a person approved, and here every case is approved by a person, then sampling cannot be applied to it at all.</p>
+<figure id="fig-6"><img src="img/step06.jpg" alt="What each sampling configuration kept." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> What each sampling configuration kept.</figcaption></figure>
+
+<p>Metrics have the opposite requirement and are easier to get right. The span metrics connector, still in alpha, derives request and duration metrics from spans <a class="cite" href="#ref-35">[35]</a>. Placed <strong>before</strong> the sampler, it counted all 200 workflow executions while the sampled store held between 21 and 34. Placed after, every rate and percentile would have been computed on a biased subset.</p>
+<p>The linked design uses three traces per case, one for publication, one for processing and one for approval. The payment identifier on each of them is what an analyst searches for.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="One case, three traces, two links." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> One case, three traces, two links.</figcaption></figure>
+
+<p>The change in the consumer is small. It starts the processing span with an empty parent context and keeps the producer as a link.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Python</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>producer = trace.get_current_span(propagate.extract(message)).get_span_context()
+with tracer.start_as_current_span("process cases", context=Context(),
+        kind=SpanKind.CONSUMER, links=[Link(producer)]):
+    await investigate(case)</code></pre></div>
+<p>The sampler configuration adds a decision cache and one policy for approvals.</p>
+<div class="code" role="group" aria-label="Listing"><div class="codebar"><span class="cl"><b>Text</b></span><span class="cr"><button type="button" class="copy" aria-label="Copy code">Copy</button></span></div><pre tabindex="0"><code>tail_sampling:
+  decision_wait: 10s
+  decision_cache: {sampled_cache_size: 100000, non_sampled_cache_size: 100000}
+  policies:
+    - {name: errors, type: status_code, status_code: {status_codes: [ERROR]}}
+    - {name: slow, type: latency, latency: {threshold_ms: 3000}}
+    - {name: approvals, type: string_attribute, string_attribute:
+        {key: app.approval.outcome, values: [".+"], enabled_regex_matching: true}}
+    - {name: baseline, type: probabilistic, probabilistic: {sampling_percentage: 10}}</code></pre></div>
+<blockquote>
+<aside class="note prac"><span class="nl">In practice</span><p>decide sampling per trace type, not per platform. Start a new trace at every asynchronous boundary where the wait can exceed the sampler's patience, and count the failed cases that your pipeline actually kept, with a test that injects failures.</p></aside>
+</blockquote>
+<h2 id="metrics-service-levels-and-cost">Metrics, service levels and cost</h2>
+<p>The questions from leadership are how many cases finish, how long they take and what they cost. A trace can answer them for one case, but answering them across all cases is the work of metrics.</p>
+<p>A useful service level for an agent workflow describes the case, not the model. Release 0.1.0 names a duration histogram for model inference, time to first chunk for streamed responses, token counters split by direction and duration metrics for agent invocations and tool executions <a class="cite" href="#ref-36">[36]</a><a class="cite" href="#ref-15">[15]</a>. The laboratory recorded less than this and under older names: a duration histogram called <code>gen_ai.client.operation.duration</code>, which the release replaced for inference with <code>gen_ai.client.inference.duration</code> <a class="cite" href="#ref-15">[15]</a>, and its own token counter. Dashboards built on the release names would need both renamed. MCP adds operation duration metrics on both sides <a class="cite" href="#ref-19">[19]</a>.</p>
+<p>Across 200 cases processed by the first configuration, with content capture on, the median time from the start of processing to its end was 1.31 seconds and the 95th percentile 1.82 seconds. The evidence agent, which reads the tool results and writes a sentence, used 29,600 of 57,409 tokens, or 52% of the total, and had a median model latency of 969 milliseconds against about 120 to 130 milliseconds for the two one word agents. Attribution by agent is what turns a monthly bill into a design question.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="Tokens and latency by agent." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> Tokens and latency by agent.</figcaption></figure>
+
+<p>The storage bill follows from four numbers: cases per day, spans per case (about 22 here, 4,404 over 200 cases), the share kept by sampling and the retention period. Content, if captured, increases the size of each span. Measure the four before choosing a backend.</p>
+<p><strong>Cardinality</strong> is where metric designs tend to go wrong. A conversation identifier or payment identifier is the right span attribute and the wrong metric label, because each value creates a new time series. Keep metric labels to small sets: agent, tool, model, outcome and error type.</p>
+<p>Agents also have a failure mode of their own, the <strong>loop</strong>. Record the number of model calls and tool calls per invocation, which the conventions name as agent level metrics <a class="cite" href="#ref-36">[36]</a>, alert on the tail of that distribution, and enforce a step limit in code. A trace will show a loop after the fact, but only the limit stops it.</p>
+<h2 id="the-collector-as-the-control-point">The collector as the control point</h2>
+<p>In the collector, telemetry policy turns into configuration that can normalise names, remove what must not be stored, derive metrics, decide what to keep and route it. The transform processor, which applies statements in the OpenTelemetry Transformation Language, reached a stable version in December 2026 <a class="cite" href="#ref-37">[37]</a>. The redaction processor, which can apply an allow list of attribute keys and mask values that match patterns, is beta for traces and alpha for metrics and logs <a class="cite" href="#ref-38">[38]</a><a class="cite" href="#ref-39">[39]</a>.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="The order of the collector pipeline." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> The order of the collector pipeline.</figcaption></figure>
+
+<p>The order matters. In the trace pipeline, redaction runs first, so that every trace exporter receives the redacted form of whatever the rules cover. The laboratory did not redact the metrics pipeline and had no logs pipeline. A production collector needs rules for every signal, and a span name that becomes a metric label needs them too. Span metrics come next, on the full stream. Tail sampling runs last, in a separate pipeline fed by a forward connector.</p>
+<p>The first configuration used value patterns. The transform processor replaced text shaped like a CPF (the Brazilian individual taxpayer number) or an account number in span attributes, status messages and event attributes, and email addresses in span attributes only. The 200 case run had content capture switched on, and the code also placed the complaint text in a custom attribute. The patterns removed every formatted identifier of those three kinds. They did not remove a single name, and names appeared 1,030 times in the stored telemetry, because no pattern can recognise a person.</p>
+<p>Then 15 awkward cases were sent, one span each. Value patterns left 10 of them in place: a CPF written with spaces or a slash, split by a different dash, encoded in base64, stored inside a list, stored as an integer, used in a span name or in an attribute key, an account number without its hyphen and a personal name.</p>
+<p>The patterns also erred in the opposite direction. A Redis message identifier begins with a long timestamp, which the CPF pattern accepted: all 200 <code>messaging.message.id</code> values were stored as <code>[CPF]</code> followed by a suffix. A rule that destroys a correlation identifier is a defect too, and a test should look for both kinds.</p>
+<p>The second configuration inverted the logic. An <strong>allow list</strong> keeps only named attribute keys, status messages are emptied, event attributes are deleted, and formatted or digit-only CPF numbers in span names are masked. All 15 cases were removed, and no planted identifier remained after 200 cases. The cost is real: the exception message that would help an engineer is gone, and every new attribute must be approved before it appears. The first attempt also removed <code>service.name</code> and broke the analysis, because the allow list applies to resource attributes as well. It has to list them.</p>
+<p>The allow list is not a guarantee either. Counter-examples aimed at the configuration itself got through in four of five attempts: a CPF written into an allowed key (the conversation identifier), a name inside an allowed tool name, a CPF with spaces in a span name and a CPF in a link attribute. A status message carrying a CPF was removed. Redaction in the collector is a safety net behind code that should never have recorded the data.</p>
+<p>Patterns also age. Brazil has issued alphanumeric CNPJ company numbers since July 2026 <a class="cite" href="#ref-40">[40]</a>, which digit-only rules miss. Complaint text can also carry Pix keys, such as a telephone number or a random key, and payment card numbers. Each needs its own rule and its own planted test.</p>
+<p>A leak is an incident, not a configuration ticket. Identifiers found in standard error or in a trace store call for containment, deletion and an assessment under LGPD. The data protection agency's incident rule sets a short deadline, three business days, when there is relevant risk to data subjects <a class="cite" href="#ref-41">[41]</a><a class="cite" href="#ref-42">[42]</a>.</p>
+<figure id="fig-10"><img src="img/step10.jpg" alt="Redaction under adversarial input." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> Redaction under adversarial input.</figcaption></figure>
+
+<blockquote>
+<aside class="note warn"><span class="nl">Caution</span><p>scan what is actually stored, with planted synthetic identifiers, after every change to instrumentation, libraries or collector configuration. Treat a redaction rule without such a test as untested.</p></aside>
+</blockquote>
+<h2 id="content-capture-and-the-difference-between-telemetry-and-evidence">Content capture and the difference between telemetry and evidence</h2>
+<p>Prompts and responses are the most useful and the most dangerous thing a trace can hold. In 20 cases with content capture on and only the exporter behind it, identifiers appeared 75 times for CPF numbers and 103 times for names. With capture <strong>off</strong>, the same run still contained CPF numbers 23 times and names 23 times. Most came from a complaint text that the laboratory deliberately placed in a custom span attribute, a mistake that is easy to make in real code. The rest came from an exception.</p>
+<p>The exception shows how this happens. The account history query raised an error whose message included the customer's name, CPF and account. The MCP SDK returned only a generic message to the client, which protected the spans above it. The database span inside the server, created with default settings, recorded the exception message and stack trace in an event and in its status. And the server wrote the full traceback, identifiers included, to its own standard error log, where no collector rule applied. Any review of where content can leak has to include error messages.</p>
+<p>Content capture on added 18% to the size of the exported JSON in this run, from 323 to 381 kilobytes for 20 cases. The small model and short prompts make this a low figure; long context windows would make content the bulk of the volume.</p>
+<p>A workable rule has three stores. <strong>Telemetry</strong> carries structure, timing, counts and identifiers, with no content, and is sampled and short lived. No content does not mean no personal data: a payment or conversation identifier leads back to a person, so telemetry needs access control and a stated retention period, and those identifiers stay out of metric labels, baggage and shared links. A short telemetry retention must never delete logs that form part of the audit trail, whose retention the institution has to define <a class="cite" href="#ref-43">[43]</a>. A <strong>content store</strong>, if the institution needs one, holds prompts and responses, encrypted, access logged, with its own retention, and linked by trace identifier. An <strong>audit record</strong> is written by the business code for every decision, never sampled, protected against modification, and also carries the trace identifier. The trace is an aid to reading the audit record and no substitute for it.</p>
+<p>For a recommendation like the one in this article, the record needs at least the model, prompt and configuration versions; the inputs and tool results, or their hashes with a retained copy; the recommendation; the identity of the person who approved; what that person was shown; the reason for any override; and the timestamp of each MED stage. Business code writes it directly, not through the collector, which can drop data. The laboratory records only an approver role and a fixed outcome, so it is not an example of an audit record.</p>
+<p>Where telemetry goes is also a legal matter. Payment data is covered by bank secrecy <a class="cite" href="#ref-44">[44]</a>, transfers abroad by LGPD <a class="cite" href="#ref-42">[42]</a>, and relevant cloud processing contracted by financial institutions by the duties of Resolution CMN 4.893, including communication to the central bank <a class="cite" href="#ref-45">[45]</a>. A hosted trace backend, or a library that exports to its vendor by default, falls within these questions.</p>
+<figure id="fig-11"><img src="img/step11.jpg" alt="Telemetry, content store and audit record." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 11.</b> Telemetry, content store and audit record.</figcaption></figure>
+
+<p>Agent systems add a further gap. Ordinary traces show which service called which, not on whose authority. Recent work proposes attaching the delegation context (who delegated what to which agent, with which limits) to the execution itself <a class="cite" href="#ref-46">[46]</a>. Until there is a convention for it, record the acting identity and the approval as attributes in your own namespace and in the audit record.</p>
+<h2 id="a-financial-case-investigating-a-suspected-fraud-payment">A financial case: investigating a suspected fraud payment</h2>
+<p>The laboratory's scenario mirrors a Brazilian process. When a Pix payment is reported as fraud, the Special Return Mechanism, MED, lets institutions trace and return funds. The payer's institution opens the request in the central directory, DICT, which notifies the receiving institutions. Its second version has been mandatory since 2 February 2026 <a class="cite" href="#ref-47">[47]</a>. The central bank's guide expects recovery to be opened within 30 minutes in 95% of cases, allows an immediate block on notification, gives receiving institutions 7 calendar days to analyse and the payer's institution up to 72 hours to start the return <a class="cite" href="#ref-48">[48]</a>. Press reporting puts possible recovery at up to 11 days after the dispute, which is an expectation and not a deadline in the guide <a class="cite" href="#ref-47">[47]</a>. The victim has 80 days from the transfer to request it <a class="cite" href="#ref-48">[48]</a>, and since September 2026 the recipient also has 80 days to contest a return <a class="cite" href="#ref-49">[49]</a>. The central bank reported the second version in production and listed further evolution on its 2027 agenda <a class="cite" href="#ref-50">[50]</a>.</p>
+<p>An investigation workflow must meet these deadlines and be able to show that it did. In technical terms that means a timestamp for each stage in the audit record, and a metric for the age of open cases that does not depend on sampled traces. The result of a MED request also depends on whether funds are still there, so a fast workflow is not a recovered payment.</p>
+<p>Cross border cases use a different rail. In Swift's ISO 20022 messages, camt.056 requests a cancellation and camt.029 answers it, while camt.110 and camt.111 carry investigation requests and responses <a class="cite" href="#ref-51">[51]</a><a class="cite" href="#ref-52">[52]</a>. Swift's roadmap of December 2026 makes receiving camt.110 mandatory from June 2027, moves all institutions to case management for camt.110 and camt.111 by June 2028, and keeps bilateral camt.056 and camt.029 possible until November 2029 <a class="cite" href="#ref-51">[51]</a>. A practical modelling choice is to correlate by the transaction reference, the EndToEndId in Pix and the UETR in Swift cross border messages, stored in the audit record and recorded as a span attribute. Do not depend on a link to the original payment trace, which sampling may have discarded, and do not place account numbers or names in baggage.</p>
+<p>The laboratory's model is far too small to judge fraud. It classified complaints about unauthorised transfers as OTHER and recommended releasing them. That is irrelevant to the observability results and decisive for any real use: a trace would have shown the wrong answer clearly and completely.</p>
+<h3 id="one-failed-case-read-from-its-trace">One failed case, read from its trace</h3>
+<p>Figure 3 shows case PAY-00003. The wording below was read from the run with content capture on and value patterns. The triage agent answered OTHER to a complaint of an unauthorised transfer. The evidence agent called three tools. The payment lookup returned the amount and the age of the payee, the device lookup reported no new device, and the account history returned only an error message. The evidence agent's summary mentioned that a tool had failed. The decision agent received only that summary, not the tool results, and answered RELEASE.</p>
+<p>With content, the trace makes three design faults visible that no latency dashboard would show: a missing piece of evidence did not stop the workflow, the decision agent could not see what was missing, and a one word answer was accepted. Under the recommended setup without content, the trace still shows the failed tool and the recommendation attribute, but not what each agent read or answered, so the audit record or the content store has to supply that.</p>
+<p>The correction belongs in code. A failed evidence tool should send the case to a person, and no payment should be held or released on a model's output alone. A precautionary block also affects a customer, who is entitled to notice and to the time limit of up to 72 hours in the guide <a class="cite" href="#ref-48">[48]</a>.</p>
+<h2 id="regulation-and-supervision-around-the-world">Regulation and supervision around the world</h2>
+<p>No regulator consulted requires OpenTelemetry. Several require records that tracing can help to produce and cannot produce alone. The position at 2 January 2027 is as follows.</p>
+<p><strong>Brazil.</strong> Resolution CMN 5.274 of 2025 amended the cybersecurity rules and requires traceability mechanisms that include, at least, end to end audit trails with logs able to identify failures or atypical behaviour, with defined retention and secure storage; the adaptation deadline was 1 March 2026 <a class="cite" href="#ref-43">[43]</a>. Resolution BCB 538 is the counterpart for institutions supervised under central bank rules <a class="cite" href="#ref-53">[53]</a>. The General Data Protection Law, LGPD, requires necessity in processing, a record of processing activities and security measures, and gives the data subject a right to request review of decisions taken solely by automated means <a class="cite" href="#ref-42">[42]</a>. The data protection agency's rule on automated decisions was still being drafted <a class="cite" href="#ref-54">[54]</a>, and its agenda for 2027 and 2028, approved in December 2026, includes artificial intelligence and automated decisions <a class="cite" href="#ref-55">[55]</a>. The artificial intelligence bill, PL 2338, is not law; its vote in the Chamber was postponed to February 2027 <a class="cite" href="#ref-56">[56]</a>.</p>
+<p><strong>European Union.</strong> The AI Act requires high-risk systems to allow automatic recording of events over their lifetime <a class="cite" href="#ref-57">[57]</a>, and providers and deployers to keep those logs for at least six months <a class="cite" href="#ref-58">[58]</a><a class="cite" href="#ref-59">[59]</a>. A 2026 amendment moved the application of the high-risk obligations to 2 December 2027 for Annex III systems and 2 August 2028 for Annex I <a class="cite" href="#ref-60">[60]</a>. Whether a given fraud system is high-risk is a legal classification to make case by case. The Digital Operational Resilience Act has applied since January 2025 <a class="cite" href="#ref-61">[61]</a>, and its delegated regulation requires documented logging procedures, protection of logs against tampering, detection of logging failures and synchronised clocks <a class="cite" href="#ref-62">[62]</a>. The General Data Protection Regulation limits decisions based solely on automated processing with legal or similarly significant effects <a class="cite" href="#ref-63">[63]</a>. The European Parliament adopted the Payment Services Regulation in December 2026, which strengthens fraud prevention duties and will apply after publication and a transition period <a class="cite" href="#ref-64">[64]</a>.</p>
+<p><strong>United States.</strong> The Federal Reserve's SR 26-2, of April 2026, replaced SR 11-7 as model risk guidance and states that generative and agentic AI models are outside its scope; banks' own risk management is expected to govern them <a class="cite" href="#ref-65">[65]</a><a class="cite" href="#ref-66">[66]</a>. The Office of the Comptroller of the Currency published the same position <a class="cite" href="#ref-67">[67]</a>. The securities record rule 17a-4 lets broker-dealers choose between an audit trail able to recreate the original record and non-rewriteable storage for required records <a class="cite" href="#ref-68">[68]</a>. FINRA's 2027 oversight report asks that AI agent actions be logged in enough detail to reconstruct what happened and why <a class="cite" href="#ref-69">[69]</a>, and its 2026 report mentions prompt and output logs and the model version in use <a class="cite" href="#ref-70">[70]</a>.</p>
+<p><strong>United Kingdom.</strong> The Financial Conduct Authority says it does not plan extra regulation for AI and applies existing rules <a class="cite" href="#ref-71">[71]</a>, while its 2026 review recommended adapting frameworks as systems become more autonomous <a class="cite" href="#ref-72">[72]</a>. The Prudential Regulation Authority's model risk principles apply to certain banks and cover AI within models <a class="cite" href="#ref-73">[73]</a>. New rules on automated decision making under the Data (Use and Access) Act have been in force since February 2026 <a class="cite" href="#ref-74">[74]</a>.</p>
+<p><strong>Asia and Oceania.</strong> Singapore's monetary authority published AI risk management guidelines that take effect from October 2027 and ask for records of monitoring, controlled and logged access, and oversight of decision paths across workflows <a class="cite" href="#ref-75">[75]</a><a class="cite" href="#ref-76">[76]</a>. Hong Kong's monetary authority expects records for higher risk outputs as far as practicable and monitoring of intermediate steps <a class="cite" href="#ref-77">[77]</a>. Japan's Financial Services Agency has published a discussion paper, not binding rules <a class="cite" href="#ref-78">[78]</a>. China's cyberspace administration, planning commission and industry ministry called in May 2026 for verifiable and traceable mechanisms for agent behaviour <a class="cite" href="#ref-79">[79]</a>. Australia's prudential regulator wrote to the industry about controls over agentic workflows and non-human identities <a class="cite" href="#ref-80">[80]</a>, and its operational risk standard CPS 230 remains in force in an amended version <a class="cite" href="#ref-81">[81]</a>. Since 10 December 2026, Australian privacy policies must also disclose automated decisions that significantly affect individuals <a class="cite" href="#ref-82">[82]</a>.</p>
+<p><strong>Canada.</strong> The superintendent's guideline E-23 on model risk, effective May 2027, treats AI and machine learning as models and expects monitoring with thresholds and an enterprise inventory <a class="cite" href="#ref-83">[83]</a>.</p>
+<figure id="fig-12"><img src="img/step12.jpg" alt="Record keeping around the world, as of 2 January 2027." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 12.</b> Record keeping around the world, as of 2 January 2027.</figcaption></figure>
+
+<h2 id="running-the-collector-in-production">Running the collector in production</h2>
+<p>A single collector is enough for a laboratory and not for a bank, where four things change.</p>
+<p><strong>Two tiers.</strong> Tail sampling needs all spans of a trace in one instance <a class="cite" href="#ref-34">[34]</a>. A first tier receives and routes by trace identifier, for example with the load balancing exporter, and a second tier samples.</p>
+<p><strong>Memory and time.</strong> Every undecided trace occupies memory for the decision wait. A longer wait buys completeness with memory, and no wait covers a human approval. That is why long pauses become separate traces.</p>
+<p><strong>Failure.</strong> Decide what happens when the collector is down. The application should drop telemetry and keep serving, which is one more reason the audit record cannot travel through it.</p>
+<p><strong>Access and retention.</strong> The collector configuration decides what leaves the institution, so changes to it deserve review, and the backend needs roles, access logs and a retention period for each store.</p>
+<p>None of these four was tested in the laboratory.</p>
+<h2 id="what-it-costs-and-when-not-to-do-it">What it costs, and when not to do it</h2>
+<p>The instrumentation's processor time was measured with the model replaced by a stub, 300 cases per run and three runs per setting. The orchestrator used a median of 2.08 seconds of CPU without telemetry and 2.47 seconds with it, about 1.3 milliseconds more per case. The median duration of a case changed by about 1 millisecond at most, because simulated database latency dominates it. Only the orchestrator's processor time was measured, not the tool server's. With a real model, the model call dominates even more. The measurement does not include the collector, the backend or the network, and storage is usually the larger bill.</p>
+<p>Some systems do not need this effort. A single model call behind one service, with no tools and no queue, is served by the provider's usage records and ordinary application logs. A prototype that processes no real data does not need an allow list. The investment pays when a request crosses several processes, when somebody must explain individual outcomes, or when cost must be attributed to teams or agents.</p>
+<h2 id="a-working-sequence">A working sequence</h2>
+<p>The following order produced the fewest surprises in the laboratory.</p>
+<ol>
+<li>Write down the questions the telemetry must answer and the record the law requires. Keep them apart.</li>
+<li>Turn on the instrumentation your libraries already have, export one real case and read it span by span.</li>
+<li>Add the workflow, agent, tool and model spans that are missing, using the generative AI conventions and recording the version you follow.</li>
+<li>Propagate context through every carrier, and start a linked trace at every long wait.</li>
+<li>Keep content out of telemetry by default, and build the allow list for every signal before the first production trace.</li>
+<li>Derive metrics before sampling. Write sampling policies per trace type.</li>
+<li>Test the pipeline with injected failures and planted identifiers, and rerun the test when anything changes.</li>
+</ol>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li>The GenAI conventions are in Development. Names in this article describe release 0.1.0 and the pages consulted in January 2027, and they will change.</li>
+<li>The laboratory is one machine with four processor cores, one collector instance, one run per sampling configuration and three per overhead setting. No statistical test was applied.</li>
+<li>The backlog that broke tail sampling was created deliberately by publishing 200 cases to one worker. A system that never waits longer than the decision wait would not see that loss.</li>
+<li>The probabilistic policy is random, so the number of traces it keeps varies between runs.</li>
+<li>The sampling and redaction runs had content capture on, and the second and third sampling configurations also used a different redaction file.</li>
+<li>All data is synthetic. The redaction tests cover 15 plus 5 cases chosen by the authors of the laboratory, not an adversary, and passing them proves nothing about other formats.</li>
+<li>The allow list keeps exactly what is listed. Any allowed key can carry personal data if code writes it there.</li>
+<li>The model is a 0.6 billion parameter open model used only to produce realistic timing and token counts. No claim is made about decision quality, and its recommendations were wrong.</li>
+<li>The file exporter's JSON size is not the size on the wire or in a trace database.</li>
+<li>Choreography, fan-out, retries and A2A were not exercised in the laboratory. The multi-instance collector that production tail sampling needs was not built.</li>
+<li>The metrics pipeline was not redacted and no logs pipeline was built.</li>
+<li>The regulatory summary was compiled from public sources, some read through secondary reports, and reviewed by AI agents, not by licensed lawyers. It is not legal advice.</li>
+</ul>
+<p>The laboratory code, collector configurations and analysis scripts can be <a href="lab/otel-ai-orchestration-lab.zip">downloaded</a>.</p>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be observed, measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">13 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Agent</strong>: A component that uses a language model to choose or perform steps towards a goal.</p><p><strong>Allow list</strong>: A rule that keeps only named items and removes everything else.</p><p><strong>Baggage</strong>: Key and value pairs propagated with a request to every downstream service.</p><p><strong>Collector</strong>: The OpenTelemetry service that receives, processes and exports telemetry.</p><p><strong>Context propagation</strong>: Carrying trace identifiers across process boundaries.</p><p><strong>Head sampling</strong>: Deciding whether to keep a trace when it starts.</p><p><strong>MCP</strong>: Model Context Protocol, a protocol through which applications offer tools and data to models.</p><p><strong>OTLP</strong>: OpenTelemetry Protocol, the wire format for telemetry.</p><p><strong>Semantic conventions</strong>: Agreed names and meanings for spans, metrics and attributes.</p><p><strong>Span</strong>: One timed operation with a name, attributes and a parent.</p><p><strong>Span link</strong>: A reference from a span to a span that is not its parent, possibly in another trace.</p><p><strong>Tail sampling</strong>: Deciding whether to keep a trace after seeing its spans.</p><p><strong>Trace</strong>: The set of spans that share a trace identifier.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">83 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>OpenTelemetry, Semantic Conventions (version 1.46.0). <a href="https://opentelemetry.io/docs/specs/semconv/" rel="noopener">https://opentelemetry.io/docs/specs/semconv/</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>OpenTelemetry, OTLP Specification 1.12.0. <a href="https://opentelemetry.io/docs/specs/otlp/" rel="noopener">https://opentelemetry.io/docs/specs/otlp/</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>M. Cemri et al., Why Do Multi-Agent LLM Systems Fail?, arXiv 2503.13657, 2025. <a href="https://arxiv.org/abs/2503.13657" rel="noopener">https://arxiv.org/abs/2503.13657</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>S. Zhang et al., Which Agent Causes Task Failures and When?, arXiv 2505.00212, 2025. <a href="https://arxiv.org/abs/2505.00212" rel="noopener">https://arxiv.org/abs/2505.00212</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>D. Deshpande et al., TRAIL: Trace Reasoning and Agentic Issue Localization, arXiv 2505.08638, 2025. <a href="https://arxiv.org/abs/2505.08638" rel="noopener">https://arxiv.org/abs/2505.08638</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>A Survey for LLM Agent Trajectory Analysis: From Failure Attribution to Enhancement, arXiv 2612.05702, December 2026. <a href="https://arxiv.org/html/2612.05702" rel="noopener">https://arxiv.org/html/2612.05702</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>B. H. Sigelman et al., Dapper, a Large-Scale Distributed Systems Tracing Infrastructure, Google, 2010. <a href="https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/" rel="noopener">https://research.google/pubs/dapper-a-large-scale-distributed-systems-tracing-infrastructure/</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>R. Fonseca et al., X-Trace: A Pervasive Network Tracing Framework, NSDI, 2007. <a href="https://cs.brown.edu/people/rfonseca/pubs/xtr-nsdi07.pdf" rel="noopener">https://cs.brown.edu/people/rfonseca/pubs/xtr-nsdi07.pdf</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>OpenTelemetry Collector, release v1.73.0/v0.167.0, December 2026. <a href="https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.167.0" rel="noopener">https://github.com/open-telemetry/opentelemetry-collector/releases/tag/v0.167.0</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>OpenTelemetry blog, Deprecating the Collector Batch Processor, November 2026. <a href="https://opentelemetry.io/blog/2026/collector-batching-migration/" rel="noopener">https://opentelemetry.io/blog/2026/collector-batching-migration/</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>OpenTelemetry blog, Deprecating Span Events API, March 2026. <a href="https://opentelemetry.io/blog/2026/deprecating-span-events/" rel="noopener">https://opentelemetry.io/blog/2026/deprecating-span-events/</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>W3C, Trace Context, Recommendation, November 2021. <a href="https://www.w3.org/TR/trace-context/" rel="noopener">https://www.w3.org/TR/trace-context/</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>W3C, Baggage, Candidate Recommendation Snapshot, May 2024. <a href="https://www.w3.org/TR/baggage/" rel="noopener">https://www.w3.org/TR/baggage/</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>OpenTelemetry, GenAI semantic conventions repository. <a href="https://github.com/open-telemetry/semantic-conventions-genai" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>OpenTelemetry, GenAI semantic conventions, release v0.1.0. <a href="https://github.com/open-telemetry/semantic-conventions-genai/releases/tag/v0.1.0" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/releases/tag/v0.1.0</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>OpenTelemetry, GenAI client inference spans. <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/client-inference.md</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>OpenTelemetry, GenAI agent and workflow spans. <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-agent-spans.md</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>OpenTelemetry, GenAI tool execution spans. <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/execute-tool.md</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>OpenTelemetry, Semantic conventions for the Model Context Protocol. <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/mcp.md</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>OpenTelemetry, Semantic conventions for A2A. <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/a2a.md" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/a2a.md</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>OpenTelemetry, GenAI spans and memory attributes. <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-spans.md</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>OpenAI Agents SDK, Tracing. <a href="https://openai.github.io/openai-agents-python/tracing/" rel="noopener">https://openai.github.io/openai-agents-python/tracing/</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Google Agent Development Kit, Traces. <a href="https://adk.dev/observability/traces/" rel="noopener">https://adk.dev/observability/traces/</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>OpenTelemetry Python GenAI instrumentation. <a href="https://github.com/open-telemetry/opentelemetry-python-genai" rel="noopener">https://github.com/open-telemetry/opentelemetry-python-genai</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Microsoft Learn, Agent Framework, Observability, November 2026. <a href="https://learn.microsoft.com/en-us/agent-framework/agents/observability" rel="noopener">https://learn.microsoft.com/en-us/agent-framework/agents/observability</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Microsoft Learn, OpenTelemetryChatClient class. <a href="https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.ai.opentelemetrychatclient" rel="noopener">https://learn.microsoft.com/en-us/dotnet/api/microsoft.extensions.ai.opentelemetrychatclient</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>LiteLLM, OpenTelemetry v2. <a href="https://docs.litellm.ai/docs/observability/opentelemetry_v2" rel="noopener">https://docs.litellm.ai/docs/observability/opentelemetry_v2</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>LangSmith, Trace with OpenTelemetry. <a href="https://docs.langchain.com/langsmith/trace-with-opentelemetry" rel="noopener">https://docs.langchain.com/langsmith/trace-with-opentelemetry</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>GenAI semantic conventions, pull request 443, usage cost attributes (open). <a href="https://github.com/open-telemetry/semantic-conventions-genai/pull/443" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/pull/443</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Model Context Protocol, specification 2026-07-28, base protocol. <a href="https://modelcontextprotocol.io/specification/2026-07-28/basic" rel="noopener">https://modelcontextprotocol.io/specification/2026-07-28/basic</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>Model Context Protocol, changelog 2026-07-28. <a href="https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/changelog.mdx" rel="noopener">https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/docs/specification/2026-07-28/changelog.mdx</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Model Context Protocol, SEP-414, OpenTelemetry trace context propagation. <a href="https://github.com/modelcontextprotocol/modelcontextprotocol/pull/414" rel="noopener">https://github.com/modelcontextprotocol/modelcontextprotocol/pull/414</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>OpenTelemetry, Semantic conventions for messaging spans. <a href="https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/" rel="noopener">https://opentelemetry.io/docs/specs/semconv/messaging/messaging-spans/</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>OpenTelemetry Collector Contrib, Tail Sampling Processor. <a href="https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/tailsamplingprocessor/README.md" rel="noopener">https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/main/processor/tailsamplingprocessor/README.md</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>OpenTelemetry Collector Contrib, Span Metrics Connector. <a href="https://pkg.go.dev/github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector" rel="noopener">https://pkg.go.dev/github.com/open-telemetry/opentelemetry-collector-contrib/connector/spanmetricsconnector</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>OpenTelemetry, GenAI metrics. <a href="https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md" rel="noopener">https://github.com/open-telemetry/semantic-conventions-genai/blob/main/docs/gen-ai/gen-ai-metrics.md</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>OpenTelemetry blog, Transform processor reaches v1, December 2026. <a href="https://opentelemetry.io/blog/2026/transform-processor-v1/" rel="noopener">https://opentelemetry.io/blog/2026/transform-processor-v1/</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>OpenTelemetry Collector Contrib, Redaction Processor. <a href="https://explorer.opentelemetry.io/collector/components/contrib/redactionprocessor" rel="noopener">https://explorer.opentelemetry.io/collector/components/contrib/redactionprocessor</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>OpenTelemetry, Collector processor components and stability. <a href="https://opentelemetry.io/docs/collector/components/processor/" rel="noopener">https://opentelemetry.io/docs/collector/components/processor/</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Receita Federal, Alphanumeric CNPJ, questions and answers. <a href="https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/cnpj/cnpj-alfanumerico.pdf" rel="noopener">https://www.gov.br/receitafederal/pt-br/centrais-de-conteudo/publicacoes/perguntas-e-respostas/cnpj/cnpj-alfanumerico.pdf</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>ANPD, Resolution CD/ANPD 15/2024, security incident communication. <a href="https://www.normasbrasil.com.br/norma/?id=458235" rel="noopener">https://www.normasbrasil.com.br/norma/?id=458235</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Brazil, Law 13.709/2018 (LGPD), compiled text. <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709compilado.htm</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Brazil, Resolution CMN 5.274/2025 (reproduction). <a href="https://www.normasbrasil.com.br/norma/?id=488277" rel="noopener">https://www.normasbrasil.com.br/norma/?id=488277</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Brazil, Complementary Law 105/2001 (secrecy of financial operations). <a href="https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp105.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/leis/lcp/lcp105.htm</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>Banco Central do Brasil, Resolution CMN 4.893/2021 (English). <a href="https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf" rel="noopener">https://www.bcb.gov.br/content/about/legislation_norms_docs/CMN_Resolution_No_4,893_2021.pdf</a></span></li><li id="ref-46"><span class="rn">[46]</span><span>Mishra and Sharad, Observability for Delegated Execution in Agentic AI Systems, arXiv 2606.09692, 2026. <a href="https://arxiv.org/html/2606.09692v1" rel="noopener">https://arxiv.org/html/2606.09692v1</a></span></li><li id="ref-47"><span class="rn">[47]</span><span>Agencia Brasil, New Pix security rules take effect (MED 2.0), February 2026. <a href="https://agenciabrasil.ebc.com.br/economia/noticia/2026-02/novas-regras-de-seguranca-do-pix-entram-em-vigor-veja-mudancas" rel="noopener">https://agenciabrasil.ebc.com.br/economia/noticia/2026-02/novas-regras-de-seguranca-do-pix-entram-em-vigor-veja-mudancas</a></span></li><li id="ref-48"><span class="rn">[48]</span><span>Banco Central do Brasil, MED Guide, version 4.4. <a href="https://bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/versoes_futuras/Guia_MED-versao4-4.pdf" rel="noopener">https://bcb.gov.br/content/estabilidadefinanceira/pix/Regulamento_Pix/versoes_futuras/Guia_MED-versao4-4.pdf</a></span></li><li id="ref-49"><span class="rn">[49]</span><span>Agencia Brasil, New Pix rule extends the period to contest a return, September 2026. <a href="https://agenciabrasil.ebc.com.br/economia/noticia/2026-09/nova-regra-do-pix-amplia-prazo-para-contestar-golpe" rel="noopener">https://agenciabrasil.ebc.com.br/economia/noticia/2026-09/nova-regra-do-pix-amplia-prazo-para-contestar-golpe</a></span></li><li id="ref-50"><span class="rn">[50]</span><span>Banco Central do Brasil, Pix Forum plenary, 26 November 2026. <a href="https://bcb.gov.br/content/estabilidadefinanceira/pix/Forum_Pix_Plenaria/20261126-Forum_Pix.pdf" rel="noopener">https://bcb.gov.br/content/estabilidadefinanceira/pix/Forum_Pix_Plenaria/20261126-Forum_Pix.pdf</a></span></li><li id="ref-51"><span class="rn">[51]</span><span>Swift, CBPR+ roadmap v2026.12, December 2026. <a href="https://www.swift.com/sites/default/files/files/cbpr-phase2_roadmap_detailed_0.pdf" rel="noopener">https://www.swift.com/sites/default/files/files/cbpr-phase2_roadmap_detailed_0.pdf</a></span></li><li id="ref-52"><span class="rn">[52]</span><span>BNY, ISO 20022 frequently asked questions, May 2026. <a href="https://www.bny.com/assets/corporate/documents/pdf/iso-20022/ISO-FAQ-May-2026.pdf" rel="noopener">https://www.bny.com/assets/corporate/documents/pdf/iso-20022/ISO-FAQ-May-2026.pdf</a></span></li><li id="ref-53"><span class="rn">[53]</span><span>Trench Rossi Watanabe, BCB and CMN establish additional cyber security requirements. <a href="https://www.trenchrossi.com/en/legal-alerts/bcb-and-cmn-establish-additional-cyber-security-requirements/" rel="noopener">https://www.trenchrossi.com/en/legal-alerts/bcb-and-cmn-establish-additional-cyber-security-requirements/</a></span></li><li id="ref-54"><span class="rn">[54]</span><span>ANPD, Regulatory agenda balance, first half of 2026. <a href="https://www.gov.br/anpd/pt-br/assuntos/regulacao/agenda-regulatoria-1/agenda-regulatoria-2025-2026/balanco-agenda-regulatoria-2025-2026-01-2026.pdf/@@display-file/file" rel="noopener">https://www.gov.br/anpd/pt-br/assuntos/regulacao/agenda-regulatoria-1/agenda-regulatoria-2025-2026/balanco-agenda-regulatoria-2025-2026-01-2026.pdf/@@display-file/file</a></span></li><li id="ref-55"><span class="rn">[55]</span><span>Mattos Filho, ANPD publishes 2027-2028 regulatory agenda. <a href="https://www.mattosfilho.com.br/en/unico/anpd-publishes-regulatory-agenda/" rel="noopener">https://www.mattosfilho.com.br/en/unico/anpd-publishes-regulatory-agenda/</a></span></li><li id="ref-56"><span class="rn">[56]</span><span>Agencia Brasil, Regulation of artificial intelligence moves to February, December 2026. <a href="https://agenciabrasil.ebc.com.br/politica/noticia/2026-12/regulamentacao-da-inteligencia-artificial-fica-para-fevereiro" rel="noopener">https://agenciabrasil.ebc.com.br/politica/noticia/2026-12/regulamentacao-da-inteligencia-artificial-fica-para-fevereiro</a></span></li><li id="ref-57"><span class="rn">[57]</span><span>European Commission, AI Act Service Desk, Article 12. <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-12" rel="noopener">https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-12</a></span></li><li id="ref-58"><span class="rn">[58]</span><span>European Commission, AI Act Service Desk, Article 19. <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-19" rel="noopener">https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-19</a></span></li><li id="ref-59"><span class="rn">[59]</span><span>European Commission, AI Act Service Desk, Article 26. <a href="https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-26" rel="noopener">https://ai-act-service-desk.ec.europa.eu/en/ai-act/article-26</a></span></li><li id="ref-60"><span class="rn">[60]</span><span>Regulation (EU) 2026/1744, Digital Omnibus on AI. <a href="https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2026/1744/oj/eng</a></span></li><li id="ref-61"><span class="rn">[61]</span><span>EIOPA, Digital Operational Resilience Act. <a href="https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en" rel="noopener">https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en</a></span></li><li id="ref-62"><span class="rn">[62]</span><span>Commission Delegated Regulation (EU) 2024/1774, ICT risk management framework. <a href="https://eur-lex.europa.eu/eli/reg_del/2024/1774" rel="noopener">https://eur-lex.europa.eu/eli/reg_del/2024/1774</a></span></li><li id="ref-63"><span class="rn">[63]</span><span>Regulation (EU) 2016/679 (GDPR). <a href="https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng" rel="noopener">https://eur-lex.europa.eu/eli/reg/2016/679/oj/eng</a></span></li><li id="ref-64"><span class="rn">[64]</span><span>Stibbe, What changes now that the European Parliament has adopted PSD3 and the PSR, December 2026. <a href="https://www.stibbe.com/publications-and-insights/what-changes-now-that-parliament-has-adopted-psd3-and-the-psr" rel="noopener">https://www.stibbe.com/publications-and-insights/what-changes-now-that-parliament-has-adopted-psd3-and-the-psr</a></span></li><li id="ref-65"><span class="rn">[65]</span><span>Federal Reserve, SR 26-2, Revised Guidance on Model Risk Management, April 2026. <a href="https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm" rel="noopener">https://www.federalreserve.gov/supervisionreg/srletters/SR2602.htm</a></span></li><li id="ref-66"><span class="rn">[66]</span><span>Federal Reserve, Supervisory Guidance on Model Risk Management. <a href="https://www.federalreserve.gov/frrs/guidance/supervisory-guidance-on-model-risk-management.htm" rel="noopener">https://www.federalreserve.gov/frrs/guidance/supervisory-guidance-on-model-risk-management.htm</a></span></li><li id="ref-67"><span class="rn">[67]</span><span>OCC Bulletin 2026-13, attachment. <a href="https://occ.treas.gov/news-issuances/bulletins/2026/bulletin-2026-13a.pdf" rel="noopener">https://occ.treas.gov/news-issuances/bulletins/2026/bulletin-2026-13a.pdf</a></span></li><li id="ref-68"><span class="rn">[68]</span><span>17 CFR 240.17a-4, records to be preserved by certain brokers and dealers. <a href="https://www.law.cornell.edu/cfr/text/17/240.17a-4" rel="noopener">https://www.law.cornell.edu/cfr/text/17/240.17a-4</a></span></li><li id="ref-69"><span class="rn">[69]</span><span>FINRA, 2027 Annual Regulatory Oversight Report, December 2026. <a href="https://www.finra.org/sites/default/files/2026-12/2027-annual-regulatory-oversight-report.pdf" rel="noopener">https://www.finra.org/sites/default/files/2026-12/2027-annual-regulatory-oversight-report.pdf</a></span></li><li id="ref-70"><span class="rn">[70]</span><span>FINRA, 2026 Annual Regulatory Oversight Report, GenAI. <a href="https://www.finra.org/rules-guidance/guidance/reports/2026-finra-annual-regulatory-oversight-report/gen-ai" rel="noopener">https://www.finra.org/rules-guidance/guidance/reports/2026-finra-annual-regulatory-oversight-report/gen-ai</a></span></li><li id="ref-71"><span class="rn">[71]</span><span>Financial Conduct Authority, AI and the FCA: our approach. <a href="https://www.fca.org.uk/firms/innovation/ai-approach" rel="noopener">https://www.fca.org.uk/firms/innovation/ai-approach</a></span></li><li id="ref-72"><span class="rn">[72]</span><span>Financial Conduct Authority, Mills Review, July 2026. <a href="https://www.fca.org.uk/publications/corporate-documents/mills-review" rel="noopener">https://www.fca.org.uk/publications/corporate-documents/mills-review</a></span></li><li id="ref-73"><span class="rn">[73]</span><span>Bank of England, PRA SS1/23, Model risk management principles for banks. <a href="https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss" rel="noopener">https://www.bankofengland.co.uk/prudential-regulation/publication/2023/may/model-risk-management-principles-for-banks-ss</a></span></li><li id="ref-74"><span class="rn">[74]</span><span>UK Statutory Instrument 2026/82, commencement of Data (Use and Access) Act provisions. <a href="https://legislation.gov.uk/uksi/2026/82" rel="noopener">https://legislation.gov.uk/uksi/2026/82</a></span></li><li id="ref-75"><span class="rn">[75]</span><span>Monetary Authority of Singapore, supervisory expectations on responsible AI adoption, October 2026. <a href="https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions" rel="noopener">https://www.mas.gov.sg/news/media-releases/2026/mas-sets-out-supervisory-expectations-on-responsible-ai-adoption-by-financial-institutions</a></span></li><li id="ref-76"><span class="rn">[76]</span><span>Monetary Authority of Singapore, Guidelines on AI Risk Management for Financial Institutions. <a href="https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf" rel="noopener">https://www.mas.gov.sg/-/media/mas-media-library/regulation/guidelines/bd/guidelines-on-artificial-intelligence-risk-management-for-financial-institutions/guidelines-on-artificial-intelligence-risk-management.pdf</a></span></li><li id="ref-77"><span class="rn">[77]</span><span>Hong Kong Monetary Authority, Supervisory Guidance for Responsible Adoption of AI, 2026. <a href="https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20261015-2-EN/20261015-2-EN.pdf" rel="noopener">https://brdr.hkma.gov.hk/eng/doc-ldg/docId/getPdf/20261015-2-EN/20261015-2-EN.pdf</a></span></li><li id="ref-78"><span class="rn">[78]</span><span>Financial Services Agency of Japan, AI Discussion Paper version 1.1, March 2026. <a href="https://www.fsa.go.jp/en/news/2026/20260303/aidp.html" rel="noopener">https://www.fsa.go.jp/en/news/2026/20260303/aidp.html</a></span></li><li id="ref-79"><span class="rn">[79]</span><span>Cyberspace Administration of China and others, Implementation opinions on AI agents, May 2026. <a href="https://www.cac.gov.cn/2026-05/08/c_1779979789523320.htm" rel="noopener">https://www.cac.gov.cn/2026-05/08/c_1779979789523320.htm</a></span></li><li id="ref-80"><span class="rn">[80]</span><span>APRA, Letter to industry on artificial intelligence, April 2026. <a href="https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai" rel="noopener">https://www.apra.gov.au/news-and-publications/apra-letter-industry-artificial-intelligence-ai</a></span></li><li id="ref-81"><span class="rn">[81]</span><span>APRA, Prudential Standard CPS 230, Operational Risk Management. <a href="https://www.apra.gov.au/standards/cps-230" rel="noopener">https://www.apra.gov.au/standards/cps-230</a></span></li><li id="ref-82"><span class="rn">[82]</span><span>Office of the Australian Information Commissioner, New AI transparency rule, December 2026. <a href="https://www.oaic.gov.au/news/media-centre/new-ai-transparency-rule-gives-australians-greater-control-over-their-data" rel="noopener">https://www.oaic.gov.au/news/media-centre/new-ai-transparency-rule-gives-australians-greater-control-over-their-data</a></span></li><li id="ref-83"><span class="rn">[83]</span><span>OSFI, Guideline E-23, Model Risk Management, 2025. <a href="https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027" rel="noopener">https://www.osfi-bsif.gc.ca/en/guidance/guidance-library/guideline-e-23-model-risk-management-2027</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · January 2027</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>

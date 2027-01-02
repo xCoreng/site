@@ -88,6 +88,12 @@ if (fs.existsSync('./img')) {
     console.log(`${colors.green}✓${colors.reset} Imagens copiadas (${images.length} arquivo(s))`);
 }
 
+// Copiar vídeos (video/)
+if (fs.existsSync('./video')) {
+    fs.cpSync('./video', path.join(distDir, 'video'), { recursive: true });
+    console.log(`${colors.green}✓${colors.reset} video/ copiado`);
+}
+
 // Copiar seção de artigos (blog/) mantendo a estrutura de pastas
 if (fs.existsSync('./blog')) {
     // Regras de layout dos artigos (menu de seções etc.): falha o build se alguma for quebrada.
