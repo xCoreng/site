@@ -5,7 +5,7 @@ $here = $PSScriptRoot
 $bin = "$Src\target\release"
 New-Item -ItemType Directory -Force "$env:ProgramData\WinRust", "$env:APPDATA\WinRust\mods", $Out | Out-Null
 $shell = New-Object -ComObject Shell.Application
-function Stop-WinRust { Get-Process topbar, rs-launcher, rs-launcher-labpatched, reshell, rust-explorer, rtaskmgr-win32 -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
+function Stop-WinRust { Get-Process topbar, rs-launcher, rs-launcher-stock, rs-launcher-labpatched, reshell, rust-explorer, rtaskmgr-win32 -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 3 }
 function Shot($name) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
@@ -20,6 +20,8 @@ function Bar($name, $wait = 15) { $null = Start-Process "$bin\topbar.exe" -PassT
 try { Set-DisplayResolution -Width 1600 -Height 900 -Force } catch { Write-Host "XC resolution unchanged: $_" }
 $shell.MinimizeAll(); Start-Sleep 3
 
+Get-Process | Where-Object { $_.MainWindowTitle -eq 'System Properties' } | ForEach-Object { Write-Host "XC closing dialog of $($_.Name)"; Stop-Process -Id $_.Id -Force }
+Start-Sleep 2
 # 1. the bar as it comes
 Bar 'default' 20
 Stop-WinRust
