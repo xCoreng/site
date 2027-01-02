@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Queue or Stream: Why the Choice Is Not Obvious</title>
+<meta name="description" content="How to choose between a queue and a stream after the products converged, tested on Apache Kafka 4.4 and RabbitMQ 4.4, with a decision method for payment and market systems.">
+<meta name="author" content="Alexandre Brandão Lustosa">
+<link rel="canonical" href="https://xcoreng.com/blog/articles/9eb23080-9a17-400e-90c9-f2cb0d129f09/queue-or-stream/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="xCoreng Technologies">
+<meta property="og:title" content="Queue or Stream: Why the Choice Is Not Obvious">
+<meta property="og:description" content="How to choose between a queue and a stream after the products converged, tested on Apache Kafka 4.4 and RabbitMQ 4.4, with a decision method for payment and market systems.">
+<meta property="og:url" content="https://xcoreng.com/blog/articles/9eb23080-9a17-400e-90c9-f2cb0d129f09/queue-or-stream/">
+<meta property="og:image" content="https://xcoreng.com/blog/articles/9eb23080-9a17-400e-90c9-f2cb0d129f09/queue-or-stream/img/og-cover.jpg">
+<meta property="og:image:secure_url" content="https://xcoreng.com/blog/articles/9eb23080-9a17-400e-90c9-f2cb0d129f09/queue-or-stream/img/og-cover.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="627">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:alt" content="Cover of Queue or Stream: one source splitting into a queue of blocks consumed by workers and a retained log read by three readers at different positions">
+<meta property="article:published_time" content="2027-01-02">
+<meta property="article:author" content="https://www.linkedin.com/in/abrandaol">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Queue or Stream: Why the Choice Is Not Obvious">
+<meta name="twitter:description" content="How to choose between a queue and a stream after the products converged, tested on Apache Kafka 4.4 and RabbitMQ 4.4, with a decision method for payment and market systems.">
+<meta name="twitter:image" content="https://xcoreng.com/blog/articles/9eb23080-9a17-400e-90c9-f2cb0d129f09/queue-or-stream/img/og-cover.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-600-normal.woff2) format('woff2');font-weight:600}@font-face{font-family:SG;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2');font-weight:700}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-400-normal.woff2) format('woff2');font-weight:400}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-500-normal.woff2) format('woff2');font-weight:500}@font-face{font-family:JBM;src:url(fonts/jetbrains-mono-latin-700-normal.woff2) format('woff2');font-weight:700}
+:root{color-scheme:light dark;
+--bg:light-dark(#F5F7FC,#070D24);--paper:light-dark(#FFFFFF,#0B1640);--ink:light-dark(#0B1640,#E4ECFF);--soft:light-dark(#3A4A7A,#A9BEE8);
+--line:light-dark(#DCE3F2,#1E2D6B);--acc:light-dark(#2443A8,#4FD8FF);--acc2:light-dark(#3B6CE0,#8DB6F2);--tint:light-dark(#EEF3FF,#0F1D55);
+--warn:light-dark(#C0392B,#FF8A8A);--warnbg:light-dark(#FFF1F0,#2A1530);--mint:light-dark(#0E8A5F,#3DDC97);--mintbg:light-dark(#EAF8F2,#0B2A35);
+--amber:light-dark(#9A6500,#FFC857);--amberbg:light-dark(#FFF7E6,#2A2430);--ring:light-dark(#9DB4EA,#2C5FA0)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.68 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.hero{background:#070D24;color:#F4F8FF}
+.hero .wrap{max-width:1240px;margin:0 auto;padding:16px 16px 0}
+.hero .wrap>img{display:block;width:100%;height:auto;border-radius:14px}
+.brand{display:inline-flex;align-items:center;gap:10px;color:#F4F8FF;text-decoration:none;font:700 20px 'Space Grotesk',sans-serif;padding:6px 0 14px}
+.brand i{display:grid;grid-template-columns:repeat(2,11px);gap:3px}.brand i b{width:11px;height:11px;border-radius:2.5px;display:block}
+.brand em{font-style:normal;color:#4FD8FF}.brand small{font:600 10px 'JetBrains Mono',monospace;letter-spacing:.25em;color:#8DB6F2;margin-left:4px}
+.head{max-width:1240px;margin:0 auto;padding:36px 16px 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:40px;align-items:end}
+.head h1{font:700 clamp(32px,5vw,52px)/1.05 'Space Grotesk',sans-serif;margin:0 0 12px;letter-spacing:-.01em}
+.head h1 .sub{display:block;font:600 clamp(20px,2.4vw,27px)/1.25 'Space Grotesk',sans-serif;color:#8DB6F2;margin-top:10px;letter-spacing:0}
+.head p{margin:0;color:#A9BEE8;font-size:19px;line-height:1.5}
+.byline{display:flex;align-items:center;gap:14px;font-size:15px;line-height:1.55;color:#A9BEE8;border-left:2px solid #2443A8;padding-left:16px}
+.byline img{flex:none;width:52px;height:52px;border-radius:50%;object-fit:cover;box-shadow:0 0 0 2px #4FD8FF;background:#0B1640}
+.byline b{color:#F4F8FF;font:700 17px 'Space Grotesk',sans-serif;display:block}
+.byline a{color:#4FD8FF}
+nav.toc{position:relative;background:var(--paper);border-bottom:1px solid var(--line);z-index:5}
+nav.toc .scroll{max-width:1240px;margin:0 auto;display:flex;gap:4px;padding:8px 16px;white-space:nowrap}
+nav.toc a{flex:none;text-decoration:none;color:var(--soft);font-size:14px;padding:8px 12px;border-radius:8px}
+nav.toc a:hover,nav.toc a:focus-visible{background:var(--tint);color:var(--acc);outline:none}
+@media(min-width:900px){nav.toc{position:sticky;top:0}}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 40px}
+article{max-width:760px;margin:0 auto}
+.lead{font-size:21px;line-height:1.55;color:var(--ink);font-weight:500;margin:28px 0 8px}
+h2{font:700 clamp(26px,3.2vw,34px)/1.15 'Space Grotesk',sans-serif;margin:64px 0 18px;padding-top:22px;border-top:1px solid var(--line);color:var(--ink)}
+h3{font:600 21px/1.3 'Space Grotesk',sans-serif;margin:36px 0 10px;color:var(--ink)}
+.part{display:flex;align-items:center;gap:14px;margin:80px 0 0;font:600 12.5px 'JetBrains Mono',monospace;letter-spacing:.22em;text-transform:uppercase;color:var(--acc)}
+.part b{flex:none;font-weight:600;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);border-radius:8px;padding:5px 10px;letter-spacing:.16em}
+.part::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--acc),transparent)}
+.part+h2{border-top:0;margin-top:18px;padding-top:0}
+p,li{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:6px 0}
+strong{font-weight:650}
+figure{margin:36px calc(min(0px, (760px - min(1100px, 100vw - 32px)) / 2));}
+figure img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 18px 40px -18px rgba(7,13,36,.55)}
+figcaption{font-size:14px;color:var(--soft);margin:12px auto 0;line-height:1.5;max-width:760px}
+figcaption b{color:var(--ink)}
+.tbl{margin:22px 0;border-radius:10px}
+table{border-collapse:collapse;width:100%;min-width:600px;font-size:15px;background:var(--paper);border-radius:10px;overflow:hidden}
+th{background:#0B1640;color:#E4ECFF;text-align:left;font:600 14px Inter,sans-serif;padding:11px 12px}
+td{padding:10px 12px;border-top:1px solid var(--line);vertical-align:top}
+tr:nth-child(even) td{background:var(--tint)}
+.note{margin:26px 0;padding:16px 20px;border-radius:12px;background:var(--tint);border-left:3px solid var(--acc2)}
+.note p{margin:4px 0 0}.note p+p{margin-top:10px}
+.nl{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc);display:block;letter-spacing:.02em}
+.note.prac{background:var(--mintbg);border-left-color:var(--mint)}.note.prac .nl{color:var(--mint)}
+.note.warn{background:var(--warnbg);border-left-color:var(--warn)}.note.warn .nl{color:var(--warn)}
+.note.exec{background:var(--amberbg);border-left-color:var(--amber)}.note.exec .nl{color:var(--amber)}
+.note.math{background:var(--tint);border-left-color:var(--acc2)}.note.math .nl{color:var(--acc)}
+.cite{font-size:.78em;text-decoration:none;vertical-align:super;line-height:0;padding:0 1px;font-weight:600}
+code{font:14.5px 'JetBrains Mono',monospace;background:var(--tint);padding:1px 5px;border-radius:5px;overflow-wrap:anywhere}
+.code{margin:24px calc(min(0px, (760px - min(940px, 100vw - 32px)) / 2));border-radius:12px;overflow:hidden;background:#070D24;border:1px solid #1E2D6B}
+.codebar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:6px 8px 6px 16px;background:#0B1640;color:#8DB6F2;font:13px 'JetBrains Mono',monospace;border-bottom:1px solid #1E2D6B}
+.codebar .cl{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.codebar .cl b{color:#E4ECFF;font-weight:600}
+.codebar .cr{flex:none;display:flex;align-items:center;gap:10px}.codebar .cr i{font-style:normal;font-size:11.5px;letter-spacing:.08em;color:#6F86B8}
+
+.copy{font:600 13px Inter,sans-serif;color:#070D24;background:#4FD8FF;border:0;border-radius:8px;padding:0 16px;min-height:36px;cursor:pointer}
+.copy:focus-visible{outline:2px solid #fff;outline-offset:2px}
+pre{overflow-x:auto;margin:0;padding:16px 18px}
+code{font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0}
+pre code{background:none;padding:0;color:#D6E6FF;font-variant-ligatures:none;font-feature-settings:'calt' 0,'liga' 0;font-size:13.5px;line-height:1.6;overflow-wrap:normal}
+pre{tab-size:4;scrollbar-color:#2C5FA0 #070D24}
+pre .c{color:#8296C4;font-style:italic}pre .k{color:#4FD8FF}pre .t{color:#8DB6F2}pre .s{color:#3DDC97}pre .n{color:#FFC857}pre .p{color:#D7A6FF}pre .f{color:#F4F8FF;font-weight:500}
+.note.quote{border-left-color:var(--acc2)}
+.refs .bk{font-size:17px;margin:22px 0 6px}
+.lead{margin-top:20px}
+h4{font:600 18px/1.35 'Space Grotesk',sans-serif;margin:28px 0 8px;color:var(--ink)}
+.tbl:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+.bh{display:flex;align-items:center;gap:12px;font-size:23px;margin-top:48px}
+.bh::before{content:attr(data-n);flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;font:700 18px 'JetBrains Mono',monospace;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.blk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:16px 0 20px}
+.bi{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.bi span{font:700 13px 'Space Grotesk',sans-serif;color:var(--acc)}
+.bi:nth-child(2) span{color:var(--mint)}.bi:nth-child(3) span{color:var(--warn)}.bi:nth-child(4) span{color:var(--amber)}
+.bi p{margin:4px 0 0;font-size:15.5px;line-height:1.55}
+@media(max-width:600px){.blk{grid-template-columns:minmax(0,1fr)}}
+.disclaimer{margin:40px 0 0;padding-top:16px;border-top:1px solid var(--line);font-size:14px;color:var(--soft);font-style:italic}
+/* author card */
+.author{position:relative;isolation:isolate;overflow:hidden;max-width:760px;margin:56px auto 0;padding:28px;border-radius:16px;background:#0B1640;color:#E4ECFF;border:1px solid #1E2D6B;display:grid;grid-template-columns:72px minmax(0,1fr);gap:22px;align-items:start}
+.author::before{content:"";position:absolute;inset:0 0 0 45%;z-index:-1;background:url(img/tiles.jpg) right center/cover no-repeat;opacity:.22;-webkit-mask-image:linear-gradient(90deg,transparent,#000 70%);mask-image:linear-gradient(90deg,transparent,#000 70%)}
+.author h2{border:0;margin:0 0 8px;padding:0;color:#F4F8FF;font-size:24px}
+.author p{color:#C8D7F5;margin:0;font-size:16px;line-height:1.65}.author p strong{color:#fff}
+.author a{color:#4FD8FF}
+.author .ph{width:72px;height:72px;border-radius:16px;object-fit:cover;display:block;box-shadow:0 0 0 2px #4FD8FF;background:#070D24}
+.avatar{width:72px;height:72px;border-radius:16px;display:grid;place-items:center;font:700 26px 'Space Grotesk',sans-serif;color:#070D24;background:linear-gradient(135deg,#4FD8FF,#3B6CE0)}
+.author .role{font:500 12px 'JetBrains Mono',monospace;letter-spacing:.08em;color:#8DB6F2;margin:-4px 0 10px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 16px;border-radius:10px;font:600 14px Inter,sans-serif;text-decoration:none}
+.author .btn.pri{background:#4FD8FF;color:#070D24}.author .btn.sec{border:1px solid #2C5FA0;color:#D6E6FF}
+.btn:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.btn svg{width:16px;height:16px;fill:currentColor}
+/* toggles */
+.tg{max-width:760px;margin:24px auto 0;border:1px solid var(--line);border-radius:16px;background:var(--paper);overflow:hidden;transition:border-color .25s,box-shadow .25s}
+.author+.tg{margin-top:40px}
+.tg.open{border-color:var(--ring);box-shadow:0 18px 40px -26px rgba(7,13,36,.6)}
+.tg h2{margin:0;padding:0;border:0;font-size:inherit;line-height:inherit}
+.tg-btn{appearance:none;border:0;background:none;color:inherit;font:inherit;text-align:left;width:100%;display:flex;align-items:center;gap:14px;padding:16px 18px;cursor:pointer;border-radius:16px}
+.tg-btn:hover .tg-act{background:var(--line)}
+.tg-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
+.tg-ic{flex:none;width:42px;height:42px;border-radius:11px;display:grid;place-items:center;background:linear-gradient(135deg,#4FD8FF,#3B6CE0);color:#070D24;font:700 15px 'JetBrains Mono',monospace}
+.tg-t{flex:1;display:flex;flex-direction:column;gap:2px}
+.tg-title{font:700 22px/1.2 'Space Grotesk',sans-serif;color:var(--ink)}
+.tg-count{font:500 12.5px 'JetBrains Mono',monospace;color:var(--soft);letter-spacing:.04em}
+.tg-act{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--tint);color:var(--acc);font:600 13px Inter,sans-serif;transition:background .2s}
+.tg-act svg{width:14px;height:14px;transition:transform .3s ease}
+.tg.open .tg-act svg{transform:rotate(180deg)}
+.tg-panel{display:grid;grid-template-rows:0fr;transition:grid-template-rows .38s ease}
+.tg.open .tg-panel{grid-template-rows:1fr}
+.tg-in{overflow:hidden}
+.tg-body{padding:2px 22px 18px;border-top:1px solid var(--line);margin:0 18px;padding-left:0;padding-right:0}
+.gloss p{margin:12px 0;padding-left:14px;border-left:2px solid var(--line);font-size:15.5px;line-height:1.6}
+.refs ol{list-style:none;padding:0;margin:6px 0 0;font-size:14.5px;line-height:1.55}
+.refs li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:6px;padding:10px 0;margin:0;border-top:1px solid var(--line)}
+.refs li:first-child{border-top:0}
+.refs li:target,.refs li.hit{background:var(--tint);border-radius:8px;padding-left:6px}
+.refs .rn{font:600 13px 'JetBrains Mono',monospace;color:var(--acc)}
+.refs a{overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.tg-panel,.tg-act svg,.tg{transition:none}}
+footer{background:#070D24;color:#8FA3CF;margin-top:64px}
+footer .wrap{max-width:1240px;margin:0 auto;padding:28px 16px;display:flex;flex-wrap:wrap;gap:16px;justify-content:space-between;align-items:center;font-size:14px}
+footer a{color:#8DB6F2}
+.author .ai-note{margin:16px 0 0;padding-top:14px;border-top:1px solid #2A3B7A;font-size:14px;line-height:1.6;color:#A9BCE3}.author .ai-note span{display:block;margin-bottom:4px;font:600 11px 'JetBrains Mono',monospace;letter-spacing:.12em;text-transform:uppercase;color:#8DB6F2}
+@media(max-width:760px){.head{grid-template-columns:minmax(0,1fr);gap:22px;padding:26px 16px 30px}.author{grid-template-columns:minmax(0,1fr);padding:24px}.author .ph,.avatar{width:88px;height:88px}figure{margin:28px 0}.code{margin:24px 0}}
+@media(max-width:600px){table{font-size:13px}pre{padding:14px}pre code{font-size:12.5px}.codebar .cr i{display:none}.codebar{padding-left:12px}body{font-size:16px}.lead{font-size:19px}.head p{font-size:17px}.tg-lbl{display:none}.tg-act{width:40px;height:40px;padding:0;justify-content:center;border-radius:50%}.tg-title{font-size:20px}.tg-btn{padding:14px}.tg-body{margin:0 14px}}
+@media print{.lead{font-size:12.5pt;margin-top:12px}nav.toc,.copy,.tg-act,.btns{display:none!important}.tbl{overflow:visible}table{min-width:0;font-size:8.5pt}body{background:#fff;font-size:10.5pt}
+ :root{color-scheme:light}
+ .hero{background:#070D24;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ .hero .wrap>img{border-radius:0}
+ .tg-panel,.tg.open .tg-panel{display:block!important;grid-template-rows:none!important}.tg-in{overflow:visible!important}.tg{border:0;box-shadow:none;break-inside:auto;overflow:visible}
+ .tg-btn{padding:16px 0 6px}.tg-body{margin:0;border-top:0}
+ .refs li{break-inside:avoid}
+ pre{white-space:pre-wrap;overflow:visible;padding:10px 12px}pre code{font-size:8pt;line-height:1.45;overflow-wrap:anywhere}.codebar{break-after:avoid}.code{margin:14px 0}.code{break-inside:auto;-webkit-print-color-adjust:exact;print-color-adjust:exact}tr{break-inside:avoid}.codebar .cr{display:none}
+ figure,.note,.author{break-inside:avoid;-webkit-print-color-adjust:exact;print-color-adjust:exact}h2,h3,.part{break-after:avoid}figure{margin:18px 0}
+ figure img{box-shadow:none}
+ footer,.author,th,td,.tg-ic,.part b,.byline img{-webkit-print-color-adjust:exact;print-color-adjust:exact}a{text-decoration:none}
+ html{scroll-padding-top:0}}
+@page{size:A4;margin:14mm 14mm}
+/* wide reading column and wrapping section menu: same rules as xCoreng/site blog/article-layout.css (Dec 2026) */
+
+/* Wide reading column on large screens: the text fills the page container (up to 1176px,
+   aligned with the hero and the section menu), with 18px body text; figures and code blocks
+   take the same width. Below 1100px the page keeps its 760px column. */
+@media (min-width: 1100px) {
+    article, figcaption, .author, .tg, .refs { max-width: min(1176px, 100vw - 96px); }
+    article figure, main figure { margin: 40px auto; }
+    .code { margin: 28px 0; }
+    article p, article li, .tg p, .refs li { font-size: 18px; }
+}
+
+/* Section menu: on screens 900px and wider it is centred and wraps, never a horizontal scroll bar. */
+@media (min-width: 900px) {
+    nav.toc .scroll {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+        scrollbar-width: none;
+    }
+    nav.toc .scroll::-webkit-scrollbar { display: none; }
+}
+
+@media print {
+    article, figcaption, .author, .tg, .refs { max-width: none; }
+    article p, article li { font-size: inherit; }
+}
+
+/* companion code download card */
+/* code listings: scroll inside the block only, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}.codebar .cf{color:#8DB6F2;font-weight:400}
+.copy{min-height:36px}
+/* click-to-zoom for figures (standalone copy; on xcoreng.com the shared site-nav.js does it) */
+figure img,.hero .wrap img{cursor:zoom-in}
+/* lightbox: click to zoom, wheel / pinch / +/- / double click, drag to pan, Esc or close button */
+figure img,.hero .wrap>img{cursor:zoom-in}
+figure img:focus-visible,.hero .wrap>img:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+html.lb-lock,html.lb-lock body{overflow:hidden}
+.lb{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;background:#050A1C;opacity:0;transition:opacity .18s}
+.lb.on{opacity:1}
+.lb-stage{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;padding:56px 2vmin 8px;touch-action:none;cursor:zoom-out}
+.lb-stage img{max-width:100%;max-height:100%;width:auto;height:auto;border-radius:8px;box-shadow:0 20px 60px rgba(0,0,0,.6);transform-origin:center center;cursor:zoom-in;user-select:none;-webkit-user-select:none}
+.lb.zoomed .lb-stage img{cursor:grab}.lb.zoomed .lb-stage img:active{cursor:grabbing}
+.lb-bar{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:6px;padding:4px;border-radius:999px;background:rgba(11,22,64,.92);border:1px solid #2C5FA0}
+.lb-bar button{width:44px;height:44px;border-radius:50%;border:0;background:#1B2A6B;color:#fff;font:600 22px/1 Inter,sans-serif;cursor:pointer}
+.lb-bar button:hover{background:#2443A8}.lb-bar button:focus-visible{outline:2px solid #4FD8FF;outline-offset:2px}
+.lb-bar .lb-x{background:#4FD8FF;color:#070D24}
+.lb-pct{min-width:52px;text-align:center;font:600 13px 'JetBrains Mono',monospace;color:#D6E6FF}
+.lb-cap{margin:0 auto;max-width:1100px;padding:8px 18px 16px;color:#C8D7F5;font-size:14px;line-height:1.5;max-height:22vh;overflow:auto}
+.lb-cap b{color:#fff}.lb-cap a{color:#4FD8FF}
+@media(max-width:600px){.lb-cap{font-size:12.5px;max-height:18vh}.lb-stage{padding-top:64px}}
+@media(prefers-reduced-motion:reduce){.lb{transition:none}}
+/* code blocks: scroll inside their own box, never the page */
+.code{max-width:100%}.code pre{max-width:100%;overflow-x:auto}
+pre:focus-visible{outline:2px solid #4FD8FF;outline-offset:-2px}
+pre .p{color:#D7A6FF}
+/* preview only: unfilled metric slot */
+.mph{display:inline-block;font:600 12px 'JetBrains Mono',monospace;letter-spacing:.04em;color:var(--amber);background:var(--amberbg);border:1px dashed var(--amber);border-radius:6px;padding:1px 6px;white-space:nowrap}
+@media print{.lb{display:none!important}
+ pre{white-space:pre-wrap!important;overflow:visible!important;word-break:break-word}pre code{white-space:pre-wrap!important}}
+/* long identifiers in running text (env var names) wrap instead of widening the page */
+article p,article li,.note p,.tg p,.refs li,figcaption{overflow-wrap:break-word}
+/* code line box follows the code font, not the 17/18px body strut */
+.code pre{font-size:13.5px;line-height:1.6}
+@media(max-width:600px){.code pre{font-size:12.5px}}
+@media print{.code pre{font-size:8pt;line-height:1.45}}
+/* RL article: equations, long listings, Mermaid source */
+.eq{margin:22px 0;padding:6px 2px 10px;overflow-x:auto;overflow-y:hidden;font-size:1.02em}.eq .katex-display{margin:0;padding:2px 0}
+.katex{font-size:1.08em}
+.code.long pre{max-height:640px;overflow-y:auto}
+details.mm{margin:-10px 0 28px}details.mm summary{cursor:pointer;display:inline-flex;align-items:center;min-height:36px;padding:0 14px;border:1px solid #2C5FA0;border-radius:8px;font:600 13px 'JetBrains Mono',monospace;color:light-dark(#1B4F9C,#8DB6F2)}
+details.mm .code{margin:12px 0 0}
+@media(max-width:600px){.eq{font-size:.92em}}
+@media print{.code.long pre{max-height:none!important}details.mm{display:none}.eq{overflow:visible;font-size:.84em}}
+th code{background:rgba(255,255,255,.14)!important;color:inherit!important}
+@media print{td code,th code{font-size:8pt}body>footer{margin-top:10px!important;padding:8px 0!important;break-inside:avoid}body>footer .wrap{padding-top:4px;padding-bottom:4px;font-size:7.5pt}}
+@media print{table tr{break-inside:avoid}.gloss,.refs ol{margin-bottom:0}}
+th a.cite{color:#8DB6F2}
+
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}
+figure{margin:28px 0}figure img{display:block;width:100%;height:auto;border-radius:12px}figcaption{font-size:14px;color:var(--soft);margin-top:8px}</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><img src="img/cover.jpg" alt="Cover of Queue or Stream: one source splitting into a queue of blocks consumed by workers and a retained log read by three readers at different positions" width="3200" height="1800"></div>
+<div class="head"><div><h1>Queue or Stream<span class="sub">Why the Choice Is Not Obvious</span></h1><p>What still separates the two after the products converged, measured on Apache Kafka 4.4 and RabbitMQ 4.4, with a decision method for payment and market systems</p></div>
+<div class="byline"><img src="img/author.jpg" alt="" width="52" height="52"><div><b>Alexandre Brandão Lustosa</b>Founder and CEO/CTO, xCoreng Technologies<br>January 2027 · 32 min read · <a href="https://www.linkedin.com/in/abrandaol" rel="noopener">LinkedIn</a></div></div></div></header>
+<nav class="toc" aria-label="Sections"><div class="scroll"><a href="#what-the-one-line-answer-gets-right">Intuition</a><a href="#two-questions-that-still-separate-them">Two questions</a><a href="#why-the-boundary-blurred">Convergence</a><a href="#the-products-as-they-stand">Products</a><a href="#a-laboratory-five-behaviours-two-brokers">Laboratory</a><a href="#delivery-semantics-and-the-promise-of-exactly-once">Delivery</a><a href="#replay-retention-and-the-right-to-erase">Retention</a><a href="#financial-markets-where-the-choice-has-consequences">Markets</a><a href="#one-payment-step-by-step">Walkthrough</a><a href="#a-decision-method">Decision</a><a href="#known-limits">Limits</a></div></nav>
+<main><article>
+<p class="lead">The usual answer fits on one line: a queue gives one job to one worker, a stream gives one event to many readers. The line is a good first intuition and a poor design rule. In 2026 Apache Kafka made queue-style consumption production-ready and later gave it dead-letter queues <a class="cite" href="#ref-1">[1]</a>. Amazon added queues on top of Kinesis streams <a class="cite" href="#ref-2">[2]</a>. RabbitMQ has offered append-only streams for years <a class="cite" href="#ref-3">[3]</a>. Apache Pulsar 5.0 lets the application choose between a stream consumer and a queue consumer <a class="cite" href="#ref-4">[4]</a>. The product name no longer tells an architect how a system will behave.</p>
+<p>This article proposes two questions that still do, then measures five behaviours on a small laboratory of synthetic payment instructions, and applies the result to financial markets, where the cost of a wrong answer is a duplicated payment, a blocked settlement flow or a record that no longer exists when a supervisor asks for it.</p>
+<h2 id="what-the-one-line-answer-gets-right">What the one-line answer gets right</h2>
+<p>A work queue and an event stream solve different problems. A queue holds work that has not been done. When a worker finishes, the message goes away, and a healthy queue tends towards empty. The Enterprise Integration Patterns catalogue calls the basic form a point-to-point channel, in which only one receiver gets a given message, and the parallel form competing consumers <a class="cite" href="#ref-5">[5]</a>. Sending an email, resizing an image or calling a slow third party are natural examples.</p>
+<p>A stream holds a record of what happened. Jay Kreps described the underlying structure in 2013 as an append-only, totally ordered sequence of records that each subscriber reads at a pace it controls <a class="cite" href="#ref-6">[6]</a>. The original Kafka paper made the same choice for a practical reason: consumption state is not kept by the broker, data is deleted by age (typically seven days in that design), and a consumer can deliberately rewind <a class="cite" href="#ref-7">[7]</a>. A price update, a ledger entry or a click are natural examples, because several systems care about them, some of which do not exist yet.</p>
+<p>The intuition also maps onto a useful distinction between a command and an event, which Microsoft's messaging guidance uses to separate its own services <a class="cite" href="#ref-8">[8]</a>. A command asks for something to be done and expects one party to do it. An event states that something has happened and does not care who listens.</p>
+<p>The trouble begins when one business fact is both. "Payment 4711 was authorised" is an event for analytics, fraud models and the customer notification service. "Settle payment 4711" is a command for exactly one settlement worker. Both may carry the same fields. What differs is what the system must guarantee afterwards.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>write the sentence in the imperative and in the past tense. If only the imperative makes sense, start from a queue. If only the past tense makes sense, start from a stream. If both do, there are two flows, and they can have different designs.</p></aside>
+<h2 id="two-questions-that-still-separate-them">Two questions that still separate them</h2>
+<p>The first question is how progress is recorded. In a classic stream, progress is a position: one number per partition that says how far a consumer group has read. In a classic queue, progress is a state for every message: ready, delivered, acknowledged or returned. The second question is what ends the life of a message: the acknowledgement, or a retention policy.</p>
+<p>A position is cheap and easy to move. It allows replay, and it also means that one record cannot be left pending while the position moves past it. State per message is more expensive for the broker and much more flexible for the consumer: messages can finish in any order, be retried one by one and be set aside individually.</p>
+<p>It is tempting to say that in a stream the consumer holds the offset and in a queue the broker tracks delivery. As a statement about storage this is wrong. Kafka stores committed offsets on the brokers, in an internal topic <a class="cite" href="#ref-9">[9]</a>. RabbitMQ can store stream offsets inside the stream <a class="cite" href="#ref-3">[3]</a>. The real difference is who decides the position, since a stream consumer may move it backwards, and how fine the progress is.</p>
+<figure id="fig-1"><img src="img/step01.jpg" alt="Two questions and four combinations." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 1.</b> Two questions and four combinations.</figcaption></figure>
+
+<p>The two questions are independent, which is why the products confuse. Kafka share groups keep a state per record, yet the record stays in the log until retention removes it <a class="cite" href="#ref-10">[10]</a>. A Kinesis queue acknowledges a record without deleting it from the stream <a class="cite" href="#ref-2">[2]</a>. Google Pub/Sub can keep acknowledged messages and let a subscription seek back to an earlier time <a class="cite" href="#ref-11">[11]</a>. NATS JetStream offers three retention policies on one stream: by limits, by interest, and as a work queue that removes a message once one consumer acknowledges it <a class="cite" href="#ref-12">[12]</a>.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th></th>
+<th>Progress is a position</th>
+<th>Progress is a state per message</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Reading does not delete</strong></td>
+<td>Kafka consumer groups, RabbitMQ streams, Event Hubs, Kinesis shard consumers</td>
+<td>Kafka share groups, Kinesis queues, Redis consumer groups, NATS limits policy with explicit acknowledgement</td>
+</tr>
+<tr>
+<td><strong>Acknowledgement ends the message</strong></td>
+<td>Pulsar exclusive and failover subscriptions with cumulative acknowledgement, no retention</td>
+<td>Amazon SQS, Pulsar shared subscriptions without retention, Pub/Sub by default, RabbitMQ quorum queues, Azure Service Bus, NATS work queue</td>
+</tr>
+</tbody>
+</table></div>
+<p>The table is our reading of the vendor documentation <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-9">[9]</a><a class="cite" href="#ref-3">[3]</a><a class="cite" href="#ref-2">[2]</a><a class="cite" href="#ref-8">[8]</a><a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-12">[12]</a><a class="cite" href="#ref-14">[14]</a>, not a published taxonomy. Two details matter. Redis separates acknowledgement from deletion: <code>XACK</code> only acknowledges, and newer commands such as <code>XACKDEL</code> also delete <a class="cite" href="#ref-14">[14]</a>. Pulsar deletes acknowledged messages once every subscription has acknowledged them, unless retention is configured <a class="cite" href="#ref-13">[13]</a>.</p>
+<h2 id="why-the-boundary-blurred">Why the boundary blurred</h2>
+<p>In our reading, each side took features from the other because teams need both behaviours on the same data, and copying data between two brokers costs money, latency and one more failure mode.</p>
+<figure id="fig-2"><img src="img/step02.jpg" alt="Fifteen months of convergence." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 2.</b> Fifteen months of convergence.</figcaption></figure>
+
+<p>Kafka moved first towards the queue. Share groups, defined in KIP-932, let many consumers take records from the same partition and acknowledge them individually: accept, release, reject or renew <a class="cite" href="#ref-10">[10]</a><a class="cite" href="#ref-9">[9]</a>. They were a preview in Kafka 4.1 and production-ready in Kafka 4.2, released in February 2026. Kafka 4.4, released in October 2026, added dead-letter queues for them <a class="cite" href="#ref-1">[1]</a>. The price is ordering. Records are ordered inside a returned batch, with no guarantee across batches <a class="cite" href="#ref-10">[10]</a>. A Thoughtworks assessment from November 2026 placed share groups in its trial ring and noted that teams running a separate queue beside Kafka may now consolidate <a class="cite" href="#ref-15">[15]</a>. Its remark that dead-lettering was not yet available was already out of date, which shows how fast this area moved. Aiven's engineers argue that share groups are still not true queues, mainly because of ordering <a class="cite" href="#ref-16">[16]</a>, and RabbitMQ's own comparison calls them a consumption mode layered on a log <a class="cite" href="#ref-17">[17]</a>.</p>
+<p>Availability in managed services lags the project. Amazon MSK announced Kafka 4.2 with Queues for Kafka as production-ready on Standard brokers in November 2026, while the AWS Lambda documentation we read still limited its queue mode to self-managed Kafka <a class="cite" href="#ref-18">[18]</a>. Confluent Cloud announced general availability for some cluster types in March 2026 <a class="cite" href="#ref-19">[19]</a>. We found no official statement either way for Azure Event Hubs. Confirm support on the service and client library in use: Confluent's platform documentation listed share consumers for the Java client only <a class="cite" href="#ref-20">[20]</a>, while a Python share consumer was available as a preview <a class="cite" href="#ref-21">[21]</a>.</p>
+<p>The traffic also ran the other way. RabbitMQ streams are append-only and non-destructive, with retention by age or size and consumption from a chosen offset or timestamp <a class="cite" href="#ref-3">[3]</a>. They do not support the queue features that many teams rely on, such as dead-letter exchanges, priorities or poison-message handling <a class="cite" href="#ref-3">[3]</a>. Pulsar 5.0, announced in October 2026, ships a new client with separate stream, queue and checkpoint consumers <a class="cite" href="#ref-4">[4]</a>.</p>
+<p>Cloud services have done the same. Kinesis queues, announced in November 2026, are built on Amazon SQS: a stream keeps its records, and a queue view delivers them one at a time with a visibility timeout and dead-lettering <a class="cite" href="#ref-2">[2]</a>. SNS FIFO topics can archive messages for up to 365 days and replay them to a subscription <a class="cite" href="#ref-22">[22]</a>. EventBridge announced a new custom bus that retains events and lets each subscriber choose a starting position <a class="cite" href="#ref-23">[23]</a>. Pub/Sub has offered seek and replay for some time <a class="cite" href="#ref-11">[11]</a>.</p>
+<p>The consequence for architects is that "does it support replay" or "does it support dead-lettering" is no longer a yes-or-no question about a product. It is a question about a specific configuration, and the defaults often belong to the other model.</p>
+<h2 id="the-products-as-they-stand">The products as they stand</h2>
+<p>The table is a reading of current documentation as of 2 January 2027. It adds to the history above only what a design conversation needs first.</p>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Platform</th>
+<th>As a stream</th>
+<th>As a queue</th>
+<th>Check first</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Apache Kafka (4.4.0)</td>
+<td>Consumer groups; one member per partition <a class="cite" href="#ref-7">[7]</a></td>
+<td>Share groups; 30 second default lock, delivery limit, dead-letter topic <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-9">[9]</a></td>
+<td>Records stay until topic retention <a class="cite" href="#ref-10">[10]</a></td>
+</tr>
+<tr>
+<td>RabbitMQ</td>
+<td>Streams and super streams <a class="cite" href="#ref-3">[3]</a></td>
+<td>Quorum queues; 4.4 added delayed and deferred messages <a class="cite" href="#ref-24">[24]</a></td>
+<td>Which queue type</td>
+</tr>
+<tr>
+<td>Amazon Web Services</td>
+<td>Kinesis: shards, up to 365 days <a class="cite" href="#ref-25">[25]</a></td>
+<td>SQS standard (at-least-once, best-effort order) and FIFO (order per message group, five-minute deduplication) <a class="cite" href="#ref-26">[26]</a>; Kinesis queues on on-demand modes, best-effort order <a class="cite" href="#ref-2">[2]</a></td>
+<td>Kinesis queues share a quota with enhanced fan-out <a class="cite" href="#ref-2">[2]</a>; MSK support depends on broker type and version <a class="cite" href="#ref-18">[18]</a>; SNS FIFO distributes, archives and replays <a class="cite" href="#ref-22">[22]</a></td>
+</tr>
+<tr>
+<td>Google Cloud Pub/Sub</td>
+<td>Retention, snapshots, seek <a class="cite" href="#ref-11">[11]</a></td>
+<td>One acknowledged copy per subscription <a class="cite" href="#ref-11">[11]</a></td>
+<td>Ordering is opt-in, by key, within a region <a class="cite" href="#ref-11">[11]</a><a class="cite" href="#ref-27">[27]</a></td>
+</tr>
+<tr>
+<td>Microsoft Azure</td>
+<td>Event Hubs: partitions, checkpoints, Kafka protocol; removal by retention or compaction, never by acknowledgement <a class="cite" href="#ref-8">[8]</a></td>
+<td>Service Bus: sessions, transactions, duplicate detection, dead letters <a class="cite" href="#ref-8">[8]</a></td>
+<td>Two separate services</td>
+</tr>
+<tr>
+<td>Apache Pulsar</td>
+<td>Exclusive, failover and the 5.0 stream consumer <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-4">[4]</a></td>
+<td>Shared, key-shared and the 5.0 queue consumer <a class="cite" href="#ref-13">[13]</a><a class="cite" href="#ref-4">[4]</a></td>
+<td>Retention setting <a class="cite" href="#ref-13">[13]</a></td>
+</tr>
+<tr>
+<td>NATS JetStream</td>
+<td>Limits policy <a class="cite" href="#ref-12">[12]</a></td>
+<td>Work queue policy <a class="cite" href="#ref-12">[12]</a></td>
+<td>Retention policy <a class="cite" href="#ref-12">[12]</a></td>
+</tr>
+<tr>
+<td>Redis Streams</td>
+<td>The stream itself <a class="cite" href="#ref-14">[14]</a></td>
+<td>Consumer groups with a pending list <a class="cite" href="#ref-14">[14]</a></td>
+<td>Acknowledging is not deleting <a class="cite" href="#ref-14">[14]</a></td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="a-laboratory-five-behaviours-two-brokers">A laboratory: five behaviours, two brokers</h2>
+<p>Documentation says what a broker intends to do. The laboratory checks what one setup did. It runs Apache Kafka 4.4.0 and RabbitMQ 4.4 as single local nodes in containers, with synthetic payment instructions that carry an identifier, an account and a sequence number within the account. The Kafka clients are written in Java, because the generally available share consumer is the Java one (the Python one was still a preview <a class="cite" href="#ref-21">[21]</a>), and the RabbitMQ client in Python. Each experiment ran three times. Counts were identical in all three runs unless a range is given. Timings describe one machine and are not a product benchmark.</p>
+<figure id="fig-3"><img src="img/step03.jpg" alt="The laboratory: two brokers, five experiments." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 3.</b> The laboratory: two brokers, five experiments.</figcaption></figure>
+
+<h3 id="experiment-1-a-reader-that-arrives-late">Experiment 1: a reader that arrives late</h3>
+<p>We published 1,000 instructions and let a first reader process all of them. Then a second reader, for example a new fraud model, connected. On a RabbitMQ quorum queue the late reader received nothing. On a RabbitMQ stream, reading from the first offset, it received all 1,000. A new Kafka consumer group configured to start at the earliest offset also received all 1,000.</p>
+<p>Both Kafka modes default to starting at the end. We had configured the consumer group with <code>auto.offset.reset=earliest</code>. The share group has its own setting, <code>share.auto.offset.reset</code>, set on the group and not in the client. Left at <code>latest</code>, a new share group received nothing; set to <code>earliest</code>, it received all 1,000.</p>
+<p>The lesson is that retention keeps data, but the consumer configuration decides whether a newcomer sees it, so test the late-reader case before promising replay to another team.</p>
+<h3 id="experiment-2-stopping-between-the-effect-and-the-acknowledgement">Experiment 2: stopping between the effect and the acknowledgement</h3>
+<p>A worker processed 100 instructions and stopped after the 55th effect, before acknowledging it. For the Kafka consumer group, committing every 10 records, five instructions were processed twice. For the RabbitMQ quorum queue, acknowledging every 10, also five. For the Kafka share group, acknowledging each record and committing each batch, one instruction was processed twice, because the client flushed the four completed acknowledgements when it closed.</p>
+<p>The numbers follow how much work was done but not yet confirmed to the broker, not the brand. The share group's single repeat depends on the clean close: its four acknowledgements were still in the client, and a killed process would not have sent them, so up to five effects would be expected to repeat, as in the other two cases. We did not test a kill. A crash also changes when redelivery happens: when the broker sees the connection drop, or only after a session timeout or record lock expires.</p>
+<figure id="fig-4"><img src="img/step04.jpg" alt="The window between the effect and the acknowledgement." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 4.</b> The window between the effect and the acknowledgement.</figcaption></figure>
+
+<aside class="note prac"><span class="nl">In practice</span><p>plan for duplicates and make the effect idempotent. Richardson's idempotent consumer pattern records the identifiers of processed messages, for example with a unique key on subscriber and message identifier, in the same transaction as the business change <a class="cite" href="#ref-28">[28]</a>.</p></aside>
+<h3 id="experiment-3-one-message-that-always-fails">Experiment 3: one message that always fails</h3>
+<p>We published 300 instructions across 30 accounts and made instruction 50 fail every time. Three behaviours appeared.</p>
+<p>The Kafka consumer group retried in place, which preserves order. In 15 seconds it processed 215 instructions, attempted the failing one 500 to 524 times, and left 85 records unprocessed in its partition: the failing one and 84 behind it. The other two partitions finished. This is head-of-line blocking, and it is a property of position-based progress, not a defect. The alternative, publishing the failure to a separate retry topic and moving on, restores flow and gives up order for that key.</p>
+<p>The Kafka share group, with a delivery limit of 5, delivered the failing record five times, moved a copy to the dead-letter topic with headers describing the origin, and processed the other 299. The RabbitMQ quorum queue, with a delivery limit of 5 and a dead-letter exchange, delivered it six times (the first delivery plus five redeliveries), dead-lettered it with the reason <code>delivery_limit</code>, and processed the other 299.</p>
+<p>The return method matters. The RabbitMQ consumer returned the message with <code>basic.reject</code> and requeue. Since RabbitMQ 4.3, <code>basic.nack</code> with requeue no longer counts towards the delivery limit, so the same code using nack would not have dead-lettered it <a class="cite" href="#ref-24">[24]</a>. On the Kafka side we enabled copying of the record body (off by default), and the dead-letter topic had to opt in; upgraded clusters also need <code>share.version</code> 2 <a class="cite" href="#ref-1">[1]</a><a class="cite" href="#ref-29">[29]</a>.</p>
+<figure id="fig-5"><img src="img/step05.jpg" alt="Three responses to a message that always fails." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 5.</b> Three responses to a message that always fails.</figcaption></figure>
+
+<p>The same limit value therefore meant five attempts on one broker and six on the other. The defaults differ too: RabbitMQ quorum queues have used a delivery limit of 20 since version 4.0 <a class="cite" href="#ref-24">[24]</a>, and Confluent documents a default of 5 for share groups <a class="cite" href="#ref-20">[20]</a>.</p>
+<h3 id="experiment-4-more-workers-than-partitions">Experiment 4: more workers than partitions</h3>
+<p>We published 600 instructions to three partitions, simulated 20 milliseconds of work for each, and compared 3 with 12 consumers. The Kafka consumer group needed about 4.6 seconds in both cases, because only three members could own a partition and the other nine were idle. The Kafka share group needed 4.8 to 5.0 seconds with 3 consumers and about 1.2 seconds with 12. The RabbitMQ quorum queue needed about 4.1 seconds with 3 consumers and 1.2 to 1.3 seconds with 12. Time runs from the start of the first item of work to the end of the last, with consumers started before publication and publication running meanwhile, so it includes any wait for the publisher. The consumer group is slower than the ideal 4 seconds because the keys split the 600 records into 160, 220 and 220.</p>
+<figure id="fig-6"><img src="img/step06.jpg" alt="Time to finish with 3 and with 12 consumers." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 6.</b> Time to finish with 3 and with 12 consumers.</figcaption></figure>
+
+<p>In a consumer group the partition is the unit of parallelism, a design choice stated already in the 2011 paper <a class="cite" href="#ref-7">[7]</a>. When each message takes long, the arithmetic becomes harsh. Uber described the case plainly: at one second per message, 1,000 messages per second need 1,000 partitions, and one slow payment provider or one poisonous record holds back everything behind it <a class="cite" href="#ref-30">[30]</a>. Their answer was a proxy that turns partitions into a queue for the services behind it <a class="cite" href="#ref-30">[30]</a>. Share groups bring that option into the broker, and Confluent's documentation states that share consumers may outnumber partitions <a class="cite" href="#ref-20">[20]</a>.</p>
+<h3 id="experiment-5-order-when-something-fails">Experiment 5: order when something fails</h3>
+<p>We published 500 instructions for 10 accounts, made one message in 17 fail once, and used three consumers. Then we counted instructions that completed after a later instruction of the same account.</p>
+<p>The consumer group that retried in place produced none. The share group produced 7. The RabbitMQ quorum queue with competing consumers produced between 27 and 29. As a control, we repeated the experiment with no injected failures, and all three produced none in all three runs.</p>
+<figure id="fig-7"><img src="img/step07.jpg" alt="Instructions completed out of order under retries." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 7.</b> Instructions completed out of order under retries.</figcaption></figure>
+
+<p>The control does not mean that parallel consumers keep order when nothing fails. Work time was uniform and consecutive instructions of one account were ten messages apart. With uneven processing times, share groups and competing consumers can complete out of order with no failure at all <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>In this setup, order was lost because a released message is delivered again after its successors have moved on. Any design that lets one message be retried while others proceed accepts this. Both used a batch or prefetch of 5. The brokers differ in how and when they hand a returned message out again, and the clients differ too. We did not isolate the cause of the gap between 7 and 29, and it should not be read as a ranking.</p>
+<p>A "FIFO queue" label describes delivery order. It does not, by itself, describe completion order under retries and parallel workers.</p>
+<p>The laboratory code, about 570 lines in two files, is attached to this article: <a href="lab/queue-or-stream-lab.zip">download the laboratory</a>.</p>
+<h2 id="delivery-semantics-and-the-promise-of-exactly-once">Delivery semantics and the promise of exactly once</h2>
+<p>At-most-once delivery may lose a message and never repeats it. At-least-once never loses an acknowledged message and may repeat it. Exactly-once is the promise everyone wants and the one with the most fine print.</p>
+<p>The limit is old. No exchange of messages over an unreliable link can guarantee that two parties agree on an action <a class="cite" href="#ref-31">[31]</a>. Saltzer, Reed and Clark argued in 1984 that a function such as reliable delivery can only be implemented completely with the knowledge of the application at the end, and that an acknowledgement has to come from the target application to mean what the sender needs <a class="cite" href="#ref-31">[31]</a>. A broker can remove duplicates that it creates. It cannot know whether the bank account was already debited.</p>
+<p>Vendor claims are all scoped. Kafka's exactly-once holds inside Kafka, for transactional read, process and write, and external systems must cooperate <a class="cite" href="#ref-9">[9]</a>. Pub/Sub offers exactly-once delivery for pull subscriptions in one region, and publisher-side duplicates remain possible <a class="cite" href="#ref-11">[11]</a>. SQS FIFO deduplicates within a five-minute window <a class="cite" href="#ref-26">[26]</a>. Redis added idempotent stream production in version 8.6, with a bounded window and on the producer side only <a class="cite" href="#ref-14">[14]</a>. Share groups are documented as at-least-once, and their delivery count is protection against poison messages, not a precise counter <a class="cite" href="#ref-10">[10]</a>.</p>
+<p>The practical rule is short. Choose at-least-once, give every business operation a stable identifier, and make the consumer refuse to apply it twice. The identifier must come from the business event, not from the broker, because a replay or a move between systems assigns new offsets.</p>
+<p>The producer side needs the same care. A service that writes to its database and then publishes can crash in between. The transactional outbox writes the message in the same database transaction and lets a relay publish it afterwards, which may publish more than once <a class="cite" href="#ref-28">[28]</a>. Change data capture with Debezium does the relaying from the database log, at-least-once by default <a class="cite" href="#ref-32">[32]</a>.</p>
+<h2 id="failure-handling-retries-and-dead-letters">Failure handling: retries and dead letters</h2>
+<p>A dead-letter queue is often drawn as the safe place where failed messages wait. The documentation gives reasons not to assume that.</p>
+<ul>
+<li>On an SQS standard queue, expiry in the dead-letter queue is counted from the original enqueue time, so a message can disappear there sooner than expected. FIFO queues reset the timestamp <a class="cite" href="#ref-26">[26]</a>.</li>
+<li>Records dead-lettered by a Kinesis queue expire with the retention of the stream <a class="cite" href="#ref-2">[2]</a>.</li>
+<li>RabbitMQ dead-lettering is at-most-once by default. The at-least-once strategy needs explicit settings, and without a dead-letter exchange a message over the delivery limit is dropped <a class="cite" href="#ref-24">[24]</a>.</li>
+<li>In the Kafka share group design, if writing to the dead-letter topic fails in a non-transient way, the failure is logged and the record is archived anyway <a class="cite" href="#ref-29">[29]</a>. Copying the record body to the dead-letter topic is also off by default; without it, only headers that point to the original are written <a class="cite" href="#ref-20">[20]</a>.</li>
+<li>Azure Service Bus never cleans its dead-letter queue by itself, which is safe and needs an owner <a class="cite" href="#ref-8">[8]</a>.</li>
+</ul>
+<p>Retry policy deserves the same reading. RabbitMQ 4.3 separated failed deliveries from returns that are not failures, and added delayed retry <a class="cite" href="#ref-24">[24]</a>. EventBridge's classic retries run for up to 24 hours and 185 attempts, while the new bus defaults to 300 seconds and 5 attempts, a difference that matters during a migration <a class="cite" href="#ref-23">[23]</a>.</p>
+<aside class="note prac"><span class="nl">In practice</span><p>treat the dead-letter queue as a system with an owner, an alert on the first message, a retention longer than the longest plausible weekend, and a tested way to send a message back.</p></aside>
+<h2 id="replay-retention-and-the-right-to-erase">Replay, retention and the right to erase</h2>
+<p>Replay is the strongest argument for a stream: a fixed bug, a new model or a new report can process history again. It works only while the history exists.</p>
+<p>Defaults are short. SQS keeps messages four days by default and 14 at most <a class="cite" href="#ref-26">[26]</a>. Pub/Sub retains seven days by default and up to 31 <a class="cite" href="#ref-11">[11]</a>. Kinesis keeps 24 hours by default and up to 365 days <a class="cite" href="#ref-25">[25]</a>. Event Hubs retains at most 7 days on the Standard tier and 90 on Premium and Dedicated <a class="cite" href="#ref-8">[8]</a>. Kafka can keep data as long as storage allows, and tiered storage moves older segments to cheaper media, but tiered storage does not support compacted topics <a class="cite" href="#ref-33">[33]</a>.</p>
+<figure id="fig-8"><img src="img/step08.jpg" alt="Broker retention against legal record periods." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 8.</b> Broker retention against legal record periods.</figcaption></figure>
+
+<p>Compaction is a different promise: keep at least the latest value for every key <a class="cite" href="#ref-9">[9]</a>. A compacted topic can rebuild current state and cannot rebuild the sequence that led to it. Deletion markers remain visible for 24 hours by default <a class="cite" href="#ref-9">[9]</a>.</p>
+<p>Replay also has a cost that diagrams hide. Consumers must be idempotent, old events must still be readable by new code, which calls for schemas with compatibility rules, and side effects such as emails or payments must be switched off during reprocessing. Kleppmann, Beresford and Svingen make the constructive case: appending one event to a log is atomic, so a log can coordinate several systems, provided subscribers replay safely after a crash <a class="cite" href="#ref-34">[34]</a>.</p>
+<p>Then there is erasure. Privacy laws give people rights over their data, and an immutable log resists them. The GDPR does not require erasure where processing is needed to meet a legal obligation under European Union or member state law, and Brazil's LGPD likewise allows retention to fulfil a legal or regulatory duty <a class="cite" href="#ref-35">[35]</a>. Outside such duties, the design has to answer how data leaves: short retention, tombstones on compacted topics, or encryption with a key per person that can be destroyed <a class="cite" href="#ref-35">[35]</a>. The European Data Protection Board's guidance on blockchains, which is not about message brokers, is still a fair warning: it says that technical impossibility cannot justify non-compliance and recommends keeping personal data off the immutable structure <a class="cite" href="#ref-35">[35]</a>.</p>
+<aside class="note warn"><span class="nl">Caution</span><p>a broker is not an archive by default. If a regulator requires five years, a 14-day queue and a one-year stream are both transport, and the system of record has to be named elsewhere.</p></aside>
+<h2 id="volume-latency-cost-and-operations">Volume, latency, cost and operations</h2>
+<p>Streams suit high volume because a position is cheap: the broker appends and reads sequentially, and many consumer groups read the same copy. Queues pay for bookkeeping per message and reward it with independent retries and elastic workers.</p>
+<p>Size limits have moved, so check old assumptions. SQS now accepts messages up to 1 MiB, with larger payloads referenced in object storage <a class="cite" href="#ref-26">[26]</a>, and Kinesis records reach 10 MiB <a class="cite" href="#ref-25">[25]</a>. FIFO queues trade throughput for order: 300 calls per second per action, 3,000 messages per second with batching, and a higher high-throughput mode <a class="cite" href="#ref-26">[26]</a>. Pub/Sub limits each ordering key to 1 MB per second <a class="cite" href="#ref-27">[27]</a>.</p>
+<p>Ordering and parallelism are one trade-off in every product. Kafka orders within a partition <a class="cite" href="#ref-7">[7]</a>, Kinesis within a shard <a class="cite" href="#ref-25">[25]</a>, Pub/Sub within an ordering key in a region <a class="cite" href="#ref-11">[11]</a>, Pulsar by key on Key_Shared subscriptions <a class="cite" href="#ref-13">[13]</a>, and RabbitMQ super streams use a single active consumer to preserve order per partition <a class="cite" href="#ref-3">[3]</a>. SQS fair queues reuse the message group identifier on standard queues only to protect tenants from noisy neighbours, without ordering anything <a class="cite" href="#ref-36">[36]</a>.</p>
+<p>Operations are often the deciding cost. A managed queue has few knobs: visibility timeout, retention, redrive. A partitioned log asks for decisions about partition counts, keys, rebalancing, consumer lag, schema compatibility and storage. Case studies cut both ways. DoorDash replaced RabbitMQ with Kafka in 2020 after outages, then had to add a local queue in its workers to escape head-of-line blocking <a class="cite" href="#ref-37">[37]</a>. Slack kept Redis and put Kafka in front of it as a durable buffer, handling 1.4 billion jobs a day at the time <a class="cite" href="#ref-38">[38]</a>. A smaller company, Prequel, moved a job queue from RabbitMQ to a Postgres table because long jobs were held hostage by prefetch <a class="cite" href="#ref-39">[39]</a>. These are dated accounts of particular systems, not verdicts on products.</p>
+<h2 id="sizing-the-workers-and-watching-the-flow">Sizing the workers and watching the flow</h2>
+<p>Two calculations and a few signals settle many arguments before any product is chosen. The arrival rates and service times below are illustrative, not measurements.</p>
+<p>Start with concurrency. The number of items in progress at any moment is the arrival rate multiplied by the time each one takes. A settlement step that receives 200 instructions per second and waits 250 milliseconds for the rail keeps 50 items in progress. With a consumer group that processes one record at a time per partition, that means at least 50 partitions, plus room for an uneven key distribution. If the rail slows to 2 seconds during an incident, the same arrival rate needs 400 items in progress, which a partition count sized only for the normal day will not absorb. Where order per key is not required, a queue or a share group can add consumers, up to the limits of the broker and of the rail itself; a Kafka share group, for example, allows 200 members by default in the 4.4.0 distribution used here, so each member may have to process several records concurrently. Adding workers against a slow dependency can also make the incident worse, so the concurrency limit belongs to the design and not to the autoscaler alone.</p>
+<p>Then consider recovery. A consumer that has been stopped for 30 minutes at 200 instructions per second returns to a backlog of 360,000. With capacity for 300 per second, the surplus over arrivals is 100 per second, and the backlog takes an hour to clear. The useful question for a business owner is not the throughput of the broker but how long after a failure items are handled on time again, and how old they will be until then. For instant payments, whose deadlines are counted in seconds, nearly all of that backlog will already have expired: what was never sent must be failed, and what has a recorded attempt needs a status inquiry first.</p>
+<p>Skew spoils both calculations. Keys are rarely even: a few merchants, instruments or accounts produce much of the traffic. Even in our laboratory, where each of 60 accounts had the same 10 records, the 600 instructions split into 160, 220 and 220 across three partitions. A partitioned design should be sized on the busiest partition, not the average one, and the busiest single key sets a limit that more partitions cannot lift: at 250 milliseconds per item, processed in order, one key completes at most four per second.</p>
+<p>The signals differ between the models. A log is watched by lag, the distance between the newest record and each group's position, per partition and per group, and by how close the oldest unread record is to the retention limit. Reaching that limit means silent loss for that reader. Kafka 4.2 added lag metrics for share groups <a class="cite" href="#ref-1">[1]</a>. A queue is watched by depth, by the age of the oldest message, by the rate of redeliveries and by the dead-letter count. Depth alone misleads, since a short queue with one very old message can hide a stuck payment. In both models the business signal is end-to-end age: the time from the event to its effect, measured with an identifier that survives every hop.</p>
+<h2 id="financial-markets-where-the-choice-has-consequences">Financial markets: where the choice has consequences</h2>
+<p>Markets show where each model fits, and also show that neither replaces confirmation between institutions.</p>
+<p>Market data is a stream with a short memory. Exchanges publish sequenced multicast feeds. The reader tracks the sequence number and detects gaps. Nasdaq's MoldUDP64 lets a receiver ask a server to retransmit <a class="cite" href="#ref-40">[40]</a>. CME documents redundant feeds, TCP recovery and snapshot recovery <a class="cite" href="#ref-40">[40]</a>. Others offer less replay than people assume: B3's Binary UMDF specification lists no TCP replay in binary format and relies on redundant feeds and snapshots; Eurex states that its T7 market data interfaces provide no retransmission and that recovery comes from the other service or from snapshots; HKEX retransmits only the last 50,000 messages per channel <a class="cite" href="#ref-40">[40]</a>. A late or lagging consumer therefore rebuilds state from a snapshot and resumes from a sequence number, which is the same idea as a compacted topic. Replay for research or audit is something the participant builds.</p>
+<p>One exchange design keeps state in memory and rebuilds it from a journal. Martin Fowler's description of the LMAX exchange shows inputs journalled and replicated before processing, state rebuilt by replaying them on top of a nightly snapshot, and consumers of a ring buffer that each keep their own sequence counter <a class="cite" href="#ref-41">[41]</a>. The reported figure was six million orders per second on one business thread <a class="cite" href="#ref-41">[41]</a>.</p>
+<p>Payment rails add deadlines and explicit answers. In Brazil, participants read messages from the Pix settlement system (SPI) over HTTP long polling, following a next-pointer that the central bank's server issues; the manual warns that duplicates can occur even with correct use and that participants should deduplicate by the resource identifier <a class="cite" href="#ref-42">[42]</a>. It is a hybrid: the participant pulls, the server issues the position, the participant returns it and confirms the end of reading with a DELETE, and deduplication stays with the participant <a class="cite" href="#ref-42">[42]</a>. The United Kingdom's Faster Payments principles describe single immediate payments as synchronous, with a customer who is present told the outcome within 15 seconds <a class="cite" href="#ref-43">[43]</a>. The European instant payments regulation requires euro instant credit transfers to reach the payee within 10 seconds <a class="cite" href="#ref-43">[43]</a>. India's UPI circular limits how soon and how often a participant may ask for the status of a transaction <a class="cite" href="#ref-43">[43]</a>. A 2018 Reserve Bank of Australia article on the New Payments Platform describes contingency storage of the kind a queue provides: if the settlement service is disrupted, clearing can continue for up to 12 hours while settlement requests are stored <a class="cite" href="#ref-43">[43]</a>.</p>
+<p>Queues and streams live inside each participant. They do not remove the need for an end-to-end answer, a status inquiry and a daily reconciliation.</p>
+<figure id="fig-9"><img src="img/step09.jpg" alt="Market data, matching and payments take different shapes." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 9.</b> Market data, matching and payments take different shapes.</figcaption></figure>
+
+<p>Records are a separate matter. Default and managed-service retention is usually far shorter than the periods that apply to financial records, and long retention alone does not make a broker a compliant record system. In the United States, SEC rule 17a-4 requires broker-dealers to keep records for three or six years, depending on the record, and allows an audit-trail system that can recreate modified or deleted records as an alternative to write-once storage <a class="cite" href="#ref-44">[44]</a>. In the European Union, MiFID II requires recordings of telephone and electronic communications about client orders to be kept for five years, up to seven if the supervisor asks, and MiFIR sets five years for order and transaction data <a class="cite" href="#ref-44">[44]</a>. In Brazil, CVM Resolution 35 requires intermediaries to keep records for at least five years, and central bank Circular 3,978 sets ten years for anti-money-laundering records of clients and operations at institutions the central bank authorises <a class="cite" href="#ref-44">[44]</a>. Singapore's MAS notice on money laundering for capital markets intermediaries, reissued in 2025, sets at least five years <a class="cite" href="#ref-44">[44]</a>. Scope differs between these rules, and legal advice should settle which applies.</p>
+<p>The EU's Digital Operational Resilience Act, which has applied since 17 January 2025, requires checks and reconciliations when recovering from an ICT incident, to ensure data integrity <a class="cite" href="#ref-45">[45]</a>. It does not mention queues or streams. Our inference is that being able to replay inputs and reconcile them against effects is a practical way to answer it.</p>
+<h2 id="hybrid-designs-share-as-a-stream-work-off-as-a-queue">Hybrid designs: share as a stream, work off as a queue</h2>
+<p>A system whose facts have both readers and workers can use both, each for what it does well.</p>
+<figure id="fig-10"><img src="img/step10.jpg" alt="A hybrid design: share as a stream, work off as a queue." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 10.</b> A hybrid design: share as a stream, work off as a queue.</figcaption></figure>
+
+<p>The common shape starts at the service that owns the data. It commits the business change and an outbox row together <a class="cite" href="#ref-28">[28]</a>. A relay publishes the event to a stream, which is the shared history <a class="cite" href="#ref-6">[6]</a>. Consumers that only need the facts, such as analytics or model features, read the stream with their own positions. Consumers that must act, such as settlement, notification or document generation, receive work through a queue, or through a queue view over the same stream: SNS fanning out to SQS queues <a class="cite" href="#ref-22">[22]</a>, a Kafka share group <a class="cite" href="#ref-10">[10]</a> or a Kinesis queue <a class="cite" href="#ref-2">[2]</a>. Each worker is idempotent, each queue has a dead-letter path with an owner, and a database holds the durable record for as long as the law requires.</p>
+<p>Share groups and queue views remove the copy between two brokers. They do not remove the need to decide which behaviour each consumer needs.</p>
+<h2 id="one-payment-step-by-step">One payment, step by step</h2>
+<p>The following walkthrough applies the two questions to an account-to-account instant payment inside the payer's institution. It is an illustrative design, not a measured system, and it does not describe card clearing.</p>
+<h3 id="accepting-the-request">Accepting the request</h3>
+<p>The service validates the instruction, checks and reserves the funds, and answers the caller synchronously, within a deadline set by the scheme or the client. The caller chooses an idempotency key, so that a retried request does not create a second payment. The mistake to avoid is returning "accepted" before the instruction is durable.</p>
+<h3 id="recording-the-fact">Recording the fact</h3>
+<p>The payment and an outbox row are written in one database transaction <a class="cite" href="#ref-28">[28]</a>. The database, not the broker, is the system of record, and the relay adds a delay of its own. Publishing straight from request code risks losing either the row or the event.</p>
+<h3 id="sharing-the-fact">Sharing the fact</h3>
+<p>"Payment authorised" goes to a stream keyed by account, where fraud, analytics and notification teams each read with their own position. One stored copy serves many readers, and retention sets the storage bill. Personal data that cannot later be erased should stay out of these events.</p>
+<h3 id="settling">Settling</h3>
+<p>Each payment is handed to one worker at a time, which sends it to the settlement rail from a queue or queue view with bounded retries that stop at the scheme deadline, and a dead-letter path watched in real time. No attempt, the first included, is sent after the deadline. An expired instruction that was never sent is failed and its reserved funds are released; one already sent is resolved by a status inquiry or the scheme's timeout rule before anything is released. The worker records the attempt before calling the rail, uses the same end-to-end identifier on every attempt and asks for the status before any retry. A ledger constraint rejects a second posting, but it cannot undo a second instruction already sent. Concurrency follows arrival rate multiplied by the rail's response time.</p>
+<h3 id="confirming-and-reconciling">Confirming and reconciling</h3>
+<p>The outcome is recorded and the institution's books are compared with the settlement files. Confirmation comes from the other institution, in seconds, while reconciliation follows cycles of hours. An empty queue is not proof that everything settled.</p>
+<p>The fourth step is where the choice between queue and keyed partitions is made. If two instructions on the same account may complete in either order, because the ledger enforces balance rules by itself, per-message acknowledgement gives elasticity and isolates failures. If they must complete in arrival order, partition by account, and accept that a failing instruction holds back that partition until a rule moves it aside. Experiment 5 showed the price of getting this wrong, and experiment 3 the price of getting it right without an exit.</p>
+<h2 id="a-decision-method">A decision method</h2>
+<p>Answer all eight, once for each consumer. Several answers can be yes at once, each adds a requirement, and later answers can overrule earlier ones.</p>
+<figure id="fig-11"><img src="img/step11.jpg" alt="A decision path." width="3200" height="1800" loading="lazy"><figcaption><b>Figure 11.</b> A decision path.</figcaption></figure>
+
+<ol>
+<li>Does the caller need the result now? Then make a synchronous call with a timeout and an idempotency key, and add messaging only behind it.</li>
+<li>Will anyone need to read this again, including a system that does not exist yet? If yes, keep a log with a retention chosen for that reader, and test what a new reader sees.</li>
+<li>Does one worker have to do it once, with retries per item? If yes, consume it as a queue, on a queue product or a queue view over the log.</li>
+<li>Must items for one key complete in order? If yes, use a mechanism that serialises per key (a consumer group on partitions, SQS FIFO message groups, Service Bus sessions, Pulsar key-shared subscriptions), not a share group or plain competing consumers. Accept that a failure blocks the key, and decide how long it may block.</li>
+<li>How long does one item take at peak? Concurrency needed is roughly arrival rate multiplied by processing time. If that exceeds a sensible partition count and order per key is not required, use per-message acknowledgement. If order is required, add partitions or per-key parallelism, or shorten the processing time.</li>
+<li>What happens to a message that never succeeds? Name the destination, the owner, the retention and the way back. Where order matters, moving one message aside lets its successors apply without it, so either hold the whole key until it is resolved or make the business rule reject successors that depend on it.</li>
+<li>Where is the record for audit? If the answer is "in the broker", check the retention against the legal period.</li>
+<li>Is the team that will operate it small? At three in the morning, a small team with one background job may be better served by a database table than by a new cluster <a class="cite" href="#ref-39">[39]</a>.</li>
+</ol>
+<div class="scroll tbl" tabindex="0" role="region" aria-label="Table"><table>
+<thead>
+<tr>
+<th>Situation</th>
+<th>Starting point</th>
+<th>What to verify</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Send a notification, render a document</td>
+<td>Queue</td>
+<td>Dead letters, duplicates</td>
+</tr>
+<tr>
+<td>Settle or post each payment</td>
+<td>Keyed partitions, or a queue view if order per account is not required; ledger uniqueness</td>
+<td>Order per account, reconciliation</td>
+</tr>
+<tr>
+<td>Market data, prices, positions</td>
+<td>Stream, with snapshots</td>
+<td>Replay depth, late joiners, lag</td>
+</tr>
+<tr>
+<td>Change data shared with many teams</td>
+<td>Stream</td>
+<td>Schemas, retention, erasure</td>
+</tr>
+<tr>
+<td>Slow calls to a third party</td>
+<td>Queue</td>
+<td>Concurrency limit, back-off</td>
+</tr>
+<tr>
+<td>One service, modest volume</td>
+<td>Database outbox or table queue</td>
+<td>Locking, cleanup, growth</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="changing-the-choice-later">Changing the choice later</h2>
+<p>The first decision is often revisited, and some directions are easier than others. Moving from a stream to queue-style consumption is now frequently a change of consumer: the producers, the topic and the retention stay, while the application takes up a share group <a class="cite" href="#ref-10">[10]</a> or a queue view <a class="cite" href="#ref-2">[2]</a>. The cutover needs care. A new share group does not take over the old position: left at the default it can skip records published during the switch, and set to <code>earliest</code> it processes the whole retained log again. Stop the old consumers, record their committed offsets, set the start offsets of the share group to match before it consumes, and keep the consumer idempotent against what the old group already did <a class="cite" href="#ref-20">[20]</a>. Setting exact start offsets from a file arrived in Kafka 4.4 <a class="cite" href="#ref-1">[1]</a>. Earlier releases offer only coarser resets, so duplicates must then be filtered. Offsets can be set only while the share group has no active members. What changes is the contract with the code. A handler that assumed records of one key arrive one at a time and in order can no longer do so, and tests should show that it works without that assumption before the switch.</p>
+<p>Moving from a queue to a stream is harder, because the history that the new readers want was deleted on acknowledgement. The log starts on the day it is introduced. Teams usually need a period in which both paths are fed from one outbox <a class="cite" href="#ref-28">[28]</a>, a comparison of the effects produced by each, and a clear rule for which path is allowed to act. Two active paths that both call a payment rail are a duplicate-payment incident waiting to happen, so the new path should run without side effects until it takes over.</p>
+<p>Three habits keep the door open. Give every event a business identifier, and record processed identifiers in a store that the old and new paths share, so that a cutover cannot apply an event twice <a class="cite" href="#ref-28">[28]</a>. Version the schema from the first message, so that a replayed record can still be read. Keep broker-specific ideas, such as offsets and receipt handles, out of business tables.</p>
+<h2 id="conclusion">Conclusion</h2>
+<p>Queue and stream remain useful words for two intentions: finishing work and keeping history. They stopped being reliable labels for products. In our laboratory, how progress is recorded helped to explain what blocked, what scaled and what lost its order, and what ends a message explained why a late reader found nothing on a quorum queue. Defaults and client settings explained the rest: a default hid retained data from a new share group, and the size of the acknowledgement window set how much was repeated.</p>
+<p>The choice is not obvious for three reasons. One business fact can be both a command and an event. The two properties that matter are independent, so one product can offer several combinations. And the answer is rarely one choice: it is a choice per consumer, followed by a handful of settings that decide whether the promise holds.</p>
+<h2 id="known-limits">Known limits</h2>
+<ul>
+<li>The laboratory used one node of each broker, with no replication, network faults or broker failover. Behaviour under those conditions was not measured.</li>
+<li>Messages were small and synthetic, and processing time was a fixed sleep. Throughput and latency figures do not predict production.</li>
+<li>The stop in experiment 2 was a controlled close, not a killed process. A real crash changes when redelivery happens and can change how many records repeat.</li>
+<li>Experiments 4 and 5 depend on batch, prefetch and partition settings. Other settings give other numbers.</li>
+<li>SQS, Kinesis, Pub/Sub, Service Bus, Event Hubs, Pulsar, NATS and Redis were studied from documentation only and were not tested.</li>
+<li>Product features, limits and managed-service support were read on 2 January 2027 and change often.</li>
+<li>Regulatory statements summarise specific texts, some from unofficial copies as noted in the references, and are not legal advice.</li>
+<li>The article was reviewed by AI agents in editorial, technology architecture and financial markets roles. They are not licensed professionals.</li>
+</ul>
+</article>
+<section class="author" aria-labelledby="about-the-author"><img class="ph" src="img/author.jpg" alt="Alexandre Brandão Lustosa" width="72" height="72" loading="lazy"><div><h2 id="about-the-author">About the author</h2><p class="role">Founder and CEO/CTO, xCoreng Technologies</p><p>Alexandre Brandão Lustosa works on software architecture, data platforms and applied machine learning for financial markets, with a focus on systems whose behaviour can be measured and audited.</p><p class="ai-note"><span>Editorial note</span>This article was drafted with AI assistance. Research direction, editorial planning, structure, source validation and final review are by Alexandre Brandão Lustosa, who is accountable for the content.</p><div class="btns"><a class="btn pri" href="https://www.linkedin.com/in/abrandaol" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.14 1.45-2.14 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.06 2.06 0 1 1 0-4.13 2.06 2.06 0 0 1 0 4.13zM7.12 20.45H3.56V9h3.56v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.23.79 24 1.77 24h20.45c.98 0 1.78-.77 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z"/></svg>Connect on LinkedIn</a><a class="btn sec" href="https://xcoreng.com" rel="noopener">xcoreng.com</a></div></div></section>
+<section class="tg" id="glossary-sec"><h2 id="glossary"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="glossary-panel"><span class="tg-ic" aria-hidden="true">Aa</span><span class="tg-t"><span class="tg-title">Glossary</span><span class="tg-count">11 key terms</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="glossary-panel" role="region" aria-labelledby="glossary"><div class="tg-in"><div class="tg-body"><div class="gloss"><p><strong>Acknowledgement</strong>: A signal from a consumer that a message was handled.</p><p><strong>Competing consumers</strong>: Several workers that take messages from one channel, each message going to one of them.</p><p><strong>Compaction</strong>: Log cleaning that keeps at least the latest record for each key.</p><p><strong>Consumer group</strong>: In Kafka, consumers that share the partitions of a topic, one owner per partition.</p><p><strong>Dead-letter queue</strong>: A destination for messages that could not be processed.</p><p><strong>Head-of-line blocking</strong>: A stalled item holding back all items behind it.</p><p><strong>Idempotent consumer</strong>: A consumer that applies the effect of a message once even if it receives it again.</p><p><strong>Offset</strong>: The position of a record in a partition of a log.</p><p><strong>Outbox</strong>: A table written in the same transaction as a business change, from which messages are published.</p><p><strong>Share group</strong>: Kafka consumers that cooperate on the same partitions with acknowledgement per record.</p><p><strong>Visibility timeout</strong>: The period during which a delivered message is hidden from other consumers.</p></div></div></div></div></section>
+<section class="tg" id="references-sec"><h2 id="references"><button type="button" class="tg-btn" aria-expanded="false" aria-controls="references-panel"><span class="tg-ic" aria-hidden="true">[ ]</span><span class="tg-t"><span class="tg-title">References</span><span class="tg-count">45 numbered sources</span></span><span class="tg-act"><span class="tg-lbl">Show</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="2"/></svg></span></button></h2><div class="tg-panel" id="references-panel" role="region" aria-labelledby="references"><div class="tg-in"><div class="tg-body"><div class="refs"><ol><li id="ref-1"><span class="rn">[1]</span><span>Apache Software Foundation, "Apache Kafka 4.4.0 Release Announcement" (22 October 2026), with the 4.2.0 (17 February 2026) and 4.1.0 (4 September 2025) announcements; <a href="https://kafka.apache.org/blog/2026/10/22/apache-kafka-4.4.0-release-announcement/" rel="noopener">https://kafka.apache.org/blog/2026/10/22/apache-kafka-4.4.0-release-announcement/</a> ; <a href="https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/" rel="noopener">https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/</a> ; <a href="https://kafka.apache.org/blog/2025/09/04/apache-kafka-4.1.0-release-announcement/" rel="noopener">https://kafka.apache.org/blog/2025/09/04/apache-kafka-4.1.0-release-announcement/</a></span></li><li id="ref-2"><span class="rn">[2]</span><span>Amazon Web Services, "Amazon Kinesis Data Streams now supports queues" (17 November 2026), engineering post and quotas; <a href="https://aws.amazon.com/about-aws/whats-new/2026/11/kinesis-data-streams-queues/" rel="noopener">https://aws.amazon.com/about-aws/whats-new/2026/11/kinesis-data-streams-queues/</a> ; <a href="https://aws.amazon.com/blogs/big-data/reduce-the-complexity-and-cost-of-real-time-processing-with-queues-in-amazon-kinesis-data-streams/" rel="noopener">https://aws.amazon.com/blogs/big-data/reduce-the-complexity-and-cost-of-real-time-processing-with-queues-in-amazon-kinesis-data-streams/</a> ; <a href="https://docs.aws.amazon.com/streams/latest/dev/queues-quotas.html" rel="noopener">https://docs.aws.amazon.com/streams/latest/dev/queues-quotas.html</a></span></li><li id="ref-3"><span class="rn">[3]</span><span>RabbitMQ, "Streams and Super Streams" documentation; <a href="https://www.rabbitmq.com/docs/streams" rel="noopener">https://www.rabbitmq.com/docs/streams</a></span></li><li id="ref-4"><span class="rn">[4]</span><span>Apache Pulsar, "Announcing Apache Pulsar 5.0" (5 October 2026); <a href="https://pulsar.apache.org/blog/2026/10/05/announcing-apache-pulsar-5-0/" rel="noopener">https://pulsar.apache.org/blog/2026/10/05/announcing-apache-pulsar-5-0/</a></span></li><li id="ref-5"><span class="rn">[5]</span><span>G. Hohpe and B. Woolf, Enterprise Integration Patterns, "Competing Consumers" and "Point-to-Point Channel"; <a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/CompetingConsumers.html" rel="noopener">https://www.enterpriseintegrationpatterns.com/patterns/messaging/CompetingConsumers.html</a> ; <a href="https://www.enterpriseintegrationpatterns.com/patterns/messaging/PointToPointChannel.html" rel="noopener">https://www.enterpriseintegrationpatterns.com/patterns/messaging/PointToPointChannel.html</a></span></li><li id="ref-6"><span class="rn">[6]</span><span>J. Kreps, "The Log: What every software engineer should know about real-time data's unifying abstraction", LinkedIn Engineering (16 December 2013); <a href="https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying" rel="noopener">https://engineering.linkedin.com/distributed-systems/log-what-every-software-engineer-should-know-about-real-time-datas-unifying</a></span></li><li id="ref-7"><span class="rn">[7]</span><span>J. Kreps, N. Narkhede and J. Rao, "Kafka: a Distributed Messaging System for Log Processing", NetDB Workshop (2011); <a href="https://people.csail.mit.edu/matei/courses/2015/6.S897/readings/kafka.pdf" rel="noopener">https://people.csail.mit.edu/matei/courses/2015/6.S897/readings/kafka.pdf</a></span></li><li id="ref-8"><span class="rn">[8]</span><span>Microsoft Learn: "Compare Azure messaging services", "Asynchronous messaging options", "Service Bus dead-letter queues" and "Event Hubs features"; <a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/compare-messaging-services" rel="noopener">https://learn.microsoft.com/en-us/azure/service-bus-messaging/compare-messaging-services</a> ; <a href="https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/messaging" rel="noopener">https://learn.microsoft.com/en-us/azure/architecture/guide/technology-choices/messaging</a> ; <a href="https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues" rel="noopener">https://learn.microsoft.com/en-us/azure/service-bus-messaging/service-bus-dead-letter-queues</a> ; <a href="https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-features" rel="noopener">https://learn.microsoft.com/en-us/azure/event-hubs/event-hubs-features</a></span></li><li id="ref-9"><span class="rn">[9]</span><span>Apache Kafka 4.4 documentation, "Design"; <a href="https://kafka.apache.org/44/design/design/" rel="noopener">https://kafka.apache.org/44/design/design/</a></span></li><li id="ref-10"><span class="rn">[10]</span><span>Apache Kafka, "KIP-932: Queues for Kafka", design document; <a href="https://cwiki.apache.org/confluence/spaces/KAFKA/pages/255070434/KIP-932+Queues+for+Kafka" rel="noopener">https://cwiki.apache.org/confluence/spaces/KAFKA/pages/255070434/KIP-932+Queues+for+Kafka</a></span></li><li id="ref-11"><span class="rn">[11]</span><span>Google Cloud, Pub/Sub documentation: subscription properties, replay and exactly-once delivery; <a href="https://docs.cloud.google.com/pubsub/docs/subscription-properties" rel="noopener">https://docs.cloud.google.com/pubsub/docs/subscription-properties</a> ; <a href="https://docs.cloud.google.com/pubsub/docs/replay-overview" rel="noopener">https://docs.cloud.google.com/pubsub/docs/replay-overview</a> ; <a href="https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery" rel="noopener">https://docs.cloud.google.com/pubsub/docs/exactly-once-delivery</a></span></li><li id="ref-12"><span class="rn">[12]</span><span>NATS documentation, JetStream retention policies and acknowledgment; <a href="https://docs.nats.io/learn/jetstream/retention-policies" rel="noopener">https://docs.nats.io/learn/jetstream/retention-policies</a> ; <a href="https://docs.nats.io/learn/jetstream/delivery-and-acknowledgment" rel="noopener">https://docs.nats.io/learn/jetstream/delivery-and-acknowledgment</a></span></li><li id="ref-13"><span class="rn">[13]</span><span>Apache Pulsar documentation, "Messaging concepts"; <a href="https://pulsar.apache.org/docs/next/concepts-messaging/" rel="noopener">https://pulsar.apache.org/docs/next/concepts-messaging/</a></span></li><li id="ref-14"><span class="rn">[14]</span><span>Redis documentation: Streams, idempotent message processing and release notes for 8.8; <a href="https://redis.io/docs/latest/develop/data-types/streams/" rel="noopener">https://redis.io/docs/latest/develop/data-types/streams/</a> ; <a href="https://redis.io/docs/latest/develop/data-types/streams/idempotency/" rel="noopener">https://redis.io/docs/latest/develop/data-types/streams/idempotency/</a> ; <a href="https://redis.io/docs/latest/develop/whats-new/8-8/" rel="noopener">https://redis.io/docs/latest/develop/whats-new/8-8/</a></span></li><li id="ref-15"><span class="rn">[15]</span><span>Thoughtworks, Technology Radar, "Kafka share groups" (4 November 2026); <a href="https://www.thoughtworks.com/en-ca/radar/platforms/kafka-share-groups" rel="noopener">https://www.thoughtworks.com/en-ca/radar/platforms/kafka-share-groups</a></span></li><li id="ref-16"><span class="rn">[16]</span><span>O. Babenko, Aiven, "Apache Kafka share groups are not true queues" (2 July 2026); <a href="https://aiven.io/blog/apache-kafka-share-groups-are-not-true-queues" rel="noopener">https://aiven.io/blog/apache-kafka-share-groups-are-not-true-queues</a></span></li><li id="ref-17"><span class="rn">[17]</span><span>RabbitMQ, "RabbitMQ vs. Apache Kafka" (vendor comparison); <a href="https://www.rabbitmq.com/docs/compare/kafka" rel="noopener">https://www.rabbitmq.com/docs/compare/kafka</a></span></li><li id="ref-18"><span class="rn">[18]</span><span>Amazon Web Services, "Amazon MSK Standard brokers support Apache Kafka 4.2" (November 2026) and AWS Lambda documentation, "Queue mode"; <a href="https://aws.amazon.com/about-aws/whats-new/2026/11/aws-msk-standard-version-42/" rel="noopener">https://aws.amazon.com/about-aws/whats-new/2026/11/aws-msk-standard-version-42/</a> ; <a href="https://docs.aws.amazon.com/lambda/latest/dg/polling-kafka-queue.html" rel="noopener">https://docs.aws.amazon.com/lambda/latest/dg/polling-kafka-queue.html</a></span></li><li id="ref-19"><span class="rn">[19]</span><span>Confluent, "Queues for Kafka" general availability announcement (3 March 2026); <a href="https://www.confluent.io/blog/kafka-queue-semantics-share-consumer-ga/" rel="noopener">https://www.confluent.io/blog/kafka-queue-semantics-share-consumer-ga/</a></span></li><li id="ref-20"><span class="rn">[20]</span><span>Confluent, "Share Consumers for Confluent Platform"; <a href="https://docs.confluent.io/platform/current/clients/share-consumers.html" rel="noopener">https://docs.confluent.io/platform/current/clients/share-consumers.html</a></span></li><li id="ref-21"><span class="rn">[21]</span><span>Confluent Developer newsletter, "Queues for Kafka comes to Python clients" (16 July 2026); <a href="https://developer.confluent.io/newsletter/current-san-francisco-updates-queues-for-kafka-comes-to-python-clients/" rel="noopener">https://developer.confluent.io/newsletter/current-san-francisco-updates-queues-for-kafka-comes-to-python-clients/</a></span></li><li id="ref-22"><span class="rn">[22]</span><span>Amazon Web Services, SNS Developer Guide, "FIFO message archiving and replay"; <a href="https://docs.aws.amazon.com/sns/latest/dg/fifo-message-archiving-replay.html" rel="noopener">https://docs.aws.amazon.com/sns/latest/dg/fifo-message-archiving-replay.html</a></span></li><li id="ref-23"><span class="rn">[23]</span><span>Amazon Web Services, "Introducing enhanced custom event buses in Amazon EventBridge" (24 September 2026) and rule retry policy documentation; <a href="https://aws.amazon.com/blogs/aws/introducing-enhanced-custom-event-buses-in-amazon-eventbridge-for-enterprise-scale-event-driven-applications/" rel="noopener">https://aws.amazon.com/blogs/aws/introducing-enhanced-custom-event-buses-in-amazon-eventbridge-for-enterprise-scale-event-driven-applications/</a> ; <a href="https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html" rel="noopener">https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-rule-retry-policy.html</a> ; <a href="https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-migrate.html" rel="noopener">https://docs.aws.amazon.com/eventbridge/latest/userguide/eb-custom-bus-migrate.html</a></span></li><li id="ref-24"><span class="rn">[24]</span><span>RabbitMQ, "Quorum Queues" documentation and 4.3 and 4.4 release highlights (23 April and 20 October 2026); <a href="https://www.rabbitmq.com/docs/quorum-queues" rel="noopener">https://www.rabbitmq.com/docs/quorum-queues</a> ; <a href="https://www.rabbitmq.com/blog/2026/04/23/rabbitmq-4.3-release" rel="noopener">https://www.rabbitmq.com/blog/2026/04/23/rabbitmq-4.3-release</a> ; <a href="https://www.rabbitmq.com/blog/2026/10/20/rabbitmq-4.4-release" rel="noopener">https://www.rabbitmq.com/blog/2026/10/20/rabbitmq-4.4-release</a></span></li><li id="ref-25"><span class="rn">[25]</span><span>Amazon Web Services, "Amazon Kinesis Data Streams FAQs"; <a href="https://aws.amazon.com/kinesis/data-streams/faqs/" rel="noopener">https://aws.amazon.com/kinesis/data-streams/faqs/</a></span></li><li id="ref-26"><span class="rn">[26]</span><span>Amazon Web Services, SQS Developer Guide: message quotas, queue types, FIFO quotas and dead-letter queue retention; <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html" rel="noopener">https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-messages.html</a> ; <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html" rel="noopener">https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-queue-types.html</a> ; <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-fifo.html" rel="noopener">https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/quotas-fifo.html</a> ; <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/setting-up-dead-letter-queue-retention.html" rel="noopener">https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/setting-up-dead-letter-queue-retention.html</a></span></li><li id="ref-27"><span class="rn">[27]</span><span>Google Cloud, "Choose Pub/Sub or Managed Service for Apache Kafka"; <a href="https://docs.cloud.google.com/pubsub/docs/choose-pubsub-kafka" rel="noopener">https://docs.cloud.google.com/pubsub/docs/choose-pubsub-kafka</a></span></li><li id="ref-28"><span class="rn">[28]</span><span>C. Richardson, microservices.io, "Transactional outbox" and "Idempotent consumer"; <a href="https://microservices.io/patterns/data/transactional-outbox.html" rel="noopener">https://microservices.io/patterns/data/transactional-outbox.html</a> ; <a href="https://microservices.io/patterns/communication-style/idempotent-consumer.html" rel="noopener">https://microservices.io/patterns/communication-style/idempotent-consumer.html</a></span></li><li id="ref-29"><span class="rn">[29]</span><span>Apache Kafka, "KIP-1191: Dead-letter queues for share groups"; <a href="https://cwiki.apache.org/confluence/display/KAFKA/KIP-1191:+Dead-letter+queues+for+share+groups" rel="noopener">https://cwiki.apache.org/confluence/display/KAFKA/KIP-1191:+Dead-letter+queues+for+share+groups</a></span></li><li id="ref-30"><span class="rn">[30]</span><span>Uber Engineering, "Enabling Seamless Kafka Async Queuing with Consumer Proxy" (31 August 2021) and the uForwarder announcement (5 February 2026); <a href="https://www.uber.com/us/en/blog/kafka-async-queuing-with-consumer-proxy/" rel="noopener">https://www.uber.com/us/en/blog/kafka-async-queuing-with-consumer-proxy/</a> ; <a href="https://www.uber.com/us/en/blog/introducing-ufowarder/" rel="noopener">https://www.uber.com/us/en/blog/introducing-ufowarder/</a></span></li><li id="ref-31"><span class="rn">[31]</span><span>J. Saltzer, D. Reed and D. Clark, "End-to-End Arguments in System Design", ACM TOCS (1984), and University of Texas CS439 notes on the Two Generals problem; <a href="https://web.mit.edu/saltzer/www/publications/endtoend/endtoend.txt" rel="noopener">https://web.mit.edu/saltzer/www/publications/endtoend/endtoend.txt</a> ; <a href="https://www.cs.utexas.edu/~lorenzo/corsi/439/lectures/N4.pdf" rel="noopener">https://www.cs.utexas.edu/~lorenzo/corsi/439/lectures/N4.pdf</a></span></li><li id="ref-32"><span class="rn">[32]</span><span>Debezium, "Towards Debezium exactly-once delivery" (22 June 2023); <a href="https://debezium.io/blog/2023/06/22/towards-exactly-once-delivery/" rel="noopener">https://debezium.io/blog/2023/06/22/towards-exactly-once-delivery/</a></span></li><li id="ref-33"><span class="rn">[33]</span><span>Apache Kafka 4.4 documentation, "Tiered Storage"; <a href="https://kafka.apache.org/44/operations/tiered-storage/" rel="noopener">https://kafka.apache.org/44/operations/tiered-storage/</a></span></li><li id="ref-34"><span class="rn">[34]</span><span>M. Kleppmann, A. Beresford and B. Svingen, "Online Event Processing", ACM Queue (2019); <a href="https://martin.kleppmann.com/papers/olep-acm-queue.pdf" rel="noopener">https://martin.kleppmann.com/papers/olep-acm-queue.pdf</a></span></li><li id="ref-35"><span class="rn">[35]</span><span>GDPR Article 17 (unofficial copy, gdpr-text.com); Brazil, Law 13,709 (LGPD), Articles 16 and 18; European Data Protection Board, Guidelines 02/2025 on blockchain, version 2.0; B. Stopford, Confluent, "Handling GDPR with Apache Kafka: how does a log forget?" (2017); <a href="https://gdpr-text.com/pt/read/article-17" rel="noopener">https://gdpr-text.com/pt/read/article-17</a> ; <a href="https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm" rel="noopener">https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/l13709.htm</a> ; <a href="https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf" rel="noopener">https://www.edpb.europa.eu/system/files/2026-07/edpb_guidelines_202502_blockchain_v2_en.pdf</a> ; <a href="https://www.confluent.io/blog/handling-gdpr-log-forget/" rel="noopener">https://www.confluent.io/blog/handling-gdpr-log-forget/</a></span></li><li id="ref-36"><span class="rn">[36]</span><span>Amazon Web Services, SQS Developer Guide, "Fair queues"; <a href="https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html" rel="noopener">https://docs.aws.amazon.com/AWSSimpleQueueService/latest/SQSDeveloperGuide/sqs-fair-queues.html</a></span></li><li id="ref-37"><span class="rn">[37]</span><span>DoorDash Engineering, "Eliminating Task Processing Outages by Replacing RabbitMQ with Apache Kafka" (3 September 2020); <a href="https://careersatdoordash.com/blog/eliminating-task-processing-outages-with-kafka/" rel="noopener">https://careersatdoordash.com/blog/eliminating-task-processing-outages-with-kafka/</a></span></li><li id="ref-38"><span class="rn">[38]</span><span>Slack Engineering, "Scaling Slack's Job Queue" (2017, updated 2020); <a href="https://slack.engineering/scaling-slacks-job-queue/" rel="noopener">https://slack.engineering/scaling-slacks-job-queue/</a></span></li><li id="ref-39"><span class="rn">[39]</span><span>Prequel, "Why we ditched RabbitMQ and replaced it with a Postgres queue" (11 April 2023); <a href="https://www.prequel.co/blog/sql-maxis-why-we-ditched-rabbitmq-and-replaced-it-with-a-postgres-queue/" rel="noopener">https://www.prequel.co/blog/sql-maxis-why-we-ditched-rabbitmq-and-replaced-it-with-a-postgres-queue/</a></span></li><li id="ref-40"><span class="rn">[40]</span><span>Exchange specifications: Nasdaq MoldUDP64 v1.00; CME MDP 3.0 recovery services; B3 Binary UMDF Messaging Specification v2.1.0.1 (9 May 2025); Eurex T7 Market and Reference Data Interfaces, release 15.0; HKEX OMD-C Binary Interface Specification v1.45; <a href="https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/moldudp64.pdf" rel="noopener">https://www.nasdaqtrader.com/content/technicalsupport/specifications/dataproducts/moldudp64.pdf</a> ; <a href="https://cmegroupclientsite.atlassian.net/wiki/spaces/EPICSANDBOX/pages/457325847/MDP+3.0+-+Recovery+Services" rel="noopener">https://cmegroupclientsite.atlassian.net/wiki/spaces/EPICSANDBOX/pages/457325847/MDP+3.0+-+Recovery+Services</a> ; <a href="https://www.b3.com.br/data/files/3F/54/06/AF/930D69106B8BCB69AC094EA8/BinaryUMDF-MessageSpecificationGuidelines-v.2.1.0.1-enUS.pdf" rel="noopener">https://www.b3.com.br/data/files/3F/54/06/AF/930D69106B8BCB69AC094EA8/BinaryUMDF-MessageSpecificationGuidelines-v.2.1.0.1-enUS.pdf</a> ; <a href="https://www.eurex.com/resource/blob/5411634/6f35770c7c3ca78705a9e1cbd33ba33a/data/T7_R.15.0_%20EMDI_MDI_RDI_Manual_Version_2.pdf" rel="noopener">https://www.eurex.com/resource/blob/5411634/6f35770c7c3ca78705a9e1cbd33ba33a/data/T7_R.15.0_%20EMDI_MDI_RDI_Manual_Version_2.pdf</a> ; <a href="https://www.hkex.com.hk/eng/prod/dataprod_cn/Documents/HKEX_OMD-C_Binary_Interface_Specifications_v1.45.pdf" rel="noopener">https://www.hkex.com.hk/eng/prod/dataprod_cn/Documents/HKEX_OMD-C_Binary_Interface_Specifications_v1.45.pdf</a></span></li><li id="ref-41"><span class="rn">[41]</span><span>M. Fowler, "The LMAX Architecture" (12 July 2011); <a href="https://martinfowler.com/articles/lmax.html" rel="noopener">https://martinfowler.com/articles/lmax.html</a></span></li><li id="ref-42"><span class="rn">[42]</span><span>Banco Central do Brasil, "Manual das Interfaces de Comunicação" (Communication Interfaces Manual), version 1.12 (23 December 2025); <a href="https://www.bcb.gov.br/content/estabilidadefinanceira/cedsfn/Manual%20das%20Interfaces%20de%20Comunica%C3%A7%C3%A3o-1.12.pdf" rel="noopener">https://www.bcb.gov.br/content/estabilidadefinanceira/cedsfn/Manual%20das%20Interfaces%20de%20Comunica%C3%A7%C3%A3o-1.12.pdf</a></span></li><li id="ref-43"><span class="rn">[43]</span><span>Payment schemes: Reserve Bank of Australia Bulletin on the New Payments Platform (September 2018); Pay.UK, Faster Payments System Principles v11 (January 2026); European Parliament press release on instant payments (7 February 2024); NPCI, UPI Consolidated Circular (2026); <a href="https://www.rba.gov.au/publications/bulletin/2018/sep/the-new-payments-platform-and-fast-settlement-service.html" rel="noopener">https://www.rba.gov.au/publications/bulletin/2018/sep/the-new-payments-platform-and-fast-settlement-service.html</a> ; <a href="https://www.wearepay.uk/wp-content/uploads/2026/02/Pay.UK-Faster-Payments-System-Principles-v-11-Jan-2026.pdf" rel="noopener">https://www.wearepay.uk/wp-content/uploads/2026/02/Pay.UK-Faster-Payments-System-Principles-v-11-Jan-2026.pdf</a> ; <a href="https://www.europarl.europa.eu/news/en/press-room/20240202IPR17318/ensuring-euro-money-transfers-arrive-within-ten-seconds" rel="noopener">https://www.europarl.europa.eu/news/en/press-room/20240202IPR17318/ensuring-euro-money-transfers-arrive-within-ten-seconds</a> ; <a href="https://www.npci.org.in/uploads/UPI_Consolidated_Circular_f9c023a0ef.pdf" rel="noopener">https://www.npci.org.in/uploads/UPI_Consolidated_Circular_f9c023a0ef.pdf</a></span></li><li id="ref-44"><span class="rn">[44]</span><span>Record keeping: U.S. SEC, amendments to Rule 17a-4 recordkeeping; ESMA interactive single rulebook, MiFID II Article 16 and MiFIR Article 25; CVM Resolution 35 (Article 48); Banco Central do Brasil, Circular 3,978 (Article 67); Monetary Authority of Singapore, Notice SFA04-N02; <a href="https://www.sec.gov/investment/amendments-electronic-recordkeeping-requirements-broker-dealers" rel="noopener">https://www.sec.gov/investment/amendments-electronic-recordkeeping-requirements-broker-dealers</a> ; <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-16-organisational-requirements" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifid-ii/article-16-organisational-requirements</a> ; <a href="https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records" rel="noopener">https://www.esma.europa.eu/publications-and-data/interactive-single-rulebook/mifir/article-25-obligation-maintain-records</a> ; <a href="https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf" rel="noopener">https://conteudo.cvm.gov.br/export/sites/cvm/legislacao/resolucoes/anexos/001/resol035consolid.pdf</a> ; <a href="https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v6_P.pdf" rel="noopener">https://normativos.bcb.gov.br/Lists/Normativos/Attachments/50905/Circ_3978_v6_P.pdf</a> ; <a href="https://www.mas.gov.sg/-/media/amld-amendments---30-june-2025/mas-notice-sfa04-n02.pdf" rel="noopener">https://www.mas.gov.sg/-/media/amld-amendments---30-june-2025/mas-notice-sfa04-n02.pdf</a> ; <a href="https://www.law.cornell.edu/cfr/text/17/240.17a-4" rel="noopener">https://www.law.cornell.edu/cfr/text/17/240.17a-4</a></span></li><li id="ref-45"><span class="rn">[45]</span><span>EIOPA, "Digital Operational Resilience Act (DORA)", and an unofficial reproduction of Article 12 (SpringLex); <a href="https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en" rel="noopener">https://www.eiopa.europa.eu/digital-operational-resilience-act-dora_en</a> ; <a href="https://www.springlex.eu/en/packages/dora/dora-regulation/article-12/" rel="noopener">https://www.springlex.eu/en/packages/dora/dora-regulation/article-12/</a></span></li></ol></div></div></div></div></section>
+</main>
+<footer><div class="wrap"><span>xCoreng Technologies · January 2027</span><a href="https://xcoreng.com">xcoreng.com</a></div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.copy')) {
+    b.addEventListener('click', async () => {
+      const code = b.closest('.code').querySelector('code').textContent;
+      try { await navigator.clipboard.writeText(code); b.textContent = 'Copied'; }
+      catch (e) { b.textContent = 'Select and copy'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+  // click-to-zoom on every figure and the cover (standalone copy). On xcoreng.com the shared
+  // site-nav.js provides zoom, so this steps aside when the site bar [data-xc-sitebar] is present.
+  if (!document.querySelector('[data-xc-sitebar]') && !window.__xcZoom) {
+    window.__xcZoom = true;
+    let box = null, last = null, img = null, s = 1, tx = 0, ty = 0;
+    const MIN = 1, MAX = 6;
+    const apply = () => { img.style.transform = `translate(${tx}px,${ty}px) scale(${s})`; box.classList.toggle('zoomed', s > 1.01); box.querySelector('.lb-pct').textContent = Math.round(s * 100) + '%'; };
+    const clamp = () => {
+      const st = box.querySelector('.lb-stage').getBoundingClientRect(), w = img.offsetWidth * s, h = img.offsetHeight * s;
+      const mx = Math.max(0, (w - st.width) / 2), my = Math.max(0, (h - st.height) / 2);
+      tx = Math.min(mx, Math.max(-mx, tx)); ty = Math.min(my, Math.max(-my, ty));
+    };
+    const zoomAt = (ns, cx, cy) => {
+      ns = Math.min(MAX, Math.max(MIN, ns));
+      const r = box.querySelector('.lb-stage').getBoundingClientRect();
+      const ox = (cx ?? r.left + r.width / 2) - (r.left + r.width / 2), oy = (cy ?? r.top + r.height / 2) - (r.top + r.height / 2);
+      tx = ox - (ox - tx) * ns / s; ty = oy - (oy - ty) * ns / s; s = ns;
+      if (s <= MIN) { tx = 0; ty = 0; }
+      clamp(); apply();
+    };
+    const close = () => {
+      if (!box) return;
+      box.remove(); box = null; img = null;
+      document.documentElement.classList.remove('lb-lock');
+      if (last) last.focus();
+    };
+    const open = src => {
+      last = src; s = 1; tx = 0; ty = 0;
+      const fig = src.closest('figure'), cap = fig && fig.querySelector('figcaption');
+      box = document.createElement('div'); box.className = 'lb';
+      box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Image viewer: ' + (src.alt || 'figure'));
+      box.innerHTML = '<div class="lb-stage"><img alt=""></div>' +
+        '<div class="lb-bar"><button type="button" class="lb-out" aria-label="Zoom out">\u2212</button><span class="lb-pct" aria-live="polite">100%</span>' +
+        '<button type="button" class="lb-in" aria-label="Zoom in">+</button><button type="button" class="lb-x" aria-label="Close image viewer">\u00d7</button></div>' +
+        (cap ? '<p class="lb-cap"></p>' : '');
+      img = box.querySelector('.lb-stage img');
+      img.src = src.dataset.full || src.currentSrc || src.src; img.alt = src.alt; img.draggable = false;
+      if (cap) { const c = box.querySelector('.lb-cap'); c.innerHTML = cap.innerHTML; c.querySelectorAll('a').forEach(x => x.replaceWith(document.createTextNode(x.textContent))); }
+      document.body.append(box); document.documentElement.classList.add('lb-lock');
+      requestAnimationFrame(() => box && box.classList.add('on'));
+      box.querySelector('.lb-x').focus();
+      box.querySelector('.lb-x').addEventListener('click', close);
+      box.querySelector('.lb-in').addEventListener('click', () => zoomAt(s * 1.5));
+      box.querySelector('.lb-out').addEventListener('click', () => zoomAt(s / 1.5));
+      const stage = box.querySelector('.lb-stage');
+      stage.addEventListener('click', e => { if (e.target === stage && s <= 1.01) close(); });
+      img.addEventListener('dblclick', e => zoomAt(s > 1.01 ? 1 : 2, e.clientX, e.clientY));
+      stage.addEventListener('wheel', e => { e.preventDefault(); zoomAt(s * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY); }, { passive: false });
+      // drag to pan (mouse and one finger), pinch to zoom (two fingers)
+      const pts = new Map(); let drag = null, pinch = null, moved = false;
+      stage.addEventListener('pointerdown', e => {
+        pts.set(e.pointerId, e); stage.setPointerCapture(e.pointerId); moved = false;
+        if (pts.size === 1) drag = { x: e.clientX - tx, y: e.clientY - ty };
+        if (pts.size === 2) { const [a, b] = [...pts.values()]; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), s }; drag = null; }
+      });
+      stage.addEventListener('pointermove', e => {
+        if (!pts.has(e.pointerId)) return;
+        pts.set(e.pointerId, e);
+        if (pinch && pts.size === 2) {
+          const [a, b] = [...pts.values()];
+          zoomAt(pinch.s * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); moved = true;
+        } else if (drag && s > 1.01) { tx = e.clientX - drag.x; ty = e.clientY - drag.y; clamp(); apply(); moved = true; }
+      });
+      const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pinch = null; if (!pts.size) drag = null; };
+      stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up);
+      box.addEventListener('keydown', e => {
+        if (e.key === 'Tab') { const f = [...box.querySelectorAll('button')], i = f.indexOf(document.activeElement);
+          e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(s * 1.5);
+        else if (e.key === '-') zoomAt(s / 1.5);
+      });
+    };
+    for (const im of document.querySelectorAll('figure img, .hero .wrap img')) {
+      im.tabIndex = 0; im.setAttribute('role', 'button'); im.dataset.zoom = '1';
+      im.setAttribute('aria-label', 'Open larger: ' + (im.alt || 'figure').slice(0, 120));
+      im.addEventListener('click', () => open(im));
+      im.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(im); } });
+    }
+    addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+  }
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const setOpen = (sec, open) => {
+    sec.classList.toggle('open', open);
+    const btn = sec.querySelector('.tg-btn');
+    btn.setAttribute('aria-expanded', String(open));
+    sec.querySelector('.tg-lbl').textContent = open ? 'Hide' : 'Show';
+    sec.querySelector('.tg-panel').inert = !open;
+  };
+  const secs = [...document.querySelectorAll('.tg')];
+  for (const sec of secs) {
+    setOpen(sec, false);
+    sec.querySelector('.tg-btn').addEventListener('click', () => setOpen(sec, !sec.classList.contains('open')));
+  }
+  const reveal = (id, push) => {
+    const t = document.getElementById(id);
+    if (!t) return false;
+    const sec = t.closest('.tg');
+    const wasClosed = sec && !sec.classList.contains('open');
+    if (wasClosed) setOpen(sec, true);
+    if (push) history.pushState(null, '', '#' + id);
+    document.querySelectorAll('.refs li.hit').forEach(e => e.classList.remove('hit'));
+    if (t.matches('.refs li')) t.classList.add('hit');
+    setTimeout(() => t.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'center' }), wasClosed && !reduce ? 400 : 0);
+    return true;
+  };
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a.cite');
+    if (!a) return;
+    if (reveal(a.hash.slice(1), true)) e.preventDefault();
+  });
+  const fromHash = () => { const id = decodeURIComponent(location.hash.slice(1)); if (id.startsWith('ref-')) reveal(id, false); };
+  addEventListener('hashchange', fromHash);
+  if (location.hash) fromHash();
+  let printed = [];
+  addEventListener('beforeprint', () => { printed = secs.filter(s => !s.classList.contains('open')); printed.forEach(s => setOpen(s, true)); });
+  addEventListener('afterprint', () => { printed.forEach(s => setOpen(s, false)); printed = []; });
+}
+</script>
+
+</body></html>
